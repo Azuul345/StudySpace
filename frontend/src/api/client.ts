@@ -124,7 +124,7 @@ export type Answer =
   | { pairs: { left: string; right: string }[] }
   | { text: string }
 
-export type PracticeForm = 'full' | 'drill' | 'daily' | 'bank' | 'scenario' | 'path'
+export type PracticeForm = 'full' | 'drill' | 'daily' | 'bank' | 'scenario' | 'path' | 'check' | 'check'
 
 export interface CreateAttempt {
   examCode: string
@@ -288,6 +288,8 @@ export interface PathStep {
   percent: number
   bestCheckScore: number | null
   complete: boolean
+  status: 'complete' | 'needsRetry' | 'open'
+  warnOnContinue: boolean
   topicIds: number[]
 }
 
@@ -298,5 +300,6 @@ export interface PathData {
 }
 
 export const getPath = (examCode: string) => get<PathData>(`/exams/${encodeURIComponent(examCode)}/path`)
-export const completePart = (examCode: string, stepId: string, part: string, skipped: boolean) =>
-  post<PathData>(`/exams/${encodeURIComponent(examCode)}/path/complete`, { stepId, part, skipped })
+/// attemptId is only used for the step check: the server grades that finished attempt and keeps the best score.
+export const completePart = (examCode: string, stepId: string, part: string, skipped: boolean, attemptId?: number) =>
+  post<PathData>(`/exams/${encodeURIComponent(examCode)}/path/complete`, { stepId, part, skipped, attemptId })

@@ -13,7 +13,7 @@ const tryIt = { title: 'Look around AWS', minutes: 10, steps: ['Sign in', 'Run <
 
 const setup = (data: client.TryItData | null = tryIt, onComplete = vi.fn().mockResolvedValue(undefined)) => {
   vi.mocked(client.getPath).mockResolvedValue({
-    steps: [{ id: 'step-1', title: 'Cloud basics', passMarkPercent: 80, parts: [], percent: 0, bestCheckScore: null, complete: false, topicIds: [7] }],
+    steps: [{ id: 'step-1', title: 'Cloud basics', passMarkPercent: 80, parts: [], percent: 0, bestCheckScore: null, complete: false, status: 'open', warnOnContinue: false, topicIds: [7] }],
     overallPercent: 0, next: null,
   })
   vi.mocked(client.getTopic).mockResolvedValue({

@@ -122,4 +122,19 @@ public class PathStateTests
     [InlineData("", false)]
     [InlineData("Summary", false)]
     public void IsKnownPart(string part, bool expected) => Assert.Equal(expected, PathParts.IsKnown(part));
+
+    [Fact]
+    public void Status_CompleteNeedsRetryOrOpen_AndTheWarningFollowsNeedsRetry()
+    {
+        var passed = PathState.Build([Step("s1", 80, Done("check", 80))]).Steps[0];
+        var failed = PathState.Build([Step("s1", 80, Done("check", 79))]).Steps[0];
+        var skipped = PathState.Build([Step("s1", 80, Skip("check"))]).Steps[0];
+        var fresh = PathState.Build([Step("s1")]).Steps[0];
+
+        Assert.Equal(("complete", false), (passed.Status, passed.WarnOnContinue));
+        Assert.Equal(("needsRetry", true), (failed.Status, failed.WarnOnContinue));
+        Assert.Equal(("needsRetry", true), (skipped.Status, skipped.WarnOnContinue));
+        Assert.Equal(("open", false), (fresh.Status, fresh.WarnOnContinue));
+    }
 }
+

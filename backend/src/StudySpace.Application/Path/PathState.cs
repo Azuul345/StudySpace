@@ -22,7 +22,7 @@ public sealed record StepInput(string Slug, string Title, int PassMarkPercent, I
 
 public sealed record PartView(string Part, string Status);
 
-public sealed record StepView(string Slug, string Title, int PassMarkPercent, IReadOnlyList<PartView> Parts, int Percent, int? BestCheckScore, bool Complete);
+public sealed record StepView(string Slug, string Title, int PassMarkPercent, IReadOnlyList<PartView> Parts, int Percent, int? BestCheckScore, bool Complete, string Status, bool WarnOnContinue);
 
 public sealed record NextPart(string StepId, string Part);
 
@@ -52,8 +52,12 @@ public static class PathState
     {
         var parts = PathParts.All.Select(p => new PartView(p, StatusOf(step, p))).ToList();
         var best = step.Done.FirstOrDefault(d => d.Part == PathParts.Check && !d.Skipped)?.Score;
+        var complete = best is { } score && CheckGate.Passed(score, step.PassMarkPercent);
+        // A check taken below the pass mark, or skipped, leaves the step "not yet complete": the next step stays open, with a warning.
+        var needsRetry = !complete && IsFinished(step, PathParts.Check);
         return new StepView(step.Slug, step.Title, step.PassMarkPercent, parts,
-            Percent(Earned(step), PathParts.Required.Count), best, best >= step.PassMarkPercent);
+            Percent(Earned(step), PathParts.Required.Count), best, complete,
+            complete ? "complete" : needsRetry ? "needsRetry" : "open", needsRetry);
     }
 
     private static string StatusOf(StepInput step, string part) =>

@@ -80,7 +80,6 @@ public class PathPartAttemptTests : ApiTestBase
     }
 
     [Theory]
-    [InlineData("step-1", "check")]
     [InlineData("step-1", "summary")]
     [InlineData("step-1", null)]
     [InlineData(null, "single")]

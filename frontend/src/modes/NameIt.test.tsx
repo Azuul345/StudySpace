@@ -50,7 +50,7 @@ const setup = (onComplete = vi.fn().mockResolvedValue(undefined)) => {
   vi.mocked(client.listFlashcards).mockResolvedValue(cards.slice(0, 3))
   vi.mocked(client.reviewFlashcard).mockResolvedValue({})
   vi.mocked(client.getPath).mockResolvedValue({
-    steps: [{ id: 'step-1', title: 'S', passMarkPercent: 80, parts: [], percent: 0, bestCheckScore: null, complete: false, topicIds: [7] }],
+    steps: [{ id: 'step-1', title: 'S', passMarkPercent: 80, parts: [], percent: 0, bestCheckScore: null, complete: false, status: 'open', warnOnContinue: false, topicIds: [7] }],
     overallPercent: 0, next: null,
   })
   vi.mocked(client.getTopic).mockResolvedValue({

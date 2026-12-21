@@ -18,7 +18,7 @@ const topic = (lesson: Partial<client.Lesson>): client.TopicDetail => ({
 })
 
 const path = (topicIds: number[]): client.PathData => ({
-  steps: [{ id: 'step-1', title: 'Cloud basics', passMarkPercent: 80, parts: [], percent: 0, bestCheckScore: null, complete: false, topicIds }],
+  steps: [{ id: 'step-1', title: 'Cloud basics', passMarkPercent: 80, parts: [], percent: 0, bestCheckScore: null, complete: false, status: 'open', warnOnContinue: false, topicIds }],
   overallPercent: 0, next: null,
 })
 

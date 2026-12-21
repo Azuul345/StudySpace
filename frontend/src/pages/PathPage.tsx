@@ -5,6 +5,7 @@ import { ApiError, completePart, getPath, type PathData } from '../api/client'
 import { Async } from '../components/Async'
 import { useLoad } from '../components/useLoad'
 import { NameIt } from '../modes/NameIt'
+import { Check } from '../path/Check'
 import { DecisionCard } from '../path/DecisionCard'
 import { StepSummary } from '../path/StepSummary'
 import { TryIt } from '../path/TryIt'
@@ -56,6 +57,7 @@ export const PART_VIEWS: Partial<Record<string, ComponentType<PartProps>>> = {
   summary: StepSummary,
   nameIt: NameIt,
   decisionCard: DecisionCard,
+  check: Check,
   tryIt: TryIt,
 }
 
@@ -108,11 +110,20 @@ export function PathPage() {
               ) : (
                 <p>Nothing left on the path.</p>
               )}
+              {path.next && path.steps.findIndex((s) => s.id === path.next!.stepId) > path.steps.findIndex((s) => s.warnOnContinue) && path.steps.some((s) => s.warnOnContinue) && (
+                <p className="muted">An earlier step is not yet complete. You can carry on and come back to retry its check.</p>
+              )}
               {error && <p role="alert" className="error">{error}</p>}
               {path.steps.map((step) => (
                 <article key={step.id}>
                   <h2>{step.title}</h2>
                   <p className="muted">{step.percent}%</p>
+                  {step.warnOnContinue && (
+                    <p>
+                      Not yet complete: best check score {step.bestCheckScore ?? 0}%, pass mark {step.passMarkPercent}%.{' '}
+                      <Link to={`${base}/${encodeURIComponent(step.id)}/check`}>Retry the check</Link>
+                    </p>
+                  )}
                   <ul>
                     {step.parts.map((p) => {
                       const isNext = path.next?.stepId === step.id && path.next.part === p.part

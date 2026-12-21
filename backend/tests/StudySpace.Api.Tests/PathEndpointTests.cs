@@ -28,7 +28,7 @@ public class PathEndpointTests : ApiTestBase
     {
         foreach (var part in PathParts.Required.Take(count))
         {
-            Assert.Equal(HttpStatusCode.OK, (await Complete(new { stepId = step, part })).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await Complete(new { stepId = step, part, skipped = part == PathParts.Check })).StatusCode);
         }
     }
 
@@ -135,7 +135,7 @@ public class PathEndpointTests : ApiTestBase
 
         var path = await GetPath();
 
-        Assert.Equal(100, path.GetProperty("steps")[0].GetProperty("percent").GetInt32());
+        Assert.Equal(86, path.GetProperty("steps")[0].GetProperty("percent").GetInt32()); // the check is skipped: soft gate, no credit
         Assert.Equal("step-2", path.GetProperty("next").GetProperty("stepId").GetString());
         Assert.Equal("summary", path.GetProperty("next").GetProperty("part").GetString());
     }

@@ -19,8 +19,8 @@ const parts = (statuses: string[]): client.PathPart[] =>
 
 const fresh: client.PathData = {
   steps: [
-    { id: 'step-1', title: 'Cloud basics', passMarkPercent: 80, parts: parts([]), percent: 0, bestCheckScore: null, complete: false, topicIds: [] },
-    { id: 'step-2', title: 'Compute', passMarkPercent: 80, parts: parts([]), percent: 0, bestCheckScore: null, complete: false, topicIds: [] },
+    { id: 'step-1', title: 'Cloud basics', passMarkPercent: 80, parts: parts([]), percent: 0, bestCheckScore: null, complete: false, status: 'open', warnOnContinue: false, topicIds: [] },
+    { id: 'step-2', title: 'Compute', passMarkPercent: 80, parts: parts([]), percent: 0, bestCheckScore: null, complete: false, status: 'open', warnOnContinue: false, topicIds: [] },
   ],
   overallPercent: 0,
   next: { stepId: 'step-1', part: 'summary' },
@@ -30,7 +30,7 @@ const midway: client.PathData = {
   steps: [
     {
       id: 'step-1', title: 'Cloud basics', passMarkPercent: 80,
-      parts: parts(['done', 'skipped']), percent: 29, bestCheckScore: null, complete: false, topicIds: [],
+      parts: parts(['done', 'skipped']), percent: 29, bestCheckScore: null, complete: false, status: 'open', warnOnContinue: false, topicIds: [],
     },
     fresh.steps[1],
   ],
@@ -62,6 +62,29 @@ describe('Dashboard path link', () => {
 })
 
 describe('Path page', () => {
+  it('warns on a step whose check is below the pass mark, links a retry, and keeps the next step reachable', async () => {
+    vi.mocked(client.getPath).mockResolvedValue({
+      steps: [
+        { ...fresh.steps[0], parts: parts(['done', 'done', 'done', 'done', 'done', 'done', 'done']), percent: 100, bestCheckScore: 60, status: 'needsRetry', warnOnContinue: true },
+        fresh.steps[1],
+      ],
+      overallPercent: 50,
+      next: { stepId: 'step-2', part: 'summary' },
+    })
+    renderAt('/exams/CLF-SAA/path')
+    const step = (await screen.findByRole('heading', { name: /Cloud basics/ })).closest('article')!
+    expect(within(step).getByText(/not yet complete/i)).toHaveTextContent(/60%/)
+    expect(within(step).getByRole('link', { name: /retry the check/i })).toHaveAttribute('href', '/exams/CLF-SAA/path/step-1/check')
+    expect(screen.getByRole('link', { name: /continue/i })).toHaveAttribute('href', '/exams/CLF-SAA/path/step-2/summary')
+    expect(screen.getByText(/earlier step is not yet complete/i)).toBeInTheDocument()
+  })
+
+  it('shows no warning when every check is passed', async () => {
+    renderAt('/exams/CLF-SAA/path')
+    await screen.findByRole('link', { name: /continue/i })
+    expect(screen.queryByText(/not yet complete/i)).not.toBeInTheDocument()
+  })
+
   it('fresh state: Continue goes to step 1, first part', async () => {
     renderAt('/exams/CLF-SAA/path')
     const cont = await screen.findByRole('link', { name: /continue/i })
@@ -106,21 +129,7 @@ describe('Path page', () => {
   })
 })
 
-describe('Part placeholder', () => {
-  it('Mark done completes the part and returns to the path', async () => {
-    renderAt('/exams/CLF-SAA/path/step-1/check')
-    fireEvent.click(await screen.findByRole('button', { name: /mark done/i }))
-    await waitFor(() => expect(client.completePart).toHaveBeenCalledWith('CLF-SAA', 'step-1', 'check', false))
-    expect(await screen.findByRole('heading', { name: /guided path/i })).toBeInTheDocument()
-  })
-
-  it('shows a plain error when completing fails', async () => {
-    vi.mocked(client.completePart).mockRejectedValue(new client.ApiError(409, 'Part is locked.'))
-    renderAt('/exams/CLF-SAA/path/step-1/check')
-    fireEvent.click(await screen.findByRole('button', { name: /mark done/i }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Part is locked.')
-  })
-
+describe('Part page', () => {
   it('rejects unknown parts', async () => {
     renderAt('/exams/CLF-SAA/path/step-1/%3Cb%3Ex%3C%2Fb%3E')
     expect(await screen.findByText(/unknown part/i)).toBeInTheDocument()

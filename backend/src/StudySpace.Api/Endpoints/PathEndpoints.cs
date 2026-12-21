@@ -5,7 +5,7 @@ using StudySpace.Infrastructure.Persistence;
 
 namespace StudySpace.Api.Endpoints;
 
-public sealed record CompletePartRequest(string? StepId, string? Part, bool? Skipped);
+public sealed record CompletePartRequest(string? StepId, string? Part, bool? Skipped, int? AttemptId = null);
 
 /// The guided path: steps from verified packs, per-part status, and the exact next part.
 public static class PathEndpoints
@@ -45,24 +45,76 @@ public static class PathEndpoints
         var rows = await db.PathProgress.Where(p => p.StepId == step.Id).ToListAsync(ct);
         var existing = rows.FirstOrDefault(r => r.Part == part);
         var skipped = request.Skipped ?? false;
-        if (existing is null)
+        var input = new StepInput(step.Slug, step.Title, step.PassMarkPercent, rows.Select(ToRecord).ToList());
+        if (existing is null && !PathState.IsUnlocked(input, part))
         {
-            var input = new StepInput(step.Slug, step.Title, step.PassMarkPercent, rows.Select(ToRecord).ToList());
-            if (!PathState.IsUnlocked(input, part))
+            return Results.Problem(statusCode: 409, title: "Part is locked.", detail: "Finish or skip the earlier parts first.");
+        }
+
+        // The check score is never taken from the client: the server grades the finished check attempt.
+        int? score = null;
+        if (part == PathParts.Check && !skipped)
+        {
+            var (graded, scoreError) = await CheckScore(db, exam.Id, stepId, request.AttemptId, ct);
+            if (scoreError is not null)
             {
-                return Results.Problem(statusCode: 409, title: "Part is locked.", detail: "Finish or skip the earlier parts first.");
+                return scoreError;
             }
 
-            db.PathProgress.Add(new PathProgressEntity { StepId = step.Id, Part = part, Skipped = skipped, CompletedAt = clock.GetUtcNow() });
+            score = graded;
+        }
+
+        if (existing is null)
+        {
+            db.PathProgress.Add(new PathProgressEntity
+            {
+                StepId = step.Id, Part = part, Skipped = skipped, CompletedAt = clock.GetUtcNow(),
+                BestCheckScore = score is { } s ? CheckGate.Best(null, s) : null,
+            });
             await db.SaveChangesAsync(ct);
         }
-        else if (existing.Skipped && !skipped)
+        else if ((existing.Skipped && !skipped) || score is not null)
         {
-            existing.Skipped = false; // finishing a part that was skipped earlier
+            existing.Skipped = skipped && existing.Skipped; // finishing a part that was skipped earlier
+            if (score is { } s)
+            {
+                existing.BestCheckScore = CheckGate.Best(existing.BestCheckScore, s);
+            }
+
             await db.SaveChangesAsync(ct);
         }
 
         return Results.Ok(await Load(exam.Id, db, ct));
+    }
+
+    /// Percent correct of a finished check attempt of this step. Unanswered questions count as wrong.
+    private static async Task<(int?, IResult?)> CheckScore(StudySpaceDbContext db, int examId, string stepId, int? attemptId, CancellationToken ct)
+    {
+        if (attemptId is null)
+        {
+            return (null, Results.Problem(statusCode: 400, title: "Invalid request.", detail: "attemptId is required to complete the check."));
+        }
+
+        var attempt = await db.Attempts.Include(a => a.Questions).FirstOrDefaultAsync(a => a.Id == attemptId && a.ExamId == examId, ct);
+        if (attempt is null)
+        {
+            return (null, Results.Problem(statusCode: 404, title: "Attempt not found."));
+        }
+
+        var pool = await AttemptCreation.StepPoolIds(db, examId, stepId, ct);
+        var ids = attempt.Questions.Select(q => q.QuestionId).ToList();
+        if (attempt.Form != AttemptCreation.CheckForm || pool is null || ids.Count == 0 || ids.Any(id => !pool.Contains(id)))
+        {
+            return (null, Results.Problem(statusCode: 400, title: "Not a check for this step.", detail: "The attempt must be a step check for this step."));
+        }
+
+        if (attempt.FinishedAt is null)
+        {
+            return (null, Results.Problem(statusCode: 409, title: "The check is not finished.", detail: "Finish the attempt first."));
+        }
+
+        var correct = await db.AnswerRecords.CountAsync(a => a.AttemptId == attempt.Id && a.IsCorrect, ct);
+        return (CheckGate.Score(correct, ids.Count), null);
     }
 
     private static IQueryable<PathStepEntity> VerifiedSteps(int examId, StudySpaceDbContext db) =>
@@ -91,6 +143,7 @@ public static class PathEndpoints
                 id = s.Slug, title = s.Title, topicIds = topicsByStep[s.Slug], passMarkPercent = s.PassMarkPercent,
                 parts = s.Parts.Select(p => new { part = p.Part, status = p.Status }),
                 percent = s.Percent, bestCheckScore = s.BestCheckScore, complete = s.Complete,
+                status = s.Status, warnOnContinue = s.WarnOnContinue,
             }),
             overallPercent = view.OverallPercent,
             next = view.Next is null ? null : new { stepId = view.Next.StepId, part = view.Next.Part },
