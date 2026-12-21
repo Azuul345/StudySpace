@@ -83,6 +83,11 @@ public class PathEndpointTests : ApiTestBase
         Assert.Equal(PathParts.All, steps[0].GetProperty("parts").EnumerateArray().Select(p => p.GetProperty("part").GetString()));
         Assert.All(steps[0].GetProperty("parts").EnumerateArray(), p => Assert.Equal("todo", p.GetProperty("status").GetString()));
         Assert.Equal(0, path.GetProperty("overallPercent").GetInt32());
+        Assert.False(path.GetProperty("saaReady").GetBoolean());
+        Assert.Equal(0, path.GetProperty("stepsDone").GetInt32());
+        Assert.Equal(2, path.GetProperty("stepsTotal").GetInt32());
+        Assert.Equal(11, path.GetProperty("stepsExpected").GetInt32());
+        Assert.Equal(100, path.GetProperty("percentToGo").GetInt32());
         Assert.Equal("step-1", path.GetProperty("next").GetProperty("stepId").GetString());
         Assert.Equal("summary", path.GetProperty("next").GetProperty("part").GetString());
     }

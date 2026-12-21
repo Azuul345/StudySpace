@@ -146,6 +146,8 @@ public static class PathEndpoints
                 status = s.Status, warnOnContinue = s.WarnOnContinue,
             }),
             overallPercent = view.OverallPercent,
+            stepsDone = view.StepsDone, stepsTotal = view.StepsTotal, stepsExpected = view.StepsExpected,
+            percentToGo = view.PercentToGo, saaReady = view.SaaReady,
             next = view.Next is null ? null : new { stepId = view.Next.StepId, part = view.Next.Part },
         };
     }

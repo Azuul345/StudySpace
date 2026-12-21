@@ -62,6 +62,19 @@ describe('Dashboard path link', () => {
 })
 
 describe('Path page', () => {
+  it('shows steps done out of 11 and the percent to go while not ready', async () => {
+    vi.mocked(client.getPath).mockResolvedValue({ ...fresh, stepsDone: 2, stepsTotal: 2, stepsExpected: 11, percentToGo: 82, saaReady: false })
+    renderAt('/exams/CLF-SAA/path')
+    expect(await screen.findByText(/2 of 11 steps done, 82% to go/i)).toBeInTheDocument()
+    expect(screen.queryByText(/saa-ready/i)).not.toBeInTheDocument()
+  })
+
+  it('shows the SAA-ready banner when the server says ready', async () => {
+    vi.mocked(client.getPath).mockResolvedValue({ ...fresh, stepsDone: 11, stepsTotal: 11, stepsExpected: 11, percentToGo: 0, saaReady: true })
+    renderAt('/exams/CLF-SAA/path')
+    expect(await screen.findByText(/saa-ready/i)).toBeInTheDocument()
+  })
+
   it('warns on a step whose check is below the pass mark, links a retry, and keeps the next step reachable', async () => {
     vi.mocked(client.getPath).mockResolvedValue({
       steps: [
