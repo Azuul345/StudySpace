@@ -35,7 +35,7 @@ public static class PackParser
         return new ParsedPack(
             Str(manifest, "packId"), Str(manifest, "version"), Str(exam, "code"), Str(exam, "name"),
             ReadStatus(verification),
-            domains, topics, flashcards, ReadCaveats(verification));
+            domains, topics, flashcards, ReadCaveats(verification), ParsePath(files.FirstOrDefault(f => f.Name == "path.json")));
     }
 
     private static ParsedTopic ParseTopic(string json, int sortOrder)
@@ -51,7 +51,28 @@ public static class PackParser
             root.GetProperty("questions").EnumerateArray().Select(ParseQuestion).ToList(),
             lesson.TryGetProperty("diagrams", out _) ? Strings(lesson, "diagrams") : [],
             OptionalText(lesson, "simpleSummary"),
-            OptionalText(lesson, "mnemonic"));
+            OptionalText(lesson, "mnemonic"),
+            OptionalText(root, "story"),
+            root.TryGetProperty("triggerWords", out _) ? Strings(root, "triggerWords") : null,
+            root.TryGetProperty("decisionCards", out var cards)
+                ? cards.EnumerateArray().Select(c => new ParsedDecisionCard(Str(c, "title"), Strings(c, "chooseWhen"))).ToList()
+                : null,
+            root.TryGetProperty("tryIt", out var tryIt)
+                ? new ParsedTryIt(Str(tryIt, "title"), tryIt.GetProperty("minutes").GetInt32(), Strings(tryIt, "steps"))
+                : null);
+    }
+
+    private static ParsedPath? ParsePath(PackFile? file)
+    {
+        if (file is null)
+        {
+            return null;
+        }
+
+        using var doc = JsonDocument.Parse(file.Content);
+        return new ParsedPath(doc.RootElement.GetProperty("steps").EnumerateArray()
+            .Select(s => new ParsedPathStep(Str(s, "id"), Str(s, "title"), Strings(s, "topicIds"), s.GetProperty("passMarkPercent").GetInt32()))
+            .ToList());
     }
 
     private static ParsedQuestion ParseQuestion(JsonElement q)
@@ -77,7 +98,9 @@ public static class PackParser
             Strings(q, "tags"), Strings(q, "sources"), options, data,
             OptionalText(q, "simplePrompt"),
             OptionalText(q, "simpleExplanation"),
-            OptionalText(q, "mnemonic"));
+            OptionalText(q, "mnemonic"),
+            OptionalText(q, "part"),
+            q.TryGetProperty("checkPool", out var pool) && pool.GetBoolean());
     }
 
     private static VerificationStatus ReadStatus(PackFile? file)
