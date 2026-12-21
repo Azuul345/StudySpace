@@ -1,0 +1,128 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { App } from '../App'
+import * as client from '../api/client'
+
+vi.mock('../api/client', async (orig) => ({
+  ...(await orig<typeof client>()),
+  getExams: vi.fn(),
+  getPath: vi.fn(),
+  completePart: vi.fn(),
+}))
+
+const parts = (statuses: string[]) =>
+  ['summary', 'nameIt', 'single', 'multi', 'scenario', 'decisionCard', 'check', 'tryIt'].map((part, i) => ({
+    part,
+    status: statuses[i] ?? 'todo',
+  }))
+
+const fresh: client.PathData = {
+  steps: [
+    { id: 'step-1', title: 'Cloud basics', passMarkPercent: 80, parts: parts([]), percent: 0, bestCheckScore: null, complete: false },
+    { id: 'step-2', title: 'Compute', passMarkPercent: 80, parts: parts([]), percent: 0, bestCheckScore: null, complete: false },
+  ],
+  overallPercent: 0,
+  next: { stepId: 'step-1', part: 'summary' },
+}
+
+const midway: client.PathData = {
+  steps: [
+    {
+      id: 'step-1', title: 'Cloud basics', passMarkPercent: 80,
+      parts: parts(['done', 'skipped']), percent: 29, bestCheckScore: null, complete: false,
+    },
+    fresh.steps[1],
+  ],
+  overallPercent: 14,
+  next: { stepId: 'step-1', part: 'single' },
+}
+
+const renderAt = (path: string) => render(<MemoryRouter initialEntries={[path]}><App /></MemoryRouter>)
+
+beforeEach(() => {
+  vi.mocked(client.getExams).mockResolvedValue([
+    { code: 'CLF-SAA', name: 'CLF to SAA', version: '1' },
+    { code: 'SAA-C03', name: 'SAA', version: '1' },
+  ])
+  vi.mocked(client.getPath).mockImplementation(async (code) => {
+    if (code === 'CLF-SAA') return fresh
+    return { steps: [], overallPercent: 0, next: null }
+  })
+  vi.mocked(client.completePart).mockResolvedValue(midway)
+})
+
+describe('Dashboard path link', () => {
+  it('links to the path only for exams that have one', async () => {
+    renderAt('/')
+    const link = await screen.findByRole('link', { name: /guided path/i })
+    expect(link).toHaveAttribute('href', '/exams/CLF-SAA/path')
+    expect(screen.getAllByRole('link', { name: /guided path/i })).toHaveLength(1)
+  })
+})
+
+describe('Path page', () => {
+  it('fresh state: Continue goes to step 1, first part', async () => {
+    renderAt('/exams/CLF-SAA/path')
+    const cont = await screen.findByRole('link', { name: /continue/i })
+    expect(cont).toHaveAttribute('href', '/exams/CLF-SAA/path/step-1/summary')
+    expect(screen.getByRole('progressbar', { name: /overall/i })).toHaveAttribute('aria-valuenow', '0')
+  })
+
+  it('lists steps with percent and part states', async () => {
+    vi.mocked(client.getPath).mockResolvedValue(midway)
+    renderAt('/exams/CLF-SAA/path')
+    const step = (await screen.findByRole('heading', { name: /Cloud basics/ })).closest('article')!
+    expect(within(step).getByText('29%')).toBeInTheDocument()
+    expect(screen.getByRole('progressbar', { name: /overall/i })).toHaveAttribute('aria-valuenow', '14')
+    expect(within(step).getByText(/Summary/).closest('li')).toHaveTextContent(/done/i)
+    expect(within(step).getByText(/Name it/).closest('li')).toHaveTextContent(/skipped/i)
+    expect(within(step).getByText(/Single answer/).closest('li')).toHaveTextContent(/next/i)
+    expect(within(step).getByText(/Multiple answer/).closest('li')).toHaveTextContent(/locked/i)
+    expect(screen.getByRole('link', { name: /continue/i })).toHaveAttribute('href', '/exams/CLF-SAA/path/step-1/single')
+  })
+
+  it('skips an open part', async () => {
+    vi.mocked(client.getPath).mockResolvedValue(midway)
+    renderAt('/exams/CLF-SAA/path')
+    const row = (await screen.findByText(/Single answer/)).closest('li')!
+    fireEvent.click(within(row).getByRole('button', { name: /skip/i }))
+    await waitFor(() => expect(client.completePart).toHaveBeenCalledWith('CLF-SAA', 'step-1', 'single', true))
+  })
+
+  it('has no Skip button on locked parts', async () => {
+    vi.mocked(client.getPath).mockResolvedValue(midway)
+    renderAt('/exams/CLF-SAA/path')
+    const row = (await screen.findByText(/Multiple answer/)).closest('li')!
+    expect(within(row).queryByRole('button')).toBeNull()
+  })
+
+  it('shows a finished message when there is no next part', async () => {
+    vi.mocked(client.getPath).mockResolvedValue({ ...midway, next: null })
+    renderAt('/exams/CLF-SAA/path')
+    await screen.findByRole('heading', { name: /Cloud basics/ })
+    expect(screen.queryByRole('link', { name: /continue/i })).toBeNull()
+    expect(screen.getByText(/nothing left/i)).toBeInTheDocument()
+  })
+})
+
+describe('Part placeholder', () => {
+  it('Mark done completes the part and returns to the path', async () => {
+    renderAt('/exams/CLF-SAA/path/step-1/summary')
+    fireEvent.click(await screen.findByRole('button', { name: /mark done/i }))
+    await waitFor(() => expect(client.completePart).toHaveBeenCalledWith('CLF-SAA', 'step-1', 'summary', false))
+    expect(await screen.findByRole('heading', { name: /guided path/i })).toBeInTheDocument()
+  })
+
+  it('shows a plain error when completing fails', async () => {
+    vi.mocked(client.completePart).mockRejectedValue(new client.ApiError(409, 'Part is locked.'))
+    renderAt('/exams/CLF-SAA/path/step-1/multi')
+    fireEvent.click(await screen.findByRole('button', { name: /mark done/i }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Part is locked.')
+  })
+
+  it('rejects unknown parts', async () => {
+    renderAt('/exams/CLF-SAA/path/step-1/<b>x</b>')
+    expect(await screen.findByText(/unknown part/i)).toBeInTheDocument()
+  })
+})
