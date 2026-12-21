@@ -14,6 +14,7 @@ public static class PackValidator
     private const string ManifestName = "pack.json";
     private const string FlashcardsName = "flashcards.json";
     private const string VerificationName = "verification.json";
+    private const string PathName = "path.json";
     private const string TopicPrefix = "topics/";
 
     private static readonly Regex SlugPattern = new("^[a-z0-9][a-z0-9-]{1,63}$", RegexOptions.CultureInvariant);
@@ -21,10 +22,11 @@ public static class PackValidator
     private static readonly Regex VersionPattern = new(@"^\d{4}\.\d{2}\.\d+$", RegexOptions.CultureInvariant);
     private static readonly Regex DatePattern = new(@"^\d{4}-\d{2}-\d{2}$", RegexOptions.CultureInvariant);
 
+    private static readonly Regex PartPattern = new("^(single|multi|scenario)$", RegexOptions.CultureInvariant);
     private static readonly string[] ManifestFields = ["schemaVersion", "packId", "version", "exam", "domains", "sources"];
-    private static readonly string[] TopicFields = ["schemaVersion", "topicId", "domainId", "name", "lesson", "scenarios", "questions"];
+    private static readonly string[] TopicFields = ["schemaVersion", "topicId", "domainId", "name", "lesson", "scenarios", "questions", "story", "triggerWords", "decisionCards", "tryIt"];
     private static readonly string[] FlashcardFileFields = ["schemaVersion", "cards"];
-    private static readonly string[] QuestionCommonFields = ["id", "type", "difficulty", "tags", "explanation", "sources", "simplePrompt", "simpleExplanation", "mnemonic"];
+    private static readonly string[] QuestionCommonFields = ["id", "type", "difficulty", "tags", "explanation", "sources", "simplePrompt", "simpleExplanation", "mnemonic", "part", "checkPool"];
 
     private static readonly Dictionary<string, string[]> TypeFields = new()
     {
@@ -77,6 +79,7 @@ public static class PackValidator
         ValidateManifest(manifest, domainIds, errors);
 
         var questionIds = new HashSet<string>(StringComparer.Ordinal);
+        var topicIds = new HashSet<string>(StringComparer.Ordinal);
         foreach (var file in safeFiles)
         {
             if (file.Name == ManifestName || file.Name == VerificationName)
@@ -90,12 +93,21 @@ public static class PackValidator
             }
             else if (file.Name.StartsWith(TopicPrefix, StringComparison.Ordinal) && file.Name.EndsWith(".json", StringComparison.Ordinal))
             {
-                ValidateTopic(file, domainIds, questionIds, errors);
+                ValidateTopic(file, domainIds, questionIds, topicIds, errors);
+            }
+            else if (file.Name == PathName)
+            {
+                continue;
             }
             else
             {
                 errors.Add(new ValidationError(file.Name, string.Empty, "Unexpected file in pack."));
             }
+        }
+
+        if (safeFiles.FirstOrDefault(file => file.Name == PathName) is { } pathFile)
+        {
+            ValidatePath(pathFile, topicIds, errors);
         }
 
         return new ValidationResult(errors);
@@ -166,7 +178,7 @@ public static class PackValidator
         }
     }
 
-    private static void ValidateTopic(PackFile file, HashSet<string> domainIds, HashSet<string> questionIds, List<ValidationError> errors)
+    private static void ValidateTopic(PackFile file, HashSet<string> domainIds, HashSet<string> questionIds, HashSet<string> topicIds, List<ValidationError> errors)
     {
         var c = new PackChecker(file.Name, errors);
         if (c.ParseRoot(file.Content) is not { } root || !c.ObjectAt(root, string.Empty, TopicFields))
@@ -175,13 +187,18 @@ public static class PackValidator
         }
 
         c.Int(root, string.Empty, "schemaVersion", 1, 1);
-        c.Pattern(root, string.Empty, "topicId", SlugPattern, "a lowercase slug");
+        if (c.Pattern(root, string.Empty, "topicId", SlugPattern, "a lowercase slug") is { } topicId)
+        {
+            topicIds.Add(topicId);
+        }
+
         if (c.Pattern(root, string.Empty, "domainId", SlugPattern, "a lowercase slug") is { } domainId && !domainIds.Contains(domainId))
         {
             c.Error("domainId", "Unknown domain. Add it to pack.json first.");
         }
 
         c.Text(root, string.Empty, "name", 120);
+        ValidateOptionalTopicFields(c, root);
 
         if (c.Object(root, string.Empty, "lesson", ["summary", "keyPoints", "docLinks", "diagrams", "simpleSummary", "mnemonic"]) is { } lesson)
         {
@@ -242,6 +259,107 @@ public static class PackValidator
         }
     }
 
+    private static void ValidateOptionalTopicFields(PackChecker c, JsonElement root)
+    {
+        OptionalText(c, root, string.Empty, "story", 3000);
+
+        if (root.TryGetProperty("triggerWords", out var words) && c.ArrayAt(words, "triggerWords", 1, 20) is { } wordList)
+        {
+            for (var i = 0; i < wordList.Length; i++)
+            {
+                c.TextAt(wordList[i], $"triggerWords[{i}]", 60);
+            }
+        }
+
+        if (root.TryGetProperty("decisionCards", out var cards) && c.ArrayAt(cards, "decisionCards", 1, 10) is { } cardList)
+        {
+            for (var i = 0; i < cardList.Length; i++)
+            {
+                var path = $"decisionCards[{i}]";
+                if (!c.ObjectAt(cardList[i], path, ["title", "chooseWhen"]))
+                {
+                    continue;
+                }
+
+                c.Text(cardList[i], path, "title", 120);
+                if (c.Array(cardList[i], path, "chooseWhen", 1, 12) is { } lines)
+                {
+                    for (var j = 0; j < lines.Length; j++)
+                    {
+                        c.TextAt(lines[j], $"{path}.chooseWhen[{j}]", 300);
+                    }
+                }
+            }
+        }
+
+        if (root.TryGetProperty("tryIt", out var tryIt) && c.ObjectAt(tryIt, "tryIt", ["title", "minutes", "steps"]))
+        {
+            c.Text(tryIt, "tryIt", "title", 120);
+            c.Int(tryIt, "tryIt", "minutes", 1, 240);
+            if (c.Array(tryIt, "tryIt", "steps", 1, 15) is { } steps)
+            {
+                for (var i = 0; i < steps.Length; i++)
+                {
+                    c.TextAt(steps[i], $"tryIt.steps[{i}]", 300);
+                }
+            }
+        }
+    }
+
+    private static void ValidatePath(PackFile file, HashSet<string> topicIds, List<ValidationError> errors)
+    {
+        var c = new PackChecker(file.Name, errors);
+        if (c.ParseRoot(file.Content) is not { } root || !c.ObjectAt(root, string.Empty, ["schemaVersion", "steps"]))
+        {
+            return;
+        }
+
+        c.Int(root, string.Empty, "schemaVersion", 1, 1);
+        if (c.Array(root, string.Empty, "steps", 1, 30) is not { } steps)
+        {
+            return;
+        }
+
+        var stepIds = new HashSet<string>(StringComparer.Ordinal);
+        for (var i = 0; i < steps.Length; i++)
+        {
+            var path = $"steps[{i}]";
+            if (!c.ObjectAt(steps[i], path, ["id", "title", "topicIds", "passMarkPercent"]))
+            {
+                continue;
+            }
+
+            if (c.Pattern(steps[i], path, "id", SlugPattern, "a lowercase slug") is { } id && !stepIds.Add(id))
+            {
+                c.Error(PackChecker.Join(path, "id"), "Duplicate step id.");
+            }
+
+            c.Text(steps[i], path, "title", 120);
+            c.Int(steps[i], path, "passMarkPercent", 1, 100);
+            if (c.Array(steps[i], path, "topicIds", 1, 30) is { } ids)
+            {
+                var seen = new HashSet<string>(StringComparer.Ordinal);
+                for (var j = 0; j < ids.Length; j++)
+                {
+                    var idPath = $"{path}.topicIds[{j}]";
+                    if (c.PatternAt(ids[j], idPath, SlugPattern, "a lowercase slug") is not { } topicId)
+                    {
+                        continue;
+                    }
+
+                    if (!topicIds.Contains(topicId))
+                    {
+                        c.Error(idPath, "Unknown topic. Add it under topics/ first.");
+                    }
+                    else if (!seen.Add(topicId))
+                    {
+                        c.Error(idPath, "Duplicate topic id in step.");
+                    }
+                }
+            }
+        }
+    }
+
     /// Optional plain-text field: checked only when present, so packs without it stay valid.
     private static void OptionalText(PackChecker c, JsonElement obj, string path, string name, int maxLength)
     {
@@ -293,6 +411,17 @@ public static class PackValidator
         OptionalText(c, question, path, "simpleExplanation", 2000);
         OptionalText(c, question, path, "mnemonic", 300);
         UrlArray(c, question, path, "sources", 1, 10);
+
+        if (question.TryGetProperty("part", out var part)
+            && c.PatternAt(part, PackChecker.Join(path, "part"), PartPattern, "single, multi or scenario") is null)
+        {
+            // error already recorded
+        }
+
+        if (question.TryGetProperty("checkPool", out var pool))
+        {
+            c.BoolAt(pool, PackChecker.Join(path, "checkPool"));
+        }
 
         if (type == "truefalse")
         {

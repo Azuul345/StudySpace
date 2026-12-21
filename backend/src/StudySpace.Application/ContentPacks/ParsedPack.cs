@@ -12,7 +12,16 @@ public sealed record ParsedPack(
     IReadOnlyList<ParsedDomain> Domains,
     IReadOnlyList<ParsedTopic> Topics,
     IReadOnlyList<ParsedFlashcard> Flashcards,
-    IReadOnlyDictionary<string, string>? Caveats = null);
+    IReadOnlyDictionary<string, string>? Caveats = null,
+    ParsedPath? Path = null);
+
+public sealed record ParsedPath(IReadOnlyList<ParsedPathStep> Steps);
+
+public sealed record ParsedPathStep(string Id, string Title, IReadOnlyList<string> TopicIds, int PassMarkPercent);
+
+public sealed record ParsedDecisionCard(string Title, IReadOnlyList<string> ChooseWhen);
+
+public sealed record ParsedTryIt(string Title, int Minutes, IReadOnlyList<string> Steps);
 
 public sealed record ParsedDomain(string Id, string Name, int WeightPercent, int SortOrder);
 
@@ -28,7 +37,11 @@ public sealed record ParsedTopic(
     IReadOnlyList<ParsedQuestion> Questions,
     IReadOnlyList<string>? Diagrams = null,
     string? SimpleSummary = null,
-    string? Mnemonic = null);
+    string? Mnemonic = null,
+    string? Story = null,
+    IReadOnlyList<string>? TriggerWords = null,
+    IReadOnlyList<ParsedDecisionCard>? DecisionCards = null,
+    ParsedTryIt? TryIt = null);
 
 public sealed record ParsedScenario(string Id, string Text);
 
@@ -49,6 +62,8 @@ public sealed record ParsedQuestion(
     string? DataJson,
     string? SimplePrompt = null,
     string? SimpleExplanation = null,
-    string? Mnemonic = null);
+    string? Mnemonic = null,
+    string? Part = null,
+    bool CheckPool = false);
 
 public sealed record ParsedFlashcard(string Id, string Term, string Definition);
