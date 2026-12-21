@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { getBank } from '../api/client'
 import { Async } from '../components/Async'
 import { useLoad } from '../components/useLoad'
+import { BackToPath } from '../path/PathNav'
 
 // Mirrors the server's graduation rule (REQ-BANK-001).
 const STREAK_TO_MASTER = 5
@@ -13,6 +14,7 @@ export function BankPage() {
   return (
     <section>
       <h1>Wrong-answer bank</h1>
+      <BackToPath code={code} />
       <Async state={bank}>
         {(b) =>
           b.total === 0 ? (

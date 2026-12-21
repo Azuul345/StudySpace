@@ -9,6 +9,7 @@ import { useStudyMode } from '../components/studyMode'
 import { Diagram } from '../diagrams/Diagram'
 import { diagramRegistry } from '../diagrams/registry'
 import { useLoad } from '../components/useLoad'
+import { BackToPath } from '../path/PathNav'
 
 function httpsOnly(urls: string[]): string[] {
   return urls.filter((u) => {
@@ -41,6 +42,7 @@ export function TopicPage() {
                   <span className="pill">Lesson</span>
                 </div>
               </header>
+              <BackToPath code={t.examCode} />
               {t.questionCount > 0 && (
                 <div className="card cta">
                   <p>

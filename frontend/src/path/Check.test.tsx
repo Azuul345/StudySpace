@@ -22,7 +22,7 @@ const step = (over: Partial<client.PathStep>): client.PathStep => ({
   id: 'step-1', title: 'Cloud basics', passMarkPercent: 80, parts: [], percent: 86, bestCheckScore: null,
   complete: false, status: 'open', warnOnContinue: false, topicIds: [], ...over,
 })
-const pathWith = (s: client.PathStep): client.PathData => ({ steps: [s], overallPercent: 0, next: null })
+const pathWith = (s: client.PathStep): client.PathData => ({ steps: [s], overallPercent: 0, next: { stepId: 'step-2', part: 'summary' } })
 
 const summary = (percent: number): client.AttemptSummary => ({
   attemptId: 9, form: 'check', total: 1, answered: 1, correct: percent === 100 ? 1 : 0, percent,
@@ -81,7 +81,7 @@ describe('step check part', () => {
     expect(status).toHaveTextContent(/pass mark 80%/i)
     expect(screen.getByText(/not yet complete/i)).toBeInTheDocument()
     expect(screen.getByText(/best score is 40%/i)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /continue to the next step/i })).toHaveAttribute('href', '/exams/CLF-SAA/path')
+    expect(screen.getByRole('link', { name: /^next step/i })).toHaveAttribute('href', '/exams/CLF-SAA/path/step-2/summary')
 
     await userEvent.click(screen.getByRole('button', { name: /retry/i }))
     await waitFor(() => expect(client.createAttempt).toHaveBeenCalledTimes(2))

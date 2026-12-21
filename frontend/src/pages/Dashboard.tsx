@@ -1,14 +1,40 @@
 import { Link } from 'react-router-dom'
-import { useCallback } from 'react'
-import { getExams, getPath } from '../api/client'
+import { getExams } from '../api/client'
 import { Async } from '../components/Async'
 import { useLoad } from '../components/useLoad'
+import { pathFacts, pathUrl, usePath } from '../path/PathNav'
 
-function PathLink({ code }: { code: string }) {
-  const load = useCallback(() => getPath(code).catch(() => null), [code])
-  const state = useLoad(load)
-  if (state.status !== 'ready' || !state.data || state.data.steps.length === 0) return null
-  return <Link to={`/exams/${encodeURIComponent(code)}/path`}>Guided path</Link>
+function ExamCard({ code, name, version }: { code: string; name: string; version: string }) {
+  const state = usePath(code)
+  const path = state.status === 'ready' && state.data && state.data.steps.length > 0 ? state.data : null
+  const examUrl = `/exams/${encodeURIComponent(code)}`
+  if (!path) {
+    return (
+      <Link className="card exam-card" to={examUrl}>
+        <h2>
+          {code} <span className="pill">v{version}</span>
+        </h2>
+        <span className="muted">{name}</span>
+      </Link>
+    )
+  }
+  const facts = pathFacts(code, path)
+  return (
+    <div className="card exam-card">
+      <h2>
+        {code} <span className="pill">v{version}</span>
+      </h2>
+      <span className="muted">{name}</span>
+      <p>{facts.stepsDone} of {facts.stepsExpected} steps done</p>
+      <p className="actions">
+        <Link className="btn btn-primary" to={facts.continueUrl}>Continue your path</Link>
+      </p>
+      <p className="actions">
+        <Link className="btn btn-sm btn-ghost" to={pathUrl(code)}>See all steps</Link>{' '}
+        <Link className="btn btn-sm btn-ghost" to={examUrl}>Other practice</Link>
+      </p>
+    </div>
+  )
 }
 
 export function Dashboard() {
@@ -27,13 +53,7 @@ export function Dashboard() {
             <ul className="cards">
               {list.map((e) => (
                 <li key={e.code}>
-                  <Link className="card exam-card" to={`/exams/${encodeURIComponent(e.code)}`}>
-                    <h2>
-                      {e.code} <span className="pill">v{e.version}</span>
-                    </h2>
-                    <span className="muted">{e.name}</span>
-                  </Link>
-                  <PathLink code={e.code} />
+                  <ExamCard code={e.code} name={e.name} version={e.version} />
                 </li>
               ))}
             </ul>

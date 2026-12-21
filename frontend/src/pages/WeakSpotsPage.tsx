@@ -4,6 +4,7 @@ import { createAttempt, getBank, getPath, getTopic } from '../api/client'
 import type { Attempt, DecisionCardData } from '../api/client'
 import { Async } from '../components/Async'
 import { useLoad } from '../components/useLoad'
+import { NextLinks } from '../path/PathNav'
 import { Session } from '../session/Session'
 
 interface StepCards {
@@ -70,7 +71,7 @@ export function WeakSpotsPage() {
     <section>
       <header className="page-head">
         <h1>Review weak spots</h1>
-        <p className="lede"><Link to={`/exams/${encodeURIComponent(code)}/path`}>Back to the guided path</Link></p>
+        <p className="lede"><Link to={`/exams/${encodeURIComponent(code)}/path`}>Back to path</Link></p>
       </header>
       <Async state={state}>
         {(steps) =>
@@ -86,7 +87,7 @@ export function WeakSpotsPage() {
                   <button type="button" onClick={start}>Review weak spots</button>
                 </>
               )}
-              {attempt && <Session key={attempt.attemptId} attempt={attempt} onFinished={() => setFinished(true)} />}
+              {attempt && <Session key={attempt.attemptId} attempt={attempt} onFinished={() => setFinished(true)} after={finished ? <NextLinks examCode={code} /> : undefined} />}
               {finished && (
                 <>
                   <h2>After the session</h2>

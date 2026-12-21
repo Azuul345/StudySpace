@@ -4,6 +4,7 @@ import { getProgress } from '../api/client'
 import type { MasteryLevel, TopicProgress } from '../api/client'
 import { Async } from '../components/Async'
 import { useLoad } from '../components/useLoad'
+import { BackToPath } from '../path/PathNav'
 
 const LABELS: Record<MasteryLevel, string> = { unseen: 'Not started', weak: 'Weak', strong: 'Strong' }
 const percent = (t: TopicProgress) => (t.answered === 0 ? '–' : `${Math.round(t.accuracy * 100)}%`)
@@ -14,6 +15,7 @@ export function ProgressPage() {
   return (
     <section>
       <h1>Progress</h1>
+      <BackToPath code={code} />
       <Async state={progress}>
         {(p) =>
           p.domains.map((d) => (

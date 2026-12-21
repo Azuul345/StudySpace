@@ -53,11 +53,11 @@ beforeEach(() => {
 })
 
 describe('Dashboard path link', () => {
-  it('links to the path only for exams that have one', async () => {
+  it('offers Continue your path only for exams that have one', async () => {
     renderAt('/')
-    const link = await screen.findByRole('link', { name: /guided path/i })
-    expect(link).toHaveAttribute('href', '/exams/CLF-SAA/path')
-    expect(screen.getAllByRole('link', { name: /guided path/i })).toHaveLength(1)
+    const link = await screen.findByRole('link', { name: 'Continue your path' })
+    expect(link).toHaveAttribute('href', '/exams/CLF-SAA/path/step-1/summary')
+    expect(screen.getAllByRole('link', { name: 'Continue your path' })).toHaveLength(1)
   })
 })
 
