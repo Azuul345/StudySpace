@@ -1,0 +1,113 @@
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import * as client from '../api/client'
+import { buildChoices, matchTriggers, mulberry32, NameIt } from './NameIt'
+
+vi.mock('../api/client', async (orig) => ({
+  ...(await orig<typeof client>()),
+  listFlashcards: vi.fn(),
+  reviewFlashcard: vi.fn(),
+  getPath: vi.fn(),
+  getTopic: vi.fn(),
+}))
+
+const cards = [
+  { id: 1, term: 'Region', definition: 'A place with several zones.' },
+  { id: 2, term: 'Edge location', definition: 'A cache near viewers.' },
+  { id: 3, term: 'AWS CLI', definition: 'A command-line tool.' },
+  { id: 4, term: 'Hybrid deployment', definition: 'Cloud plus on-premises.' },
+]
+
+describe('buildChoices', () => {
+  it('returns the right definition plus two others from different cards, shuffled, same for a seed', () => {
+    const a = buildChoices(cards, 0, mulberry32(7))
+    const b = buildChoices(cards, 0, mulberry32(7))
+    expect(a).toEqual(b)
+    expect(a.options).toHaveLength(3)
+    expect(new Set(a.options).size).toBe(3)
+    expect(a.options).toContain(cards[0].definition)
+    expect(a.options[a.correctIndex]).toBe(cards[0].definition)
+  })
+  it('skips distractors that repeat the correct definition and tolerates small decks', () => {
+    const dup = [cards[0], { id: 9, term: 'Twin', definition: cards[0].definition }, cards[1]]
+    expect(buildChoices(dup, 0, mulberry32(1)).options).toHaveLength(2)
+    expect(buildChoices([cards[0]], 0, mulberry32(1)).options).toEqual([cards[0].definition])
+  })
+})
+
+describe('matchTriggers', () => {
+  const triggers = ['users far away = nearer Region or edge', 'automate from a terminal = AWS CLI', 'cloud plus own servers = hybrid', 'unrelated = nothing']
+  it('attaches a trigger to the card whose term sits in its answer part', () => {
+    expect(matchTriggers(triggers, cards[0])).toEqual([triggers[0]])
+    expect(matchTriggers(triggers, cards[2])).toEqual([triggers[1]])
+    expect(matchTriggers(triggers, cards[3])).toEqual([triggers[2]])
+    expect(matchTriggers(triggers, cards[1])).toEqual([])
+  })
+})
+
+const setup = (onComplete = vi.fn().mockResolvedValue(undefined)) => {
+  vi.mocked(client.listFlashcards).mockResolvedValue(cards.slice(0, 3))
+  vi.mocked(client.reviewFlashcard).mockResolvedValue({})
+  vi.mocked(client.getPath).mockResolvedValue({
+    steps: [{ id: 'step-1', title: 'S', passMarkPercent: 80, parts: [], percent: 0, bestCheckScore: null, complete: false, topicIds: [7] }],
+    overallPercent: 0, next: null,
+  })
+  vi.mocked(client.getTopic).mockResolvedValue({
+    id: 7, slug: 't', name: 'T', examCode: 'CLF-SAA', domain: { id: 1, name: 'D' }, questionCount: 0,
+    lesson: { summary: 's', keyPoints: [], docLinks: [], triggerWords: ['users far away = nearer Region or edge'] },
+  })
+  render(<NameIt examCode="CLF-SAA" stepId="step-1" part="nameIt" onComplete={onComplete} seed={3} />)
+  return onComplete
+}
+
+beforeEach(() => vi.resetAllMocks())
+
+describe('NameIt', () => {
+  it('shows the term with three descriptions and the trigger words', async () => {
+    setup()
+    expect(await screen.findByRole('heading', { name: 'Region' })).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: /./ }).filter((b) => b.getAttribute('data-option'))).toHaveLength(3)
+    expect(screen.getByText('users far away = nearer Region or edge')).toBeInTheDocument()
+  })
+
+  it('gives instant feedback, reviews once per card (right=4, wrong=1) and completes after the last card', async () => {
+    const onComplete = setup()
+    await screen.findByRole('heading', { name: 'Region' })
+    await userEvent.click(screen.getByRole('button', { name: cards[0].definition }))
+    expect(screen.getByText('Correct.')).toBeInTheDocument()
+    expect(client.reviewFlashcard).toHaveBeenCalledWith(1, 4)
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+
+    await screen.findByRole('heading', { name: 'Edge location' })
+    await userEvent.click(screen.getByRole('button', { name: cards[0].definition }))
+    expect(screen.getByText(/Not quite/)).toBeInTheDocument()
+    expect(client.reviewFlashcard).toHaveBeenCalledWith(2, 1)
+    await userEvent.click(screen.getByRole('button', { name: cards[2].definition }))
+    expect(client.reviewFlashcard).toHaveBeenCalledTimes(2)
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+
+    await screen.findByRole('heading', { name: 'AWS CLI' })
+    expect(onComplete).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: cards[2].definition }))
+    await userEvent.click(screen.getByRole('button', { name: 'Finish' }))
+    await waitFor(() => expect(onComplete).toHaveBeenCalledWith(false))
+  })
+
+  it('shows an alert when completing fails', async () => {
+    setup(vi.fn().mockRejectedValue(new client.ApiError(500, 'Boom.')))
+    for (const c of cards.slice(0, 3)) {
+      await screen.findByRole('heading', { name: c.term })
+      await userEvent.click(screen.getByRole('button', { name: c.definition }))
+      await userEvent.click(screen.getByRole('button', { name: c.id === 3 ? 'Finish' : 'Next' }))
+    }
+    expect(await screen.findByRole('alert')).toHaveTextContent('Boom.')
+  })
+
+  it('says so when the exam has no flashcards', async () => {
+    setup()
+    vi.mocked(client.listFlashcards).mockResolvedValue([])
+    render(<NameIt examCode="X" stepId="step-1" part="nameIt" onComplete={vi.fn()} />)
+    expect(await screen.findByText(/no flashcards/i)).toBeInTheDocument()
+  })
+})

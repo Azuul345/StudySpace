@@ -1,0 +1,145 @@
+import { useCallback, useMemo, useState } from 'react'
+import { ApiError, getPath, getTopic, listFlashcards, reviewFlashcard } from '../api/client'
+import { Async } from '../components/Async'
+import { useLoad } from '../components/useLoad'
+import type { PartProps } from '../pages/PathPage'
+
+type Card = { id: number; term: string; definition: string }
+
+/// Small seedable generator so tests can fix the shuffle.
+export function mulberry32(seed: number) {
+  let a = seed >>> 0
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0
+    let t = a
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+function shuffle<T>(items: T[], rng: () => number) {
+  const out = [...items]
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1))
+    ;[out[i], out[j]] = [out[j], out[i]]
+  }
+  return out
+}
+
+/// The card's definition plus up to two definitions of other cards, shuffled. Fewer when the deck is small.
+export function buildChoices(cards: Card[], index: number, rng: () => number) {
+  const correct = cards[index].definition
+  const others = shuffle(
+    [...new Set(cards.filter((_, i) => i !== index).map((c) => c.definition))].filter((d) => d !== correct),
+    rng,
+  ).slice(0, 2)
+  const options = shuffle([correct, ...others], rng)
+  return { options, correctIndex: options.indexOf(correct) }
+}
+
+/// Trigger words read "cue = answer". A trigger belongs to the card whose term overlaps its answer part.
+export function matchTriggers(triggers: string[], card: Pick<Card, 'term'>) {
+  const term = card.term.toLowerCase()
+  return triggers.filter((t) => {
+    const answer = (t.includes('=') ? t.slice(t.lastIndexOf('=') + 1) : t).trim().toLowerCase()
+    return answer !== '' && (answer.includes(term) || term.includes(answer))
+  })
+}
+
+// SM-2 qualities, the same scale the Flashcard mode uses: Good = 4, Again = 1.
+const RIGHT = 4
+const WRONG = 1
+
+function Deck({ cards, triggers, seed, onComplete }: { cards: Card[]; triggers: string[]; seed?: number; onComplete: PartProps['onComplete'] }) {
+  const [rng] = useState(() => mulberry32(seed ?? Math.floor(Math.random() * 2 ** 32)))
+  const choices = useMemo(() => cards.map((_, i) => buildChoices(cards, i, rng)), [cards, rng])
+  const [index, setIndex] = useState(0)
+  const [picked, setPicked] = useState<number | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  const card = cards[index]
+  const { options, correctIndex } = choices[index]
+  const last = index === cards.length - 1
+  const cues = matchTriggers(triggers, card)
+
+  const pick = async (i: number) => {
+    if (picked !== null) return
+    setPicked(i)
+    setError(null)
+    try {
+      await reviewFlashcard(card.id, i === correctIndex ? RIGHT : WRONG)
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Something went wrong.')
+    }
+  }
+
+  const next = async () => {
+    setError(null)
+    if (!last) {
+      setIndex(index + 1)
+      setPicked(null)
+      return
+    }
+    try {
+      await onComplete(false)
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Something went wrong.')
+    }
+  }
+
+  return (
+    <>
+      <p className="progress">Card {index + 1} of {cards.length}</p>
+      <article className="flashcard">
+        <h3>{card.term}</h3>
+        {cues.length > 0 && (
+          <ul className="trigger-words">
+            {cues.map((c) => <li key={c} className="pill">{c}</li>)}
+          </ul>
+        )}
+        <div className="options">
+          {options.map((text, i) => (
+            <button
+              key={text}
+              type="button"
+              data-option="true"
+              disabled={picked !== null}
+              aria-pressed={picked === i}
+              className={picked === null ? undefined : i === correctIndex ? 'correct' : picked === i ? 'wrong' : undefined}
+              onClick={() => void pick(i)}
+            >
+              {text}
+            </button>
+          ))}
+        </div>
+        {picked !== null && (
+          <p role="status">{picked === correctIndex ? 'Correct.' : 'Not quite. The right description is highlighted.'}</p>
+        )}
+      </article>
+      {error && <p role="alert" className="error">{error}</p>}
+      {picked !== null && <button type="button" onClick={() => void next()}>{last ? 'Finish' : 'Next'}</button>}
+    </>
+  )
+}
+
+/// Part 2 of a step: pick the right description for each term. Answers feed the existing SM-2 schedule.
+export function NameIt({ examCode, stepId, onComplete, seed }: PartProps & { seed?: number }) {
+  const load = useCallback(async () => {
+    const [cards, path] = await Promise.all([listFlashcards(examCode), getPath(examCode)])
+    const step = path.steps.find((s) => s.id === stepId)
+    const topics = await Promise.all((step?.topicIds ?? []).map((id) => getTopic(id)))
+    return { cards, triggers: topics.flatMap((t) => t.lesson?.triggerWords ?? []) }
+  }, [examCode, stepId])
+  const state = useLoad(load)
+  return (
+    <article>
+      <h2>Name it</h2>
+      <Async state={state}>
+        {({ cards, triggers }) =>
+          cards.length === 0 ? <p>This exam has no flashcards yet.</p> : <Deck cards={cards} triggers={triggers} seed={seed} onComplete={onComplete} />
+        }
+      </Async>
+    </article>
+  )
+}
