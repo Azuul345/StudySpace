@@ -33,6 +33,7 @@ api.MapAttempts();
 api.MapProgress();
 api.MapFlashcards();
 api.MapChecking();
+api.MapPath();
 
 app.Run();
 

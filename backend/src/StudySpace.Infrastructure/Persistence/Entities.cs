@@ -133,6 +133,17 @@ public class PathStepEntity
     public int PassMarkPercent { get; set; }
 }
 
+/// One finished or skipped part of a path step. BestCheckScore (percent) is only used by the check part.
+public class PathProgressEntity
+{
+    public int Id { get; set; }
+    public int StepId { get; set; }
+    public string Part { get; set; } = "";
+    public DateTimeOffset CompletedAt { get; set; }
+    public bool Skipped { get; set; }
+    public int? BestCheckScore { get; set; }
+}
+
 public class AttemptEntity
 {
     public int Id { get; set; }
