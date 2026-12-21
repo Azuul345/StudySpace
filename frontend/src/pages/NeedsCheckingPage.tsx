@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { getNeedsChecking } from '../api/client'
 import { Async } from '../components/Async'
 import { useLoad } from '../components/useLoad'
+import { BackToPath } from '../path/PathNav'
 
 const isHttps = (url: string) => url.startsWith('https://')
 
@@ -12,6 +13,7 @@ export function NeedsCheckingPage() {
   return (
     <section>
       <h1>Needs checking</h1>
+      <BackToPath code={code} />
       <p>
         Every question was checked by a separate verifier agent against official AWS pages, but an agent is not a person. These questions
         passed on their main claim, yet part of the explanation could not be confirmed. Look them up and send the question reference with a

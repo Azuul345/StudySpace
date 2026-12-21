@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { ApiError, getDueFlashcards, reviewFlashcard } from '../api/client'
 import { Async } from '../components/Async'
 import { useLoad } from '../components/useLoad'
+import { BackToPath } from '../path/PathNav'
 import { Flashcard } from '../modes/Flashcard'
 import type { Flashcard as Card } from '../api/client'
 
@@ -47,6 +48,7 @@ export function FlashcardsPage() {
   return (
     <section>
       <h1>Flashcards</h1>
+      <BackToPath code={code} />
       <Async state={due}>{(cards) => <Deck cards={cards} examCode={code} />}</Async>
     </section>
   )

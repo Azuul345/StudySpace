@@ -4,6 +4,7 @@ import { ApiError, createAttempt } from '../api/client'
 import type { Attempt, CreateAttempt, PracticeForm } from '../api/client'
 import { Async } from '../components/Async'
 import { useLoad } from '../components/useLoad'
+import { NextLinks } from '../path/PathNav'
 import { Session } from '../session/Session'
 
 const FORMS: PracticeForm[] = ['full', 'drill', 'daily', 'bank', 'scenario']
@@ -38,8 +39,11 @@ export function PracticePage() {
   }, [key, params])
 
   const attempt = useLoad(load)
+  const examCode = params.get('examCode')
   return (
-    <Async state={attempt}>{(a) => <Session key={a.attemptId} attempt={a} />}</Async>
+    <Async state={attempt}>
+      {(a) => <Session key={a.attemptId} attempt={a} after={examCode ? <NextLinks examCode={examCode} /> : undefined} />}
+    </Async>
   )
 }
 

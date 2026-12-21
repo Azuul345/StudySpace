@@ -1,9 +1,9 @@
 import { useCallback, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { ApiError, completePart, createAttempt } from '../api/client'
-import type { Attempt, AttemptSummary, PathStep } from '../api/client'
+import type { Attempt, AttemptSummary, PathData, PathStep } from '../api/client'
 import { Async } from '../components/Async'
 import { useLoad } from '../components/useLoad'
+import { NextLinks } from './PathNav'
 import { Session } from '../session/Session'
 import { PART_LABELS, type PartProps } from '../pages/PathPage'
 
@@ -21,14 +21,14 @@ export function Check({ examCode, stepId, part }: PartProps) {
   }, [key, examCode, stepId])
   const attempt = useLoad(load)
 
-  const [result, setResult] = useState<{ step: PathStep | undefined; percent: number } | null>(null)
+  const [result, setResult] = useState<{ path: PathData; step: PathStep | undefined; percent: number } | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const onFinished = async (summary: AttemptSummary) => {
     setError(null)
     try {
       const path = await completePart(examCode, stepId, part, false, summary.attemptId)
-      setResult({ step: path.steps.find((s) => s.id === stepId), percent: summary.percent })
+      setResult({ path, step: path.steps.find((s) => s.id === stepId), percent: summary.percent })
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Something went wrong.')
     }
@@ -39,7 +39,6 @@ export function Check({ examCode, stepId, part }: PartProps) {
     setError(null)
     setRound((r) => r + 1)
   }
-  const back = `/exams/${encodeURIComponent(examCode)}/path`
 
   return (
     <article>
@@ -47,9 +46,13 @@ export function Check({ examCode, stepId, part }: PartProps) {
       <Async state={attempt}>
         {(a) => (
           <>
-            <Session key={a.attemptId} attempt={a} onFinished={(s) => void onFinished(s)} />
+            <Session
+              key={a.attemptId}
+              attempt={a}
+              onFinished={(s) => void onFinished(s)}
+              after={result?.step ? <Result examCode={examCode} stepId={stepId} path={result.path} step={result.step} percent={result.percent} onRetry={retry} /> : undefined}
+            />
             {error && <p role="alert" className="error">Could not save your score: {error}</p>}
-            {result?.step && <Result step={result.step} percent={result.percent} back={back} onRetry={retry} />}
           </>
         )}
       </Async>
@@ -57,7 +60,7 @@ export function Check({ examCode, stepId, part }: PartProps) {
   )
 }
 
-function Result({ step, percent, back, onRetry }: { step: PathStep; percent: number; back: string; onRetry: () => void }) {
+function Result({ examCode, stepId, path, step, percent, onRetry }: { examCode: string; stepId: string; path: PathData; step: PathStep; percent: number; onRetry: () => void }) {
   const passed = step.status === 'complete'
   return (
     <>
@@ -65,13 +68,8 @@ function Result({ step, percent, back, onRetry }: { step: PathStep; percent: num
         You scored <strong>{percent}%</strong> (pass mark {step.passMarkPercent}%).{' '}
         {passed ? 'Step complete.' : `Not yet complete. Your best score is ${step.bestCheckScore ?? 0}%.`}
       </p>
-      {!passed && (
-        <p>
-          <button type="button" onClick={onRetry}>Retry the check</button>{' '}
-          <Link to={back}>Continue to the next step</Link>
-        </p>
-      )}
-      {passed && <p><Link className="button" to={back}>Back to the path</Link></p>}
+      {!passed && <p><button type="button" onClick={onRetry}>Retry the check</button></p>}
+      <NextLinks examCode={examCode} stepId={stepId} part="check" data={path} />
     </>
   )
 }

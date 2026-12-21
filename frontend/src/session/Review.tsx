@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { AttemptSummary, Question } from '../api/client'
 import { Caveat } from '../components/Caveat'
 import { ModeSwitch } from '../components/ModeSwitch'
@@ -5,7 +6,7 @@ import { useStudyMode } from '../components/studyMode'
 import { formatCorrect } from './formatCorrect'
 
 /// Result of a finished attempt: score, then every question with the right answer and explanation.
-export function Review({ summary, questions, timedOut }: { summary: AttemptSummary; questions: Question[]; timedOut?: boolean }) {
+export function Review({ summary, questions, timedOut, after }: { summary: AttemptSummary; questions: Question[]; timedOut?: boolean; after?: ReactNode }) {
   const byId = new Map(questions.map((q) => [q.id, q]))
   const [mode, setMode] = useStudyMode()
   return (
@@ -17,6 +18,7 @@ export function Review({ summary, questions, timedOut }: { summary: AttemptSumma
         {summary.correct} of {summary.total} correct ({summary.percent}%)
         {summary.answered < summary.total && <small> · {summary.total - summary.answered} unanswered</small>}
       </p>
+      {after}
       <ol className="review">
         {summary.results.map((r) => {
           const question = byId.get(r.questionId)

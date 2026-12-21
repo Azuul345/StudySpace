@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { ApiError, finishAttempt, overrideTyped, submitAnswer } from '../api/client'
 import type { Answer, AnswerResult, Attempt, AttemptSummary } from '../api/client'
 import { Caveat } from '../components/Caveat'
@@ -14,7 +14,7 @@ const messageOf = (error: unknown) => (error instanceof ApiError ? error.message
 
 /// Runs one attempt. Practice forms give feedback after every answer; the timed exam ('full') does not
 /// and ends by early submit, by answering everything and submitting, or by the countdown (REQ-PRAC-001).
-export function Session({ attempt, onFinished }: { attempt: Attempt; onFinished?: (summary: AttemptSummary) => void }) {
+export function Session({ attempt, onFinished, after }: { attempt: Attempt; onFinished?: (summary: AttemptSummary) => void; after?: ReactNode }) {
   const { questions } = attempt
   const isExam = attempt.form === 'full'
   const [mode, setMode] = useStudyMode()
@@ -48,7 +48,7 @@ export function Session({ attempt, onFinished }: { attempt: Attempt; onFinished?
     }
   }
 
-  if (summary) return <Review summary={summary} questions={questions} timedOut={timedOut} />
+  if (summary) return <Review summary={summary} questions={questions} timedOut={timedOut} after={after} />
 
   const question = questions[index]
   const answeredAll = index >= questions.length

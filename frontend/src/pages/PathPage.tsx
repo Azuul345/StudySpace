@@ -1,6 +1,6 @@
 import { useCallback, useState, type ComponentType } from 'react'
 import { QuestionPart } from './QuestionPart'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { ApiError, completePart, getPath, type PathData } from '../api/client'
 import { Async } from '../components/Async'
 import { useLoad } from '../components/useLoad'
@@ -8,6 +8,7 @@ import { NameIt } from '../modes/NameIt'
 import { Check } from '../path/Check'
 import { DecisionCard } from '../path/DecisionCard'
 import { StepSummary } from '../path/StepSummary'
+import { NextLinks } from '../path/PathNav'
 import { TryIt } from '../path/TryIt'
 
 export const PART_LABELS: Record<string, string> = {
@@ -108,6 +109,7 @@ export function PathPage() {
                 )
               )}
               <progress aria-label="Overall progress" value={path.overallPercent} max={100} role="progressbar" aria-valuenow={path.overallPercent} />
+              <p className="muted">Every step has eight parts, done in this order. Continue opens the next one for you.</p>
               {path.next ? (
                 <p>
                   <Link className="button" to={`${base}/${encodeURIComponent(path.next.stepId)}/${encodeURIComponent(path.next.part)}`}>
@@ -135,13 +137,13 @@ export function PathPage() {
                     </p>
                   )}
                   <ul>
-                    {step.parts.map((p) => {
+                    {step.parts.map((p, i) => {
                       const isNext = path.next?.stepId === step.id && path.next.part === p.part
                       const locked = p.status === 'todo' && !isNext && isLocked(path, step.id, p.part)
                       const label = p.status === 'todo' ? (isNext ? 'next' : locked ? 'locked' : 'open') : p.status
                       return (
                         <li key={p.part}>
-                          <span>{PART_LABELS[p.part] ?? p.part}</span> <span className="pill">{label}</span>{' '}
+                          <span>{i + 1}. {PART_LABELS[p.part] ?? p.part}</span> <span className="pill">{label}</span>{' '}
                           {p.part === 'tryIt' && p.status === 'todo' && (
                             <Link to={`${base}/${encodeURIComponent(step.id)}/tryIt`}>Open</Link>
                           )}{' '}
@@ -164,19 +166,31 @@ export function PathPage() {
 
 export function PartPage() {
   const { code = '', stepId = '', part = '' } = useParams()
-  const navigate = useNavigate()
   if (!(part in PART_LABELS)) {
     return <section><p>Unknown part.</p><Link to={`/exams/${encodeURIComponent(code)}/path`}>Back to the path</Link></section>
   }
+  return <PartScreen key={`${stepId}/${part}`} code={code} stepId={stepId} part={part} />
+}
+
+/// One part of one step. Once the part is saved the screen is replaced by the forward and back buttons.
+function PartScreen({ code, stepId, part }: { code: string; stepId: string; part: string }) {
+  const [saved, setSaved] = useState<{ path: PathData; skipped: boolean } | null>(null)
   const View = PART_VIEWS[part] ?? Placeholder
   const onComplete = async (skipped = false) => {
-    await completePart(code, stepId, part, skipped)
-    navigate(`/exams/${encodeURIComponent(code)}/path`)
+    setSaved({ path: await completePart(code, stepId, part, skipped), skipped })
   }
   return (
     <section>
-      <p><Link to={`/exams/${encodeURIComponent(code)}/path`}>Back to the path</Link></p>
-      <View examCode={code} stepId={stepId} part={part} onComplete={onComplete} />
+      <p><Link to={`/exams/${encodeURIComponent(code)}/path`}>Back to path</Link></p>
+      {saved ? (
+        <article>
+          <h2>{PART_LABELS[part]}</h2>
+          <p role="status">{saved.skipped ? 'Part skipped.' : 'Part complete.'}</p>
+          <NextLinks examCode={code} stepId={stepId} part={part} data={saved.path} />
+        </article>
+      ) : (
+        <View examCode={code} stepId={stepId} part={part} onComplete={onComplete} />
+      )}
     </section>
   )
 }
