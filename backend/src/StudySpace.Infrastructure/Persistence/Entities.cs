@@ -46,6 +46,11 @@ public class LessonEntity
     public string DiagramsJson { get; set; } = "[]";
     public string SimpleSummary { get; set; } = "";
     public string Mnemonic { get; set; } = "";
+    public string Story { get; set; } = "";
+    public string TriggerWordsJson { get; set; } = "[]";
+    public string DecisionCardsJson { get; set; } = "[]";
+    /// Null when the topic has no "try it" exercise.
+    public string? TryItJson { get; set; }
 }
 
 public class ScenarioEntity
@@ -73,6 +78,10 @@ public class QuestionEntity
     public string TagsJson { get; set; } = "[]";
     public string SourcesJson { get; set; } = "[]";
     public string? DataJson { get; set; }
+    /// single, multi or scenario for guided-path question parts. Null for questions outside the path.
+    public string? Part { get; set; }
+    /// True when the question is used only in the step check.
+    public bool CheckPool { get; set; }
     public int PackId { get; set; }
     public VerificationStatus VerificationStatus { get; set; }
     /// What the verifier could not fully confirm. Null means fully verified.
@@ -109,6 +118,19 @@ public class ContentPackEntity
     public string FileHash { get; set; } = "";
     public DateTimeOffset ImportedAt { get; set; }
     public VerificationStatus VerificationStatus { get; set; }
+}
+
+/// One step of a pack's guided path. Matched by (ExamId, Slug) so a new pack version updates in place.
+public class PathStepEntity
+{
+    public int Id { get; set; }
+    public int ExamId { get; set; }
+    public int PackId { get; set; }
+    public string Slug { get; set; } = "";
+    public string Title { get; set; } = "";
+    public int SortOrder { get; set; }
+    public string TopicIdsJson { get; set; } = "[]";
+    public int PassMarkPercent { get; set; }
 }
 
 public class AttemptEntity

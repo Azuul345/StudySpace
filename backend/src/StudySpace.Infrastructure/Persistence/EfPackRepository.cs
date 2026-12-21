@@ -41,6 +41,7 @@ public sealed class EfPackRepository(StudySpaceDbContext db) : IPackRepository
         var topics = await UpsertTopics(exam.Id, pack, domains, ct);
         await UpsertQuestions(exam.Id, packRow, pack, topics, ct);
         await UpsertFlashcards(exam.Id, packRow, pack, ct);
+        await UpsertPath(exam.Id, packRow, pack, ct);
 
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
@@ -92,6 +93,10 @@ public sealed class EfPackRepository(StudySpaceDbContext db) : IPackRepository
             topic.Lesson.DiagramsJson = JsonSerializer.Serialize(parsed.Diagrams ?? []);
             topic.Lesson.SimpleSummary = parsed.SimpleSummary ?? "";
             topic.Lesson.Mnemonic = parsed.Mnemonic ?? "";
+            topic.Lesson.Story = parsed.Story ?? "";
+            topic.Lesson.TriggerWordsJson = JsonSerializer.Serialize(parsed.TriggerWords ?? []);
+            topic.Lesson.DecisionCardsJson = JsonSerializer.Serialize(parsed.DecisionCards ?? []);
+            topic.Lesson.TryItJson = parsed.TryIt is null ? null : JsonSerializer.Serialize(parsed.TryIt);
 
             foreach (var scenario in parsed.Scenarios)
             {
@@ -139,6 +144,8 @@ public sealed class EfPackRepository(StudySpaceDbContext db) : IPackRepository
                 row.TagsJson = JsonSerializer.Serialize(parsed.Tags);
                 row.SourcesJson = JsonSerializer.Serialize(parsed.Sources);
                 row.DataJson = parsed.DataJson;
+                row.Part = parsed.Part;
+                row.CheckPool = parsed.CheckPool;
                 row.PackId = packRow.Id;
                 row.VerificationStatus = pack.Status;
                 row.VerificationCaveat = pack.Caveats is { } caveats && caveats.TryGetValue(parsed.Id, out var caveat) ? caveat : null;
@@ -168,5 +175,34 @@ public sealed class EfPackRepository(StudySpaceDbContext db) : IPackRepository
             row.Definition = parsed.Definition;
             row.PackId = packRow.Id;
         }
+    }
+
+    /// A pack with a path replaces the exam's steps with the pack's steps; a pack without one leaves them alone.
+    private async Task UpsertPath(int examId, ContentPackEntity packRow, ParsedPack pack, CancellationToken ct)
+    {
+        if (pack.Path is null)
+        {
+            return;
+        }
+
+        var existing = await db.PathSteps.Where(s => s.ExamId == examId).ToDictionaryAsync(s => s.Slug, ct);
+        var order = 0;
+        foreach (var parsed in pack.Path.Steps)
+        {
+            if (!existing.TryGetValue(parsed.Id, out var row))
+            {
+                row = new PathStepEntity { ExamId = examId, Slug = parsed.Id };
+                db.PathSteps.Add(row);
+            }
+
+            row.PackId = packRow.Id;
+            row.Title = parsed.Title;
+            row.SortOrder = order++;
+            row.TopicIdsJson = JsonSerializer.Serialize(parsed.TopicIds);
+            row.PassMarkPercent = parsed.PassMarkPercent;
+        }
+
+        var keep = pack.Path.Steps.Select(s => s.Id).ToHashSet();
+        db.PathSteps.RemoveRange(existing.Values.Where(s => !keep.Contains(s.Slug)));
     }
 }
