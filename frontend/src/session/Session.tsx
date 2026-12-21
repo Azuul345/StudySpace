@@ -3,6 +3,7 @@ import { ApiError, finishAttempt, overrideTyped, submitAnswer } from '../api/cli
 import type { Answer, AnswerResult, Attempt, AttemptSummary } from '../api/client'
 import { Caveat } from '../components/Caveat'
 import { Mnemonic } from '../components/Mnemonic'
+import { AnswerCompare, Verdict } from '../components/Verdict'
 import { ModeSwitch } from '../components/ModeSwitch'
 import { useStudyMode } from '../components/studyMode'
 import { Countdown } from './Countdown'
@@ -22,6 +23,7 @@ export function Session({ attempt, onFinished, after }: { attempt: Attempt; onFi
 
   const [index, setIndex] = useState(0)
   const [result, setResult] = useState<AnswerResult | null>(null)
+  const [given, setGiven] = useState<Answer | null>(null)
   const [confirmedCorrect, setConfirmedCorrect] = useState<boolean | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -61,6 +63,7 @@ export function Session({ attempt, onFinished, after }: { attempt: Attempt; onFi
       if (isExam) {
         setIndex(index + 1)
       } else {
+        setGiven(value)
         setResult(graded)
         setConfirmedCorrect(graded.needsConfirmation ? null : graded.isCorrect)
       }
@@ -102,7 +105,7 @@ export function Session({ attempt, onFinished, after }: { attempt: Attempt; onFi
           <p className="progress">
             Question {index + 1} of {questions.length}
           </p>
-          <ModeSwitch mode={mode} onChange={setMode} />
+          {(question.simplePrompt || result?.simpleExplanation) && <ModeSwitch mode={mode} onChange={setMode} />}
           <Mnemonic text={question.mnemonic} />
           <QuestionView
             key={question.id}
@@ -130,9 +133,11 @@ export function Session({ attempt, onFinished, after }: { attempt: Attempt; onFi
           ) : (
             <>
               <p>
-                <strong>{confirmedCorrect ? 'Correct' : 'Incorrect'}</strong>
+                <Verdict state={confirmedCorrect ? 'ok' : 'bad'} />
               </p>
-              {!confirmedCorrect && !result.needsConfirmation && <p>Answer: {formatCorrect(question, result.correct)}</p>}
+              {!confirmedCorrect && !result.needsConfirmation && (
+                <AnswerCompare question={question} given={given} correct={result.correct} />
+              )}
               <p>{mode === 'simple' && result.simpleExplanation ? result.simpleExplanation : result.explanation}</p>
               <Caveat text={result.caveat} />
               {isLast ? (

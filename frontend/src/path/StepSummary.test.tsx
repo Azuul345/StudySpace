@@ -69,10 +69,10 @@ describe('StepSummary', () => {
     expect(screen.queryByText('A Region is a location.')).not.toBeInTheDocument()
   })
 
-  it('falls back to the professional text when there is no simple text', async () => {
+  it('hides the switch when there is no simple text', async () => {
     setup({ summary: 'Just text.' })
-    fireEvent.click(await screen.findByRole('button', { name: 'Simple' }))
-    expect(screen.getByText('Just text.')).toBeInTheDocument()
+    expect(await screen.findByText('Just text.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Simple' })).not.toBeInTheDocument()
   })
 
   it('omits story and trigger words when the pack has none', async () => {
