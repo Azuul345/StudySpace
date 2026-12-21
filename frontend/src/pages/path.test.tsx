@@ -19,8 +19,8 @@ const parts = (statuses: string[]): client.PathPart[] =>
 
 const fresh: client.PathData = {
   steps: [
-    { id: 'step-1', title: 'Cloud basics', passMarkPercent: 80, parts: parts([]), percent: 0, bestCheckScore: null, complete: false },
-    { id: 'step-2', title: 'Compute', passMarkPercent: 80, parts: parts([]), percent: 0, bestCheckScore: null, complete: false },
+    { id: 'step-1', title: 'Cloud basics', passMarkPercent: 80, parts: parts([]), percent: 0, bestCheckScore: null, complete: false, topicIds: [] },
+    { id: 'step-2', title: 'Compute', passMarkPercent: 80, parts: parts([]), percent: 0, bestCheckScore: null, complete: false, topicIds: [] },
   ],
   overallPercent: 0,
   next: { stepId: 'step-1', part: 'summary' },
@@ -30,7 +30,7 @@ const midway: client.PathData = {
   steps: [
     {
       id: 'step-1', title: 'Cloud basics', passMarkPercent: 80,
-      parts: parts(['done', 'skipped']), percent: 29, bestCheckScore: null, complete: false,
+      parts: parts(['done', 'skipped']), percent: 29, bestCheckScore: null, complete: false, topicIds: [],
     },
     fresh.steps[1],
   ],
@@ -108,9 +108,9 @@ describe('Path page', () => {
 
 describe('Part placeholder', () => {
   it('Mark done completes the part and returns to the path', async () => {
-    renderAt('/exams/CLF-SAA/path/step-1/summary')
+    renderAt('/exams/CLF-SAA/path/step-1/decisionCard')
     fireEvent.click(await screen.findByRole('button', { name: /mark done/i }))
-    await waitFor(() => expect(client.completePart).toHaveBeenCalledWith('CLF-SAA', 'step-1', 'summary', false))
+    await waitFor(() => expect(client.completePart).toHaveBeenCalledWith('CLF-SAA', 'step-1', 'decisionCard', false))
     expect(await screen.findByRole('heading', { name: /guided path/i })).toBeInTheDocument()
   })
 
