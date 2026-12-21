@@ -14,6 +14,7 @@ public class StudySpaceDbContext(DbContextOptions<StudySpaceDbContext> options) 
     public DbSet<FlashcardEntity> Flashcards => Set<FlashcardEntity>();
     public DbSet<ContentPackEntity> ContentPacks => Set<ContentPackEntity>();
     public DbSet<PathStepEntity> PathSteps => Set<PathStepEntity>();
+    public DbSet<PathProgressEntity> PathProgress => Set<PathProgressEntity>();
     public DbSet<AttemptEntity> Attempts => Set<AttemptEntity>();
     public DbSet<AttemptQuestionEntity> AttemptQuestions => Set<AttemptQuestionEntity>();
     public DbSet<AnswerRecordEntity> AnswerRecords => Set<AnswerRecordEntity>();
@@ -53,6 +54,8 @@ public class StudySpaceDbContext(DbContextOptions<StudySpaceDbContext> options) 
 
         b.Entity<PathStepEntity>().HasIndex(s => new { s.ExamId, s.Slug }).IsUnique();
         b.Entity<PathStepEntity>().HasOne<ExamEntity>().WithMany().HasForeignKey(s => s.ExamId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<PathProgressEntity>().HasIndex(p => new { p.StepId, p.Part }).IsUnique();
+        b.Entity<PathProgressEntity>().HasOne<PathStepEntity>().WithMany().HasForeignKey(p => p.StepId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<PathStepEntity>().HasOne<ContentPackEntity>().WithMany().HasForeignKey(s => s.PackId).OnDelete(DeleteBehavior.Restrict);
 
         b.Entity<AttemptEntity>().HasOne<ExamEntity>().WithMany().HasForeignKey(a => a.ExamId).OnDelete(DeleteBehavior.Cascade);

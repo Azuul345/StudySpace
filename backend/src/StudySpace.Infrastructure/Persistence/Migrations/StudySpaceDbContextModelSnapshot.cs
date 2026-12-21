@@ -336,6 +336,36 @@ namespace StudySpace.Infrastructure.Persistence.Migrations
                     b.ToTable("Lessons");
                 });
 
+            modelBuilder.Entity("StudySpace.Infrastructure.Persistence.PathProgressEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("BestCheckScore")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTimeOffset>("CompletedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Part")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("Skipped")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("StepId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StepId", "Part")
+                        .IsUnique();
+
+                    b.ToTable("PathProgress");
+                });
+
             modelBuilder.Entity("StudySpace.Infrastructure.Persistence.PathStepEntity", b =>
                 {
                     b.Property<int>("Id")
@@ -646,6 +676,15 @@ namespace StudySpace.Infrastructure.Persistence.Migrations
                     b.HasOne("StudySpace.Infrastructure.Persistence.TopicEntity", null)
                         .WithOne("Lesson")
                         .HasForeignKey("StudySpace.Infrastructure.Persistence.LessonEntity", "TopicId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("StudySpace.Infrastructure.Persistence.PathProgressEntity", b =>
+                {
+                    b.HasOne("StudySpace.Infrastructure.Persistence.PathStepEntity", null)
+                        .WithMany()
+                        .HasForeignKey("StepId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
