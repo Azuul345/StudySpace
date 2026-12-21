@@ -40,6 +40,8 @@ export interface Lesson {
   diagrams?: string[]
   simpleSummary?: string | null
   mnemonic?: string | null
+  story?: string
+  triggerWords?: string[]
 }
 
 export interface TopicDetail {
@@ -271,6 +273,7 @@ export interface PathStep {
   percent: number
   bestCheckScore: number | null
   complete: boolean
+  topicIds: number[]
 }
 
 export interface PathData {

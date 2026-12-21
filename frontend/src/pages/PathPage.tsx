@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ApiError, completePart, getPath, type PathData } from '../api/client'
 import { Async } from '../components/Async'
 import { useLoad } from '../components/useLoad'
+import { StepSummary } from '../path/StepSummary'
 
 export const PART_LABELS: Record<string, string> = {
   summary: 'Summary',
@@ -49,6 +50,7 @@ export const PART_VIEWS: Partial<Record<string, ComponentType<PartProps>>> = {
   single: QuestionPart,
   multi: QuestionPart,
   scenario: QuestionPart,
+  summary: StepSummary,
 }
 
 const isLocked = (path: PathData, stepId: string, part: string) => {

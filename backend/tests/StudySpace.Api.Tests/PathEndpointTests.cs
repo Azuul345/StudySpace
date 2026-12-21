@@ -33,6 +33,33 @@ public class PathEndpointTests : ApiTestBase
     }
 
     [Fact]
+    public async Task Get_StepsCarryTheirTopicIdsAsDatabaseIds()
+    {
+        var path = await GetPath();
+        var exam = await Client.GetFromJsonAsync<JsonElement>("/api/v1/exams/API-1");
+        var ids = exam.GetProperty("domains").EnumerateArray()
+            .SelectMany(d => d.GetProperty("topics").EnumerateArray())
+            .ToDictionary(t => t.GetProperty("name").GetString()!, t => t.GetProperty("id").GetInt32());
+
+        var steps = path.GetProperty("steps").EnumerateArray().ToList();
+
+        Assert.Equal([ids["S3 security"]], steps[0].GetProperty("topicIds").EnumerateArray().Select(i => i.GetInt32()));
+        Assert.Equal([ids["High availability"]], steps[1].GetProperty("topicIds").EnumerateArray().Select(i => i.GetInt32()));
+    }
+
+    [Fact]
+    public async Task Topic_ReturnsStoryAndTriggerWords()
+    {
+        var path = await GetPath();
+        var topicId = path.GetProperty("steps")[0].GetProperty("topicIds")[0].GetInt32();
+
+        var lesson = (await Client.GetFromJsonAsync<JsonElement>($"/api/v1/topics/{topicId}")).GetProperty("lesson");
+
+        Assert.Equal(JsonValueKind.String, lesson.GetProperty("story").ValueKind);
+        Assert.Equal(JsonValueKind.Array, lesson.GetProperty("triggerWords").ValueKind);
+    }
+
+    [Fact]
     public async Task Get_FreshState_NextIsStepOneSummary()
     {
         var path = await GetPath();

@@ -76,6 +76,11 @@ public static class PathEndpoints
         var steps = await VerifiedSteps(examId, db).OrderBy(s => s.SortOrder).ToListAsync(ct);
         var ids = steps.Select(s => s.Id).ToList();
         var progress = (await db.PathProgress.Where(p => ids.Contains(p.StepId)).ToListAsync(ct)).ToLookup(p => p.StepId);
+        var topicIds = (await db.Topics.Where(t => t.ExamId == examId).Select(t => new { t.Slug, t.Id }).ToListAsync(ct))
+            .ToDictionary(t => t.Slug, t => t.Id);
+        var topicsByStep = steps.ToDictionary(s => s.Slug, s =>
+            (System.Text.Json.JsonSerializer.Deserialize<List<string>>(s.TopicIdsJson) ?? [])
+                .Where(topicIds.ContainsKey).Select(slug => topicIds[slug]).ToList());
         var view = PathState.Build(steps
             .Select(s => new StepInput(s.Slug, s.Title, s.PassMarkPercent, progress[s.Id].Select(ToRecord).ToList())).ToList());
 
@@ -83,7 +88,7 @@ public static class PathEndpoints
         {
             steps = view.Steps.Select(s => new
             {
-                id = s.Slug, title = s.Title, passMarkPercent = s.PassMarkPercent,
+                id = s.Slug, title = s.Title, topicIds = topicsByStep[s.Slug], passMarkPercent = s.PassMarkPercent,
                 parts = s.Parts.Select(p => new { part = p.Part, status = p.Status }),
                 percent = s.Percent, bestCheckScore = s.BestCheckScore, complete = s.Complete,
             }),

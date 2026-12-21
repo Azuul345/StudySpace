@@ -81,6 +81,8 @@ public static class CatalogEndpoints
                 Diagrams = System.Text.Json.JsonSerializer.Deserialize<List<string>>(topic.Lesson.DiagramsJson),
                 SimpleSummary = topic.Lesson.SimpleSummary == "" ? null : topic.Lesson.SimpleSummary,
                 Mnemonic = topic.Lesson.Mnemonic == "" ? null : topic.Lesson.Mnemonic,
+                topic.Lesson.Story,
+                TriggerWords = System.Text.Json.JsonSerializer.Deserialize<List<string>>(topic.Lesson.TriggerWordsJson),
             },
             QuestionCount = count,
         });
