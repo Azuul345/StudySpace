@@ -1,0 +1,79 @@
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { App } from '../App'
+import * as client from '../api/client'
+
+vi.mock('../api/client', async (orig) => ({
+  ...(await orig<typeof client>()),
+  getBank: vi.fn(), getPath: vi.fn(), getTopic: vi.fn(), createAttempt: vi.fn(), finishAttempt: vi.fn(), submitAnswer: vi.fn(),
+}))
+
+const step = (id: string, title: string, topicIds: number[]): client.PathStep => ({
+  id, title, passMarkPercent: 80, parts: [], percent: 0, bestCheckScore: null, complete: false, status: 'open', warnOnContinue: false, topicIds,
+})
+const path: client.PathData = { steps: [step('step-1', 'Cloud basics', [1, 2]), step('step-2', 'Compute', [3])], overallPercent: 0, next: null }
+
+const bankWith = (...topicIds: number[]): client.Bank => ({
+  total: topicIds.length,
+  categories: [{ domainId: 1, domainName: 'D', items: topicIds.map((topicId, i) => ({ questionId: i + 1, topicId, topicName: 't', prompt: `Q${i}`, consecutiveCorrect: 0, lastWrongAt: null })) }],
+})
+
+const lesson = (title: string): client.TopicDetail => ({
+  id: 1, slug: 's', name: 'n', examCode: 'CLF-SAA', domain: { id: 1, name: 'D' }, questionCount: 1,
+  lesson: { summary: 's', keyPoints: [], docLinks: [], decisionCards: [{ title, chooseWhen: ['when x'] }] },
+})
+
+const attempt: client.Attempt = {
+  attemptId: 9, form: 'bank', startedAt: '2026-12-21T12:00:00Z', timeLimitSeconds: null,
+  questions: [{ id: 1, type: 'mcq', prompt: 'Which?', difficulty: 1, tags: [], topicId: 1, scenario: null, options: [{ id: 'a', text: 'Alpha' }, { id: 'b', text: 'Beta' }], pairs: null, steps: null }],
+}
+
+const renderPage = () => render(<MemoryRouter initialEntries={['/exams/CLF-SAA/weak-spots']}><App /></MemoryRouter>)
+
+beforeEach(() => {
+  vi.mocked(client.getPath).mockResolvedValue(path)
+  vi.mocked(client.getTopic).mockImplementation(async (id) => lesson(`Card of topic ${id}`))
+  vi.mocked(client.createAttempt).mockResolvedValue(attempt)
+  vi.mocked(client.submitAnswer).mockResolvedValue({ questionId: 1, isCorrect: true, needsConfirmation: false, explanation: 'Because', correct: 'a' } as client.AnswerResult)
+  vi.mocked(client.finishAttempt).mockResolvedValue({ attemptId: 9, form: 'bank', total: 1, answered: 1, correct: 1, percent: 100, results: [] } as unknown as client.AttemptSummary)
+})
+
+describe('Review weak spots', () => {
+  it('shows a friendly message and no button when nothing is active', async () => {
+    vi.mocked(client.getBank).mockResolvedValue({ total: 0, categories: [] })
+    renderPage()
+    expect(await screen.findByText(/no weak spots/i)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /review weak spots/i })).toBeNull()
+  })
+
+  it('shows only the decision cards of steps with active questions, then starts a bank session for this pack', async () => {
+    vi.mocked(client.getBank).mockResolvedValue(bankWith(3))
+    renderPage()
+    expect(await screen.findByText('Card of topic 3')).toBeInTheDocument()
+    expect(screen.queryByText('Card of topic 1')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: /review weak spots/i }))
+    expect(client.createAttempt).toHaveBeenCalledWith({ form: 'bank', examCode: 'CLF-SAA' })
+    expect(await screen.findByText('Which?')).toBeInTheDocument()
+  })
+
+  it('shows the cards again after the session finishes', async () => {
+    vi.mocked(client.getBank).mockResolvedValue(bankWith(1))
+    renderPage()
+    await userEvent.click(await screen.findByRole('button', { name: /review weak spots/i }))
+    await userEvent.click(await screen.findByLabelText(/alpha/i))
+    await userEvent.click(screen.getByRole('button', { name: /submit|check/i }))
+    await userEvent.click(await screen.findByRole('button', { name: /finish/i }))
+    await waitFor(() => expect(screen.getAllByText('Card of topic 1').length).toBeGreaterThan(0))
+    expect(screen.getByRole('heading', { name: /after the session/i })).toBeInTheDocument()
+  })
+})
+
+describe('Path page link', () => {
+  it('has one Review weak spots button for this exam', async () => {
+    render(<MemoryRouter initialEntries={['/exams/CLF-SAA/path']}><App /></MemoryRouter>)
+    const link = await screen.findByRole('link', { name: /review weak spots/i })
+    expect(link).toHaveAttribute('href', '/exams/CLF-SAA/weak-spots')
+  })
+})
