@@ -11,10 +11,10 @@ vi.mock('../api/client', async (orig) => ({
   completePart: vi.fn(),
 }))
 
-const parts = (statuses: string[]) =>
+const parts = (statuses: string[]): client.PathPart[] =>
   ['summary', 'nameIt', 'single', 'multi', 'scenario', 'decisionCard', 'check', 'tryIt'].map((part, i) => ({
     part,
-    status: statuses[i] ?? 'todo',
+    status: (statuses[i] ?? 'todo') as client.PathPart['status'],
   }))
 
 const fresh: client.PathData = {
@@ -85,7 +85,7 @@ describe('Path page', () => {
   it('skips an open part', async () => {
     vi.mocked(client.getPath).mockResolvedValue(midway)
     renderAt('/exams/CLF-SAA/path')
-    const row = (await screen.findByText(/Single answer/)).closest('li')!
+    const row = (await screen.findAllByText(/Single answer/))[0].closest('li')!
     fireEvent.click(within(row).getByRole('button', { name: /skip/i }))
     await waitFor(() => expect(client.completePart).toHaveBeenCalledWith('CLF-SAA', 'step-1', 'single', true))
   })
@@ -93,7 +93,7 @@ describe('Path page', () => {
   it('has no Skip button on locked parts', async () => {
     vi.mocked(client.getPath).mockResolvedValue(midway)
     renderAt('/exams/CLF-SAA/path')
-    const row = (await screen.findByText(/Multiple answer/)).closest('li')!
+    const row = (await screen.findAllByText(/Multiple answer/))[0].closest('li')!
     expect(within(row).queryByRole('button')).toBeNull()
   })
 
@@ -122,7 +122,7 @@ describe('Part placeholder', () => {
   })
 
   it('rejects unknown parts', async () => {
-    renderAt('/exams/CLF-SAA/path/step-1/<b>x</b>')
+    renderAt('/exams/CLF-SAA/path/step-1/%3Cb%3Ex%3C%2Fb%3E')
     expect(await screen.findByText(/unknown part/i)).toBeInTheDocument()
   })
 })

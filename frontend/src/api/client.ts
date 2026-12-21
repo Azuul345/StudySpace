@@ -254,3 +254,29 @@ export interface NeedsChecking {
 }
 
 export const getNeedsChecking = (examCode: string) => get<NeedsChecking>(`/needs-checking?examCode=${encodeURIComponent(examCode)}`)
+
+// ---- Guided path ----
+export interface PathPart {
+  part: string
+  status: 'todo' | 'done' | 'skipped'
+}
+
+export interface PathStep {
+  id: string
+  title: string
+  passMarkPercent: number
+  parts: PathPart[]
+  percent: number
+  bestCheckScore: number | null
+  complete: boolean
+}
+
+export interface PathData {
+  steps: PathStep[]
+  overallPercent: number
+  next: { stepId: string; part: string } | null
+}
+
+export const getPath = (examCode: string) => get<PathData>(`/exams/${encodeURIComponent(examCode)}/path`)
+export const completePart = (examCode: string, stepId: string, part: string, skipped: boolean) =>
+  post<PathData>(`/exams/${encodeURIComponent(examCode)}/path/complete`, { stepId, part, skipped })

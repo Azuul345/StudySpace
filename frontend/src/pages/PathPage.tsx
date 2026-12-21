@@ -1,0 +1,145 @@
+import { useCallback, useState, type ComponentType } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { ApiError, completePart, getPath, type PathData } from '../api/client'
+import { Async } from '../components/Async'
+import { useLoad } from '../components/useLoad'
+
+export const PART_LABELS: Record<string, string> = {
+  summary: 'Summary',
+  nameIt: 'Name it',
+  single: 'Single answer questions',
+  multi: 'Multiple answer questions',
+  scenario: 'Scenario questions',
+  decisionCard: 'Decision card',
+  check: 'Step check',
+  tryIt: 'Try it (optional)',
+}
+
+/// What a part screen receives. T5 to T8 register one component per part in PART_VIEWS.
+export interface PartProps {
+  examCode: string
+  stepId: string
+  part: string
+  /// Marks the part done (or skipped) and returns to the path.
+  onComplete: (skipped?: boolean) => Promise<void>
+}
+
+function Placeholder({ part, onComplete }: PartProps) {
+  const [error, setError] = useState<string | null>(null)
+  const done = async () => {
+    try {
+      await onComplete(false)
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Something went wrong.')
+    }
+  }
+  return (
+    <article>
+      <h2>{PART_LABELS[part]}</h2>
+      <p>This part is not built yet.</p>
+      {error && <p role="alert" className="error">{error}</p>}
+      <button type="button" onClick={done}>Mark done</button>
+    </article>
+  )
+}
+
+/// Part key -> screen. Missing keys fall back to the placeholder.
+export const PART_VIEWS: Partial<Record<string, ComponentType<PartProps>>> = {}
+
+const isLocked = (path: PathData, stepId: string, part: string) => {
+  const step = path.steps.find((s) => s.id === stepId)
+  const index = step?.parts.findIndex((p) => p.part === part) ?? -1
+  if (!step || index < 0 || part === 'tryIt') return false
+  return step.parts.slice(0, index).some((p) => p.part !== 'tryIt' && p.status === 'todo')
+}
+
+export function PathPage() {
+  const { code = '' } = useParams()
+  const load = useCallback(() => getPath(code), [code])
+  const state = useLoad(load)
+  const [override, setOverride] = useState<PathData | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  const skip = async (stepId: string, part: string) => {
+    setError(null)
+    try {
+      setOverride(await completePart(code, stepId, part, true))
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Something went wrong.')
+    }
+  }
+
+  return (
+    <section>
+      <header className="page-head">
+        <h1>Guided path</h1>
+        <p className="lede"><Link to={`/exams/${encodeURIComponent(code)}`}>{code}</Link></p>
+      </header>
+      <Async state={state}>
+        {(loaded) => {
+          const path = override ?? loaded
+          if (path.steps.length === 0) return <p>This exam has no guided path.</p>
+          const base = `/exams/${encodeURIComponent(code)}/path`
+          return (
+            <>
+              <p>
+                Overall <strong>{path.overallPercent}%</strong>
+              </p>
+              <progress aria-label="Overall progress" value={path.overallPercent} max={100} role="progressbar" aria-valuenow={path.overallPercent} />
+              {path.next ? (
+                <p>
+                  <Link className="button" to={`${base}/${encodeURIComponent(path.next.stepId)}/${encodeURIComponent(path.next.part)}`}>
+                    Continue
+                  </Link>
+                </p>
+              ) : (
+                <p>Nothing left on the path.</p>
+              )}
+              {error && <p role="alert" className="error">{error}</p>}
+              {path.steps.map((step) => (
+                <article key={step.id}>
+                  <h2>{step.title}</h2>
+                  <p className="muted">{step.percent}%</p>
+                  <ul>
+                    {step.parts.map((p) => {
+                      const isNext = path.next?.stepId === step.id && path.next.part === p.part
+                      const locked = p.status === 'todo' && !isNext && isLocked(path, step.id, p.part)
+                      const label = p.status === 'todo' ? (isNext ? 'next' : locked ? 'locked' : 'open') : p.status
+                      return (
+                        <li key={p.part}>
+                          <span>{PART_LABELS[p.part] ?? p.part}</span> <span className="pill">{label}</span>{' '}
+                          {p.status === 'todo' && !locked && (
+                            <button type="button" onClick={() => skip(step.id, p.part)}>Skip</button>
+                          )}
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </article>
+              ))}
+            </>
+          )
+        }}
+      </Async>
+    </section>
+  )
+}
+
+export function PartPage() {
+  const { code = '', stepId = '', part = '' } = useParams()
+  const navigate = useNavigate()
+  if (!(part in PART_LABELS)) {
+    return <section><p>Unknown part.</p><Link to={`/exams/${encodeURIComponent(code)}/path`}>Back to the path</Link></section>
+  }
+  const View = PART_VIEWS[part] ?? Placeholder
+  const onComplete = async (skipped = false) => {
+    await completePart(code, stepId, part, skipped)
+    navigate(`/exams/${encodeURIComponent(code)}/path`)
+  }
+  return (
+    <section>
+      <p><Link to={`/exams/${encodeURIComponent(code)}/path`}>Back to the path</Link></p>
+      <View examCode={code} stepId={stepId} part={part} onComplete={onComplete} />
+    </section>
+  )
+}
