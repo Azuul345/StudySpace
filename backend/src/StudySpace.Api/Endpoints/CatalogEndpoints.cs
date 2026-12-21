@@ -83,6 +83,8 @@ public static class CatalogEndpoints
                 Mnemonic = topic.Lesson.Mnemonic == "" ? null : topic.Lesson.Mnemonic,
                 topic.Lesson.Story,
                 TriggerWords = System.Text.Json.JsonSerializer.Deserialize<List<string>>(topic.Lesson.TriggerWordsJson),
+                DecisionCards = System.Text.Json.JsonSerializer.Deserialize<List<ParsedDecisionCard>>(topic.Lesson.DecisionCardsJson),
+                TryIt = topic.Lesson.TryItJson is null ? null : System.Text.Json.JsonSerializer.Deserialize<ParsedTryIt>(topic.Lesson.TryItJson),
             },
             QuestionCount = count,
         });
