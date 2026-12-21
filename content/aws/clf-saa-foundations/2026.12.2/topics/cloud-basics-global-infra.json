@@ -4,7 +4,9 @@
   "domainId": "foundations",
   "name": "Cloud basics and global infrastructure",
   "lesson": {
-    "summary": "Professional: Cloud computing is on-demand delivery of IT resources over the internet with pay-as-you-go pricing. A Region is a physical location where AWS clusters data centers; its Availability Zones are discrete data centers, and spreading across them avoids a single point of failure. Resources are not automatically replicated across Regions. Edge locations serve cached content near viewers. AWS secures the cloud itself, and the customer secures what they put in it.\n\nSimple: The cloud is renting computers over the internet, and you pay for what you use. A Region is a place in the world with AWS buildings. Zones are separate buildings inside it; use more than one. Edge locations keep copies near your users. AWS guards the buildings. You guard your data and settings.\n\nMnemonic: Region is the city, zones are neighborhoods with their own power, edge locations are corner shops with copies. AWS locks the city, you lock your own door.",
+    "summary": "Cloud computing is on-demand delivery of IT resources over the internet with pay-as-you-go pricing. A Region is a physical location where AWS clusters data centers; its Availability Zones are discrete data centers, and spreading across them avoids a single point of failure. Resources are not automatically replicated across Regions. Edge locations serve cached content near viewers. AWS secures the cloud itself, and the customer secures what they put in it.",
+    "simpleSummary": "The cloud is renting computers over the internet, and you pay for what you use. A Region is a place in the world with AWS buildings. Zones are separate buildings inside it; use more than one. Edge locations keep copies near your users. AWS guards the buildings. You guard your data and settings.",
+    "mnemonic": "Region is the city, zones are neighborhoods with their own power, edge locations are corner shops with copies. AWS locks the city, you lock your own door.",
     "keyPoints": [
       "Cloud computing is on-demand delivery of IT resources over the internet with pay-as-you-go pricing",
       "The six advantages: variable instead of fixed expense, economies of scale, stop guessing capacity, speed and agility, no data center upkeep, go global in minutes",
@@ -121,6 +123,8 @@
         }
       ],
       "explanation": "\"Buying servers outright and running them in your own building\" is wrong: that describes running IT at your own site, which the deployment models page calls on-premises. \"On-demand delivery of IT resources over the internet with pay-as-you-go pricing\" is correct: this is the definition AWS gives on its what-is-cloud-computing page. \"A fixed contract for a set amount of capacity whatever you use\" is wrong: pay-as-you-go means paying for the services you use and for as long as you use them. \"A private network that only links your office to one data center\" is wrong: the definition describes resources delivered over the internet, not an office link.",
+      "simplePrompt": "Which one is how AWS describes cloud computing?",
+      "simpleExplanation": "The right answer is getting IT resources over the internet whenever you need them, and paying only for what you use. Buying servers and running them in your own building is on-premises, not cloud. A fixed contract for a set amount of capacity whatever you use is not pay-as-you-go, because there you pay for the services you use and for as long as you use them. A private network from your office to one data center is not the definition either: cloud resources are delivered over the internet.",
       "sources": [
         "https://aws.amazon.com/what-is-cloud-computing/",
         "https://aws.amazon.com/pricing/",
@@ -161,6 +165,8 @@
         }
       ],
       "explanation": "\"Cloud\" is wrong: a cloud deployment runs all parts of the application in the cloud. \"On-premises\" is wrong: an on-premises deployment keeps the resources at your own site rather than using AWS. \"Multi-Region\" is wrong: that term is about using several AWS Regions, not about mixing cloud with resources outside the cloud. \"Hybrid\" is correct: a hybrid deployment connects cloud resources with existing resources that are not in the cloud, most commonly on-premises infrastructure.",
+      "simplePrompt": "A company keeps its customer database in its own building. It runs new web servers in AWS, and the two are connected. What is this setup called?",
+      "simpleExplanation": "Hybrid is right: it connects cloud resources with resources that are not in the cloud, most often on-premises ones. Cloud means every part of the application runs in the cloud. On-premises means the resources stay at your own site instead of using AWS. Multi-Region means using several AWS Regions; it says nothing about mixing cloud with things outside the cloud.",
       "sources": [
         "https://docs.aws.amazon.com/whitepapers/latest/aws-overview/types-of-cloud-computing.html"
       ]
@@ -199,6 +205,8 @@
         }
       ],
       "explanation": "\"One or more discrete data centers with redundant power, networking and connectivity in a Region\" is correct: this is how AWS describes an AZ. \"A physical location in the world where AWS clusters data centers\" is wrong: that describes a Region, which contains AZs. \"A site that serves cached copies of content to nearby users\" is wrong: that describes an edge location used by CloudFront. \"A group of Regions that share one account\" is wrong: AZs sit inside a Region, not the other way round.",
+      "simplePrompt": "Which sentence best describes an Availability Zone?",
+      "simpleExplanation": "An Availability Zone is one or more separate data centers in a Region, with redundant power, networking and connections. The place in the world where AWS groups data centers is a Region, and a Region contains AZs. The site that serves saved copies of content to nearby users is an edge location used by CloudFront. A group of Regions sharing one account is wrong: AZs sit inside a Region, not the other way round.",
       "sources": [
         "https://aws.amazon.com/about-aws/global-infrastructure/regions_az/",
         "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/HowCloudFrontWorks.html"
@@ -238,6 +246,8 @@
         }
       ],
       "explanation": "\"Run the databases for your application\" is wrong: CloudFront edge locations serve content to viewers, not host application databases. \"Provide the Availability Zones of a Region\" is wrong: AZs are data centers inside a Region, while edge locations are CloudFront points of presence. \"Serve cached copies of content from a point of presence close to the viewer\" is correct: CloudFront routes a request to a nearby POP and returns the object on a cache hit. \"Hold the only copy of your data\" is wrong: on a cache miss CloudFront fetches the object from the origin, so the origin remains the source.",
+      "simplePrompt": "What is the main job of CloudFront edge locations?",
+      "simpleExplanation": "Edge locations hand out saved copies of content from a spot close to the viewer. CloudFront sends a request to a nearby point of presence and returns the item when it has a saved copy. They do not run your application's databases. They are not the Availability Zones of a Region: AZs are data centers inside a Region, while edge locations are CloudFront points of presence. They do not hold the only copy of your data either: if there is no saved copy, CloudFront gets the item from the origin, so the origin stays the source.",
       "sources": [
         "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/HowCloudFrontWorks.html",
         "https://aws.amazon.com/cloudfront/"
@@ -276,6 +286,8 @@
         }
       ],
       "explanation": "\"The customer\" is wrong: the customer is responsible for security in the cloud, not for AWS facilities. \"AWS and the customer, each securing half of the building\" is wrong: physical and environmental controls are inherited controls that come fully from AWS. \"A third-party auditor hired by the customer\" is wrong: AWS is responsible for the security of the cloud, including the facilities that run its services. \"AWS\" is correct: AWS is responsible for the infrastructure, including facilities, and physical controls are inherited by customers.",
+      "simplePrompt": "An auditor at a bank asks who is responsible for the physical security of the data centers that run AWS services. Who gives the answer?",
+      "simpleExplanation": "AWS. AWS is responsible for the infrastructure, including the buildings, and customers inherit physical controls from AWS. It is not the customer, whose job is security in the cloud, not AWS facilities. It is not split half and half: physical and environmental controls come fully from AWS. A third-party auditor hired by the customer is not the answer either: AWS is responsible for the security of the cloud, including the facilities that run its services.",
       "sources": [
         "https://aws.amazon.com/compliance/shared-responsibility-model/"
       ]
@@ -313,6 +325,8 @@
         }
       ],
       "explanation": "\"Benefit from massive economies of scale\" is wrong: that advantage is about lower prices from aggregated usage. \"Stop spending money running and maintaining data centers\" is correct: this advantage lets you focus on projects instead of racking, stacking and powering servers. \"Go global in minutes\" is wrong: that advantage is about deploying in multiple Regions with a few clicks. \"Stop guessing capacity\" is wrong: that advantage is about avoiding idle or insufficient capacity.",
+      "simplePrompt": "A company's engineers spend weeks setting up racks of servers and powering them. Which of the six advantages of cloud computing is mainly about removing that work?",
+      "simpleExplanation": "Stop spending money running and maintaining data centers is right: it lets you focus on your own projects instead of racking, stacking and powering servers. Economies of scale is about lower prices because many customers' usage is added together. Go global in minutes is about deploying in several Regions with a few clicks. Stop guessing capacity is about avoiding idle capacity or too little capacity.",
       "sources": [
         "https://docs.aws.amazon.com/whitepapers/latest/aws-overview/six-advantages-of-cloud-computing.html"
       ]
@@ -350,6 +364,8 @@
         }
       ],
       "explanation": "\"AWS SDKs\" is wrong: the SDKs are used from application code in a programming language. \"AWS Management Console\" is wrong: the console is a web-based interface, not a command-line tool. \"AWS CLI\" is correct: the AWS CLI controls multiple AWS services from the command line and can be automated with scripts. \"AWS CloudFormation\" is wrong: CloudFormation provisions resources that you describe in a template rather than running terminal commands.",
+      "simplePrompt": "A team wants to run AWS commands from a terminal and reuse the same commands in scripts. Which tool fits best?",
+      "simpleExplanation": "The AWS CLI. It controls many AWS services from the command line and can be automated with scripts. The SDKs are for use from application code in a programming language. The Management Console is a web page, not a command-line tool. CloudFormation creates resources that you describe in a template rather than running terminal commands.",
       "sources": [
         "https://aws.amazon.com/cli/",
         "https://docs.aws.amazon.com/cli/latest/userguide/cli-chap-welcome.html",
@@ -391,6 +407,8 @@
         }
       ],
       "explanation": "\"Provisions and configures the resources that you describe in a template\" is correct: this is how the CloudFormation user guide describes the service. \"Caches content near users to lower latency\" is wrong: that is the job of CloudFront. \"Gives you a browser-based shell already signed in with your console credentials\" is wrong: that describes AWS CloudShell. \"Patches the guest operating system on your EC2 instances\" is wrong: guest OS updates are the customer's task, and CloudFormation is described as template-based provisioning.",
+      "simplePrompt": "What does AWS CloudFormation do?",
+      "simpleExplanation": "CloudFormation creates and sets up the resources that you write down in a template. That is how its user guide describes it. Keeping copies of content near users to lower delay is the job of CloudFront. A browser shell that is already signed in with your console login is AWS CloudShell. Updating the guest operating system on EC2 instances is the customer's task; CloudFormation is described as template-based provisioning.",
       "sources": [
         "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/Welcome.html",
         "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/HowCloudFrontWorks.html",
@@ -410,6 +428,8 @@
       "statement": "If you create resources in one AWS Region, AWS automatically replicates them to all other Regions.",
       "answer": false,
       "explanation": "False: resources you create in a Region are not automatically replicated to other Regions, because Regions are designed to be isolated from each other.",
+      "simplePrompt": "If you create resources in one AWS Region, AWS automatically copies them to all other Regions.",
+      "simpleExplanation": "False. Things you create in one Region are not copied to other Regions on their own, because Regions are built to be separate from each other.",
       "sources": [
         "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/using-regions-availability-zones.html",
         "https://docs.aws.amazon.com/whitepapers/latest/aws-fault-isolation-boundaries/regions.html"
@@ -427,6 +447,8 @@
       "statement": "Availability Zone names are the Region code followed by a letter, for example us-east-1a.",
       "answer": true,
       "explanation": "True: the EC2 documentation says AZ names are made of the Region code plus a letter identifier.",
+      "simplePrompt": "The name of an Availability Zone is the Region code plus a letter, such as us-east-1a.",
+      "simpleExplanation": "True. The EC2 documentation says an AZ name is made of the Region code and a letter.",
       "sources": [
         "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/using-regions-availability-zones.html"
       ]
@@ -444,6 +466,8 @@
       "statement": "A company that runs workloads in two AWS Regions and has nothing in its own data center has a hybrid deployment.",
       "answer": false,
       "explanation": "False: a hybrid deployment connects cloud resources with resources that are not in the cloud, while two AWS Regions are both cloud.",
+      "simplePrompt": "A company that runs in two AWS Regions and has nothing in its own data center has a hybrid setup.",
+      "simpleExplanation": "False. Hybrid means cloud resources connected to resources that are not in the cloud. Two AWS Regions are both cloud.",
       "sources": [
         "https://docs.aws.amazon.com/whitepapers/latest/aws-overview/types-of-cloud-computing.html",
         "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_fault_isolation_multiaz_region_system.html"
@@ -461,6 +485,8 @@
       "statement": "Infrastructure as code means defining infrastructure configuration declaratively and keeping it in source control.",
       "answer": true,
       "explanation": "True: the DevOps whitepaper describes treating infrastructure like application code, with configurations stored in source control, which makes environments repeatable and consistent.",
+      "simplePrompt": "Infrastructure as code means writing down your infrastructure setup as a description of what you want, and keeping it in source control.",
+      "simpleExplanation": "True. The DevOps whitepaper describes treating infrastructure like application code, with the setup kept in source control, which makes environments repeatable and consistent.",
       "sources": [
         "https://docs.aws.amazon.com/whitepapers/latest/introduction-devops-aws/infrastructure-as-code.html",
         "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/Welcome.html"
@@ -500,6 +526,8 @@
         }
       ],
       "explanation": "\"Securing the physical data center buildings\" is wrong: physical and environmental controls come fully from AWS. \"Installing updates and patches on the guest operating system\" is correct: for EC2 the customer handles guest OS updates and patches. \"Maintaining the hardware and networking of the AWS infrastructure\" is wrong: AWS is responsible for the hardware, software, networking and facilities that make up the infrastructure. \"Configuring the instance's security groups\" is correct: the page places security group configuration on the customer side for EC2.",
+      "simplePrompt": "Which TWO jobs belong to the customer when an application runs on an EC2 instance?",
+      "simpleExplanation": "The customer installs updates and patches on the guest operating system, and sets up the instance's security groups. Securing the physical data center buildings is not the customer's job: physical and environmental controls come fully from AWS. Maintaining the hardware and networking of the AWS infrastructure is AWS's job too.",
       "sources": [
         "https://aws.amazon.com/compliance/shared-responsibility-model/"
       ]
@@ -542,6 +570,8 @@
         }
       ],
       "explanation": "\"Whether the Region offers the AWS services and features you need\" is correct: the Regions documentation tells you to consider service and feature availability. \"How close the Region is to most of your users\" is correct: a Region close to most users lowers network latency. \"Whether the Region automatically replicates your data to other Regions\" is wrong: Regions are isolated and resources you create in one are not automatically replicated, so this does not differ between Regions and is not a selection factor. \"Legal requirements about where data may be stored\" is correct: you can create resources in specific locations to meet legal requirements. \"Whether the Region is isolated from the other Regions\" is wrong: every Region is designed to be isolated from the others, so this does not set one Region apart, while the cited pages name service availability, nearness to users and legal needs as reasons.",
+      "simplePrompt": "Which THREE things can you weigh when choosing an AWS Region for a workload?",
+      "simpleExplanation": "Right: whether the Region offers the services and features you need, how close it is to most of your users (closer lowers network latency), and legal requirements about where data may be stored. Wrong: whether the Region automatically copies your data to other Regions. Regions are separate and resources you create in one are not copied automatically, so this does not differ between Regions and is not a reason to choose one. Also wrong: whether the Region is isolated from the others. Every Region is designed that way, so it does not set one apart; the cited pages name service availability, nearness to users and legal needs as reasons.",
       "sources": [
         "https://docs.aws.amazon.com/global-infrastructure/latest/regions/aws-regions.html",
         "https://aws.amazon.com/about-aws/global-infrastructure/regional-product-services/",
@@ -582,6 +612,8 @@
         }
       ],
       "explanation": "\"Guaranteed zero downtime for every workload\" is wrong: no such advantage appears among the six advantages listed on the AWS page. \"Stop guessing capacity\" is correct: you avoid idle or insufficient capacity and can scale with a few minutes' notice. \"AWS handles all of your security for you\" is wrong: AWS secures the cloud, while the customer remains responsible for security in the cloud, and this is not among the six advantages. \"Go global in minutes\" is correct: you can deploy an application in multiple Regions with a few clicks.",
+      "simplePrompt": "Which TWO are among the six advantages of cloud computing?",
+      "simpleExplanation": "Stop guessing capacity: you avoid idle or too little capacity and can scale with a few minutes' notice. Go global in minutes: you can deploy an application in several Regions with a few clicks. Guaranteed zero downtime is not among the six advantages on the AWS page. Neither is AWS handling all of your security: AWS secures the cloud, and the customer is still responsible for security in the cloud.",
       "sources": [
         "https://docs.aws.amazon.com/whitepapers/latest/aws-overview/six-advantages-of-cloud-computing.html",
         "https://aws.amazon.com/compliance/shared-responsibility-model/"
@@ -621,6 +653,8 @@
         }
       ],
       "explanation": "\"Automatic copies of your data in every other Region\" is wrong: resources are not automatically replicated to other Regions. \"Protection from the failure of a single location in the Region\" is correct: running instances in multiple AZs protects an application from the failure of a single location. \"Avoidance of a single point of failure for the workload\" is correct: spreading a workload across AZs avoids a single point of failure. \"Cached content served from points of presence near users\" is wrong: that is what CloudFront edge locations do, not AZs.",
+      "simplePrompt": "Which TWO things do you get from running a workload across more than one Availability Zone?",
+      "simpleExplanation": "You get protection if a single location in the Region fails, and you avoid a single point of failure for the workload. You do not get automatic copies of your data in other Regions: resources are not copied to other Regions on their own. Serving saved content from places near users is what CloudFront edge locations do, not AZs.",
       "sources": [
         "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/using-regions-availability-zones.html",
         "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_fault_isolation_multiaz_region_system.html",
@@ -668,6 +702,8 @@
         }
       ],
       "explanation": "\"Availability Zone\" is wrong: an AZ is a set of data centers in a Region, not an access method. \"AWS SDKs\" is correct: the SDKs let you use AWS services from your application through an API for your language. \"AWS Management Console\" is correct: the console is a web-based interface for managing AWS services. \"Edge location\" is wrong: an edge location serves content close to users and is not a way to manage AWS services. \"AWS CLI\" is correct: the CLI is a command-line tool for controlling and automating AWS services.",
+      "simplePrompt": "Which THREE are ways to use AWS services?",
+      "simpleExplanation": "The SDKs (use AWS services from your application code), the Management Console (a web page for managing AWS services) and the CLI (a command-line tool you can automate) are ways to access AWS. An Availability Zone is a set of data centers in a Region, not a way to access AWS. An edge location serves content close to users and is not a way to manage AWS services.",
       "sources": [
         "https://docs.aws.amazon.com/whitepapers/latest/aws-overview/accessing-aws-services.html",
         "https://aws.amazon.com/console/",
@@ -703,6 +739,8 @@
         }
       ],
       "explanation": "Stop guessing capacity: you avoid idle or insufficient capacity and can scale with a few minutes' notice. Go global in minutes: deploying in multiple Regions gives lower latency to customers. Increase speed and agility: resources are a click away, cutting the wait for developers from weeks to minutes. Stop spending money running and maintaining data centers: you focus on your own projects rather than server upkeep.",
+      "simplePrompt": "Match each advantage of cloud computing with the situation it solves.",
+      "simpleExplanation": "Stop guessing capacity: you avoid idle or too little capacity and can scale with a few minutes' notice. Go global in minutes: deploying in several Regions gives customers lower latency. Increase speed and agility: resources are a click away, so developers wait minutes instead of weeks. Stop spending money running and maintaining data centers: you focus on your own projects instead of server upkeep.",
       "sources": [
         "https://docs.aws.amazon.com/whitepapers/latest/aws-overview/six-advantages-of-cloud-computing.html"
       ]
@@ -739,6 +777,8 @@
         }
       ],
       "explanation": "Region: AWS describes it as a physical location where data centers are clustered. Availability Zone: one or more discrete data centers with redundant power, networking and connectivity in a Region. Edge location: CloudFront calls it a point of presence and serves objects from it on a cache hit. Hybrid deployment: it links cloud resources with resources outside the cloud, most commonly on-premises.",
+      "simplePrompt": "Match each term with what it means.",
+      "simpleExplanation": "Region: a place in the world where AWS groups data centers. Availability Zone: one or more separate data centers with redundant power, networking and connections in a Region. Edge location: a CloudFront point of presence that serves saved copies of content on a cache hit. Hybrid deployment: it links cloud resources with resources outside the cloud, most commonly on-premises.",
       "sources": [
         "https://aws.amazon.com/about-aws/global-infrastructure/regions_az/",
         "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/HowCloudFrontWorks.html",
@@ -770,6 +810,8 @@
         }
       ],
       "explanation": "Inherited controls: customers take them fully from AWS, and physical and environmental controls are the page's example. Shared controls: both parties act in their own context, for example AWS patches its infrastructure and the customer patches guest OS and applications. Customer-specific controls: they are solely the customer's and depend on the application deployed, such as the page's zone security example.",
+      "simplePrompt": "Match each kind of control with what it means and an example.",
+      "simpleExplanation": "Inherited controls: customers get them fully from AWS; physical and environmental controls are the page's example. Shared controls: both sides take part, each in its own area, for example AWS patches its own infrastructure and the customer patches the guest OS and applications. Customer-specific controls: they belong only to the customer and depend on the application deployed, like the page's zone security example.",
       "sources": [
         "https://aws.amazon.com/compliance/shared-responsibility-model/"
       ]
@@ -806,6 +848,8 @@
         }
       ],
       "explanation": "Console: the web-based interface for AWS services. CLI: a unified open-source tool you can use in scripts. SDKs: they give an API tailored to your programming language or platform. CloudFormation: a template describes the resources and the service provisions and configures them, and a template can be reused in several Regions.",
+      "simplePrompt": "Match each tool with what it is used for.",
+      "simpleExplanation": "Console: a web page for managing AWS services. CLI: one open-source command-line tool you can use in scripts. SDKs: they give you an API made for your programming language or platform. CloudFormation: you describe the resources in a template and the service creates and sets them up, and a template can be reused in several Regions.",
       "sources": [
         "https://aws.amazon.com/console/",
         "https://aws.amazon.com/cli/",
@@ -847,6 +891,8 @@
         }
       ],
       "explanation": "\"Trade fixed expense for variable expense\" is wrong: it is about paying only for what you consume instead of investing up front, not about matching capacity to demand. \"Benefit from massive economies of scale\" is wrong: it is about lower prices from aggregated usage. \"Stop guessing capacity\" is correct: it avoids idle or insufficient capacity and lets you scale up and down with a few minutes' notice. \"Increase speed and agility\" is wrong: it is about how fast new resources become available to developers.",
+      "simplePrompt": "The launch campaign could bring ten users or ten thousand. The team does not want idle servers if few people come, nor too few servers if many come, and wants to scale up and down as demand moves. Which advantage of cloud computing fits best?",
+      "simpleExplanation": "Stop guessing capacity: it avoids idle or too little capacity and lets you scale up and down with a few minutes' notice. Trade fixed expense for variable expense is about paying only for what you use instead of paying up front, not about matching capacity to demand. Economies of scale is about lower prices from many customers' usage added together. Speed and agility is about how fast new resources become available to developers.",
       "sources": [
         "https://docs.aws.amazon.com/whitepapers/latest/aws-overview/six-advantages-of-cloud-computing.html"
       ]
@@ -885,6 +931,8 @@
         }
       ],
       "explanation": "\"Trade fixed expense for variable expense\" is correct: you pay only when you consume resources, and only for the amount consumed, instead of investing up front. \"Stop spending money running and maintaining data centers\" is wrong: it concerns the upkeep and operation of data centers, while the question describes up-front investment versus usage-based payment. \"Go global in minutes\" is wrong: it is about deploying in multiple Regions. \"Stop guessing capacity\" is wrong: it is about matching capacity to demand rather than the shape of the payment.",
+      "simplePrompt": "The founders have little cash. They do not want to buy servers up front and would rather pay only for the resources the app actually uses. Which advantage fits best?",
+      "simpleExplanation": "Trade fixed expense for variable expense: you pay only when you use resources, and only for the amount you use, instead of paying up front. Stop spending money running and maintaining data centers is about the upkeep and operation of data centers, while the question is about paying up front versus paying for use. Go global in minutes is about deploying in several Regions. Stop guessing capacity is about matching capacity to demand, not about how you pay.",
       "sources": [
         "https://docs.aws.amazon.com/whitepapers/latest/aws-overview/six-advantages-of-cloud-computing.html",
         "https://docs.aws.amazon.com/whitepapers/latest/aws-overview/introduction.html"
@@ -925,6 +973,8 @@
         }
       ],
       "explanation": "\"Cloud\" is wrong: a cloud deployment runs all parts of the application in the cloud. \"On-premises\" is wrong: on-premises keeps everything at your own site, but the upload service runs in AWS. \"Multi-Region cloud\" is wrong: that means using several AWS Regions, while this case mixes AWS with a resource outside the cloud. \"Hybrid\" is correct: a hybrid deployment connects cloud resources with existing resources that are not in the cloud.",
+      "simplePrompt": "A contract says the old photo archive must stay in a server room at the founders' office for now. The new upload service will run in AWS and talk to that archive. Which deployment model is this?",
+      "simpleExplanation": "Hybrid: it connects cloud resources with existing resources that are not in the cloud. Cloud would mean every part of the application runs in the cloud. On-premises would mean everything stays at your own site, but the upload service runs in AWS. Multi-Region cloud means using several AWS Regions, while this case mixes AWS with a resource outside the cloud.",
       "sources": [
         "https://docs.aws.amazon.com/whitepapers/latest/aws-overview/types-of-cloud-computing.html"
       ]
@@ -964,6 +1014,8 @@
         }
       ],
       "explanation": "\"Rely on AWS to copy every resource from the home Region into all other Regions automatically\" is wrong: resources are not automatically replicated to other Regions. \"Create the storage resources in an AWS Region located in Europe\" is correct: you can create resources in specific locations to meet legal requirements, for example in Europe for European customers. \"Place the photos in an edge location\" is wrong: edge locations serve cached content to viewers and are not where you choose to store your data. \"Add a second Availability Zone in the existing Region\" is wrong: AZs are inside the same Region, so the data stays where that Region is.",
+      "simplePrompt": "A new rule says European users' photos must be stored in Europe. Which action meets this rule?",
+      "simpleExplanation": "Create the storage resources in an AWS Region located in Europe: you can create resources in specific places to meet legal requirements. Relying on AWS to copy everything into all other Regions does not work, because resources are not copied to other Regions on their own. An edge location serves saved copies to viewers; it is not where you choose to keep your data. A second Availability Zone in the existing Region is still inside the same Region, so the data stays where that Region is.",
       "sources": [
         "https://docs.aws.amazon.com/global-infrastructure/latest/regions/aws-regions.html",
         "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/using-regions-availability-zones.html",
@@ -1005,6 +1057,8 @@
         }
       ],
       "explanation": "\"Spread the web servers over more Availability Zones in the home Region\" is wrong: AZs are close to each other inside one Region, so they do not bring content closer to distant viewers. \"Switch from the console to the AWS CLI\" is wrong: the CLI is another way to manage AWS and does not cache content. \"Use CloudFormation to run another copy of the app in every Region\" is wrong: CloudFormation provisions resources and does not cache content, and the team wants to avoid extra copies of the app. \"Serve the images through CloudFront edge locations\" is correct: CloudFront routes viewers to a nearby point of presence and returns cached objects from it.",
+      "simplePrompt": "Gallery images rarely change, and viewers around the world say they load slowly. The team wants saved copies served from places near viewers, without running the whole app in more Regions. What should they use?",
+      "simpleExplanation": "Serve the images through CloudFront edge locations: CloudFront sends viewers to a nearby point of presence and returns saved copies from there. More Availability Zones in the home Region are all close together inside one Region, so they do not bring content nearer to faraway viewers. The CLI is another way to manage AWS and does not save copies of content. CloudFormation creates resources and does not cache content, and the team wants to avoid extra copies of the app.",
       "sources": [
         "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/HowCloudFrontWorks.html",
         "https://aws.amazon.com/cloudfront/",
@@ -1049,6 +1103,8 @@
         }
       ],
       "explanation": "\"Run the app across at least two Availability Zones in the Region\" is correct: AWS advises production workloads in at least two AZs, which protects against the failure of a single location. \"Build a full second copy of the app in another Region right away\" is wrong: multi-Region adds complexity and cost, and the guidance warns against it when multi-AZ meets the need. \"Run everything in one Availability Zone on larger servers\" is wrong: a single AZ stays exposed to a failure of that location. \"Place the servers in an edge location\" is wrong: edge locations serve CloudFront content and are not where you run the app's servers.",
+      "simplePrompt": "If the data center location serving the app in its Region fails, the app must keep running. Which design does this with the least added complexity?",
+      "simpleExplanation": "Run the app across at least two Availability Zones in the Region: AWS advises this for production workloads, and it protects against the failure of a single location. A full second copy in another Region adds complexity and cost, and the guidance warns against it when multiple AZs meet the need. Running everything in one AZ on larger servers is still exposed if that location fails. Edge locations serve CloudFront content; you do not run the app's servers there.",
       "sources": [
         "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_fault_isolation_multiaz_region_system.html",
         "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/using-regions-availability-zones.html",
@@ -1090,6 +1146,8 @@
         }
       ],
       "explanation": "\"AWS, because it runs the data centers\" is wrong: AWS patches its own infrastructure, while for EC2 the guest OS is the customer's task. \"Both parties, each patching the guest OS and splitting the work evenly\" is wrong: patch management is a shared control, but each party acts in its own context, with the guest OS on the customer side. \"AWS Support, whenever a customer asks\" is wrong: the shared responsibility page places guest OS updates with the customer. \"The PhotoNest team\" is correct: with EC2 the customer handles guest OS updates and patches.",
+      "simplePrompt": "PhotoNest runs its web servers on EC2 instances. Who must install patches on the guest operating system of those instances?",
+      "simpleExplanation": "The PhotoNest team: with EC2 the customer handles guest OS updates and patches. AWS patches its own infrastructure, not your guest OS, even though it runs the data centers. Patch management is a shared control, but each side acts in its own area and the guest OS is on the customer's side, so the work is not split evenly. AWS Support is not responsible either: the shared responsibility page places guest OS updates with the customer.",
       "sources": [
         "https://aws.amazon.com/compliance/shared-responsibility-model/"
       ]
@@ -1130,6 +1188,8 @@
         }
       ],
       "explanation": "\"AWS, because S3 is a managed service\" is wrong: even with abstracted services the customer manages data and IAM permissions. \"AWS Support, whenever a customer asks\" is wrong: the page gives IAM permission management to the customer, not to AWS Support. \"The PhotoNest team\" is correct: for services like S3, AWS runs the infrastructure while the customer manages data, encryption and IAM permissions. \"Both parties equally, by default\" is wrong: the page says the customer manages data and IAM permissions even with abstracted services like S3.",
+      "simplePrompt": "PhotoNest keeps uploaded photos in S3. Who decides which IAM users may read those photos?",
+      "simpleExplanation": "The PhotoNest team. For services like S3, AWS runs the infrastructure and the customer manages data, encryption and IAM permissions. Being a managed service does not change that: even with such services the customer manages data and IAM permissions. AWS Support is not given that job by the page, and it is not split equally by default.",
       "sources": [
         "https://aws.amazon.com/compliance/shared-responsibility-model/"
       ]
@@ -1169,6 +1229,8 @@
         }
       ],
       "explanation": "\"Click through the console in each Region\" is wrong: this gives no reusable template, which is the approach CloudFormation provides. \"Describe the resources in a CloudFormation template and reuse it in both Regions\" is correct: one template can be reused to create the same resources consistently in multiple Regions. \"Rely on AWS to copy the resources to the second Region automatically\" is wrong: resources are not automatically replicated to other Regions. \"Serve the app through CloudFront\" is wrong: CloudFront caches and delivers content and does not create resources.",
+      "simplePrompt": "PhotoNest will run the same set of resources in a second Region and wants the setup to be consistent and repeatable. What is the best approach?",
+      "simpleExplanation": "Describe the resources in a CloudFormation template and reuse it in both Regions: one template can create the same resources the same way in several Regions. Clicking through the console in each Region leaves no reusable template. AWS does not copy resources to the second Region on its own. CloudFront caches and delivers content; it does not create resources.",
       "sources": [
         "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/Welcome.html",
         "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/using-regions-availability-zones.html",
