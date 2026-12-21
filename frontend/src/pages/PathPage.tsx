@@ -100,6 +100,13 @@ export function PathPage() {
               <p>
                 Overall <strong>{path.overallPercent}%</strong>
               </p>
+              {path.saaReady ? (
+                <p role="status"><strong>SAA-ready!</strong> All 11 steps are done and the final mix is at 80% or more.</p>
+              ) : (
+                path.stepsDone !== undefined && (
+                  <p>{path.stepsDone} of {path.stepsExpected ?? 11} steps done, {path.percentToGo ?? 100}% to go</p>
+                )
+              )}
               <progress aria-label="Overall progress" value={path.overallPercent} max={100} role="progressbar" aria-valuenow={path.overallPercent} />
               {path.next ? (
                 <p>

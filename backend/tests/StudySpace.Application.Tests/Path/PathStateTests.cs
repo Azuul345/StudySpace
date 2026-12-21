@@ -136,5 +136,71 @@ public class PathStateTests
         Assert.Equal(("needsRetry", true), (skipped.Status, skipped.WarnOnContinue));
         Assert.Equal(("open", false), (fresh.Status, fresh.WarnOnContinue));
     }
+
+    private static StepInput Complete(string slug) => Step(slug, 80, [.. First(6), Done("check", 90)]);
+
+    private static StepInput[] Pack(int count, int? mixScore = 90)
+    {
+        var steps = Enumerable.Range(1, count - 1).Select(i => Complete($"s{i}")).ToList();
+        steps.Add(mixScore is { } m ? Step($"s{count}", 80, [.. First(6), Done("check", m)]) : Step($"s{count}"));
+        return [.. steps];
+    }
+
+    [Fact]
+    public void Ready_WhenAllElevenStepsDoneAndMixAtLeast80()
+    {
+        var view = PathState.Build(Pack(11, 80));
+
+        Assert.True(view.SaaReady);
+        Assert.Equal(11, view.StepsDone);
+        Assert.Equal(11, view.StepsTotal);
+        Assert.Equal(0, view.PercentToGo);
+    }
+
+    [Fact]
+    public void NotReady_WhenMixBelow80_EvenIfItsOwnPassMarkIsLower()
+    {
+        var steps = Pack(11, 75);
+        steps[10] = steps[10] with { PassMarkPercent = 70 };
+
+        Assert.False(PathState.Build(steps).SaaReady);
+    }
+
+    [Fact]
+    public void NotReady_WhenMixNotTaken()
+    {
+        Assert.False(PathState.Build(Pack(11, null)).SaaReady);
+    }
+
+    [Fact]
+    public void NotReady_WhenALearningStepIsIncomplete()
+    {
+        var steps = Pack(11);
+        steps[4] = Step("s5", 80, [.. First(6), Done("check", 50)]);
+
+        var view = PathState.Build(steps);
+
+        Assert.False(view.SaaReady);
+        Assert.Equal(10, view.StepsDone);
+    }
+
+    [Fact]
+    public void NeverReadyEarly_PackWithFewerThanElevenSteps()
+    {
+        Assert.False(PathState.Build(Pack(1)).SaaReady);
+        Assert.False(PathState.Build(Pack(10)).SaaReady);
+        Assert.False(PathState.Build([]).SaaReady);
+    }
+
+    [Fact]
+    public void Counts_StepsDoneOutOfEleven_AndPercentToGo()
+    {
+        var view = PathState.Build(Pack(3, null).Take(2).ToArray());
+
+        Assert.Equal(2, view.StepsDone);
+        Assert.Equal(2, view.StepsTotal); // steps that exist in the pack
+        Assert.Equal(11, view.StepsExpected);
+        Assert.Equal(82, view.PercentToGo); // 100 - round(2/11)
+    }
 }
 

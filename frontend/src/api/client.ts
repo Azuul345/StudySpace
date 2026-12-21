@@ -297,6 +297,11 @@ export interface PathData {
   steps: PathStep[]
   overallPercent: number
   next: { stepId: string; part: string } | null
+  stepsDone?: number
+  stepsTotal?: number
+  stepsExpected?: number
+  percentToGo?: number
+  saaReady?: boolean
 }
 
 export const getPath = (examCode: string) => get<PathData>(`/exams/${encodeURIComponent(examCode)}/path`)
