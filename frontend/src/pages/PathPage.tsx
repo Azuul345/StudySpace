@@ -110,6 +110,9 @@ export function PathPage() {
               ) : (
                 <p>Nothing left on the path.</p>
               )}
+              <p>
+                <Link className="button" to={`/exams/${encodeURIComponent(code)}/weak-spots`}>Review weak spots</Link>
+              </p>
               {path.next && path.steps.findIndex((s) => s.id === path.next!.stepId) > path.steps.findIndex((s) => s.warnOnContinue) && path.steps.some((s) => s.warnOnContinue) && (
                 <p className="muted">An earlier step is not yet complete. You can carry on and come back to retry its check.</p>
               )}
