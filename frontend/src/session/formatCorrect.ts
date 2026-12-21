@@ -10,5 +10,6 @@ export function formatCorrect(question: Question, correct: unknown): string {
   if (Array.isArray(c.order)) return (c.order as number[]).map((i) => question.steps?.[i] ?? String(i)).join(' → ')
   if (Array.isArray(c.pairs)) return (c.pairs as { left: string; right: string }[]).map((p) => `${p.left} → ${p.right}`).join('; ')
   if (Array.isArray(c.keywords)) return (c.keywords as string[][]).map((group) => group.join(', ')).join('; ')
+  if (typeof c.text === 'string') return c.text
   return ''
 }

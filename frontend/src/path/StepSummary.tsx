@@ -40,7 +40,7 @@ function TopicSummary({ topic }: { topic: TopicDetail }) {
   return (
     <div className="lesson">
       <h2>{topic.name}</h2>
-      <ModeSwitch mode={mode} onChange={setMode} />
+      {text.simple && <ModeSwitch mode={mode} onChange={setMode} />}
       <Markdown source={mode === 'simple' && text.simple ? text.simple : text.professional} />
       <Mnemonic text={text.mnemonic} />
       {diagrams.map(({ id, def }) => (

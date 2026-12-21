@@ -53,7 +53,7 @@ export function TopicPage() {
               )}
               {t.lesson ? (
                 <div className="lesson">
-                  <ModeSwitch mode={mode} onChange={setMode} />
+                  {t.lesson.simpleSummary && <ModeSwitch mode={mode} onChange={setMode} />}
                   <Markdown source={mode === 'simple' && t.lesson.simpleSummary ? t.lesson.simpleSummary : t.lesson.summary} />
                   <Mnemonic text={t.lesson.mnemonic} />
                   <h2>Key points</h2>
