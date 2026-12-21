@@ -286,6 +286,10 @@ namespace StudySpace.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("DecisionCardsJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("DiagramsJson")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -306,12 +310,23 @@ namespace StudySpace.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Story")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Summary")
                         .IsRequired()
                         .HasColumnType("TEXT");
 
                     b.Property<int>("TopicId")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("TriggerWordsJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("TryItJson")
+                        .HasColumnType("TEXT");
 
                     b.HasKey("Id");
 
@@ -321,10 +336,53 @@ namespace StudySpace.Infrastructure.Persistence.Migrations
                     b.ToTable("Lessons");
                 });
 
+            modelBuilder.Entity("StudySpace.Infrastructure.Persistence.PathStepEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ExamId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("PackId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("PassMarkPercent")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("TopicIdsJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PackId");
+
+                    b.HasIndex("ExamId", "Slug")
+                        .IsUnique();
+
+                    b.ToTable("PathSteps");
+                });
+
             modelBuilder.Entity("StudySpace.Infrastructure.Persistence.QuestionEntity", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("CheckPool")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("DataJson")
@@ -346,6 +404,9 @@ namespace StudySpace.Infrastructure.Persistence.Migrations
 
                     b.Property<int>("PackId")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("Part")
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("Prompt")
                         .IsRequired()
@@ -586,6 +647,21 @@ namespace StudySpace.Infrastructure.Persistence.Migrations
                         .WithOne("Lesson")
                         .HasForeignKey("StudySpace.Infrastructure.Persistence.LessonEntity", "TopicId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("StudySpace.Infrastructure.Persistence.PathStepEntity", b =>
+                {
+                    b.HasOne("StudySpace.Infrastructure.Persistence.ExamEntity", null)
+                        .WithMany()
+                        .HasForeignKey("ExamId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("StudySpace.Infrastructure.Persistence.ContentPackEntity", null)
+                        .WithMany()
+                        .HasForeignKey("PackId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
