@@ -108,9 +108,9 @@ describe('Path page', () => {
 
 describe('Part placeholder', () => {
   it('Mark done completes the part and returns to the path', async () => {
-    renderAt('/exams/CLF-SAA/path/step-1/decisionCard')
+    renderAt('/exams/CLF-SAA/path/step-1/check')
     fireEvent.click(await screen.findByRole('button', { name: /mark done/i }))
-    await waitFor(() => expect(client.completePart).toHaveBeenCalledWith('CLF-SAA', 'step-1', 'decisionCard', false))
+    await waitFor(() => expect(client.completePart).toHaveBeenCalledWith('CLF-SAA', 'step-1', 'check', false))
     expect(await screen.findByRole('heading', { name: /guided path/i })).toBeInTheDocument()
   })
 
@@ -124,5 +124,16 @@ describe('Part placeholder', () => {
   it('rejects unknown parts', async () => {
     renderAt('/exams/CLF-SAA/path/step-1/%3Cb%3Ex%3C%2Fb%3E')
     expect(await screen.findByText(/unknown part/i)).toBeInTheDocument()
+  })
+})
+
+describe('Try it entry', () => {
+  it('links to the optional Try it part of each step', async () => {
+    renderAt('/exams/CLF-SAA/path')
+    await screen.findByText('Overall')
+    expect(screen.getAllByRole('link', { name: 'Open' }).map((a) => a.getAttribute('href'))).toEqual([
+      '/exams/CLF-SAA/path/step-1/tryIt',
+      '/exams/CLF-SAA/path/step-2/tryIt',
+    ])
   })
 })

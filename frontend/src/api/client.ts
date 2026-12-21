@@ -42,6 +42,19 @@ export interface Lesson {
   mnemonic?: string | null
   story?: string
   triggerWords?: string[]
+  decisionCards?: DecisionCardData[]
+  tryIt?: TryItData | null
+}
+
+export interface DecisionCardData {
+  title: string
+  chooseWhen: string[]
+}
+
+export interface TryItData {
+  title: string
+  minutes: number
+  steps: string[]
 }
 
 export interface TopicDetail {

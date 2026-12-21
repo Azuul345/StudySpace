@@ -60,6 +60,18 @@ public class PathEndpointTests : ApiTestBase
     }
 
     [Fact]
+    public async Task Topic_ReturnsDecisionCardsAndOptionalTryIt()
+    {
+        var path = await GetPath();
+        var topicId = path.GetProperty("steps")[0].GetProperty("topicIds")[0].GetInt32();
+
+        var lesson = (await Client.GetFromJsonAsync<JsonElement>($"/api/v1/topics/{topicId}")).GetProperty("lesson");
+
+        Assert.Equal(JsonValueKind.Array, lesson.GetProperty("decisionCards").ValueKind);
+        Assert.Equal(JsonValueKind.Null, lesson.GetProperty("tryIt").ValueKind);
+    }
+
+    [Fact]
     public async Task Get_FreshState_NextIsStepOneSummary()
     {
         var path = await GetPath();
