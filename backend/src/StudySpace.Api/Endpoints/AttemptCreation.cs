@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using System.Text.Json;
 using StudySpace.Application.ContentPacks;
+using StudySpace.Application.Path;
 using StudySpace.Application.Practice;
 using StudySpace.Domain.Bank;
 using StudySpace.Domain.Progress;
@@ -18,6 +19,7 @@ internal static class AttemptCreation
     private const int MaxCount = 100;
     private static readonly string[] Forms = ["full", "drill", "daily", "bank", "scenario", "path"];
     private static readonly string[] PathPartNames = ["single", "multi", "scenario"];
+    public const string CheckForm = "check";
 
     private sealed record Row(int Id, int TopicId, int DomainId, int? ScenarioId);
 
@@ -63,7 +65,9 @@ internal static class AttemptCreation
                 ids = chosen.Select(r => r.Id).OrderBy(id => id).OrderBy(_ => Random.Shared.Next()).Take(count ?? fallback).ToList();
                 break;
             case "path":
-                var (pathIds, pathError) = await PathPartQuestions(db, exam.Id, request.StepId, request.Part, ct);
+                var (pathIds, pathError) = request.Part == PathParts.Check
+                    ? await StepCheckQuestions(db, exam.Id, request.StepId, now, ct)
+                    : await PathPartQuestions(db, exam.Id, request.StepId, request.Part, ct);
                 if (pathError is not null)
                 {
                     return pathError;
@@ -100,7 +104,7 @@ internal static class AttemptCreation
         var attempt = new AttemptEntity
         {
             ExamId = exam.Id,
-            Form = form,
+            Form = form == "path" && request.Part == PathParts.Check ? CheckForm : form,
             StartedAt = now,
             TimeLimitSeconds = form == "full" ? ExamSeconds : null,
             Questions = ids.Select((id, position) => new AttemptQuestionEntity { QuestionId = id, Position = position }).ToList(),
@@ -126,19 +130,15 @@ internal static class AttemptCreation
     {
         if (string.IsNullOrWhiteSpace(stepId) || part is null || !PathPartNames.Contains(part))
         {
-            return (null, Bad($"A path attempt needs a stepId and a part, one of: {string.Join(", ", PathPartNames)}."));
+            return (null, Bad($"A path attempt needs a stepId and a part, one of: {string.Join(", ", PathPartNames)}, check."));
         }
 
-        var step = await db.PathSteps.Where(s => s.ExamId == examId && s.Slug == stepId)
-            .Join(db.ContentPacks.Where(p => p.VerificationStatus == VerificationStatus.Verified), s => s.PackId, p => p.Id, (s, _) => s)
-            .FirstOrDefaultAsync(ct);
-        if (step is null)
+        var topicIds = await StepTopicIds(db, examId, stepId, ct);
+        if (topicIds is null)
         {
             return (null, Results.Problem(statusCode: 404, title: "Step not found."));
         }
 
-        var slugs = JsonSerializer.Deserialize<List<string>>(step.TopicIdsJson) ?? [];
-        var topicIds = await db.Topics.Where(t => t.ExamId == examId && slugs.Contains(t.Slug)).Select(t => t.Id).ToListAsync(ct);
         var found = await db.Questions
             .Where(q => q.ExamId == examId && q.VerificationStatus == VerificationStatus.Verified && !q.CheckPool && topicIds.Contains(q.TopicId))
             .Select(q => new { q.Id, q.Part, q.Type })
@@ -147,6 +147,49 @@ internal static class AttemptCreation
             .Where(q => q.Part == part || (part == "multi" && q.Part is null && q.Type == "matching"))
             .Select(q => q.Id).OrderBy(id => id).Take(MaxCount).ToList();
         return (ids, null);
+    }
+
+    /// The step check: 20 questions from every verified question of the step's topics (check-pool ones included), unseen first.
+    private static async Task<(List<int>?, IResult?)> StepCheckQuestions(StudySpaceDbContext db, int examId, string? stepId, DateTimeOffset now, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(stepId))
+        {
+            return (null, Bad("A step check needs a stepId."));
+        }
+
+        var pool = await StepPoolIds(db, examId, stepId, ct);
+        if (pool is null)
+        {
+            return (null, Results.Problem(statusCode: 404, title: "Step not found."));
+        }
+
+        var seen = (await db.AnswerRecords.Where(a => a.Confirmed && pool.Contains(a.QuestionId)).Select(a => a.QuestionId).Distinct().ToListAsync(ct)).ToHashSet();
+        var ids = CheckSelector.Pick(pool.Select(id => new CheckCandidate(id, seen.Contains(id))).ToList(), (int)(now.UtcTicks % int.MaxValue));
+        return (ids, null);
+    }
+
+    /// Database ids of the step's topics, or null when the step does not exist in a verified pack.
+    private static async Task<List<int>?> StepTopicIds(StudySpaceDbContext db, int examId, string stepId, CancellationToken ct)
+    {
+        var step = await db.PathSteps.Where(s => s.ExamId == examId && s.Slug == stepId)
+            .Join(db.ContentPacks.Where(p => p.VerificationStatus == VerificationStatus.Verified), s => s.PackId, p => p.Id, (s, _) => s)
+            .FirstOrDefaultAsync(ct);
+        if (step is null)
+        {
+            return null;
+        }
+
+        var slugs = JsonSerializer.Deserialize<List<string>>(step.TopicIdsJson) ?? [];
+        return await db.Topics.Where(t => t.ExamId == examId && slugs.Contains(t.Slug)).Select(t => t.Id).ToListAsync(ct);
+    }
+
+    /// Every verified question of the step's topics: the pool a step check draws from.
+    internal static async Task<List<int>?> StepPoolIds(StudySpaceDbContext db, int examId, string stepId, CancellationToken ct)
+    {
+        var topicIds = await StepTopicIds(db, examId, stepId, ct);
+        return topicIds is null ? null : await db.Questions
+            .Where(q => q.ExamId == examId && q.VerificationStatus == VerificationStatus.Verified && topicIds.Contains(q.TopicId))
+            .Select(q => q.Id).ToListAsync(ct);
     }
 
     private static IResult Bad(string detail) => Results.Problem(statusCode: 400, title: "Invalid request.", detail: detail);
