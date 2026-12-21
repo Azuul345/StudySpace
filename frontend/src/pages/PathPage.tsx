@@ -4,7 +4,9 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ApiError, completePart, getPath, type PathData } from '../api/client'
 import { Async } from '../components/Async'
 import { useLoad } from '../components/useLoad'
+import { DecisionCard } from '../path/DecisionCard'
 import { StepSummary } from '../path/StepSummary'
+import { TryIt } from '../path/TryIt'
 
 export const PART_LABELS: Record<string, string> = {
   summary: 'Summary',
@@ -51,6 +53,8 @@ export const PART_VIEWS: Partial<Record<string, ComponentType<PartProps>>> = {
   multi: QuestionPart,
   scenario: QuestionPart,
   summary: StepSummary,
+  decisionCard: DecisionCard,
+  tryIt: TryIt,
 }
 
 const isLocked = (path: PathData, stepId: string, part: string) => {
@@ -115,6 +119,9 @@ export function PathPage() {
                       return (
                         <li key={p.part}>
                           <span>{PART_LABELS[p.part] ?? p.part}</span> <span className="pill">{label}</span>{' '}
+                          {p.part === 'tryIt' && p.status === 'todo' && (
+                            <Link to={`${base}/${encodeURIComponent(step.id)}/tryIt`}>Open</Link>
+                          )}{' '}
                           {p.status === 'todo' && !locked && (
                             <button type="button" onClick={() => skip(step.id, p.part)}>Skip</button>
                           )}
