@@ -193,6 +193,8 @@ export const overrideTyped = (questionId: number, attemptId: number, correct: bo
   post<{ questionId: number; isCorrect: boolean }>(`/typed/${questionId}/override`, { attemptId, correct })
 export const getDueFlashcards = (examCode: string, limit = 20) =>
   get<Flashcard[]>(`/flashcards/due?examCode=${encodeURIComponent(examCode)}&limit=${limit}`)
+export const listFlashcards = (examCode: string) =>
+  get<Pick<Flashcard, 'id' | 'term' | 'definition'>[]>(`/flashcards?examCode=${encodeURIComponent(examCode)}`)
 export const reviewFlashcard = (id: number, quality: number) => post<unknown>(`/flashcards/${id}/review`, { quality })
 
 // ---- Progress and bank (P6) ----

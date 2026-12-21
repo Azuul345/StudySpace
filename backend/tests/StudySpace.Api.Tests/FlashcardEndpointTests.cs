@@ -102,4 +102,31 @@ public class FlashcardEndpointTests : ApiTestBase
 
         Assert.Empty(await Due());
     }
+
+    [Fact]
+    public async Task List_ReturnsEveryCardEvenWhenNotDue()
+    {
+        var id = (await Due()).First().GetProperty("id").GetInt32();
+        await Client.PostAsJsonAsync($"/api/v1/flashcards/{id}/review", new { quality = 5 });
+
+        var all = (await Client.GetFromJsonAsync<JsonElement>("/api/v1/flashcards?examCode=API-1")).EnumerateArray().ToList();
+
+        Assert.Equal(["KMS", "WAF"], all.Select(c => c.GetProperty("term").GetString()).Order());
+        Assert.All(all, c => Assert.False(string.IsNullOrEmpty(c.GetProperty("definition").GetString())));
+    }
+
+    [Trait("Req", "REQ-IMP-003")]
+    [Fact]
+    public async Task List_HidesCardsFromUnverifiedPacks()
+    {
+        await Factory.SeedAsync(ApiSamples.VerifiedPack("2026.11.1", "pending"));
+
+        Assert.Empty((await Client.GetFromJsonAsync<JsonElement>("/api/v1/flashcards?examCode=API-1")).EnumerateArray());
+    }
+
+    [Fact]
+    public async Task List_UnknownExam_Is404()
+    {
+        Assert.Equal(HttpStatusCode.NotFound, (await Client.GetAsync("/api/v1/flashcards?examCode=NOPE")).StatusCode);
+    }
 }

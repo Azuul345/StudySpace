@@ -16,8 +16,27 @@ public static class FlashcardEndpoints
 
     public static void MapFlashcards(this RouteGroupBuilder api)
     {
+        api.MapGet("/flashcards", List);
         api.MapGet("/flashcards/due", GetDue);
         api.MapPost("/flashcards/{id:int}/review", Review);
+    }
+
+    /// Every verified card of the exam, due or not (the Name-it part needs a stable pool of distractors).
+    private static async Task<IResult> List(string? examCode, StudySpaceDbContext db, CancellationToken ct)
+    {
+        var (exam, error) = await ProgressEndpoints.FindExam(examCode, db, ct);
+        if (exam is null)
+        {
+            return error!;
+        }
+
+        var cards = await db.Flashcards
+            .Where(f => f.ExamId == exam.Id)
+            .Join(db.ContentPacks.Where(p => p.VerificationStatus == VerificationStatus.Verified), f => f.PackId, p => p.Id, (f, p) => f)
+            .OrderBy(f => f.Id)
+            .Select(f => new { f.Id, f.Term, f.Definition })
+            .ToListAsync(ct);
+        return Results.Ok(cards);
     }
 
     private static async Task<IResult> GetDue(string? examCode, int? limit, StudySpaceDbContext db, TimeProvider clock, CancellationToken ct)
