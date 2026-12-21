@@ -21,6 +21,7 @@ $packs = Get-ChildItem (Join-Path $root 'content') -Directory |
     Where-Object { $_.Name -notlike '_*' } |
     ForEach-Object { Get-ChildItem $_.FullName -Directory } |
     ForEach-Object { Get-ChildItem $_.FullName -Directory } |
+    Where-Object { Test-Path (Join-Path $_.FullName 'pack.json') } |
     Sort-Object FullName
 foreach ($pack in $packs) {
     Write-Host "Importing $($pack.FullName.Substring($root.Length + 1))"
