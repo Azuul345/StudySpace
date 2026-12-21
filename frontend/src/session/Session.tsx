@@ -14,7 +14,7 @@ const messageOf = (error: unknown) => (error instanceof ApiError ? error.message
 
 /// Runs one attempt. Practice forms give feedback after every answer; the timed exam ('full') does not
 /// and ends by early submit, by answering everything and submitting, or by the countdown (REQ-PRAC-001).
-export function Session({ attempt }: { attempt: Attempt }) {
+export function Session({ attempt, onFinished }: { attempt: Attempt; onFinished?: (summary: AttemptSummary) => void }) {
   const { questions } = attempt
   const isExam = attempt.form === 'full'
   const [mode, setMode] = useStudyMode()
@@ -36,7 +36,9 @@ export function Session({ attempt }: { attempt: Attempt }) {
     setBusy(true)
     setError(null)
     try {
-      setSummary(await finishAttempt(attempt.attemptId))
+      const done = await finishAttempt(attempt.attemptId)
+      setSummary(done)
+      onFinished?.(done)
       setTimedOut(byTimeout)
     } catch (e) {
       finishing.current = false

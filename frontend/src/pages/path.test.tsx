@@ -116,7 +116,7 @@ describe('Part placeholder', () => {
 
   it('shows a plain error when completing fails', async () => {
     vi.mocked(client.completePart).mockRejectedValue(new client.ApiError(409, 'Part is locked.'))
-    renderAt('/exams/CLF-SAA/path/step-1/multi')
+    renderAt('/exams/CLF-SAA/path/step-1/check')
     fireEvent.click(await screen.findByRole('button', { name: /mark done/i }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Part is locked.')
   })

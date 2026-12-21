@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using System.Text.Json;
 using StudySpace.Application.ContentPacks;
 using StudySpace.Application.Practice;
 using StudySpace.Domain.Bank;
@@ -7,7 +8,7 @@ using StudySpace.Infrastructure.Persistence;
 
 namespace StudySpace.Api.Endpoints;
 
-public sealed record CreateAttemptRequest(string? ExamCode, string? Form, int? TopicId, int? DomainId, int? ScenarioId, int? Count);
+public sealed record CreateAttemptRequest(string? ExamCode, string? Form, int? TopicId, int? DomainId, int? ScenarioId, int? Count, string? StepId = null, string? Part = null);
 
 /// Starts a practice attempt (REQ-PRAC-001..005). Only questions from verified packs are ever picked (REQ-IMP-003).
 internal static class AttemptCreation
@@ -15,7 +16,8 @@ internal static class AttemptCreation
     private const int ExamQuestions = 65;
     private const int ExamSeconds = 130 * 60;
     private const int MaxCount = 100;
-    private static readonly string[] Forms = ["full", "drill", "daily", "bank", "scenario"];
+    private static readonly string[] Forms = ["full", "drill", "daily", "bank", "scenario", "path"];
+    private static readonly string[] PathPartNames = ["single", "multi", "scenario"];
 
     private sealed record Row(int Id, int TopicId, int DomainId, int? ScenarioId);
 
@@ -59,6 +61,15 @@ internal static class AttemptCreation
 
                 var chosen = rows.Where(r => request.TopicId is { } t ? r.TopicId == t : r.DomainId == request.DomainId);
                 ids = chosen.Select(r => r.Id).OrderBy(id => id).OrderBy(_ => Random.Shared.Next()).Take(count ?? fallback).ToList();
+                break;
+            case "path":
+                var (pathIds, pathError) = await PathPartQuestions(db, exam.Id, request.StepId, request.Part, ct);
+                if (pathError is not null)
+                {
+                    return pathError;
+                }
+
+                ids = pathIds!;
                 break;
             case "scenario":
                 if (request.ScenarioId is null)
@@ -108,6 +119,34 @@ internal static class AttemptCreation
             attempt.TimeLimitSeconds,
             Questions = ids.Select(id => QuestionViews.ForAnswering(questions[id], questions[id].ScenarioId is { } s ? scenarios[s] : null)),
         }, statusCode: 201);
+    }
+
+    /// Practice questions of one path step and part. Check-pool-only questions are kept for the step check (REQ-PATH).
+    private static async Task<(List<int>?, IResult?)> PathPartQuestions(StudySpaceDbContext db, int examId, string? stepId, string? part, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(stepId) || part is null || !PathPartNames.Contains(part))
+        {
+            return (null, Bad($"A path attempt needs a stepId and a part, one of: {string.Join(", ", PathPartNames)}."));
+        }
+
+        var step = await db.PathSteps.Where(s => s.ExamId == examId && s.Slug == stepId)
+            .Join(db.ContentPacks.Where(p => p.VerificationStatus == VerificationStatus.Verified), s => s.PackId, p => p.Id, (s, _) => s)
+            .FirstOrDefaultAsync(ct);
+        if (step is null)
+        {
+            return (null, Results.Problem(statusCode: 404, title: "Step not found."));
+        }
+
+        var slugs = JsonSerializer.Deserialize<List<string>>(step.TopicIdsJson) ?? [];
+        var topicIds = await db.Topics.Where(t => t.ExamId == examId && slugs.Contains(t.Slug)).Select(t => t.Id).ToListAsync(ct);
+        var found = await db.Questions
+            .Where(q => q.ExamId == examId && q.VerificationStatus == VerificationStatus.Verified && !q.CheckPool && topicIds.Contains(q.TopicId))
+            .Select(q => new { q.Id, q.Part, q.Type })
+            .ToListAsync(ct);
+        var ids = found
+            .Where(q => q.Part == part || (part == "multi" && q.Part is null && q.Type == "matching"))
+            .Select(q => q.Id).OrderBy(id => id).Take(MaxCount).ToList();
+        return (ids, null);
     }
 
     private static IResult Bad(string detail) => Results.Problem(statusCode: 400, title: "Invalid request.", detail: detail);
