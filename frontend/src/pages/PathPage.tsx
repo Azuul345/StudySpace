@@ -1,4 +1,5 @@
 import { useCallback, useState, type ComponentType } from 'react'
+import { QuestionPart } from './QuestionPart'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ApiError, completePart, getPath, type PathData } from '../api/client'
 import { Async } from '../components/Async'
@@ -44,7 +45,11 @@ function Placeholder({ part, onComplete }: PartProps) {
 }
 
 /// Part key -> screen. Missing keys fall back to the placeholder.
-export const PART_VIEWS: Partial<Record<string, ComponentType<PartProps>>> = {}
+export const PART_VIEWS: Partial<Record<string, ComponentType<PartProps>>> = {
+  single: QuestionPart,
+  multi: QuestionPart,
+  scenario: QuestionPart,
+}
 
 const isLocked = (path: PathData, stepId: string, part: string) => {
   const step = path.steps.find((s) => s.id === stepId)

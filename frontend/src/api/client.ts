@@ -109,7 +109,7 @@ export type Answer =
   | { pairs: { left: string; right: string }[] }
   | { text: string }
 
-export type PracticeForm = 'full' | 'drill' | 'daily' | 'bank' | 'scenario'
+export type PracticeForm = 'full' | 'drill' | 'daily' | 'bank' | 'scenario' | 'path'
 
 export interface CreateAttempt {
   examCode: string
@@ -118,6 +118,8 @@ export interface CreateAttempt {
   domainId?: number
   scenarioId?: number
   count?: number
+  stepId?: string
+  part?: string
 }
 
 export interface Attempt {
