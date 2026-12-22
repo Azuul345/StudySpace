@@ -34,6 +34,20 @@ describe('diagram registry (REQ-VIS-001)', () => {
   })
 })
 
+describe('clf-regions-azs layout', () => {
+  // jsdom cannot measure SVG text, so estimate it at 0.55 em per character.
+  it('keeps every box label inside its box', () => {
+    const { container } = render(<Diagram def={diagramRegistry['clf-regions-azs']} />)
+
+    for (const rect of container.querySelectorAll('rect.dg-box')) {
+      for (const text of rect.parentElement!.querySelectorAll('text')) {
+        const size = text.classList.contains('dg-label') ? 14 : 12
+        expect(text.textContent!.length * size * 0.55, text.textContent!).toBeLessThanOrEqual(Number(rect.getAttribute('width')))
+      }
+    }
+  })
+})
+
 describe('lesson page diagrams', () => {
   it('draws the diagrams the lesson lists, in order', async () => {
     vi.mocked(client.getTopic).mockResolvedValue(topic(['sqs-decoupling', 'vpc-public-private']))
