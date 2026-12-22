@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { createAttempt, getBank, getPath, getTopic } from '../api/client'
 import type { Attempt, BankGroup, CreateAttempt, DecisionCardData } from '../api/client'
 import { Async } from '../components/Async'
+import { DecisionCards } from '../components/DecisionCards'
 import { useLoad } from '../components/useLoad'
 import { NextLinks } from '../path/PathNav'
 import { Session } from '../session/Session'
@@ -76,16 +77,7 @@ function Cards({ steps }: { steps: StepCards[] }) {
         <article key={step.id}>
           <h3>{step.title}</h3>
           {step.cards.length === 0 && <p className="muted">This step has no decision card yet.</p>}
-          {step.cards.map((card, i) => (
-            <section key={i}>
-              <h4>{card.title}</h4>
-              <ul>
-                {card.chooseWhen.map((line, j) => (
-                  <li key={j}>{line}</li>
-                ))}
-              </ul>
-            </section>
-          ))}
+          <DecisionCards cards={step.cards} heading="h4" />
         </article>
       ))}
     </>

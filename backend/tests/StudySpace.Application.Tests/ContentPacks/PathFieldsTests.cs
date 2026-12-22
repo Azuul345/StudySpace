@@ -159,6 +159,76 @@ public class PathFieldsTests
         Assert.True(q.CheckPool);
     }
 
+    private const string Option = "{ \"name\": \"S3\", \"what\": \"Object storage.\", \"chooseWhen\": \"You need objects.\", \"dontChooseWhen\": \"You need a disk.\" }";
+    private const string Option2 = "{ \"name\": \"EBS\", \"what\": \"Block storage.\", \"chooseWhen\": \"You need a disk.\", \"dontChooseWhen\": \"You need objects.\" }";
+
+    private static string Card(string extra, string id = "cmp-store") =>
+        $"{{ \"title\": \"Pick a store\", \"chooseWhen\": [ \"x\" ], \"id\": \"{id}\", {extra} }}";
+
+    private static string Comparison => Card($"\"purpose\": \"Where data lives.\", \"options\": [ {Option}, {Option2} ]");
+
+    private static string Decisions(params string[] cards) => $"\"decisionCards\": [ {string.Join(", ", cards)} ]";
+
+    [Fact]
+    public void Validate_ComparisonCardAndCompares_AcceptedAndParsed()
+    {
+        var topic = PackSamples.Replace(QuestionWith("\"compares\": \"cmp-store\""), "\"scenarios\":", Decisions(Comparison) + ", \"scenarios\":");
+        var result = PackValidator.Validate(Pack(topic));
+        Assert.True(result.IsValid, Msg(result));
+
+        var t = PackParser.Parse(Pack(topic)).Topics.Single();
+        var card = Assert.Single(t.DecisionCards!);
+        Assert.Equal("cmp-store", card.Id);
+        Assert.Equal("Where data lives.", card.Purpose);
+        Assert.Equal(new ParsedCardOption("S3", "Object storage.", "You need objects.", "You need a disk."), card.Options![0]);
+        Assert.All(t.Questions, q => Assert.Equal("cmp-store", q.Compares)); // the helper adds it to every question, truefalse too
+    }
+
+    [Fact]
+    public void Validate_ComparesAcrossTopics_Accepted()
+    {
+        var other = PackSamples.Topic.Replace("\"s3-security\"", "\"other-topic\"", StringComparison.Ordinal)
+            .Replace("\"s3sec-", "\"oth-", StringComparison.Ordinal)
+            .Replace("\"scenarios\":", Decisions(Comparison) + ", \"scenarios\":", StringComparison.Ordinal);
+        var files = Pack(QuestionWith("\"compares\": \"cmp-store\""));
+        files.Add(new("topics/zz-other.json", other));
+
+        var result = PackValidator.Validate(files);
+        Assert.True(result.IsValid, Msg(result));
+    }
+
+    [Fact]
+    public void Validate_ComparesUnknownCard_Rejected()
+    {
+        var result = PackValidator.Validate(Pack(QuestionWith("\"compares\": \"cmp-nope\"")));
+        Assert.Contains(result.Errors, e => e.File == TopicFile && e.Path == "questions[0].compares");
+    }
+
+    [Fact]
+    public void Validate_DuplicateCardId_Rejected()
+    {
+        var result = PackValidator.Validate(Pack(TopicWith(Decisions(Comparison, Comparison))));
+        Assert.Contains(result.Errors, e => e.Path == "decisionCards[1].id");
+    }
+
+    [Theory]
+    [InlineData("\"purpose\": \"<b>x</b>\"")]
+    [InlineData("\"options\": [ ]")]
+    [InlineData("\"options\": [ { \"name\": \"a\", \"what\": \"b\", \"chooseWhen\": \"c\" }, { \"name\": \"d\", \"what\": \"e\", \"chooseWhen\": \"f\", \"dontChooseWhen\": \"g\" } ]")]
+    [InlineData("\"options\": [ { \"name\": \"a\", \"what\": \"b\", \"chooseWhen\": \"c\", \"dontChooseWhen\": \"<i>\", \"extra\": 1 }, 3 ]")]
+    public void Validate_BadComparisonFields_Rejected(string field)
+    {
+        var result = PackValidator.Validate(Pack(TopicWith(Decisions(Card(field)))));
+        Assert.Contains(result.Errors, e => e.Path.StartsWith("decisionCards[0]", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Validate_BadCardId_Rejected()
+    {
+        var result = PackValidator.Validate(Pack(TopicWith(Decisions(Card("\"purpose\": \"p\"", id: "Bad Id")))));
+        Assert.Contains(result.Errors, e => e.Path == "decisionCards[0].id");
+    }
+
     [Fact]
     public void Parse_OldPack_HasNoPathAndNullFields()
     {

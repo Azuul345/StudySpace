@@ -49,6 +49,16 @@ export interface Lesson {
 export interface DecisionCardData {
   title: string
   chooseWhen: string[]
+  id?: string | null
+  purpose?: string | null
+  options?: CardOption[] | null // present: shown as a table instead of the chooseWhen list
+}
+
+export interface CardOption {
+  name: string
+  what: string
+  chooseWhen: string
+  dontChooseWhen: string
 }
 
 export interface TryItData {

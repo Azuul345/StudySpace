@@ -58,12 +58,18 @@ public static class PackParser
             OptionalText(root, "story"),
             root.TryGetProperty("triggerWords", out _) ? Strings(root, "triggerWords") : null,
             root.TryGetProperty("decisionCards", out var cards)
-                ? cards.EnumerateArray().Select(c => new ParsedDecisionCard(Str(c, "title"), Strings(c, "chooseWhen"))).ToList()
+                ? cards.EnumerateArray().Select(ParseCard).ToList()
                 : null,
             root.TryGetProperty("tryIt", out var tryIt)
                 ? new ParsedTryIt(Str(tryIt, "title"), tryIt.GetProperty("minutes").GetInt32(), Strings(tryIt, "steps"))
                 : null);
     }
+
+    private static ParsedDecisionCard ParseCard(JsonElement c) => new(
+        Str(c, "title"), Strings(c, "chooseWhen"), OptionalText(c, "id"), OptionalText(c, "purpose"),
+        c.TryGetProperty("options", out var options)
+            ? options.EnumerateArray().Select(o => new ParsedCardOption(Str(o, "name"), Str(o, "what"), Str(o, "chooseWhen"), Str(o, "dontChooseWhen"))).ToList()
+            : null);
 
     private static ParsedPath? ParsePath(PackFile? file)
     {
@@ -103,7 +109,8 @@ public static class PackParser
             OptionalText(q, "simpleExplanation"),
             OptionalText(q, "mnemonic"),
             OptionalText(q, "part"),
-            q.TryGetProperty("checkPool", out var pool) && pool.GetBoolean());
+            q.TryGetProperty("checkPool", out var pool) && pool.GetBoolean(),
+            OptionalText(q, "compares"));
     }
 
     private static VerificationStatus ReadStatus(PackFile? file)

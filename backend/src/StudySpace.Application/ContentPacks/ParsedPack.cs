@@ -19,7 +19,10 @@ public sealed record ParsedPath(IReadOnlyList<ParsedPathStep> Steps);
 
 public sealed record ParsedPathStep(string Id, string Title, IReadOnlyList<string> TopicIds, int PassMarkPercent);
 
-public sealed record ParsedDecisionCard(string Title, IReadOnlyList<string> ChooseWhen);
+/// A card with Options is shown as a comparison table; without, as the ChooseWhen list.
+public sealed record ParsedDecisionCard(string Title, IReadOnlyList<string> ChooseWhen, string? Id = null, string? Purpose = null, IReadOnlyList<ParsedCardOption>? Options = null);
+
+public sealed record ParsedCardOption(string Name, string What, string ChooseWhen, string DontChooseWhen);
 
 public sealed record ParsedTryIt(string Title, int Minutes, IReadOnlyList<string> Steps);
 
@@ -64,6 +67,7 @@ public sealed record ParsedQuestion(
     string? SimpleExplanation = null,
     string? Mnemonic = null,
     string? Part = null,
-    bool CheckPool = false);
+    bool CheckPool = false,
+    string? Compares = null);
 
 public sealed record ParsedFlashcard(string Id, string Term, string Definition, string? TopicId = null, IReadOnlyList<string>? Distractors = null);

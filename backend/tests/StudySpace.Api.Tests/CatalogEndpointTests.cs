@@ -123,4 +123,28 @@ public class CatalogEndpointTests : IAsyncLifetime
         Assert.Equal("nosniff", response.Headers.GetValues("X-Content-Type-Options").Single());
         Assert.Equal("no-referrer", response.Headers.GetValues("Referrer-Policy").Single());
     }
+
+    [Fact]
+    public async Task Topic_ReturnsDecisionCards_OldAndComparison()
+    {
+        const string cards = """
+            "decisionCards": [
+              { "title": "Old", "chooseWhen": [ "Choose A." ] },
+              { "title": "New", "chooseWhen": [ "Choose B." ], "id": "cmp-x", "purpose": "Why.",
+                "options": [ { "name": "N1", "what": "W1", "chooseWhen": "C1", "dontChooseWhen": "D1" },
+                             { "name": "N2", "what": "W2", "chooseWhen": "C2", "dontChooseWhen": "D2" } ] } ],
+            """;
+        var pack = ApiSamples.VerifiedPack("2026.10.2")
+            .Select(f => f.Name == "topics/secure.json" ? f with { Content = f.Content.Replace("\"scenarios\":", cards + " \"scenarios\":", StringComparison.Ordinal) } : f)
+            .ToList();
+        await _factory.SeedAsync(pack);
+
+        var topic = await _client.GetFromJsonAsync<JsonElement>($"/api/v1/topics/{(await _client.GetFromJsonAsync<JsonElement>("/api/v1/exams/API-1")).GetProperty("domains")[0].GetProperty("topics")[0].GetProperty("id").GetInt32()}");
+
+        var served = topic.GetProperty("lesson").GetProperty("decisionCards");
+        Assert.Equal(JsonValueKind.Null, served[0].GetProperty("options").ValueKind);
+        Assert.Equal("cmp-x", served[1].GetProperty("id").GetString());
+        Assert.Equal("Why.", served[1].GetProperty("purpose").GetString());
+        Assert.Equal("D2", served[1].GetProperty("options")[1].GetProperty("dontChooseWhen").GetString());
+    }
 }

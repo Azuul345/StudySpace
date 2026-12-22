@@ -1,8 +1,9 @@
 import { Async } from '../components/Async'
+import { DecisionCards } from '../components/DecisionCards'
 import type { PartProps } from '../pages/PathPage'
 import { useComplete, useStepLessons } from './useStepLessons'
 
-/// Part 6 of a step: "Choose X when…" lines from the step's decision cards, then "Done". Plain text only.
+/// Part 6 of a step: the step's decision cards, then "Done".
 export function DecisionCard({ examCode, stepId, onComplete }: PartProps) {
   const state = useStepLessons(examCode, stepId)
   const [error, done] = useComplete(() => onComplete(false))
@@ -15,16 +16,7 @@ export function DecisionCard({ examCode, stepId, onComplete }: PartProps) {
           return cards.length === 0 ? (
             <p>This step has no decision card yet.</p>
           ) : (
-            cards.map((card, i) => (
-              <section key={i}>
-                <h3>{card.title}</h3>
-                <ul>
-                  {card.chooseWhen.map((line, j) => (
-                    <li key={j}>{line}</li>
-                  ))}
-                </ul>
-              </section>
-            ))
+            <DecisionCards cards={cards} heading="h3" />
           )
         }}
       </Async>

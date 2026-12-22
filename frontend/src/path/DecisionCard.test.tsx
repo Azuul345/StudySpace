@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as client from '../api/client'
 import { DecisionCard } from './DecisionCard'
@@ -33,6 +33,28 @@ describe('DecisionCard', () => {
     expect(screen.getByText('Choose a Region when X.')).toBeInTheDocument()
     expect(screen.getByText('<b>Choose</b> an AZ when Y.')).toBeInTheDocument()
     expect(screen.getAllByRole('listitem')).toHaveLength(2)
+  })
+
+  it('shows a comparison card as its purpose and a table, not the list', async () => {
+    setup([{
+      title: 'Region vs AZ', chooseWhen: ['old line'], id: 'cmp-infra', purpose: 'What each piece is for.',
+      options: [
+        { name: 'Region', what: 'A location.', chooseWhen: 'Data must live there.', dontChooseWhen: 'One zone failing is the worry.' },
+        { name: 'Availability Zone', what: 'Data centers.', chooseWhen: 'Redundancy.', dontChooseWhen: 'A Region fails.' },
+      ],
+    }])
+    const table = await screen.findByRole('table', { name: 'Region vs AZ' })
+    expect(screen.getByText('What each piece is for.')).toBeInTheDocument()
+    expect(within(table).getAllByRole('columnheader').map((c) => c.textContent)).toEqual(['Name', 'What it is', 'Choose it when', "Don't choose it when"])
+    expect(within(table).getByRole('rowheader', { name: 'Availability Zone' })).toBeInTheDocument()
+    expect(within(table).getByRole('cell', { name: 'One zone failing is the worry.' })).toHaveAttribute('data-label', "Don't choose it when")
+    expect(screen.queryByText('old line')).toBeNull()
+  })
+
+  it('keeps the list for a card the server sends with null options', async () => {
+    setup([{ title: 'Old', chooseWhen: ['a'], id: null, purpose: null, options: null }])
+    expect(await screen.findByRole('listitem')).toHaveTextContent('a')
+    expect(screen.queryByRole('table')).toBeNull()
   })
 
   it('says so when the step has no decision card, and still completes', async () => {
