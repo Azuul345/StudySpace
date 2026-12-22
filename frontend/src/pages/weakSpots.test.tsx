@@ -61,6 +61,16 @@ describe('Review weak spots', () => {
     expect(await screen.findByText('Which?')).toBeInTheDocument()
   })
 
+  it.each([[1, '1 of 2 questions: today already counted'], [0, null]])('notes how many are already counted today (%i)', async (counted, note) => {
+    const bank = bankWith(1, 1)
+    bank.categories[0].items.forEach((item, i) => (item.countedToday = i < counted))
+    vi.mocked(client.getBank).mockResolvedValue(bank)
+    renderPage()
+    await screen.findByRole('button', { name: 'Review all (2)' })
+    if (note) expect(screen.getByText(new RegExp(note))).toBeInTheDocument()
+    else expect(screen.queryByText(/today already counted/)).toBeNull()
+  })
+
   it('shows the cards again after the session finishes', async () => {
     vi.mocked(client.getBank).mockResolvedValue(bankWith(1))
     renderPage()
