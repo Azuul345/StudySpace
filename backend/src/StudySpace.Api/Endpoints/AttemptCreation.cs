@@ -87,8 +87,11 @@ internal static class AttemptCreation
                 ids = rows.Where(r => r.ScenarioId == request.ScenarioId).Select(r => r.Id).OrderBy(id => id).ToList();
                 break;
             case "bank":
-                var active = await db.BankItems.Where(b => b.Status == BankStatus.Active).Select(b => b.QuestionId).ToListAsync(ct);
-                var oldest = rows.Where(r => active.Contains(r.Id)).Select(r => r.Id).OrderBy(id => id).Take(count ?? fallback);
+                // StepId and Part narrow it to one weak-spot group. Without a count, "all" really is all of them.
+                var (banked, _) = await ActiveBank.Load(db, exam.Id, ct);
+                var oldest = banked
+                    .Where(q => (request.StepId is null || q.StepId == request.StepId) && (request.Part is null || q.Part == request.Part))
+                    .Select(q => q.QuestionId).OrderBy(id => id).Take(count ?? int.MaxValue);
                 ids = QuestionRotation.Shuffle(oldest, new Random(seed)).ToList();
                 break;
             case "daily":

@@ -22,6 +22,7 @@ const progress: client.Progress = {
 
 const bank: client.Bank = {
   total: 2,
+  groups: [],
   categories: [{
     domainId: 1, domainName: 'Secure',
     items: [
@@ -87,7 +88,7 @@ describe('Wrong-answer bank page (REQ-BANK-001)', () => {
   })
 
   it('shows an empty state with no link when the bank is empty', async () => {
-    vi.mocked(client.getBank).mockResolvedValue({ total: 0, categories: [] })
+    vi.mocked(client.getBank).mockResolvedValue({ total: 0, groups: [], categories: [] })
     renderAt('/exams/SAA-C03/bank')
     expect(await screen.findByText(/nothing to review/i)).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /review these/i })).toBeNull()

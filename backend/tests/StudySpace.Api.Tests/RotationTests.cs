@@ -21,7 +21,7 @@ public class RotationTests : ApiTestBase
     }
 
     /// 30 single, 20 multi (one of them a matching question without a part), 20 scenario and 15 check-pool questions.
-    private static string BigTopic()
+    internal static string BigTopic()
     {
         object Choice(string id, string part, bool checkPool = false) => new
         {
