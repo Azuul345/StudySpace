@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { AttemptSummary, Question } from '../api/client'
-import { Feedback } from '../components/Feedback'
+import { Feedback, isMarked } from '../components/Feedback'
 import { ModeSwitch } from '../components/ModeSwitch'
 import { useStudyMode } from '../components/studyMode'
 import { QuestionView } from './QuestionView'
@@ -25,8 +25,8 @@ export function Review({ summary, questions, timedOut, after }: { summary: Attem
           const question = byId.get(r.questionId)
           const state = r.answered ? (r.isCorrect ? 'ok' : 'bad') : 'skipped'
           const prompt = mode === 'simple' && question?.simplePrompt ? question.simplePrompt : r.prompt
-          // Choice questions are shown again with their marks; the prompt comes with them.
-          const marked = question && (question.options || question.type === 'truefalse')
+          // Marked types are shown again with their marks; the prompt comes with them.
+          const marked = question && isMarked(question)
           return (
             <li key={r.questionId} className={`review-item ${state}`}>
               {marked ? (
