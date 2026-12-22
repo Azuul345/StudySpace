@@ -100,3 +100,41 @@ describe('marks on the options', () => {
     expect(row(/True/, 'radio')).not.toHaveClass('wrong')
   })
 })
+
+const matching: client.Question = { ...base, id: 3, type: 'matching', prompt: 'Match them', pairs: { lefts: ['One', 'Two'], rights: ['uno', 'dos'] } }
+const pairs = [{ left: 'One', right: 'uno' }, { left: 'Two', right: 'dos' }]
+const matchRow = (left: string) => screen.getByText(left, { selector: '.match-left' }).closest('.match-row')!
+
+describe('matching rows', () => {
+  it('turns each row green or red in the session, with the right answer under a red one', async () => {
+    vi.mocked(client.submitAnswer).mockResolvedValue({ questionId: 3, isCorrect: false, needsConfirmation: false, explanation: 'One: uno.\nTwo: dos.', correct: { pairs } })
+    render(<Session attempt={attempt('drill', matching)} />)
+    const [one, two] = screen.getAllByRole('combobox')
+    await userEvent.selectOptions(one, 'uno')
+    await userEvent.selectOptions(two, 'uno')
+    await userEvent.click(screen.getByRole('button', { name: /submit answer/i }))
+    const box = await screen.findByRole('status')
+    expect(matchRow('One')).toHaveClass('correct')
+    expect(matchRow('One')).toHaveTextContent('Right answer')
+    expect(matchRow('One')).not.toHaveTextContent('Right match:')
+    expect(matchRow('Two')).toHaveClass('wrong')
+    expect(matchRow('Two')).toHaveTextContent('Your pick, wrong')
+    expect(matchRow('Two')).toHaveTextContent('Right match: dos')
+    expect(box).not.toHaveTextContent('→')
+    expect(screen.queryByRole('button', { name: /submit answer/i })).toBeNull()
+  })
+
+  it('shows the picks and marks in the review list, also when unanswered', () => {
+    const given = { pairs: [{ left: 'One', right: 'dos' }, { left: 'Two', right: 'dos' }] }
+    const { unmount } = render(<Review summary={outcome(matching, { given, correct: { pairs } })} questions={[matching]} />)
+    expect(matchRow('One')).toHaveClass('wrong')
+    expect(matchRow('One')).toHaveTextContent('Right match: uno')
+    expect(matchRow('Two')).toHaveClass('correct')
+    expect(matchRow('One').querySelector('.match-pick')).toHaveTextContent('dos')
+    expect(screen.getAllByText('Match them')).toHaveLength(1)
+    unmount()
+    render(<Review summary={outcome(matching, { answered: false, isCorrect: null, correct: { pairs } })} questions={[matching]} />)
+    expect(matchRow('One')).toHaveTextContent('Not answered')
+    expect(matchRow('One')).toHaveTextContent('Right match: uno')
+  })
+})

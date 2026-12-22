@@ -1,31 +1,27 @@
 namespace StudySpace.Application.Path;
 
-/// A question that could go into a step check. Seen = the user has answered it before.
-public sealed record CheckCandidate(int Id, bool Seen);
+/// A question that could go into an attempt. LastSeen = when the user last answered it, null if never.
+public sealed record RotationCandidate(int Id, DateTimeOffset? LastSeen);
 
-/// Picks the questions of a step check: up to 20, unseen first, in a seeded (repeatable) order.
-public static class CheckSelector
+/// Picks the questions of a path part or step check: unseen first, then the least recently seen,
+/// in a seeded (repeatable) order.
+public static class QuestionRotation
 {
-    public const int Size = 20;
-
-    public static List<int> Pick(IReadOnlyList<CheckCandidate> pool, int seed, int size = Size)
+    public static List<int> Pick(IReadOnlyList<RotationCandidate> pool, int seed, int size)
     {
         var random = new Random(seed);
-        return Shuffle(pool.Where(c => !c.Seen).Select(c => c.Id), random)
-            .Concat(Shuffle(pool.Where(c => c.Seen).Select(c => c.Id), random))
-            .Take(size).ToList();
+        // Sort by id first so the result depends only on the seed; the stable sort keeps the shuffle among equals.
+        var picked = Shuffle(pool.OrderBy(c => c.Id), random)
+            .OrderBy(c => c.LastSeen ?? DateTimeOffset.MinValue)
+            .Take(size).Select(c => c.Id);
+        return Shuffle(picked, random).ToList(); // so unseen ones are not always asked first
     }
 
-    private static List<int> Shuffle(IEnumerable<int> ids, Random random)
+    public static T[] Shuffle<T>(IEnumerable<T> items, Random random)
     {
-        var list = ids.Order().ToList(); // sort first so the result depends only on the seed
-        for (var i = list.Count - 1; i > 0; i--)
-        {
-            var j = random.Next(i + 1);
-            (list[i], list[j]) = (list[j], list[i]);
-        }
-
-        return list;
+        var shuffled = items.ToArray();
+        random.Shuffle(shuffled);
+        return shuffled;
     }
 }
 
