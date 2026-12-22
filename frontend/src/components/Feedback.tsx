@@ -17,6 +17,9 @@ export function splitExplanation(question: Question, text: string) {
   return { reason, remarks }
 }
 
+/// Types whose answer is marked on the question itself (see modes/Mark.tsx).
+export const isMarked = (q: Question) => !!q.options || q.type === 'truefalse' || q.type === 'matching'
+
 interface FeedbackProps {
   question: Question
   state: VerdictState
@@ -27,9 +30,9 @@ interface FeedbackProps {
 }
 
 /// One fixed layout for answer feedback, in-session and in the Review list: verdict, why each wrong pick is wrong,
-/// the correct answer, why, caveat. Choices are marked on the options themselves, so "Your answer" is left out there.
+/// the correct answer, why, caveat. What is already marked on the question itself is not repeated here.
 export function Feedback({ question, state, given, correct, explanation, caveat }: FeedbackProps) {
-  const marked = !!question.options || question.type === 'truefalse'
+  const marked = isMarked(question)
   const yours = !marked && state !== 'ok' && given ? formatCorrect(question, given) : ''
   const picked = (given as { selected?: string[] } | null | undefined)?.selected ?? []
   const right = (correct as { selected?: string[] } | null | undefined)?.selected ?? []
@@ -53,7 +56,7 @@ export function Feedback({ question, state, given, correct, explanation, caveat 
           {wrong.map((id) => <p key={id}>{split.remarks[id]}</p>)}
         </section>
       )}
-      {state !== 'ok' && (
+      {state !== 'ok' && question.type !== 'matching' && (
         <section className="feedback-row answer-right">
           <h4>Correct answer</h4>
           <p>{formatCorrect(question, correct)}</p>
