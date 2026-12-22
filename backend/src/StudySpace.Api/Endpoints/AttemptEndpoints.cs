@@ -60,7 +60,7 @@ public static class AttemptEndpoints
             return Results.Problem(statusCode: 400, title: "Invalid answer.", detail: grade.Error);
         }
 
-        db.AnswerRecords.Add(new AnswerRecordEntity
+        var record = new AnswerRecordEntity
         {
             AttemptId = id,
             QuestionId = questionId,
@@ -68,10 +68,11 @@ public static class AttemptEndpoints
             GivenAnswerJson = request.Answer.GetRawText(),
             IsCorrect = grade.IsCorrect,
             Confirmed = !grade.NeedsConfirmation,
-        });
+        };
+        db.AnswerRecords.Add(record);
         if (!grade.NeedsConfirmation)
         {
-            await BankUpdater.ApplyAsync(db, questionId, grade.IsCorrect, now, ct);
+            await BankUpdater.ApplyAsync(db, record, clock.LocalTimeZone, ct);
         }
 
         await db.SaveChangesAsync(ct);
@@ -126,7 +127,7 @@ public static class AttemptEndpoints
         record.IsCorrect = correct;
         record.SelfOverride = correct;
         record.Confirmed = true;
-        await BankUpdater.ApplyAsync(db, questionId, correct, clock.GetUtcNow(), ct);
+        await BankUpdater.ApplyAsync(db, record, clock.LocalTimeZone, ct);
         await db.SaveChangesAsync(ct);
 
         return Results.Ok(new { QuestionId = questionId, IsCorrect = correct });
@@ -148,7 +149,7 @@ public static class AttemptEndpoints
             foreach (var pending in answers.Where(a => !a.Confirmed))
             {
                 pending.Confirmed = true;
-                await BankUpdater.ApplyAsync(db, pending.QuestionId, pending.IsCorrect, now, ct);
+                await BankUpdater.ApplyAsync(db, pending, clock.LocalTimeZone, ct);
             }
 
             attempt.FinishedAt = now;

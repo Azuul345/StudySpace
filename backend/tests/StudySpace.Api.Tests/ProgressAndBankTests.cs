@@ -109,8 +109,9 @@ public class ProgressAndBankTests : ApiTestBase
     {
         var wrong = await StartDrill("High availability");
         await Answer(wrong, Question(wrong, "HA one?"), new { selected = new[] { "b" } });
-        for (var i = 0; i < 5; i++)
+        for (var i = 0; i < 4; i++)
         {
+            Factory.Clock.Advance(TimeSpan.FromDays(1));
             var ok = await StartDrill("High availability");
             await Answer(ok, Question(ok, "HA one?"), new { selected = new[] { "a" } });
         }

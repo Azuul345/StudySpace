@@ -76,7 +76,7 @@ public static class ProgressEndpoints
         return Results.Ok(new { exam.Code, Domains = result });
     }
 
-    private static async Task<IResult> GetBank(string? examCode, StudySpaceDbContext db, CancellationToken ct)
+    private static async Task<IResult> GetBank(string? examCode, StudySpaceDbContext db, TimeProvider clock, CancellationToken ct)
     {
         var (exam, error) = await FindExam(examCode, db, ct);
         if (exam is null)
@@ -90,6 +90,11 @@ public static class ProgressEndpoints
         var topics = await db.Topics.Where(t => t.ExamId == exam.Id).ToDictionaryAsync(t => t.Id, ct);
         var domains = await db.Domains.Where(d => d.ExamId == exam.Id).OrderBy(d => d.SortOrder).ToListAsync(ct);
 
+        var ids = rows.Select(r => r.QuestionId).ToList();
+        var latest = (await db.AnswerRecords.Where(a => a.Confirmed && ids.Contains(a.QuestionId)).ToListAsync(ct))
+            .GroupBy(a => a.QuestionId).ToDictionary(g => g.Key, g => g.MaxBy(a => a.Id));
+        var now = clock.GetUtcNow();
+
         var categories = domains
             .Select(d => new
             {
@@ -97,7 +102,7 @@ public static class ProgressEndpoints
                 DomainName = d.Name,
                 Items = rows.Where(r => topics[r.TopicId].DomainId == d.Id)
                     .OrderBy(r => r.LastWrongAt).ThenBy(r => r.QuestionId)
-                    .Select(r => new { r.QuestionId, r.TopicId, TopicName = topics[r.TopicId].Name, r.Prompt, r.ConsecutiveCorrect, r.LastWrongAt })
+                    .Select(r => new { r.QuestionId, r.TopicId, TopicName = topics[r.TopicId].Name, r.Prompt, r.ConsecutiveCorrect, r.LastWrongAt, CountedToday = BankUpdater.CountedOn(latest.GetValueOrDefault(r.QuestionId), now, clock.LocalTimeZone) })
                     .ToList(),
             })
             .Where(c => c.Items.Count > 0)
