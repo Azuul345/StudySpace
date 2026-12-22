@@ -6,6 +6,9 @@ namespace StudySpace.Application.ContentPacks;
 public sealed record LintResult(IReadOnlyList<ValidationError> Errors, IReadOnlyList<ValidationError> Warnings)
 {
     public bool IsValid => Errors.Count == 0;
+
+    /// Facts for the author, never findings: pool counts per step and section.
+    public IReadOnlyList<string> Info { get; init; } = [];
 }
 
 /// Content guard rails (docs/03 'Guard rails'). Runs only on a pack that already passed PackValidator, and only from the
@@ -13,6 +16,12 @@ public sealed record LintResult(IReadOnlyList<ValidationError> Errors, IReadOnly
 public static class PackLint
 {
     private const int MaxReuse = 2;
+    private const int MinComparesPerCard = 3;
+    private const int LongestMinSample = 10;
+    private const int LongestMaxPercent = 40;
+    private const int OpeningWords = 3;
+    private const int OpeningMaxCount = 3;
+    private const int OpeningMaxPercent = 10;
 
     private static readonly Regex MultiCue = new(@"\b(two|three|four|five|all that apply|all correct|select all|choose all)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
@@ -38,15 +47,34 @@ public static class PackLint
             }
         }
 
+        var cards = pack.Topics.SelectMany((topic, t) => (topic.DecisionCards ?? [])
+                .Select((card, i) => (File: topicFiles[t], Path: $"decisionCards[{i}]", Card: card)))
+            .Where(c => c.Card.Options is not null).ToList();
+        var comparedNames = cards.SelectMany(c => c.Card.Options!).Select(o => PackText.Normalize(o.Name)).ToHashSet(StringComparer.Ordinal);
+        // The learner meets a step's pool as a whole, so pool-wide rules look at one step at a time.
+        var scopes = pack.Path is { } path
+            ? path.Steps.Select(s => (Name: $"step {s.Id}", Questions: questions.Where(q => s.TopicIds.Contains(q.TopicId)).ToList())).ToList()
+            : [(Name: "the pack", Questions: questions)];
+
         PartMatchesType(pack, questions, errors);
-        OptionReuse(pack, questions, errors, warnings);
+        OptionReuse(pack, questions, comparedNames, errors, warnings);
         NearDuplicatePrompts(questions, warnings);
         AnswerLeak(questions, warnings);
         OptionCountAndCue(questions, errors, warnings);
         SingleCorrectScenario(questions, warnings);
         MissingDistractors(pack, warnings);
+        CardCoverage(cards, questions, warnings);
+        foreach (var (name, pool) in scopes)
+        {
+            CorrectIsLongest(name, pool, warnings);
+            RepeatedOpenings(name, pool, warnings);
+            GivenAway(pool, comparedNames, warnings);
+        }
 
-        return strict ? new LintResult([.. errors, .. warnings], []) : new LintResult(errors, warnings);
+        var info = pack.Path is null ? [] : scopes.Select(s => PoolCounts(s.Name, s.Questions)).ToList();
+        return strict
+            ? new LintResult([.. errors, .. warnings], []) { Info = info }
+            : new LintResult(errors, warnings) { Info = info };
     }
 
     /// G1. A path pack needs a part on every question; a part present must fit the question.
@@ -82,20 +110,21 @@ public static class PackLint
     }
 
     /// G2. The same option text in more than 2 questions of one step is an error; in more than 2 questions of the pack, a warning.
-    private static void OptionReuse(ParsedPack pack, List<Q> questions, List<ValidationError> errors, List<ValidationError> warnings)
+    /// Names compared on a decision card are meant to come back, so they are exempt.
+    private static void OptionReuse(ParsedPack pack, List<Q> questions, HashSet<string> comparedNames, List<ValidationError> errors, List<ValidationError> warnings)
     {
         var flagged = new HashSet<string>(StringComparer.Ordinal);
         foreach (var step in pack.Path?.Steps ?? [])
         {
             var inStep = questions.Where(q => step.TopicIds.Contains(q.TopicId)).ToList();
-            foreach (var (text, users) in UsersByOption(inStep).Where(g => g.Value.Count > MaxReuse))
+            foreach (var (text, users) in UsersByOption(inStep).Where(g => g.Value.Count > MaxReuse && !comparedNames.Contains(g.Key)))
             {
                 flagged.Add(text);
                 errors.Add(new(users[0].File, users[0].Path, $"[G2] Option text \"{Shown(users, text)}\" is used in {users.Count} questions of step {step.Id} (max {MaxReuse}): {Ids(users)}."));
             }
         }
 
-        foreach (var (text, users) in UsersByOption(questions).Where(g => g.Value.Count > MaxReuse && !flagged.Contains(g.Key)))
+        foreach (var (text, users) in UsersByOption(questions).Where(g => g.Value.Count > MaxReuse && !flagged.Contains(g.Key) && !comparedNames.Contains(g.Key)))
         {
             warnings.Add(new(users[0].File, users[0].Path, $"[G2] Option text \"{Shown(users, text)}\" is used in {users.Count} questions of the pack (max {MaxReuse}): {Ids(users)}."));
         }
@@ -190,5 +219,91 @@ public static class PackLint
                 warnings.Add(new("flashcards.json", $"cards[{i}]", $"[G6] Flashcard {pack.Flashcards[i].Id} has no distractors."));
             }
         }
+    }
+
+    /// G9 and G10. Every comparison card needs enough questions, and every scenario question says which card it compares.
+    private static void CardCoverage(List<(string File, string Path, ParsedDecisionCard Card)> cards, List<Q> questions, List<ValidationError> warnings)
+    {
+        if (cards.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var (file, path, card) in cards)
+        {
+            if (card.Id is null)
+            {
+                warnings.Add(new(file, path, $"[G9] Decision card \"{card.Title}\" has options but no id, so no question can compare it."));
+                continue;
+            }
+
+            var count = questions.Count(q => q.Question.Compares == card.Id);
+            if (count < MinComparesPerCard)
+            {
+                warnings.Add(new(file, path, $"[G9] Decision card {card.Id} has {count} questions with compares (needs {MinComparesPerCard})."));
+            }
+        }
+
+        foreach (var q in questions.Where(q => (q.Question.Part == "scenario" || q.Question.ScenarioId is not null) && q.Question.Compares is null))
+        {
+            warnings.Add(new(q.File, q.Path, $"[G10] Scenario question {q.Id} has no compares."));
+        }
+    }
+
+    /// G11. Over the single-answer choice questions, the correct option is strictly the longest too often.
+    private static void CorrectIsLongest(string scope, List<Q> pool, List<ValidationError> warnings)
+    {
+        var single = pool.Where(q => q.Question.Options.Count(o => o.IsCorrect) == 1).ToList();
+        var longest = single.Where(q =>
+        {
+            var length = q.Question.Options.Single(o => o.IsCorrect).Text.Length;
+            return q.Question.Options.All(o => o.IsCorrect || o.Text.Length < length);
+        }).ToList();
+        if (single.Count >= LongestMinSample && longest.Count * 100 > single.Count * LongestMaxPercent)
+        {
+            warnings.Add(new(longest[0].File, longest[0].Path,
+                $"[G11] In {scope} the correct option is the longest in {longest.Count} of {single.Count} single-answer questions (max {LongestMaxPercent}%): {Ids(longest)}."));
+        }
+    }
+
+    /// G12. Too many prompts start with the same words.
+    private static void RepeatedOpenings(string scope, List<Q> pool, List<ValidationError> warnings)
+    {
+        var max = Math.Max(OpeningMaxCount, pool.Count * OpeningMaxPercent / 100);
+        foreach (var group in pool.GroupBy(q => string.Join(' ', PackText.Normalize(q.Question.Prompt).Split(' ').Take(OpeningWords))).Where(g => g.Count() > max))
+        {
+            var users = group.ToList();
+            warnings.Add(new(users[0].File, users[0].Path, $"[G12] {users.Count} prompts of {scope} start with \"{group.Key}\" (max {max}): {Ids(users)}."));
+        }
+    }
+
+    /// G13. A correct option appears word for word in another question's prompt. One-word options are skipped, as in G4.
+    private static void GivenAway(List<Q> pool, HashSet<string> comparedNames, List<ValidationError> warnings)
+    {
+        var prompts = pool.Select(q => (Question: q, Text: $" {PackText.Normalize(q.Question.Prompt)} ")).ToList();
+        foreach (var q in pool)
+        {
+            foreach (var option in q.Question.Options.Where(o => o.IsCorrect))
+            {
+                var text = PackText.Normalize(option.Text);
+                if (!text.Contains(' ') || comparedNames.Contains(text))
+                {
+                    continue;
+                }
+
+                var givers = prompts.Where(p => p.Question != q && p.Text.Contains($" {text} ", StringComparison.Ordinal)).Select(p => p.Question).ToList();
+                if (givers.Count > 0)
+                {
+                    warnings.Add(new(givers[0].File, givers[0].Path, $"[G13] The correct option \"{option.Text}\" of {q.Id} is given away in the prompt of {Ids(givers)}."));
+                }
+            }
+        }
+    }
+
+    private static string PoolCounts(string scope, List<Q> pool)
+    {
+        int Count(string part) => pool.Count(q => !q.Question.CheckPool && q.Question.Part == part);
+        return $"{char.ToUpperInvariant(scope[0])}{scope[1..]}: single {Count("single")}, multi {Count("multi")}, scenario {Count("scenario")}, "
+            + $"held back {pool.Count(q => q.Question.CheckPool)}, total {pool.Count}.";
     }
 }
