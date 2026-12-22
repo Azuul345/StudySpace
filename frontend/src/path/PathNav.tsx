@@ -44,14 +44,14 @@ export function NextLinks({ examCode, stepId, part, data }: { examCode: string; 
   const showPath = !!data || hasSteps(path)
 
   return (
-    <p className="actions">
-      {next && <Link className="btn btn-primary" to={partUrl(examCode, next.stepId, next.part)}>{label}</Link>}
-      {tryIt && stepId && <Link className="btn" to={partUrl(examCode, stepId, 'tryIt')}>Try it (optional)</Link>}
+    <p className="actions forward">
       {showPath ? (
         <Link className="btn" to={pathUrl(examCode)}>Back to path</Link>
       ) : (
         loaded.status === 'ready' && <Link className="btn" to={`/exams/${enc(examCode)}`}>Back to the exam</Link>
       )}
+      {tryIt && stepId && <Link className="btn" to={partUrl(examCode, stepId, 'tryIt')}>Try it (optional)</Link>}
+      {next && <Link className="btn btn-primary" to={partUrl(examCode, next.stepId, next.part)}>{label}</Link>}
     </p>
   )
 }
