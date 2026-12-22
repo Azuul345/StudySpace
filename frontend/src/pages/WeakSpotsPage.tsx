@@ -16,6 +16,7 @@ interface StepCards {
 
 interface WeakSpots {
   total: number
+  countedToday: number
   groups: BankGroup[]
   steps: StepCards[]
 }
@@ -32,7 +33,8 @@ async function loadWeakSpots(code: string): Promise<WeakSpots> {
         return { id: s.id, title: s.title, cards: topics.flatMap((t) => t.lesson?.decisionCards ?? []) }
       }),
   )
-  return { total: bank.total, groups: bank.groups, steps }
+  const countedToday = bank.categories.flatMap((c) => c.items).filter((i) => i.countedToday).length
+  return { total: bank.total, countedToday, groups: bank.groups, steps }
 }
 
 /// "Review all", and for exams with a path one button per step and per section.
@@ -120,7 +122,7 @@ function WeakSpotsRound({ code, onChooseAgain }: { code: string; onChooseAgain: 
         <p className="lede"><Link to={`/exams/${encodeURIComponent(code)}/path`}>Back to path</Link></p>
       </header>
       <Async state={state}>
-        {({ total, groups, steps }) =>
+        {({ total, countedToday, groups, steps }) =>
           total === 0 && !attempt ? (
             <p>No weak spots right now. Questions you miss will show up here.</p>
           ) : (
@@ -129,6 +131,9 @@ function WeakSpotsRound({ code, onChooseAgain }: { code: string; onChooseAgain: 
                 <>
                   {steps.length > 0 && <h2>Before you start</h2>}
                   <Cards steps={steps} />
+                  {countedToday > 0 && (
+                    <p className="muted">{countedToday} of {total} questions: today already counted. Another correct answer today adds nothing.</p>
+                  )}
                   {error && <p role="alert" className="error">{error}</p>}
                   <Chooser total={total} groups={groups} onPick={(only) => void start(only)} />
                 </>

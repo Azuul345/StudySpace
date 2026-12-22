@@ -122,13 +122,16 @@ internal static class AttemptCreation
         var questions = await db.Questions.Include(q => q.Options).Where(q => ids.Contains(q.Id)).ToDictionaryAsync(q => q.Id, ct);
         var scenarios = await db.Scenarios.ToDictionaryAsync(s => s.Id, ct);
 
+        // Older packs refer to options by position ("the first option"), so only guided-path exams are shuffled.
+        var shuffleOptions = await db.PathSteps.AnyAsync(s => s.ExamId == exam.Id, ct);
+
         return Results.Json(new
         {
             AttemptId = attempt.Id,
             attempt.Form,
             attempt.StartedAt,
             attempt.TimeLimitSeconds,
-            Questions = ids.Select(id => QuestionViews.ForAnswering(questions[id], questions[id].ScenarioId is { } s ? scenarios[s] : null, new Random(unchecked(seed * 397 ^ id)))),
+            Questions = ids.Select(id => QuestionViews.ForAnswering(questions[id], questions[id].ScenarioId is { } s ? scenarios[s] : null, shuffleOptions ? new Random(unchecked(seed * 397 ^ id)) : null)),
         }, statusCode: 201);
     }
 

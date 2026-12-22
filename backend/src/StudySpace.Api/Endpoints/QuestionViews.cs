@@ -29,10 +29,11 @@ public sealed record QuestionView(
 
 public static class QuestionViews
 {
-    public static QuestionView ForAnswering(QuestionEntity q, ScenarioEntity? scenario, Random shuffle)
+    public static QuestionView ForAnswering(QuestionEntity q, ScenarioEntity? scenario, Random? shuffle)
     {
+        var written = q.Options.OrderBy(o => o.SortOrder).Select(o => new OptionView(o.Slug, o.Text)); // graded by id
         IReadOnlyList<OptionView>? options = q.Options.Count > 0
-            ? QuestionRotation.Shuffle(q.Options.OrderBy(o => o.SortOrder).Select(o => new OptionView(o.Slug, o.Text)), shuffle) // graded by id
+            ? shuffle is null ? written.ToList() : QuestionRotation.Shuffle(written, shuffle)
             : null;
 
         PairsView? pairs = null;

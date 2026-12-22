@@ -157,6 +157,16 @@ public class RotationTests : ApiTestBase
     }
 
     [Fact]
+    public async Task OtherForms_OfAnExamWithAPath_ShuffleOptionsToo()
+    {
+        var attempt = await StartDrill("S3 security");
+
+        var orders = Questions(attempt).Where(q => q.GetProperty("type").GetString() != "matching")
+            .Select(q => string.Concat(q.GetProperty("options").EnumerateArray().Select(o => o.GetProperty("id").GetString())));
+        Assert.True(orders.Distinct().Count() > 1);
+    }
+
+    [Fact]
     public async Task BankReview_IsShuffledToo()
     {
         await AnswerEach(await Start("single"), correct: false);

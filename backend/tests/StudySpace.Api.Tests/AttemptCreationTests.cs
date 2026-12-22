@@ -49,7 +49,7 @@ public class AttemptCreationTests : ApiTestBase
 
         var mcq = Question(attempt, "Pick b.");
         Assert.Equal("mcq", mcq.GetProperty("type").GetString());
-        Assert.Equal(["a", "b"], mcq.GetProperty("options").EnumerateArray().Select(o => o.GetProperty("id").GetString()).Order()); // shuffled
+        Assert.Equal(["a", "b"], mcq.GetProperty("options").EnumerateArray().Select(o => o.GetProperty("id").GetString()));
 
         var order = Question(attempt, "Order.");
         Assert.Equal(["x", "y", "z"], order.GetProperty("steps").EnumerateArray().Select(s => s.GetString()));
@@ -60,6 +60,19 @@ public class AttemptCreationTests : ApiTestBase
 
         var tf = Question(attempt, "Water is wet.");
         Assert.Equal("truefalse", tf.GetProperty("type").GetString());
+    }
+
+    // Older packs say "the first option" or "the other two", so only exams with a guided path are shuffled.
+    [Fact]
+    public async Task ExamWithoutAPath_KeepsTheWrittenOptionOrder()
+    {
+        for (var i = 0; i < 5; i++)
+        {
+            var attempt = await StartDrill("S3 security");
+
+            Assert.Equal(["a", "b", "c"], Question(attempt, "Pick b and c.").GetProperty("options").EnumerateArray().Select(o => o.GetProperty("id").GetString()));
+            Factory.Clock.Advance(TimeSpan.FromMinutes(1));
+        }
     }
 
     [Trait("Req", "REQ-Q-003")]
