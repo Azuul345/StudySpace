@@ -1,9 +1,8 @@
 import type { ReactNode } from 'react'
 import type { AttemptSummary, Question } from '../api/client'
-import { Caveat } from '../components/Caveat'
+import { Feedback } from '../components/Feedback'
 import { ModeSwitch } from '../components/ModeSwitch'
 import { useStudyMode } from '../components/studyMode'
-import { AnswerCompare, Verdict } from '../components/Verdict'
 
 /// Result of a finished attempt: score, then every question with the right answer and explanation.
 export function Review({ summary, questions, timedOut, after }: { summary: AttemptSummary; questions: Question[]; timedOut?: boolean; after?: ReactNode }) {
@@ -27,12 +26,19 @@ export function Review({ summary, questions, timedOut, after }: { summary: Attem
           const prompt = mode === 'simple' && question?.simplePrompt ? question.simplePrompt : r.prompt
           return (
             <li key={r.questionId} className={`review-item ${state}`}>
-              <p>
-                <Verdict state={state} /> · {prompt}
-              </p>
-              {question && !r.isCorrect && <AnswerCompare question={question} given={r.given} correct={r.correct} />}
-              <p>{mode === 'simple' && r.simpleExplanation ? r.simpleExplanation : r.explanation}</p>
-              <Caveat text={r.caveat} />
+              <p className="review-prompt">{prompt}</p>
+              {question ? (
+                <Feedback
+                  question={question}
+                  state={state}
+                  given={r.given}
+                  correct={r.correct}
+                  explanation={mode === 'simple' && r.simpleExplanation ? r.simpleExplanation : r.explanation}
+                  caveat={r.caveat}
+                />
+              ) : (
+                <p>{r.explanation}</p>
+              )}
             </li>
           )
         })}

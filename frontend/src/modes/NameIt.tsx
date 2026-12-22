@@ -109,7 +109,9 @@ function Deck({ cards, triggers, seed, onComplete }: { cards: Card[]; triggers: 
               className={picked === null ? undefined : i === correctIndex ? 'correct' : picked === i ? 'wrong' : undefined}
               onClick={() => void pick(i)}
             >
-              {text}
+              {picked !== null && i === correctIndex && <strong className="tag">✓ Right description</strong>}
+              {picked !== null && i !== correctIndex && picked === i && <strong className="tag">✗ Your pick</strong>}
+              <span>{text}</span>
             </button>
           ))}
         </div>

@@ -99,3 +99,18 @@ describe('Ordering', () => {
     expect(screen.getByRole('button', { name: 'Move First up' })).toBeDisabled()
   })
 })
+
+describe('single-answer scenario and layout', () => {
+  const scenario = { id: 9, text: 'PhotoNest is a new app. Money is tight.' }
+  it('renders radios and the scenario box for an mcq that has a scenario', () => {
+    render(<MultipleChoice question={{ ...base, type: 'mcq', options, scenario, prompt: 'Which fits best?' }} onSubmit={vi.fn()} />)
+    expect(screen.getByText(scenario.text)).toBeInTheDocument()
+    expect(screen.getAllByRole('radio')).toHaveLength(options.length)
+    expect(screen.queryByText(/select all/i)).toBeNull()
+  })
+  it('does not repeat the situation inside the question', () => {
+    render(<Scenario question={{ ...base, type: 'scenario', options, scenario, prompt: `${scenario.text} Which TWO fit?` }} onSubmit={vi.fn()} />)
+    expect(screen.getAllByText(/PhotoNest is a new app/)).toHaveLength(1)
+    expect(screen.getByText('Which TWO fit?')).toBeInTheDocument()
+  })
+})

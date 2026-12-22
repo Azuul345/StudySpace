@@ -1,12 +1,5 @@
 import { OptionList } from './OptionList'
 import type { ModeProps } from './types'
 
-/// A scenario question: the shared scenario text, then multi-response options.
-export function Scenario(props: ModeProps) {
-  return (
-    <>
-      {props.question.scenario && <blockquote className="scenario">{props.question.scenario.text}</blockquote>}
-      <OptionList {...props} many />
-    </>
-  )
-}
+/// A scenario question with several correct answers: checkboxes. Single-answer scenarios are `mcq` with a scenario and get radios.
+export const Scenario = (props: ModeProps) => <OptionList {...props} many />

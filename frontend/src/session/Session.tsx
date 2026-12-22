@@ -1,9 +1,8 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { ApiError, finishAttempt, overrideTyped, submitAnswer } from '../api/client'
 import type { Answer, AnswerResult, Attempt, AttemptSummary } from '../api/client'
-import { Caveat } from '../components/Caveat'
+import { Feedback } from '../components/Feedback'
 import { Mnemonic } from '../components/Mnemonic'
-import { AnswerCompare, Verdict } from '../components/Verdict'
 import { ModeSwitch } from '../components/ModeSwitch'
 import { useStudyMode } from '../components/studyMode'
 import { Countdown } from './Countdown'
@@ -132,14 +131,14 @@ export function Session({ attempt, onFinished, after }: { attempt: Attempt; onFi
             </>
           ) : (
             <>
-              <p>
-                <Verdict state={confirmedCorrect ? 'ok' : 'bad'} />
-              </p>
-              {!confirmedCorrect && !result.needsConfirmation && (
-                <AnswerCompare question={question} given={given} correct={result.correct} />
-              )}
-              <p>{mode === 'simple' && result.simpleExplanation ? result.simpleExplanation : result.explanation}</p>
-              <Caveat text={result.caveat} />
+              <Feedback
+                question={question}
+                state={confirmedCorrect ? 'ok' : 'bad'}
+                given={result.needsConfirmation ? undefined : given}
+                correct={result.correct}
+                explanation={mode === 'simple' && result.simpleExplanation ? result.simpleExplanation : result.explanation}
+                caveat={result.caveat}
+              />
               {isLast ? (
                 <button type="button" disabled={busy} onClick={() => void finish()}>
                   Finish
