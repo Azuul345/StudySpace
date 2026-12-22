@@ -17,9 +17,9 @@ export function Matching({ question, onSubmit, disabled }: ModeProps) {
       <fieldset disabled={disabled}>
         <legend>{question.prompt}</legend>
         {lefts.map((left) => (
-          <div key={left} className="option">
+          <div key={left} className="option match-row">
             <label>
-              {left}
+              <span className="match-left">{left}</span>
               <select value={choice[left] ?? ''} onChange={(e) => setChoice({ ...choice, [left]: e.target.value })}>
                 <option value="" disabled>
                   Choose…

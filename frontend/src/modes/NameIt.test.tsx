@@ -111,3 +111,17 @@ describe('NameIt', () => {
     expect(await screen.findByText(/no flashcards/i)).toBeInTheDocument()
   })
 })
+
+describe('NameIt feedback', () => {
+  it('marks the right description in words after a wrong pick, not by colour alone', async () => {
+    setup()
+    await screen.findByRole('heading', { name: 'Region' })
+    const wrongText = cards[2].definition
+    await userEvent.click(screen.getByRole('button', { name: cards[0].definition }))
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+    await screen.findByRole('heading', { name: 'Edge location' })
+    await userEvent.click(screen.getByRole('button', { name: wrongText }))
+    expect(screen.getByRole('button', { name: new RegExp(cards[1].definition) })).toHaveTextContent('Right description')
+    expect(screen.getByRole('button', { name: new RegExp(wrongText) })).toHaveTextContent('Your pick')
+  })
+})

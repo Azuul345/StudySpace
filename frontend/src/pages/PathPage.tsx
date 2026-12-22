@@ -62,6 +62,10 @@ export const PART_VIEWS: Partial<Record<string, ComponentType<PartProps>>> = {
   tryIt: TryIt,
 }
 
+/// Every part can be opened again; finished ones read Review (read-only parts) or Repeat. Repeating never lowers progress.
+const verb = (p: { part: string; status: string }) =>
+  p.status === 'todo' ? 'Open' : p.part === 'summary' || p.part === 'decisionCard' ? 'Review' : 'Repeat'
+
 const isLocked = (path: PathData, stepId: string, part: string) => {
   const step = path.steps.find((s) => s.id === stepId)
   const index = step?.parts.findIndex((p) => p.part === part) ?? -1
@@ -112,7 +116,7 @@ export function PathPage() {
               <p className="muted">Every step has eight parts, done in this order. Continue opens the next one for you.</p>
               {path.next ? (
                 <p>
-                  <Link className="button" to={`${base}/${encodeURIComponent(path.next.stepId)}/${encodeURIComponent(path.next.part)}`}>
+                  <Link className="btn btn-primary btn-lg" to={`${base}/${encodeURIComponent(path.next.stepId)}/${encodeURIComponent(path.next.part)}`}>
                     Continue
                   </Link>
                 </p>
@@ -144,9 +148,9 @@ export function PathPage() {
                       return (
                         <li key={p.part}>
                           <span>{i + 1}. {PART_LABELS[p.part] ?? p.part}</span> <span className="pill">{label}</span>{' '}
-                          {p.part === 'tryIt' && p.status === 'todo' && (
-                            <Link to={`${base}/${encodeURIComponent(step.id)}/tryIt`}>Open</Link>
-                          )}{' '}
+                          <Link className="btn" aria-label={`${verb(p)} ${PART_LABELS[p.part] ?? p.part}`} to={`${base}/${encodeURIComponent(step.id)}/${encodeURIComponent(p.part)}`}>
+                            {verb(p)}
+                          </Link>{' '}
                           {p.status === 'todo' && !locked && (
                             <button type="button" onClick={() => skip(step.id, p.part)}>Skip</button>
                           )}

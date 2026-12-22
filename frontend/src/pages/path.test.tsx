@@ -153,7 +153,7 @@ describe('Try it entry', () => {
   it('links to the optional Try it part of each step', async () => {
     renderAt('/exams/CLF-SAA/path')
     await screen.findByText('Overall')
-    expect(screen.getAllByRole('link', { name: 'Open' }).map((a) => a.getAttribute('href'))).toEqual([
+    expect(screen.getAllByRole('link', { name: /^Open Try it/ }).map((a) => a.getAttribute('href'))).toEqual([
       '/exams/CLF-SAA/path/step-1/tryIt',
       '/exams/CLF-SAA/path/step-2/tryIt',
     ])
