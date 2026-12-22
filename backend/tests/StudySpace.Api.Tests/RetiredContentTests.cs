@@ -138,6 +138,24 @@ public class RetiredContentTests : ApiTestBase
     }
 
     [Fact]
+    public async Task DroppedQuestion_IsNotServedInAPathPart_EvenAsAMissedOne()
+    {
+        var part = new { examCode = "API-1", form = "path", stepId = "step-1", part = "multi" };
+        var before = await StartAttempt(part);
+        await Answer(before, Question(before, "Match."), new { pairs = new[] { new { left = "KMS", right = "Filter" }, new { left = "WAF", right = "Keys" } } });
+        Assert.Equal(1, (await Get("/api/v1/bank?examCode=API-1")).GetProperty("total").GetInt32());
+
+        await Factory.SeedAsync(ApiSamples.VerifiedPack("2026.10.2", path: PathJson).Select(f => f.Name switch
+        {
+            "topics/secure.json" => Without(f, "questions", "q-match"),
+            _ => f,
+        }).ToList());
+
+        // It was the only question of this part.
+        Assert.Equal(HttpStatusCode.Conflict, (await Client.PostAsJsonAsync("/api/v1/attempts", part)).StatusCode);
+    }
+
+    [Fact]
     public async Task ReturningQuestion_IsServedAndCountedAgain()
     {
         var before = await StartDrill("S3 security");
