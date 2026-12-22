@@ -100,6 +100,12 @@ internal sealed class PackChecker
             return null;
         }
 
+        if (PackText.HasInvisible(text))
+        {
+            Error(path, "Zero-width or invisible characters are not allowed.");
+            return null;
+        }
+
         return text;
     }
 
@@ -136,6 +142,7 @@ internal sealed class PackChecker
         var value = el.ValueKind == JsonValueKind.String ? el.GetString() : null;
         if (value is null
             || value.Length > 2000
+            || PackText.HasInvisible(value)
             || !Uri.TryCreate(value, UriKind.Absolute, out var uri)
             || uri.Scheme != Uri.UriSchemeHttps)
         {
