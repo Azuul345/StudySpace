@@ -53,16 +53,14 @@ describe('Professional/Simple switch on a question', () => {
 })
 
 describe('feedback after answering', () => {
-  it('shows an icon and the word Incorrect, then Your answer apart from Correct answer', async () => {
+  it('shows an icon and the word Incorrect, then the Correct answer', async () => {
     render(<Session attempt={attempt(mcq())} />)
     await answerIt()
     const box = await screen.findByRole('status')
     expect(box).toHaveClass('bad')
     expect(within(box).getByText('Incorrect')).toBeInTheDocument()
     expect(box.querySelector('.verdict-icon')).toHaveAttribute('aria-hidden', 'true')
-    expect(within(box).getByText('Your answer')).toBeInTheDocument()
     expect(within(box).getByText('Correct answer')).toBeInTheDocument()
-    expect(within(box).getByText('Alpha')).toBeInTheDocument()
     expect(within(box).getByText('Beta')).toBeInTheDocument()
   })
 
@@ -93,7 +91,7 @@ describe('review list', () => {
     const items = screen.getAllByRole('listitem')
     expect(items[0]).toHaveClass('bad')
     expect(within(items[0]).getByText('Incorrect')).toBeInTheDocument()
-    expect(within(items[0]).getByText('Your answer')).toBeInTheDocument()
+    expect(within(items[0]).getByText('Your pick, wrong')).toBeInTheDocument()
     expect(within(items[0]).getByText('Correct answer')).toBeInTheDocument()
     expect(items[1]).toHaveClass('ok')
     expect(within(items[1]).getByText('Correct')).toBeInTheDocument()

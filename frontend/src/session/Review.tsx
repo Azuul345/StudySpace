@@ -3,6 +3,7 @@ import type { AttemptSummary, Question } from '../api/client'
 import { Feedback } from '../components/Feedback'
 import { ModeSwitch } from '../components/ModeSwitch'
 import { useStudyMode } from '../components/studyMode'
+import { QuestionView } from './QuestionView'
 
 /// Result of a finished attempt: score, then every question with the right answer and explanation.
 export function Review({ summary, questions, timedOut, after }: { summary: AttemptSummary; questions: Question[]; timedOut?: boolean; after?: ReactNode }) {
@@ -24,9 +25,15 @@ export function Review({ summary, questions, timedOut, after }: { summary: Attem
           const question = byId.get(r.questionId)
           const state = r.answered ? (r.isCorrect ? 'ok' : 'bad') : 'skipped'
           const prompt = mode === 'simple' && question?.simplePrompt ? question.simplePrompt : r.prompt
+          // Choice questions are shown again with their marks; the prompt comes with them.
+          const marked = question && (question.options || question.type === 'truefalse')
           return (
             <li key={r.questionId} className={`review-item ${state}`}>
-              <p className="review-prompt">{prompt}</p>
+              {marked ? (
+                <QuestionView question={{ ...question, prompt }} onSubmit={() => {}} disabled result={{ given: r.given, correct: r.correct }} />
+              ) : (
+                <p className="review-prompt">{prompt}</p>
+              )}
               {question ? (
                 <Feedback
                   question={question}

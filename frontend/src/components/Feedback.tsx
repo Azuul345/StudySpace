@@ -3,13 +3,18 @@ import { formatCorrect } from '../session/formatCorrect'
 import { Caveat } from './Caveat'
 import { Verdict, type VerdictState } from './Verdict'
 
-/// The server writes explanations as a reason followed by one quoted remark per option ("X" is correct: ... "Y" is wrong: ...).
-/// Text before the first quoted remark is the reason; each quoted remark gets its own line.
-export function splitExplanation(text: string) {
-  const parts = text.trim().split(/(?<=[.!?])\s+(?=")/)
-  const remarks = parts.filter((p) => p.startsWith('"'))
-  const reason = parts.filter((p) => !p.startsWith('"')).join(' ')
-  return { remarks, reason }
+/// Per-option explanations are one reason line, then one line per wrong option: "Option text" is wrong: reason.
+/// Returns null for any other shape (other packs, true/false, matching) so the text is shown whole.
+export function splitExplanation(question: Question, text: string) {
+  const [reason, ...lines] = text.split('\n').map((l) => l.trim()).filter(Boolean)
+  if (!lines.length || reason.startsWith('"')) return null
+  const remarks: Record<string, string> = {}
+  for (const line of lines) {
+    const option = question.options?.find((o) => line.startsWith(`"${o.text}" is wrong:`))
+    if (!option) return null
+    remarks[option.id] = line
+  }
+  return { reason, remarks }
 }
 
 interface FeedbackProps {
@@ -21,11 +26,18 @@ interface FeedbackProps {
   caveat?: string | null
 }
 
-/// One fixed layout for answer feedback, in-session and in the Review list:
-/// verdict, your answer, option by option, correct answer, why, caveat. Rows without content are left out.
+/// One fixed layout for answer feedback, in-session and in the Review list: verdict, why each wrong pick is wrong,
+/// the correct answer, why, caveat. Choices are marked on the options themselves, so "Your answer" is left out there.
 export function Feedback({ question, state, given, correct, explanation, caveat }: FeedbackProps) {
-  const { remarks, reason } = splitExplanation(explanation)
-  const yours = state !== 'ok' && given ? formatCorrect(question, given) : ''
+  const marked = !!question.options || question.type === 'truefalse'
+  const yours = !marked && state !== 'ok' && given ? formatCorrect(question, given) : ''
+  const picked = (given as { selected?: string[] } | null | undefined)?.selected ?? []
+  const right = (correct as { selected?: string[] } | null | undefined)?.selected ?? []
+  const wrong = picked.filter((id) => !right.includes(id))
+  const parsed = splitExplanation(question, explanation)
+  // A wrong pick without its own remark means the text does not fit: show it all instead of dropping the reason.
+  const split = parsed && wrong.every((id) => parsed.remarks[id]) ? parsed : null
+  const reason = split ? split.reason : explanation.trim()
   return (
     <div className="feedback-rows">
       <p className="feedback-row"><Verdict state={state} /></p>
@@ -35,10 +47,10 @@ export function Feedback({ question, state, given, correct, explanation, caveat 
           <p>{yours}</p>
         </section>
       )}
-      {remarks.length > 0 && (
-        <section className="feedback-row">
-          <h4>Option by option</h4>
-          <ul>{remarks.map((r, i) => <li key={i}>{r}</li>)}</ul>
+      {split && wrong.length > 0 && (
+        <section className="feedback-row answer-given">
+          <h4>Why your pick is wrong</h4>
+          {wrong.map((id) => <p key={id}>{split.remarks[id]}</p>)}
         </section>
       )}
       {state !== 'ok' && (
@@ -50,7 +62,7 @@ export function Feedback({ question, state, given, correct, explanation, caveat 
       {reason && (
         <section className="feedback-row">
           <h4>Why</h4>
-          <p>{reason}</p>
+          <p className="explanation">{reason}</p>
         </section>
       )}
       <Caveat text={caveat} />
