@@ -1,0 +1,2689 @@
+{
+  "schemaVersion": 1,
+  "topicId": "cloud-basics-global-infra",
+  "domainId": "foundations",
+  "name": "Cloud basics and global infrastructure",
+  "lesson": {
+    "summary": "Cloud computing is on-demand delivery of IT resources over the internet with pay-as-you-go pricing. A Region is a physical location where AWS clusters data centers; an Availability Zone is one or more discrete data centers inside it, and spreading across zones helps avoid a single point of failure. Resources are not automatically replicated across Regions. CloudFront edge locations serve cached content near viewers. AWS secures the cloud itself, and the customer secures what they put in it. The decision cards compare the choices that are easy to mix up.",
+    "simpleSummary": "The cloud is renting computers over the internet, and you pay for what you use. A Region is a place in the world with AWS buildings. Zones are separate data center places inside it; use more than one for things that must stay up. Edge locations keep copies near viewers. AWS guards the buildings. You guard your data and settings. Use the cards to tell similar choices apart.",
+    "mnemonic": "Region is the city, zones are neighborhoods with their own power, edge locations are corner shops with copies. AWS locks the city, you lock your own door.",
+    "keyPoints": [
+      "Cloud computing is on-demand delivery of IT resources over the internet with pay-as-you-go pricing",
+      "The six advantages: variable instead of fixed expense, economies of scale, stop guessing capacity, speed and agility, no data center upkeep, go global in minutes",
+      "Deployment models: cloud, on-premises (private cloud) and hybrid, which connects cloud resources with resources that are not in the cloud",
+      "A Region is a physical location where AWS clusters data centers; an Availability Zone is one or more discrete data centers in a Region",
+      "Spread production workloads across at least two Availability Zones; multi-Region can add complexity and cost, so use it when needs such as Region-level disasters call for it",
+      "Resources you create in a Region are not automatically replicated to other Regions",
+      "Choose a Region by factors such as service availability, nearness to users and legal requirements",
+      "Edge locations (CloudFront points of presence) serve cached content close to viewers",
+      "Shared responsibility: AWS secures the cloud and the customer secures what they put in it; with services like S3 the customer still manages data, encryption and IAM permissions",
+      "Access AWS with the Management Console, the CLI or the SDKs; use CloudFormation templates for repeatable provisioning"
+    ],
+    "docLinks": [
+      "https://aws.amazon.com/what-is-cloud-computing/",
+      "https://docs.aws.amazon.com/whitepapers/latest/aws-overview/types-of-cloud-computing.html",
+      "https://docs.aws.amazon.com/whitepapers/latest/aws-overview/six-advantages-of-cloud-computing.html",
+      "https://aws.amazon.com/about-aws/global-infrastructure/regions_az/",
+      "https://docs.aws.amazon.com/whitepapers/latest/aws-overview/accessing-aws-services.html",
+      "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_fault_isolation_multiaz_region_system.html",
+      "https://docs.aws.amazon.com/global-infrastructure/latest/regions/aws-regions.html",
+      "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/HowCloudFrontWorks.html",
+      "https://aws.amazon.com/compliance/shared-responsibility-model/",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/Welcome.html"
+    ]
+  },
+  "story": "Chapter 1: PhotoNest is born. Maya and Tomas have an idea: a photo-sharing app where friends keep shared albums. They have a laptop, a small budget and no idea how popular the app will be. Buying servers before the first user arrives feels risky, so they build on AWS. That is cloud computing: IT resources delivered on demand over the internet, paid for as you use them. They trade fixed expense for variable expense, and they stop guessing capacity. If the launch brings ten users, they pay little. If it brings ten thousand, they can scale up within minutes. A test environment takes minutes, not weeks, and nobody has to rack or power a server.\n\nOne thing cannot move yet: the old photo archive sits on a server in Tomas's office because of a contract. The new upload service will live in AWS and talk to that archive. Mixing cloud resources with resources outside the cloud is a hybrid deployment, so they choose hybrid for now.\n\nTheir first users are in Europe, so Maya picks a Region close to them to keep latency low, and she checks that it offers the services the app needs. Each Region has several Availability Zones, which are separate data center locations, so they run the web servers in two of them. If one location has a problem, a web server in the other one can handle requests, as long as PhotoNest is designed for that. For faster gallery images, they put CloudFront in front of the app, so cached copies come from an edge location near each viewer.\n\nThen comes the security checklist. AWS secures the buildings, hardware and network of the cloud. Maya and Tomas secure what they put in it: patching the guest operating system on their EC2 servers, setting security groups, and deciding who may read photos in S3. Next chapter: who is allowed to do what.",
+  "triggerWords": [
+    "stop guessing capacity = scale with demand",
+    "worried about upfront cost = fixed to variable",
+    "weeks to minutes = speed and agility",
+    "no more racking servers = skip data center upkeep",
+    "legal rule about where data lives = choose the Region",
+    "users far away = nearer Region or edge",
+    "survive one data center failing = multiple AZs",
+    "cloud plus own servers = hybrid",
+    "who patches the guest OS = customer on EC2",
+    "same setup in every Region = CloudFormation",
+    "automate from a terminal = AWS CLI",
+    "cached content near users = edge location"
+  ],
+  "decisionCards": [
+    {
+      "title": "Cloud, on-premises or hybrid",
+      "chooseWhen": [
+        "Choose Cloud when the whole application can run in AWS.",
+        "Choose On-premises when dedicated resources at your own site are the point.",
+        "Choose Hybrid when AWS has to work with things that stay outside the cloud."
+      ],
+      "id": "cmp-deploy",
+      "purpose": "Where the parts of an application run.",
+      "options": [
+        {
+          "name": "Cloud",
+          "what": "All parts of the application run in AWS, built there or migrated.",
+          "chooseWhen": "You want resources on demand, pay for what you use and no big purchase first.",
+          "dontChooseWhen": "Some resources must stay outside the cloud."
+        },
+        {
+          "name": "On-premises",
+          "what": "Also called private cloud: virtualization and management tools at your own site.",
+          "chooseWhen": "You want resources dedicated to you on your own site.",
+          "dontChooseWhen": "You want the benefits of cloud computing, or to avoid buying up front and keeping idle servers."
+        },
+        {
+          "name": "Hybrid",
+          "what": "Cloud resources connected to resources that are not in the cloud.",
+          "chooseWhen": "Delay, local processing or data location keeps a part outside, you have seasonal peaks, or you move step by step.",
+          "dontChooseWhen": "Nothing has to stay outside the cloud. Two AWS Regions alone are not hybrid."
+        }
+      ]
+    },
+    {
+      "title": "Where to put it",
+      "chooseWhen": [
+        "Choose a Region to decide where data and resources live.",
+        "Choose an Availability Zone to place copies that fail separately within a Region.",
+        "Choose a CloudFront edge location to serve cached content near viewers.",
+        "Choose an additional Region when the app or data must be somewhere else too."
+      ],
+      "id": "cmp-place",
+      "purpose": "Which part of the global infrastructure meets the need. A few services, such as IAM, Route 53 and CloudFront, are global and not tied to a Region.",
+      "options": [
+        {
+          "name": "Region",
+          "what": "A physical location where AWS clusters data centers, with several Availability Zones.",
+          "chooseWhen": "You decide where your resources and data live: near users, with the services you need, within legal rules.",
+          "dontChooseWhen": "You only need to survive one data center location failing."
+        },
+        {
+          "name": "Availability Zone",
+          "what": "One or more data centers with their own power and networking, inside a Region.",
+          "chooseWhen": "You place redundant copies inside one Region.",
+          "dontChooseWhen": "You must survive losing a whole Region, or want cached copies near viewers."
+        },
+        {
+          "name": "CloudFront edge location",
+          "what": "A point of presence that speeds up static and dynamic web content and keeps cached copies near viewers. Each is isolated and linked to Regions over the AWS backbone.",
+          "chooseWhen": "You want web content delivered faster to viewers anywhere.",
+          "dontChooseWhen": "You need to choose where application data is kept."
+        },
+        {
+          "name": "Additional Region",
+          "what": "A second Region where you run your own resources.",
+          "chooseWhen": "The application or its data must be near far-away users or in a required country.",
+          "dontChooseWhen": "One Region meets the need, or only content delivery is slow. It adds work."
+        }
+      ]
+    },
+    {
+      "title": "How far to spread against failure",
+      "chooseWhen": [
+        "Choose Single-AZ when downtime is acceptable.",
+        "Choose Multi-AZ when one location failing must not stop the app.",
+        "Choose Multi-Region when losing a whole Region matters or a regulation asks for it."
+      ],
+      "id": "cmp-resilience",
+      "purpose": "Single-AZ, Multi-AZ or Multi-Region. Availability is the share of time a workload is usable. Availability work looks at its parts; disaster recovery keeps separate copies of the whole to fail over to.",
+      "options": [
+        {
+          "name": "Single-AZ",
+          "what": "Everything runs in one Availability Zone.",
+          "chooseWhen": "High availability is not required.",
+          "dontChooseWhen": "An outage of one location must not stop the application."
+        },
+        {
+          "name": "Multi-AZ",
+          "what": "Copies in two or more Availability Zones of one Region.",
+          "chooseWhen": "A production workload must survive one location failing.",
+          "dontChooseWhen": "Losing a whole Region matters. It is also not a backup against deleted data."
+        },
+        {
+          "name": "Multi-Region",
+          "what": "Separate copies in two or more Regions.",
+          "chooseWhen": "A Region-level disaster matters or a regulation requires it.",
+          "dontChooseWhen": "Multi-AZ already meets the need; Multi-Region can add complexity and cost."
+        }
+      ]
+    },
+    {
+      "title": "What decides the Region",
+      "chooseWhen": [
+        "Choose by compliance when rules fix the location.",
+        "Choose by latency when users need quick responses.",
+        "Choose by service availability when something you need is not everywhere.",
+        "Choose by price when nothing else limits the choice."
+      ],
+      "id": "cmp-region-factors",
+      "purpose": "Which consideration wins for this workload.",
+      "options": [
+        {
+          "name": "Compliance and data residency",
+          "what": "Legal rules about where data and resources are.",
+          "chooseWhen": "A law or contract fixes the location.",
+          "dontChooseWhen": "Nothing restricts the location."
+        },
+        {
+          "name": "Latency to users",
+          "what": "The network delay between the Region and the people using it.",
+          "chooseWhen": "Most users are in one area and notice the delay.",
+          "dontChooseWhen": "Nobody is affected by the delay, such as in non-critical testing."
+        },
+        {
+          "name": "Service availability",
+          "what": "Not every service is in every Region. A new Region starts with core services, and many others follow later.",
+          "chooseWhen": "A service or feature you need is missing somewhere.",
+          "dontChooseWhen": "All the Regions you compare offer what you need."
+        },
+        {
+          "name": "Price",
+          "what": "Resource prices differ between Regions.",
+          "chooseWhen": "No legal, security or performance need points to a particular Region.",
+          "dontChooseWhen": "Latency or data location requires a more expensive Region."
+        }
+      ]
+    },
+    {
+      "title": "Three money advantages",
+      "chooseWhen": [
+        "Choose Variable instead of fixed expense when up-front spending is the problem.",
+        "Choose Economies of scale when asked why prices are lower.",
+        "Choose No data center upkeep when running facilities is the problem."
+      ],
+      "id": "cmp-cost-advantages",
+      "purpose": "Advantages of cloud computing that sound alike.",
+      "options": [
+        {
+          "name": "Variable instead of fixed expense",
+          "what": "You pay for what you consume instead of investing up front.",
+          "chooseWhen": "The worry is paying a lot before you use anything.",
+          "dontChooseWhen": "The question is why unit prices are lower."
+        },
+        {
+          "name": "Economies of scale",
+          "what": "Usage from many customers is aggregated, so AWS can pass on lower prices.",
+          "chooseWhen": "The question is why cloud prices are lower.",
+          "dontChooseWhen": "The worry is paying before use."
+        },
+        {
+          "name": "No data center upkeep",
+          "what": "You stop racking, stacking and powering servers.",
+          "chooseWhen": "Staff time and money go into running facilities.",
+          "dontChooseWhen": "The question is how much capacity to get."
+        }
+      ]
+    },
+    {
+      "title": "Three speed and capacity advantages",
+      "chooseWhen": [
+        "Choose Stop guessing capacity when you cannot predict demand.",
+        "Choose Speed and agility when getting resources takes too long.",
+        "Choose Go global in minutes when new users are far away."
+      ],
+      "id": "cmp-speed-advantages",
+      "purpose": "Capacity, time to get resources, or reach.",
+      "options": [
+        {
+          "name": "Stop guessing capacity",
+          "what": "You scale up and down as demand changes, which is also called elasticity.",
+          "chooseWhen": "Demand is unknown or changes a lot.",
+          "dontChooseWhen": "The pain is waiting to get resources."
+        },
+        {
+          "name": "Speed and agility",
+          "what": "New resources in minutes, so experiments are easy.",
+          "chooseWhen": "Developers wait weeks or want to try ideas quickly.",
+          "dontChooseWhen": "The goal is reaching users on other continents."
+        },
+        {
+          "name": "Go global in minutes",
+          "what": "Deploy in several Regions with a few clicks.",
+          "chooseWhen": "You want to serve users in other parts of the world.",
+          "dontChooseWhen": "The issue is how much demand there is, not where it is."
+        }
+      ]
+    },
+    {
+      "title": "Whose security job is it",
+      "chooseWhen": [
+        "Choose AWS for buildings, hardware and the infrastructure underneath.",
+        "Choose Customer for your data, permissions and, on EC2, the guest OS.",
+        "Choose Shared controls when each side does its own part.",
+        "Choose Inherited controls when you get the protection fully from AWS.",
+        "Choose Customer-specific controls when only your application's needs decide."
+      ],
+      "id": "cmp-responsibility",
+      "purpose": "AWS secures the cloud; you secure what you put in it.",
+      "options": [
+        {
+          "name": "AWS",
+          "what": "Security of the cloud: hardware, software, networking and facilities.",
+          "chooseWhen": "The task is physical, environmental or patching AWS infrastructure.",
+          "dontChooseWhen": "The item is your data, permissions or EC2 guest operating system."
+        },
+        {
+          "name": "Customer",
+          "what": "Security in the cloud. How much depends on the services you choose.",
+          "chooseWhen": "The task is guest OS patching on EC2, security groups, data or IAM permissions.",
+          "dontChooseWhen": "The task concerns the buildings or underlying infrastructure."
+        },
+        {
+          "name": "Shared controls",
+          "what": "Controls that apply to both sides, each in its own context.",
+          "chooseWhen": "Both have a part: patch management, configuration management, awareness and training.",
+          "dontChooseWhen": "Only one side has the job."
+        },
+        {
+          "name": "Inherited controls",
+          "what": "Controls the customer gets fully from AWS.",
+          "chooseWhen": "It is physical or environmental protection.",
+          "dontChooseWhen": "The customer has work to do for it."
+        },
+        {
+          "name": "Customer-specific controls",
+          "what": "Controls that are solely the customer's.",
+          "chooseWhen": "They depend on your application, such as routing data in particular security zones.",
+          "dontChooseWhen": "AWS provides the control."
+        }
+      ]
+    },
+    {
+      "title": "Console, CLI, SDKs or CloudShell",
+      "chooseWhen": [
+        "Choose the AWS Management Console for visual work.",
+        "Choose the AWS CLI for scripts in your own shell.",
+        "Choose AWS SDKs for calls from application code.",
+        "Choose AWS CloudShell for a ready shell in the browser."
+      ],
+      "id": "cmp-access",
+      "purpose": "How to work with AWS.",
+      "options": [
+        {
+          "name": "AWS Management Console",
+          "what": "A web interface for services, billing and account information.",
+          "chooseWhen": "A person wants to look around or check something visually.",
+          "dontChooseWhen": "The task must be repeated or scripted."
+        },
+        {
+          "name": "AWS CLI",
+          "what": "A command-line tool that you run in your own shell.",
+          "chooseWhen": "You automate tasks from a terminal.",
+          "dontChooseWhen": "The calls must live inside application code."
+        },
+        {
+          "name": "AWS SDKs",
+          "what": "Libraries for your programming language.",
+          "chooseWhen": "Your application calls AWS services.",
+          "dontChooseWhen": "You only want to run a command yourself."
+        },
+        {
+          "name": "AWS CloudShell",
+          "what": "A browser shell, already signed in, with the CLI installed.",
+          "chooseWhen": "You want quick commands with nothing to install.",
+          "dontChooseWhen": "Application code needs to call AWS."
+        }
+      ]
+    },
+    {
+      "title": "By hand or by script",
+      "chooseWhen": [
+        "Choose By hand in the console for a one-time look.",
+        "Choose Scripts to automate steps from a terminal.",
+        "Choose a CloudFormation template when the same setup must be built again."
+      ],
+      "id": "cmp-provision",
+      "purpose": "Ways to create resources. For repeatable setups, compare them with a CloudFormation template.",
+      "options": [
+        {
+          "name": "By hand in the console",
+          "what": "You create resources one by one in the web interface.",
+          "chooseWhen": "You are exploring visually and do not need to repeat it.",
+          "dontChooseWhen": "Environments must match or be rebuilt. Consider a CloudFormation template."
+        },
+        {
+          "name": "Scripts",
+          "what": "The steps are written as commands and run.",
+          "chooseWhen": "You automate a task from a terminal.",
+          "dontChooseWhen": "You want a declared end state with dependencies handled and rollback. Consider a CloudFormation template."
+        }
+      ]
+    }
+  ],
+  "tryIt": {
+    "title": "Look around AWS: Regions, zones and CloudShell",
+    "minutes": 10,
+    "steps": [
+      "This whole activity is optional. Sign in to the AWS console.",
+      "Find the Region selector in the console navigation bar and note the name of the current Region. Details: https://docs.aws.amazon.com/awsconsolehelpdocs/latest/gsg/select-region.html",
+      "Open AWS CloudShell from the console. It is a browser-based shell that is pre-authenticated with your console credentials, with up to 1 GB of persistent home storage per Region at no additional charge. Details: https://docs.aws.amazon.com/cloudshell/latest/userguide/welcome.html",
+      "If you like, type aws --version in CloudShell to see the installed CLI.",
+      "Check the Region shown in CloudShell. Optional; run this only if you have permission: aws ec2 describe-availability-zones --query \"AvailabilityZones[].ZoneName\" --output text Details: https://docs.aws.amazon.com/cli/latest/reference/ec2/describe-availability-zones.html",
+      "If you ran the command, note that Availability Zone names are the Region code plus a letter, such as us-east-1a. Other zone types may be named differently (see https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/using-regions-availability-zones.html).",
+      "Switch the Region selector to another Region. If CloudShell is not offered in that Region, skip it. Otherwise open CloudShell again and check the Region it shows. If you ran the command before, run it again here and compare the zone lists.",
+      "Never paste access keys or passwords into CloudShell or into notes.",
+      "Clean up: close the CloudShell tab and switch the Region selector back."
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "photonest-sc-1",
+      "text": "PhotoNest is a small team's new photo-sharing app. A launch campaign is coming, nobody can say how many people will sign up, and the founders have little cash. A contract keeps an old photo archive on a server in the founders' office, and the new upload service has to read from it."
+    },
+    {
+      "id": "photonest-sc-2",
+      "text": "PhotoNest's members now live all over the world, but the app runs in one home Region. A new rule says European members' photos must be stored in Europe. People far away complain that gallery pages load slowly, and the team worries because every web server runs in the same single place."
+    },
+    {
+      "id": "photonest-sc-3",
+      "text": "PhotoNest runs its web servers on EC2 instances. A security review finds that one server accepts connections from any address on the internet. The team also plans to build an identical setup in a second Region."
+    },
+    {
+      "id": "tutor-sc",
+      "text": "A tutoring company is writing a booking application from scratch. It owns no servers, and nothing it has today needs to connect to the new system. Its throwaway practice copy may be down for a day without anyone minding."
+    },
+    {
+      "id": "lab-sc",
+      "text": "A research lab wants virtualization software on machines in its own building, because its director will not share hardware with other organisations. The lab has no plan to connect these machines to any cloud service."
+    },
+    {
+      "id": "clinic-sc",
+      "text": "A clinic keeps appointments in an Amazon RDS database that currently runs in one place in a Region. Its test copies of the system are built with CloudFormation, and every past version of the file is saved. Yesterday's edit was applied without errors, but the copies now behave wrongly, and staff want the last working setup back."
+    },
+    {
+      "id": "insurer-sc",
+      "text": "An insurer whose systems all run in a United States Region is starting business in Canada. Canadian law requires the policy records to be held in the country, and the application that handles them must run there too. The application depends on a newer AWS capability that only some Regions have so far."
+    },
+    {
+      "id": "studio-sc",
+      "text": "A game studio runs an internal build-testing environment that no players use and that has no legal or security limits. It also runs a live multiplayer game whose players nearly all live near one expensive Region and complain about lag when servers are far away."
+    },
+    {
+      "id": "factory-sc",
+      "text": "A furniture maker's programmers wait several weeks for each new server. Meanwhile its two IT staff spend most days mounting equipment, checking cables and looking after the cooling in the server room."
+    },
+    {
+      "id": "recipe-sc",
+      "text": "A recipe app that is popular in one country wants to serve cooks in South America soon. Members also need to attach photos of their dishes from inside the app, and those files should be saved to Amazon S3."
+    },
+    {
+      "id": "accounts-sc",
+      "text": "An accounting firm must copy the same report files into AWS every night without anyone present, using a Linux server it already has. Once, a partner who does not write code wants to look at this month's charges."
+    },
+    {
+      "id": "school-sc",
+      "text": "A school district has many old systems in its own server room. It plans to move them into AWS a few at a time over two years while lessons carry on with little disruption."
+    }
+  ],
+  "questions": [
+    {
+      "id": "cloud-basics-global-infra-001",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 1,
+      "tags": [
+        "cloud computing",
+        "pay-as-you-go"
+      ],
+      "prompt": "Which description matches how AWS defines cloud computing?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Running virtualization and resource-management tools at a site that you own",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Joining cloud resources with resources that are not in the cloud",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Getting IT resources on demand over the internet and paying for what you use",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Deploying an application in several Regions with a few clicks",
+          "correct": false
+        }
+      ],
+      "explanation": "AWS defines cloud computing as the on-demand delivery of IT resources over the internet with pay-as-you-go pricing.\n\"Running virtualization and resource-management tools at a site that you own\" is wrong: that describes an on-premises deployment, also called a private cloud.\n\"Joining cloud resources with resources that are not in the cloud\" is wrong: that describes a hybrid deployment.\n\"Deploying an application in several Regions with a few clicks\" is wrong: that is go global in minutes, one of the six advantages rather than the definition.",
+      "simplePrompt": "Which one is how AWS describes cloud computing?",
+      "simpleExplanation": "Cloud computing means getting IT resources over the internet when you need them and paying as you use them.\n\"Running virtualization and resource-management tools at a site that you own\" is wrong: that is an on-premises setup, where the tools run at your own site.\n\"Joining cloud resources with resources that are not in the cloud\" is wrong: that is a hybrid setup, which mixes cloud and non-cloud resources.\n\"Deploying an application in several Regions with a few clicks\" is wrong: that is go global in minutes, one of the six advantages, not the definition.",
+      "sources": [
+        "https://aws.amazon.com/what-is-cloud-computing/",
+        "https://aws.amazon.com/pricing/",
+        "https://docs.aws.amazon.com/whitepapers/latest/aws-overview/types-of-cloud-computing.html",
+        "https://docs.aws.amazon.com/whitepapers/latest/aws-overview/six-advantages-of-cloud-computing.html"
+      ]
+    },
+    {
+      "id": "cloud-basics-global-infra-002",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "deployment models",
+        "on-premises"
+      ],
+      "prompt": "Which statement about an on-premises deployment is accurate?",
+      "options": [
+        {
+          "id": "a",
+          "text": "It connects new cloud services to existing servers that are outside the cloud",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "It suits dedicated resources but gives few of the benefits of cloud computing",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "It gives the same elasticity and pay-as-you-go pricing as a cloud deployment",
+          "correct": false
+        }
+      ],
+      "explanation": "An on-premises deployment is sometimes chosen for dedicated resources, but it does not give many of the benefits of cloud computing.\n\"It connects new cloud services to existing servers that are outside the cloud\" is wrong: that is a hybrid deployment, which connects cloud resources with resources that are not in the cloud.\n\"It gives the same elasticity and pay-as-you-go pricing as a cloud deployment\" is wrong: an on-premises deployment does not give many of the benefits of cloud computing.",
+      "simplePrompt": "Which sentence about an on-premises deployment is right?",
+      "simpleExplanation": "People sometimes pick an on-premises setup to get dedicated resources, but it misses many of the benefits of cloud computing.\n\"It connects new cloud services to existing servers that are outside the cloud\" is wrong: that is a hybrid setup, which connects cloud resources with resources outside the cloud.\n\"It gives the same elasticity and pay-as-you-go pricing as a cloud deployment\" is wrong: running it at your own site misses many of the cloud benefits.",
+      "sources": [
+        "https://docs.aws.amazon.com/whitepapers/latest/aws-overview/types-of-cloud-computing.html"
+      ],
+      "compares": "cmp-deploy"
+    },
+    {
+      "id": "cloud-basics-global-infra-003",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 1,
+      "tags": [
+        "Regions"
+      ],
+      "statement": "If you create resources in one AWS Region, AWS automatically replicates them to all other Regions.",
+      "answer": false,
+      "explanation": "This is false because each Region is designed to be isolated from other Regions.\nWhat is true: resources you create in a Region are not automatically replicated to other Regions.",
+      "simplePrompt": "If you create resources in one AWS Region, AWS automatically copies them to all other Regions.",
+      "simpleExplanation": "This is false because Regions are built to be separate from each other.\nWhat is true: things you create in a Region are not copied to other Regions on their own.",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/using-regions-availability-zones.html",
+        "https://docs.aws.amazon.com/whitepapers/latest/aws-fault-isolation-boundaries/regions.html"
+      ]
+    },
+    {
+      "id": "cloud-basics-global-infra-004",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Availability Zone"
+      ],
+      "statement": "Availability Zone names are the Region code followed by a letter, for example us-east-1a.",
+      "answer": true,
+      "explanation": "This is true because an Availability Zone name is made of the Region code plus a letter.",
+      "simplePrompt": "The name of an Availability Zone is the Region code plus a letter, such as us-east-1a.",
+      "simpleExplanation": "This is true because a zone name is the Region code with a letter on the end.",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/using-regions-availability-zones.html"
+      ]
+    },
+    {
+      "id": "cloud-basics-global-infra-005",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "hybrid",
+        "Regions"
+      ],
+      "statement": "A company that runs workloads in two AWS Regions and has nothing in its own data center has a hybrid deployment.",
+      "answer": false,
+      "explanation": "This is false because a hybrid deployment connects cloud resources with resources that are not in the cloud, and two AWS Regions are both cloud.\nWhat is true: workloads in two AWS Regions are a multi-Region setup, not a hybrid one.",
+      "simplePrompt": "A company that runs in two AWS Regions and has nothing in its own data center has a hybrid setup.",
+      "simpleExplanation": "This is false because hybrid means cloud connected to resources outside the cloud, and two AWS Regions are both cloud.\nWhat is true: running in two Regions is a multi-Region setup.",
+      "sources": [
+        "https://docs.aws.amazon.com/whitepapers/latest/aws-overview/types-of-cloud-computing.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_fault_isolation_multiaz_region_system.html"
+      ],
+      "compares": "cmp-deploy"
+    },
+    {
+      "id": "cloud-basics-global-infra-006",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "multi-Region",
+        "Availability Zone"
+      ],
+      "statement": "AWS guidance recommends a multi-Region architecture where multi-AZ would satisfy the business requirements.",
+      "answer": false,
+      "explanation": "This is false because a multi-Region design where multi-AZ would satisfy the business requirements is an anti-pattern.\nWhat is true: multi-Region architectures can add complexity and cost.",
+      "simplePrompt": "AWS guidance says to use several Regions where several Availability Zones would meet the business needs.",
+      "simpleExplanation": "This is false because using several Regions when several zones are enough is poor practice.\nWhat is true: using several Regions can add complexity and cost.",
+      "sources": [
+        "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_fault_isolation_multiaz_region_system.html"
+      ],
+      "compares": "cmp-resilience"
+    },
+    {
+      "id": "cloud-basics-global-infra-007",
+      "type": "mcq",
+      "part": "single",
+      "difficulty": 1,
+      "tags": [
+        "Availability Zone"
+      ],
+      "checkPool": true,
+      "compares": "cmp-place",
+      "prompt": "Which statement describes an Availability Zone?",
+      "options": [
+        {
+          "id": "a",
+          "text": "An extension of a Region that places services closer to end users",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A physical location in the world where AWS clusters its data centers",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "AWS infrastructure installed at a customer site to run workloads there",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Discrete data centers with redundant power and networking inside a Region",
+          "correct": true
+        }
+      ],
+      "explanation": "An Availability Zone is one or more discrete data centers with redundant power, networking and connectivity in an AWS Region.\n\"An extension of a Region that places services closer to end users\" is wrong: that describes a Local Zone.\n\"A physical location in the world where AWS clusters its data centers\" is wrong: that describes a Region, which contains Availability Zones.\n\"AWS infrastructure installed at a customer site to run workloads there\" is wrong: that is AWS Outposts, which bring AWS infrastructure to a customer site.",
+      "simplePrompt": "Which sentence describes an Availability Zone?",
+      "simpleExplanation": "An Availability Zone is one or more separate data centers with their own backup power and network connections inside a Region.\n\"An extension of a Region that places services closer to end users\" is wrong: that is a Local Zone, a Region extension near end users.\n\"A physical location in the world where AWS clusters its data centers\" is wrong: that is a Region, which contains zones.\n\"AWS infrastructure installed at a customer site to run workloads there\" is wrong: that is AWS Outposts, which sit at your own site.",
+      "sources": [
+        "https://aws.amazon.com/about-aws/global-infrastructure/regions_az/",
+        "https://docs.aws.amazon.com/whitepapers/latest/aws-overview/global-infrastructure.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/using-regions-availability-zones.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_fault_isolation_multiaz_region_system.html"
+      ]
+    },
+    {
+      "id": "cloud-basics-global-infra-008",
+      "type": "mcq",
+      "part": "single",
+      "difficulty": 1,
+      "tags": [
+        "edge location",
+        "CloudFront"
+      ],
+      "prompt": "What does a CloudFront edge location do?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Runs the EC2 instances that you want to keep close to viewers",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Keeps a standby copy of your database in case one zone fails",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Returns cached copies of content to viewers from a place near them",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Holds the definitive version of the content that caches fetch from",
+          "correct": false
+        }
+      ],
+      "explanation": "CloudFront serves content from edge locations, and on a cache hit it returns the cached object from a point of presence near the viewer.\n\"Runs the EC2 instances that you want to keep close to viewers\" is wrong: EC2 is a zonal service, so instances are placed in an Availability Zone that you specify.\n\"Keeps a standby copy of your database in case one zone fails\" is wrong: that is a Multi-AZ setup inside a Region, not what an edge location does.\n\"Holds the definitive version of the content that caches fetch from\" is wrong: that is the origin, for example an S3 bucket or HTTP server, which CloudFront fetches from on a miss.",
+      "simplePrompt": "What is the job of a CloudFront edge location?",
+      "simpleExplanation": "CloudFront hands out content from edge locations, and when a copy is already saved there it sends that copy from a place near the viewer.\n\"Runs the EC2 instances that you want to keep close to viewers\" is wrong: EC2 servers go into an Availability Zone that you choose.\n\"Keeps a standby copy of your database in case one zone fails\" is wrong: that is Multi-AZ inside a Region, not an edge location.\n\"Holds the definitive version of the content that caches fetch from\" is wrong: that is the origin, such as an S3 bucket or web server, where CloudFront goes when it has no copy.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/HowCloudFrontWorks.html",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Introduction.html",
+        "https://docs.aws.amazon.com/whitepapers/latest/aws-fault-isolation-boundaries/zonal-services.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_fault_isolation_multiaz_region_system.html"
+      ]
+    },
+    {
+      "id": "cloud-basics-global-infra-009",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 1,
+      "tags": [
+        "shared responsibility"
+      ],
+      "prompt": "Which task belongs to AWS under the shared responsibility model?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Patching the guest operating system of an EC2 instance",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Securing the facilities and hardware under the services",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Configuring the security groups of an EC2 instance",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Classifying the data that a company keeps in S3",
+          "correct": false
+        }
+      ],
+      "explanation": "AWS is responsible for the security of the cloud, which means the infrastructure made of hardware, software, networking and facilities.\n\"Patching the guest operating system of an EC2 instance\" is wrong: with EC2 the customer handles guest operating system updates and patches.\n\"Configuring the security groups of an EC2 instance\" is wrong: with EC2 the customer configures security groups.\n\"Classifying the data that a company keeps in S3\" is wrong: with abstracted services such as S3 the customer manages data, including asset classification.",
+      "simplePrompt": "Which job is AWS's under the shared responsibility model?",
+      "simpleExplanation": "AWS looks after the security of the cloud itself: the hardware, software, network and buildings that run its services.\n\"Patching the guest operating system of an EC2 instance\" is wrong: with EC2 the customer updates the guest operating system.\n\"Configuring the security groups of an EC2 instance\" is wrong: with EC2 the customer sets up the security groups.\n\"Classifying the data that a company keeps in S3\" is wrong: with services such as S3 the customer looks after the data, including how it is classified.",
+      "sources": [
+        "https://aws.amazon.com/compliance/shared-responsibility-model/"
+      ],
+      "compares": "cmp-responsibility"
+    },
+    {
+      "id": "cloud-basics-global-infra-010",
+      "type": "mcq",
+      "part": "single",
+      "difficulty": 1,
+      "tags": [
+        "AWS CLI",
+        "tools"
+      ],
+      "compares": "cmp-access",
+      "prompt": "Which tool do you install to control AWS services from your own shell?",
+      "options": [
+        {
+          "id": "a",
+          "text": "AWS CLI",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "AWS CloudShell",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "AWS Management Console",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "AWS SDKs",
+          "correct": false
+        }
+      ],
+      "explanation": "The AWS CLI is a unified, open-source tool that runs in your shell to control AWS services and automate them with scripts.\n\"AWS CloudShell\" is wrong: it is a browser-based shell opened from the console with the CLI already installed, so there is nothing to install yourself.\n\"AWS Management Console\" is wrong: it is a web-based interface for accessing and managing AWS services.\n\"AWS SDKs\" is wrong: they let applications use AWS services through an API tailored to a programming language or platform.",
+      "simplePrompt": "Which tool do you install so your command line can control AWS?",
+      "simpleExplanation": "The AWS CLI is one open-source tool you run in your own shell to control AWS and use in scripts.\n\"AWS CloudShell\" is wrong: it is a shell in the browser that already has the CLI, so you install nothing.\n\"AWS Management Console\" is wrong: it is a web page for managing services.\n\"AWS SDKs\" is wrong: they let your application code use AWS services in your programming language.",
+      "sources": [
+        "https://aws.amazon.com/cli/",
+        "https://docs.aws.amazon.com/cli/latest/userguide/cli-chap-welcome.html",
+        "https://docs.aws.amazon.com/whitepapers/latest/aws-overview/accessing-aws-services.html",
+        "https://aws.amazon.com/console/",
+        "https://docs.aws.amazon.com/cloudshell/latest/userguide/welcome.html"
+      ]
+    },
+    {
+      "id": "cloud-basics-global-infra-012",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 1,
+      "tags": [
+        "shared responsibility"
+      ],
+      "statement": "How much security work falls to the customer depends on which AWS services the customer chooses.",
+      "answer": true,
+      "explanation": "This is true because the customer's responsibility depends on the AWS services they choose.",
+      "simplePrompt": "How much security work you have to do depends on which AWS services you pick.",
+      "simpleExplanation": "This is true because your part depends on which AWS services you pick.",
+      "sources": [
+        "https://aws.amazon.com/compliance/shared-responsibility-model/"
+      ]
+    },
+    {
+      "id": "cloud-basics-global-infra-014",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "shared responsibility",
+        "S3"
+      ],
+      "prompt": "Which TWO duties stay with the customer when data is stored in S3?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Running the operating system and platforms under the service",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Managing IAM permissions for the stored data",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Spreading the stored objects across Availability Zones",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Choosing how the stored data is encrypted",
+          "correct": true
+        }
+      ],
+      "explanation": "With abstracted services such as S3 the customer manages the data, including encryption and IAM permissions.\n\"Running the operating system and platforms under the service\" is wrong: with abstracted services such as S3, AWS runs the infrastructure layer, operating system and platforms.\n\"Spreading the stored objects across Availability Zones\" is wrong: S3 spreads requests and data across Availability Zones by default, so AWS does this.",
+      "simplePrompt": "Pick TWO jobs that stay with the customer when data is kept in S3.",
+      "simpleExplanation": "With services such as S3 the customer looks after the data, including its encryption and who may access it.\n\"Running the operating system and platforms under the service\" is wrong: with services such as S3, AWS runs the infrastructure, operating system and platforms.\n\"Spreading the stored objects across Availability Zones\" is wrong: S3 already spreads your data over zones by itself.",
+      "sources": [
+        "https://aws.amazon.com/compliance/shared-responsibility-model/",
+        "https://docs.aws.amazon.com/whitepapers/latest/aws-fault-isolation-boundaries/regional-services.html"
+      ],
+      "compares": "cmp-responsibility"
+    },
+    {
+      "id": "cloud-basics-global-infra-015",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "CloudFormation"
+      ],
+      "prompt": "Which TWO statements describe AWS CloudFormation?",
+      "options": [
+        {
+          "id": "a",
+          "text": "It gives a web-based interface for managing services by clicking",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "It lets application code call AWS services in your programming language",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "You describe resources in a text template that can be kept in version control",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "It provisions and configures the described resources, handling dependencies",
+          "correct": true
+        }
+      ],
+      "explanation": "CloudFormation provisions and configures the resources described in a template, handling dependencies, and a template is a text file you can version-control.\n\"It gives a web-based interface for managing services by clicking\" is wrong: that describes the AWS Management Console.\n\"It lets application code call AWS services in your programming language\" is wrong: that describes the AWS SDKs.",
+      "simplePrompt": "Pick TWO sentences that describe AWS CloudFormation.",
+      "simpleExplanation": "CloudFormation builds the resources you describe in a template and handles how they depend on each other, and the template is a text file you can keep in version control.\n\"It gives a web-based interface for managing services by clicking\" is wrong: that is the AWS Management Console.\n\"It lets application code call AWS services in your programming language\" is wrong: that is the AWS SDKs.",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/Welcome.html",
+        "https://docs.aws.amazon.com/whitepapers/latest/aws-overview/accessing-aws-services.html",
+        "https://aws.amazon.com/console/"
+      ]
+    },
+    {
+      "id": "cloud-basics-global-infra-018",
+      "type": "matching",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "shared responsibility"
+      ],
+      "prompt": "Match each type of control with its description and example.",
+      "pairs": [
+        {
+          "left": "Inherited controls",
+          "right": "Come fully from AWS, for example physical and environmental controls"
+        },
+        {
+          "left": "Shared controls",
+          "right": "Apply to both AWS and the customer in separate contexts, for example patch management"
+        },
+        {
+          "left": "Customer-specific controls",
+          "right": "Belong solely to the customer and depend on the deployed application, for example routing data in specific security environments"
+        }
+      ],
+      "explanation": "Inherited controls: the customer takes them fully from AWS, and physical and environmental controls are the page's example.\nShared controls: both parties act in their own context, for example AWS patches its infrastructure and the customer patches the guest OS and applications.\nCustomer-specific controls: they are solely the customer's and depend on the application deployed.",
+      "simplePrompt": "Match each kind of control with what it means and an example.",
+      "simpleExplanation": "Inherited controls: customers get them fully from AWS, such as physical and environmental controls.\nShared controls: both sides take part, each in its own area, for example patching.\nCustomer-specific controls: they belong to the customer alone and depend on the application.",
+      "sources": [
+        "https://aws.amazon.com/compliance/shared-responsibility-model/"
+      ],
+      "compares": "cmp-responsibility"
+    },
+    {
+      "id": "cloud-basics-global-infra-019",
+      "type": "matching",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "deployment models"
+      ],
+      "prompt": "Match each deployment model with its description.",
+      "pairs": [
+        {
+          "left": "Cloud deployment",
+          "right": "Everything runs in the cloud, built there or migrated from existing infrastructure"
+        },
+        {
+          "left": "On-premises deployment",
+          "right": "Virtualization and resource-management tools at your own site, used to try to raise resource utilization"
+        },
+        {
+          "left": "Hybrid deployment",
+          "right": "Cloud resources connected to existing resources outside the cloud, most commonly on-premises infrastructure"
+        }
+      ],
+      "explanation": "Cloud deployment: all parts of the application run in the cloud.\nOn-premises deployment: it uses virtualization and resource-management tools in your own site, and in most cases it is the same as legacy IT while trying to increase resource utilization.\nHybrid deployment: it connects cloud resources with resources that are not in the cloud, most commonly cloud plus on-premises infrastructure.",
+      "simplePrompt": "Match each deployment model with what it means.",
+      "simpleExplanation": "Cloud deployment: the whole application runs in the cloud.\nOn-premises deployment: the tools run at your own site, often old-style IT that tries to use its machines better.\nHybrid deployment: cloud resources are connected to resources that are not in the cloud, most often your own servers.",
+      "sources": [
+        "https://docs.aws.amazon.com/whitepapers/latest/aws-overview/types-of-cloud-computing.html"
+      ],
+      "compares": "cmp-deploy"
+    },
+    {
+      "id": "cloud-basics-global-infra-020",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "CloudFront",
+        "edge location"
+      ],
+      "prompt": "Which TWO steps describe how CloudFront handles a viewer's request?",
+      "options": [
+        {
+          "id": "a",
+          "text": "DNS routes the request to a point of presence, typically the nearest by latency",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "The request is sent to the Availability Zone with the most free capacity",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "On a cache miss the object is fetched from the origin and then cached",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Objects are copied to the edge locations before any viewer requests them",
+          "correct": false
+        }
+      ],
+      "explanation": "CloudFront routes the request by DNS to a point of presence, and on a cache miss it fetches the object from the origin and caches it.\n\"The request is sent to the Availability Zone with the most free capacity\" is wrong: CloudFront routes the request by DNS to the best point of presence, typically the nearest by latency.\n\"Objects are copied to the edge locations before any viewer requests them\" is wrong: on a cache miss CloudFront fetches the object from the origin and caches it.",
+      "simplePrompt": "Pick TWO steps that CloudFront takes with a viewer's request.",
+      "simpleExplanation": "CloudFront sends the request by DNS to a nearby point of presence, and if it has no saved copy it gets the object from the origin and saves it.\n\"The request is sent to the Availability Zone with the most free capacity\" is wrong: CloudFront sends the request by DNS to the best point of presence, usually the nearest.\n\"Objects are copied to the edge locations before any viewer requests them\" is wrong: when there is no saved copy CloudFront gets the object from the origin and saves it.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/HowCloudFrontWorks.html"
+      ]
+    },
+    {
+      "id": "cloud-basics-global-infra-021",
+      "type": "multi",
+      "part": "multi",
+      "difficulty": 3,
+      "tags": [
+        "multi-Region",
+        "Availability Zone"
+      ],
+      "compares": "cmp-resilience",
+      "prompt": "Which TWO needs call for more than one Region rather than more than one Availability Zone?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A regulation requiring disaster recovery in another Region",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Caching web content close to viewers on several continents",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Surviving the failure of a single data center location",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Surviving the loss of a whole Region and its zones",
+          "correct": true
+        }
+      ],
+      "explanation": "A multi-Region plan is considered when disasters beyond one data center, such as the loss of a Region, matter or when regulation requires it.\n\"Caching web content close to viewers on several continents\" is wrong: CloudFront does that from edge locations, without running the workload in a second Region.\n\"Surviving the failure of a single data center location\" is wrong: deploying to at least two Availability Zones in a Region already protects against that failure.",
+      "simplePrompt": "Pick TWO needs that call for several Regions, not just several zones.",
+      "simpleExplanation": "Several Regions make sense when a disaster could take out a whole Region or when a regulation asks for it.\n\"Caching web content close to viewers on several continents\" is wrong: edge locations do that, with no second Region to run.\n\"Surviving the failure of a single data center location\" is wrong: using two or more zones in one Region already protects against that.",
+      "sources": [
+        "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_fault_isolation_multiaz_region_system.html",
+        "https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options-in-the-cloud.html",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Introduction.html"
+      ]
+    },
+    {
+      "id": "cloud-basics-global-infra-022",
+      "type": "mcq",
+      "part": "scenario",
+      "difficulty": 1,
+      "tags": [
+        "cloud benefits"
+      ],
+      "checkPool": true,
+      "scenarioId": "photonest-sc-1",
+      "compares": "cmp-speed-advantages",
+      "prompt": "Which advantage best answers the uncertainty about sign-ups?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Stop guessing capacity",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Speed and agility",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Go global in minutes",
+          "correct": false
+        }
+      ],
+      "explanation": "Stop guessing capacity lets you avoid idle or missing capacity and scale up and down as demand changes.\n\"Speed and agility\" is wrong: it is about how fast resources reach the people who build; it would fit if developers were waiting weeks for them.\n\"Go global in minutes\" is wrong: it is about deploying in more Regions; it would fit if the goal were to reach users in other parts of the world.",
+      "simplePrompt": "What helps when you cannot guess how many people will join?",
+      "simpleExplanation": "You do not have to guess: you add or remove capacity as people arrive or leave.\n\"Speed and agility\" is wrong: it is about getting things fast; it fits when developers wait weeks.\n\"Go global in minutes\" is wrong: it is about new places; it fits when you want users elsewhere.",
+      "sources": [
+        "https://docs.aws.amazon.com/whitepapers/latest/aws-overview/six-advantages-of-cloud-computing.html"
+      ]
+    },
+    {
+      "id": "cloud-basics-global-infra-023",
+      "type": "mcq",
+      "part": "scenario",
+      "difficulty": 1,
+      "tags": [
+        "cloud benefits"
+      ],
+      "scenarioId": "photonest-sc-1",
+      "compares": "cmp-cost-advantages",
+      "prompt": "Which advantage best answers the founders' money worry?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Economies of scale",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Variable instead of fixed expense",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "No data center upkeep",
+          "correct": false
+        }
+      ],
+      "explanation": "Trading fixed expense for variable expense means paying only for what is consumed instead of investing in data centers and servers up front.\n\"Economies of scale\" is wrong: it explains why prices are low because many customers' usage is aggregated; it would fit a question about why unit prices are lower.\n\"No data center upkeep\" is wrong: it is about no longer racking, stacking and powering servers; it would fit if staff time went into running facilities.",
+      "simplePrompt": "What helps most with having little money?",
+      "simpleExplanation": "You pay as you use instead of buying data centers and servers first.\n\"Economies of scale\" is wrong: it explains low prices; it fits when you ask why AWS is cheaper.\n\"No data center upkeep\" is wrong: it is about not looking after servers; it fits when staff spend their days on that.",
+      "sources": [
+        "https://docs.aws.amazon.com/whitepapers/latest/aws-overview/six-advantages-of-cloud-computing.html"
+      ]
+    },
+    {
+      "id": "cloud-basics-global-infra-024",
+      "type": "mcq",
+      "part": "scenario",
+      "difficulty": 2,
+      "tags": [
+        "hybrid",
+        "deployment models"
+      ],
+      "checkPool": true,
+      "scenarioId": "photonest-sc-1",
+      "compares": "cmp-deploy",
+      "prompt": "Which deployment model fits PhotoNest for now?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Cloud",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Hybrid",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "On-premises",
+          "correct": false
+        }
+      ],
+      "explanation": "A hybrid deployment connects cloud resources with existing resources that are not in the cloud, which matches an AWS service reading an archive in the office.\n\"Cloud\" is wrong: all parts of the application would run in AWS; it would be right if the archive could be migrated too.\n\"On-premises\" is wrong: everything would run on the company's own tools at its site; it would be right if dedicated resources on site were the point.",
+      "simplePrompt": "Which setup suits PhotoNest right now?",
+      "simpleExplanation": "Hybrid joins AWS with things outside the cloud, like the server in the office.\n\"Cloud\" is wrong: everything would be in AWS; right if the archive could move.\n\"On-premises\" is wrong: everything would stay on site; right if you wanted your own dedicated machines.",
+      "sources": [
+        "https://docs.aws.amazon.com/whitepapers/latest/aws-overview/types-of-cloud-computing.html"
+      ]
+    },
+    {
+      "id": "cloud-basics-global-infra-025",
+      "type": "mcq",
+      "part": "scenario",
+      "difficulty": 2,
+      "tags": [
+        "Regions",
+        "compliance"
+      ],
+      "scenarioId": "photonest-sc-2",
+      "compares": "cmp-region-factors",
+      "prompt": "Which Region factor does the new rule bring in?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Price",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Compliance and data residency",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Service availability",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Latency to users",
+          "correct": false
+        }
+      ],
+      "explanation": "You can create resources in specific locations to meet legal requirements, for example in Europe for European customers.\n\"Price\" is wrong: it is about costs that differ between Regions; it would be the factor if no legal or performance limit applied.\n\"Service availability\" is wrong: it is about which services a Region offers; it would be the factor if a needed service were missing somewhere.\n\"Latency to users\" is wrong: it is about network delay to people; it would be the factor if the concern were only how fast pages arrive.",
+      "simplePrompt": "Which reason for choosing a Region does the new rule add?",
+      "simpleExplanation": "Laws can decide where your data has to be kept.\n\"Price\" is wrong: it is about cost; right if nothing else limited the choice.\n\"Service availability\" is wrong: it is about what a Region offers; right if a service were missing.\n\"Latency to users\" is wrong: it is about delay; right if speed were the only worry.",
+      "sources": [
+        "https://docs.aws.amazon.com/global-infrastructure/latest/regions/aws-regions.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/cost-optimization-pillar/cost_pricing_model_region_cost.html"
+      ]
+    },
+    {
+      "id": "cloud-basics-global-infra-026",
+      "type": "mcq",
+      "part": "scenario",
+      "difficulty": 2,
+      "tags": [
+        "CloudFront",
+        "edge location"
+      ],
+      "scenarioId": "photonest-sc-2",
+      "compares": "cmp-place",
+      "prompt": "Where should gallery images be served from for distant viewers?",
+      "options": [
+        {
+          "id": "a",
+          "text": "CloudFront edge location",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Availability Zone",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Additional Region",
+          "correct": false
+        }
+      ],
+      "explanation": "CloudFront returns cached copies from a point of presence near the viewer, while the definitive version stays at the origin.\n\"Availability Zone\" is wrong: placing copies in another zone protects against the failure of one location; it would be right if the aim were to survive such a failure.\n\"Additional Region\" is wrong: that runs resources in another part of the world at extra effort; it would be right if the application itself or its data had to be near those users.",
+      "simplePrompt": "Where should pictures come from for faraway people?",
+      "simpleExplanation": "CloudFront keeps copies in places close to viewers, so pages arrive faster.\n\"Availability Zone\" is wrong: another zone protects against one place failing; right for staying up.\n\"Additional Region\" is wrong: another Region is a whole second place to run; right if the app or data must be there.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/HowCloudFrontWorks.html",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Introduction.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/using-regions-availability-zones.html",
+        "https://docs.aws.amazon.com/global-infrastructure/latest/regions/aws-regions.html",
+        "https://docs.aws.amazon.com/whitepapers/latest/aws-fault-isolation-boundaries/regional-services.html"
+      ]
+    },
+    {
+      "id": "cloud-basics-global-infra-027",
+      "type": "mcq",
+      "part": "scenario",
+      "difficulty": 2,
+      "tags": [
+        "Availability Zone",
+        "high availability"
+      ],
+      "scenarioId": "photonest-sc-2",
+      "compares": "cmp-resilience",
+      "prompt": "Which change removes the web servers' single point of failure with the least extra work?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Build a full second copy of the site in another Region",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Use one much larger instance in the same zone",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Put CloudFront in front of the web servers as they are",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Add servers in a second Availability Zone",
+          "correct": true
+        }
+      ],
+      "explanation": "Running instances in multiple Availability Zones protects an application from the failure of a single location in the Region.\n\"Build a full second copy of the site in another Region\" is wrong: it can add complexity and cost when two zones meet the need; it would be right if losing a whole Region had to be survived.\n\"Use one much larger instance in the same zone\" is wrong: it still depends on one location; a single zone is only fine when high availability is not required.\n\"Put CloudFront in front of the web servers as they are\" is wrong: caching speeds up delivery but the servers still sit in one zone; CloudFront is the right answer when viewers are far from the content.",
+      "simplePrompt": "What is the simplest change so one failing place does not take the site down?",
+      "simpleExplanation": "Servers in more than one zone keep the site up if one place fails.\n\"Build a full second copy of the site in another Region\" is wrong: that is more work and cost than needed; right if a whole Region could be lost.\n\"Use one much larger instance in the same zone\" is wrong: it is still one place; fine only if downtime does not matter.\n\"Put CloudFront in front of the web servers as they are\" is wrong: copies help speed, but the servers are still in one place; use CloudFront for faraway viewers.",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/using-regions-availability-zones.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_fault_isolation_multiaz_region_system.html",
+        "https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/high-availability-is-not-disaster-recovery.html",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/HowCloudFrontWorks.html",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Introduction.html",
+        "https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options-in-the-cloud.html"
+      ]
+    },
+    {
+      "id": "cloud-basics-global-infra-030",
+      "type": "mcq",
+      "part": "scenario",
+      "difficulty": 2,
+      "tags": [
+        "CloudFormation",
+        "infrastructure as code"
+      ],
+      "checkPool": true,
+      "scenarioId": "photonest-sc-3",
+      "compares": "cmp-provision",
+      "prompt": "Which approach keeps the two builds the same?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Have CloudFormation build each Region from one file",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Run AWS CLI create commands, editing them for each Region",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Follow one written checklist in the console for each Region",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Copy one web server's AMI and set up the rest by hand",
+          "correct": false
+        }
+      ],
+      "explanation": "CloudFormation lets you reuse one template to create the same resources in a consistent, repeatable way in multiple Regions.\n\"Run AWS CLI create commands, editing them for each Region\" is wrong: hand edits for each Region are manual work, which is error-prone and lets setups drift apart; the CLI is right for automating a repetitive task.\n\"Follow one written checklist in the console for each Region\" is wrong: a checklist is still manual work, so steps can be missed and the two builds can drift apart.\n\"Copy one web server's AMI and set up the rest by hand\" is wrong: an AMI gives servers the same configuration, but the rest built by hand is error-prone and can drift; an AMI is right for launching several matching instances.",
+      "simplePrompt": "How do you keep both builds the same?",
+      "simpleExplanation": "One template can build the same things again in another Region.\n\"Run AWS CLI create commands, editing them for each Region\" is wrong: editing by hand invites differences; the CLI is right for automating a repeated task.\n\"Follow one written checklist in the console for each Region\" is wrong: people still do each step by hand, so the copies can end up different.\n\"Copy one web server's AMI and set up the rest by hand\" is wrong: the image covers only the servers; an AMI is right for launching several matching servers.",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/Welcome.html",
+        "https://aws.amazon.com/what-is/iac/",
+        "https://docs.aws.amazon.com/awsconsolehelpdocs/latest/gsg/what-is.html",
+        "https://aws.amazon.com/what-is/cli/",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/AMIs.html"
+      ]
+    },
+    {
+      "id": "cloud-basics-global-infra-032",
+      "type": "mcq",
+      "part": "single",
+      "difficulty": 1,
+      "tags": [
+        "on-premises",
+        "cost"
+      ],
+      "prompt": "What is a common cost problem when on-premises servers are bought for occasional peaks?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Extra machines sit idle for most of the year after a big purchase",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Payment starts only when the extra servers are first used at a peak",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "An hourly charge keeps running for each server, busy or idle",
+          "correct": false
+        }
+      ],
+      "explanation": "On-premises computing often needs a large up-front purchase for occasional peaks, and the extra servers sit idle the rest of the year.\n\"Payment starts only when the extra servers are first used at a peak\" is wrong: servers that you buy are paid for up front, before any peak arrives.\n\"An hourly charge keeps running for each server, busy or idle\" is wrong: paying for compute by the hour is how On-Demand cloud instances work, while these servers are bought up front.",
+      "simplePrompt": "What often goes wrong with money when you buy your own servers for rare busy times?",
+      "simpleExplanation": "Buying your own servers for rare busy times costs a lot first, and then the extra ones do nothing most of the year.\n\"Payment starts only when the extra servers are first used at a peak\" is wrong: bought servers are paid for before you ever use them.\n\"An hourly charge keeps running for each server, busy or idle\" is wrong: paying by the hour is how cloud servers work; your own are paid for first.",
+      "sources": [
+        "https://aws.amazon.com/what-is/iaas/",
+        "https://docs.aws.amazon.com/whitepapers/latest/aws-overview/six-advantages-of-cloud-computing.html",
+        "https://aws.amazon.com/ec2/pricing/on-demand/"
+      ]
+    },
+    {
+      "id": "cloud-basics-global-infra-033",
+      "type": "mcq",
+      "part": "single",
+      "difficulty": 2,
+      "tags": [
+        "global services"
+      ],
+      "prompt": "Which of these is a global service whose resources are not tied to one Region?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Amazon EC2",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "AWS IAM",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Amazon S3",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Amazon EBS",
+          "correct": false
+        }
+      ],
+      "explanation": "IAM is one of a small set of AWS services, such as Route 53 and CloudFront, whose resources are not tied to a Region.\n\"Amazon EC2\" is wrong: it is a zonal service, so you put instances in an Availability Zone that you specify.\n\"Amazon S3\" is wrong: it is a Regional service that spreads requests and data across the Availability Zones of a Region.\n\"Amazon EBS\" is wrong: it is a zonal service, so its resources are put in an Availability Zone that you specify.",
+      "simplePrompt": "Which one is global, not tied to one Region?",
+      "simpleExplanation": "IAM is one of the few global services, like Route 53 and CloudFront.\n\"Amazon EC2\" is wrong: you place its servers in a zone that you choose.\n\"Amazon S3\" is wrong: it works inside a Region and spreads data across that Region's zones.\n\"Amazon EBS\" is wrong: its volumes are placed in a zone that you choose.",
+      "sources": [
+        "https://docs.aws.amazon.com/whitepapers/latest/aws-fault-isolation-boundaries/global-services.html",
+        "https://docs.aws.amazon.com/whitepapers/latest/aws-fault-isolation-boundaries/zonal-services.html",
+        "https://docs.aws.amazon.com/whitepapers/latest/aws-fault-isolation-boundaries/regional-services.html"
+      ]
+    },
+    {
+      "id": "cloud-basics-global-infra-036",
+      "type": "mcq",
+      "part": "single",
+      "difficulty": 2,
+      "tags": [
+        "disaster recovery",
+        "availability"
+      ],
+      "prompt": "How do availability work and disaster recovery work differ in what they look at?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Availability handles failing parts; recovery needs a separate full copy",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Both mean keeping a copy in a second zone, so a single plan covers the two",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Availability needs a full second copy; recovery uses the running parts",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Availability looks at disasters; recovery looks at everyday load spikes",
+          "correct": false
+        }
+      ],
+      "explanation": "Availability work looks at the components of a workload, while disaster recovery looks at separate copies of the whole workload so that it can fail over.\n\"Both mean keeping a copy in a second zone, so a single plan covers the two\" is wrong: they are not the same thing: availability work looks at components, and disaster recovery at separate copies of the whole workload.\n\"Availability needs a full second copy; recovery uses the running parts\" is wrong: it is the other way round, since disaster recovery is the one that keeps separate copies of the whole workload.\n\"Availability looks at disasters; recovery looks at everyday load spikes\" is wrong: it is the other way round, since availability deals with component failures and load spikes, and disaster recovery with disasters.",
+      "simplePrompt": "What is each one looking after: availability or disaster recovery?",
+      "simpleExplanation": "Availability is about the parts of your system; disaster recovery is about a separate copy of all of it to switch to.\n\"Both mean keeping a copy in a second zone, so a single plan covers the two\" is wrong: they differ: one is about parts, the other about a separate copy of everything.\n\"Availability needs a full second copy; recovery uses the running parts\" is wrong: it is the other way round: the full separate copy belongs to recovery.\n\"Availability looks at disasters; recovery looks at everyday load spikes\" is wrong: it is the other way round: load spikes belong to availability, disasters to recovery.",
+      "sources": [
+        "https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/high-availability-is-not-disaster-recovery.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/disaster-recovery-dr-objectives.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/availability.html"
+      ]
+    },
+    {
+      "id": "cloud-basics-global-infra-038",
+      "type": "mcq",
+      "part": "single",
+      "difficulty": 1,
+      "tags": [
+        "availability"
+      ],
+      "prompt": "What does the availability of a workload measure?",
+      "options": [
+        {
+          "id": "a",
+          "text": "The time taken for a page to reach the viewer who is farthest away",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "The objective for recovering once after a large natural disaster",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "The share of a period in which the workload is usable",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "The number of data centers that the workload has been copied into",
+          "correct": false
+        }
+      ],
+      "explanation": "Availability is the percentage of time a workload is usable over a period.\n\"The time taken for a page to reach the viewer who is farthest away\" is wrong: that is about latency, while availability is the percentage of time the workload is usable.\n\"The objective for recovering once after a large natural disaster\" is wrong: that is a disaster recovery objective, while availability is an average over time.\n\"The number of data centers that the workload has been copied into\" is wrong: availability is measured as time the workload is usable, not as a count of locations.",
+      "simplePrompt": "What does availability mean?",
+      "simpleExplanation": "Availability is how much of the time your system can be used.\n\"The time taken for a page to reach the viewer who is farthest away\" is wrong: that is delay; availability is about usable time.\n\"The objective for recovering once after a large natural disaster\" is wrong: that is a recovery goal for disasters; availability is an average over time.\n\"The number of data centers that the workload has been copied into\" is wrong: it counts usable time, not places.",
+      "sources": [
+        "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/availability.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/disaster-recovery-dr-objectives.html",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Introduction.html"
+      ]
+    },
+    {
+      "id": "cloud-basics-global-infra-040",
+      "type": "mcq",
+      "part": "single",
+      "difficulty": 1,
+      "tags": [
+        "Regions",
+        "services"
+      ],
+      "prompt": "What should you expect from AWS services when a brand-new Region launches?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Only the global services, until you ask AWS to turn the others on",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A core set at launch, with many other services following later",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Exactly the same list that the nearest older Region offers today",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Every service that exists in any other Region, all on the first day",
+          "correct": false
+        }
+      ],
+      "explanation": "A listed set of core services comes with every Region launch, and many other services usually arrive within 12 months.\n\"Only the global services, until you ask AWS to turn the others on\" is wrong: a listed set of core services is included in every Region launch.\n\"Exactly the same list that the nearest older Region offers today\" is wrong: service availability varies by Region, so another Region's list is not copied.\n\"Every service that exists in any other Region, all on the first day\" is wrong: not all services are in all Regions, and many usually arrive after the launch.",
+      "simplePrompt": "What services will a brand-new Region have?",
+      "simpleExplanation": "Every new Region starts with the core services, and many others usually come within a year.\n\"Only the global services, until you ask AWS to turn the others on\" is wrong: core services are there from the start.\n\"Exactly the same list that the nearest older Region offers today\" is wrong: each Region can offer different services.\n\"Every service that exists in any other Region, all on the first day\" is wrong: not every service is everywhere, and many come later.",
+      "sources": [
+        "https://aws.amazon.com/about-aws/global-infrastructure/regional-product-services/",
+        "https://docs.aws.amazon.com/global-infrastructure/latest/regions/aws-regions.html"
+      ]
+    },
+    {
+      "id": "cloud-basics-global-infra-041",
+      "type": "mcq",
+      "part": "single",
+      "difficulty": 1,
+      "tags": [
+        "cloud benefits"
+      ],
+      "compares": "cmp-cost-advantages",
+      "prompt": "Which advantage explains why AWS can offer lower pay-as-you-go prices?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Variable instead of fixed expense",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "No data center upkeep",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Economies of scale",
+          "correct": true
+        }
+      ],
+      "explanation": "Usage from very many customers is aggregated, so AWS gets lower costs and passes lower prices on.\n\"Variable instead of fixed expense\" is wrong: it is about paying only for what you consume instead of investing up front, not about why the unit price is low.\n\"No data center upkeep\" is wrong: it is about no longer spending money and effort racking, stacking and powering servers.",
+      "simplePrompt": "Why can AWS charge lower prices?",
+      "simpleExplanation": "Many customers together make AWS cheaper to run, and AWS passes that on.\n\"Variable instead of fixed expense\" is wrong: it is about paying as you use, not why each unit is cheap.\n\"No data center upkeep\" is wrong: it is about not looking after servers and buildings yourself.",
+      "sources": [
+        "https://docs.aws.amazon.com/whitepapers/latest/aws-overview/six-advantages-of-cloud-computing.html",
+        "https://aws.amazon.com/what-is-cloud-computing/"
+      ]
+    },
+    {
+      "id": "cloud-basics-global-infra-042",
+      "type": "mcq",
+      "part": "single",
+      "difficulty": 2,
+      "tags": [
+        "elasticity",
+        "agility"
+      ],
+      "compares": "cmp-speed-advantages",
+      "prompt": "Which example fits Stop guessing capacity rather than Speed and agility?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Ending the weekly chore of mounting and powering new servers",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Opening the same application in a Region on another continent",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Getting a test database to a developer within minutes",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Adding servers for a busy week and removing them afterwards",
+          "correct": true
+        }
+      ],
+      "explanation": "Stop guessing capacity, also called elasticity, means provisioning what you need and scaling up or down as needs change.\n\"Ending the weekly chore of mounting and powering new servers\" is wrong: that is no data center upkeep, which removes racking, stacking and powering servers.\n\"Opening the same application in a Region on another continent\" is wrong: that shows going global in minutes, which lowers latency for people there.\n\"Getting a test database to a developer within minutes\" is wrong: that shows agility, where resources reach developers in minutes instead of weeks.",
+      "simplePrompt": "Which example is about having the right amount, not getting things fast?",
+      "simpleExplanation": "You add or remove capacity as your needs change, so you do not have to guess.\n\"Ending the weekly chore of mounting and powering new servers\" is wrong: that is about not looking after servers yourself.\n\"Opening the same application in a Region on another continent\" is wrong: that is going global, to be closer to users there.\n\"Getting a test database to a developer within minutes\" is wrong: that is agility: resources arrive fast.",
+      "sources": [
+        "https://aws.amazon.com/what-is-cloud-computing/",
+        "https://docs.aws.amazon.com/whitepapers/latest/aws-overview/six-advantages-of-cloud-computing.html"
+      ]
+    },
+    {
+      "id": "cloud-basics-global-infra-043",
+      "type": "mcq",
+      "part": "single",
+      "difficulty": 2,
+      "tags": [
+        "shared responsibility"
+      ],
+      "compares": "cmp-responsibility",
+      "prompt": "Which of these is a shared control, where AWS and the customer each have their own part?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Classification of the objects a company stores in S3",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Routing of data within the customer's own security zones",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Security awareness and training of staff",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Physical and environmental protection of data centers",
+          "correct": false
+        }
+      ],
+      "explanation": "Awareness and training is a shared control: it applies to both AWS and the customer, each in a separate context.\n\"Classification of the objects a company stores in S3\" is wrong: with services such as S3 the customer manages data, including asset classification.\n\"Routing of data within the customer's own security zones\" is wrong: that is a customer-specific control, which is solely the customer's.\n\"Physical and environmental protection of data centers\" is wrong: that is an inherited control, which comes fully from AWS.",
+      "simplePrompt": "Which job is shared, with AWS and you each doing your own part?",
+      "simpleExplanation": "Training people is shared: AWS trains its staff and you train yours.\n\"Classification of the objects a company stores in S3\" is wrong: sorting your own data is your job.\n\"Routing of data within the customer's own security zones\" is wrong: that belongs only to the customer.\n\"Physical and environmental protection of data centers\" is wrong: customers get that fully from AWS.",
+      "sources": [
+        "https://aws.amazon.com/compliance/shared-responsibility-model/"
+      ]
+    },
+    {
+      "id": "cloud-basics-global-infra-044",
+      "type": "mcq",
+      "part": "single",
+      "difficulty": 1,
+      "tags": [
+        "CloudShell"
+      ],
+      "compares": "cmp-access",
+      "prompt": "Which option gives you a ready shell in the browser with nothing to download or set up?",
+      "options": [
+        {
+          "id": "a",
+          "text": "AWS SDKs",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "AWS CloudShell",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "AWS CLI",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "AWS Management Console",
+          "correct": false
+        }
+      ],
+      "explanation": "CloudShell is a pre-authenticated browser shell, opened from the console, with the CLI already installed.\n\"AWS SDKs\" is wrong: they are libraries that application code uses to call AWS services.\n\"AWS CLI\" is wrong: it is the command-line tool itself, which you run from a shell on your own system.\n\"AWS Management Console\" is wrong: it is the web interface you click through, not a shell for typing commands.",
+      "simplePrompt": "Which gives you a command line in the browser with nothing to install?",
+      "simpleExplanation": "CloudShell is a shell in your browser that is already signed in and already has the CLI.\n\"AWS SDKs\" is wrong: they are code libraries for your programs.\n\"AWS CLI\" is wrong: that is the tool you run in your own shell.\n\"AWS Management Console\" is wrong: it is for clicking through web pages, not typing commands.",
+      "sources": [
+        "https://docs.aws.amazon.com/cloudshell/latest/userguide/welcome.html",
+        "https://docs.aws.amazon.com/cli/latest/userguide/cli-chap-welcome.html",
+        "https://docs.aws.amazon.com/whitepapers/latest/aws-overview/accessing-aws-services.html",
+        "https://aws.amazon.com/console/",
+        "https://aws.amazon.com/what-is/sdk/"
+      ]
+    },
+    {
+      "id": "cloud-basics-global-infra-045",
+      "type": "mcq",
+      "part": "single",
+      "difficulty": 2,
+      "tags": [
+        "infrastructure as code"
+      ],
+      "compares": "cmp-provision",
+      "prompt": "Which way of creating resources works by running commands in order?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A machine image that new servers are launched from",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Scripts",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "A stack that CloudFormation creates from a declarative template",
+          "correct": false
+        }
+      ],
+      "explanation": "A script performs several commands that you write, while a declarative template describes the wanted end state instead.\n\"A machine image that new servers are launched from\" is wrong: an AMI is an image with the software needed to set up and boot an instance, not commands that you run in order.\n\"A stack that CloudFormation creates from a declarative template\" is wrong: a declarative template describes the wanted end state, and CloudFormation handles the dependencies.",
+      "simplePrompt": "Which way works by running commands one after another?",
+      "simpleExplanation": "A script is a list of commands that you run.\n\"A machine image that new servers are launched from\" is wrong: a machine image is a ready copy used to start servers, not a list of commands.\n\"A stack that CloudFormation creates from a declarative template\" is wrong: you describe the result, and CloudFormation works out the order.",
+      "sources": [
+        "https://aws.amazon.com/what-is/iac/",
+        "https://aws.amazon.com/what-is/cli/",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/AMIs.html",
+        "https://aws.amazon.com/cloudformation/faqs/",
+        "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/Welcome.html"
+      ]
+    },
+    {
+      "id": "cloud-basics-global-infra-046",
+      "type": "mcq",
+      "part": "single",
+      "difficulty": 1,
+      "tags": [
+        "CloudFormation"
+      ],
+      "prompt": "By default, what happens to the resources of a CloudFormation stack when you delete it?",
+      "options": [
+        {
+          "id": "a",
+          "text": "They are deleted with the stack, as one unit",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Each one is saved as a snapshot and kept instead of being deleted",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "They keep running, and only the template file is removed",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "They are kept unless a deletion policy tells CloudFormation to delete them",
+          "correct": false
+        }
+      ],
+      "explanation": "Creating a stack provisions its resources as one unit, and by default deleting the stack deletes them.\n\"Each one is saved as a snapshot and kept instead of being deleted\" is wrong: a resource with no deletion policy is normally deleted, and a snapshot is the default only for some RDS resources.\n\"They keep running, and only the template file is removed\" is wrong: by default deleting the stack deletes its resources, and the template is a separate text file.\n\"They are kept unless a deletion policy tells CloudFormation to delete them\" is wrong: it is the other way round: by default they are deleted, and a deletion policy is what can keep them.",
+      "simplePrompt": "Unless you set it otherwise, what happens to a stack's things when you delete it?",
+      "simpleExplanation": "A stack is one unit, so by default deleting it deletes what it made.\n\"Each one is saved as a snapshot and kept instead of being deleted\" is wrong: most things are just deleted; only some databases get a snapshot by default.\n\"They keep running, and only the template file is removed\" is wrong: by default the resources are removed; the template is just a file.\n\"They are kept unless a deletion policy tells CloudFormation to delete them\" is wrong: it is the other way round: deleting is normal, and you set a policy to keep things.",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/Welcome.html",
+        "https://aws.amazon.com/cloudformation/faqs/",
+        "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-attribute-deletionpolicy.html"
+      ]
+    },
+    {
+      "id": "cloud-basics-global-infra-047",
+      "type": "mcq",
+      "part": "single",
+      "difficulty": 1,
+      "tags": [
+        "CloudFormation",
+        "pricing"
+      ],
+      "prompt": "How are you charged when CloudFormation creates AWS resources for you?",
+      "options": [
+        {
+          "id": "a",
+          "text": "An hourly rate for each stack, for as long as that stack exists",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A fee per operation on each AWS resource type that it manages",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Only for the AWS resources it creates, with no extra fee on top",
+          "correct": true
+        }
+      ],
+      "explanation": "CloudFormation has no extra charge for AWS resource types; you pay for the resources it creates.\n\"An hourly rate for each stack, for as long as that stack exists\" is wrong: there is no additional charge for using CloudFormation with AWS resource types.\n\"A fee per operation on each AWS resource type that it manages\" is wrong: per-operation charges apply to third-party registry extensions, not to AWS resource types.",
+      "simplePrompt": "What do you pay for when CloudFormation builds things?",
+      "simpleExplanation": "CloudFormation adds no fee for AWS resources; you pay for what it builds.\n\"An hourly rate for each stack, for as long as that stack exists\" is wrong: the stack itself has no added price for AWS resources.\n\"A fee per operation on each AWS resource type that it manages\" is wrong: that kind of fee is for third-party add-ons, not AWS resources.",
+      "sources": [
+        "https://aws.amazon.com/cloudformation/faqs/",
+        "https://aws.amazon.com/cloudformation/pricing/"
+      ]
+    },
+    {
+      "id": "cloud-basics-global-infra-048",
+      "type": "truefalse",
+      "part": "single",
+      "difficulty": 1,
+      "tags": [
+        "CloudFront"
+      ],
+      "statement": "CloudFront speeds up dynamic web content as well as static files.",
+      "answer": true,
+      "explanation": "This is true because CloudFront speeds up both static and dynamic web content.",
+      "simplePrompt": "CloudFront helps with pages that change, not just files that stay the same.",
+      "simpleExplanation": "This is true because CloudFront speeds up pages that change as well as files that do not.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Introduction.html"
+      ]
+    },
+    {
+      "id": "cloud-basics-global-infra-049",
+      "type": "multi",
+      "part": "multi",
+      "difficulty": 2,
+      "tags": [
+        "hybrid"
+      ],
+      "compares": "cmp-deploy",
+      "prompt": "Which TWO are reasons for keeping part of a system outside AWS in a hybrid setup?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Machines on a factory floor need answers processed right beside them",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Web servers must survive the failure of one data center location",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Gallery images must load faster for viewers on other continents",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Some records must stay in a location that AWS resources will not cover",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "Customer records must be encrypted while they are stored",
+          "correct": false
+        }
+      ],
+      "explanation": "Reasons for hybrid include low latency, local data processing and data residency.\n\"Web servers must survive the failure of one data center location\" is wrong: deploying to at least two Availability Zones in a Region covers that, with nothing kept outside AWS.\n\"Gallery images must load faster for viewers on other continents\" is wrong: CloudFront edge locations speed up delivery of web content, which needs nothing kept outside AWS.\n\"Customer records must be encrypted while they are stored\" is wrong: encrypting data stored in AWS is an option the customer manages, so this need alone does not keep anything outside AWS.",
+      "simplePrompt": "Pick TWO reasons to keep some things outside the cloud.",
+      "simpleExplanation": "People choose hybrid for very short delays, for processing data on the spot, or because data must stay in a place.\n\"Web servers must survive the failure of one data center location\" is wrong: two zones in AWS handle that.\n\"Gallery images must load faster for viewers on other continents\" is wrong: edge locations in AWS handle that.\n\"Customer records must be encrypted while they are stored\" is wrong: you can choose encryption for data kept in AWS, so nothing has to stay outside for this.",
+      "sources": [
+        "https://aws.amazon.com/what-is/hybrid-cloud/",
+        "https://docs.aws.amazon.com/whitepapers/latest/aws-overview/types-of-cloud-computing.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_fault_isolation_multiaz_region_system.html",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Introduction.html",
+        "https://docs.aws.amazon.com/whitepapers/latest/aws-overview/six-advantages-of-cloud-computing.html",
+        "https://aws.amazon.com/compliance/shared-responsibility-model/"
+      ]
+    },
+    {
+      "id": "cloud-basics-global-infra-052",
+      "type": "multi",
+      "part": "multi",
+      "difficulty": 2,
+      "tags": [
+        "multi-Region"
+      ],
+      "prompt": "Which TWO trade-offs does a team accept when it moves from one Region to a multi-Region design?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Keeping the data consistent between places gets harder",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "AWS takes over the duplication of components for you",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "There is more operational work to run the system",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Each Region loses its isolation from the other Regions",
+          "correct": false
+        }
+      ],
+      "explanation": "Multi-Region designs trade off cost, effort, data consistency, latency and operational work.\n\"AWS takes over the duplication of components for you\" is wrong: resources in different Regions are separate, so you must duplicate components yourself.\n\"Each Region loses its isolation from the other Regions\" is wrong: Regions are designed to be isolated from each other.",
+      "simplePrompt": "Pick TWO costs of using several Regions.",
+      "simpleExplanation": "Several Regions bring extra work and make it harder to keep data the same everywhere.\n\"AWS takes over the duplication of components for you\" is wrong: you have to build the copies yourself.\n\"Each Region loses its isolation from the other Regions\" is wrong: Regions stay separate from each other.",
+      "sources": [
+        "https://docs.aws.amazon.com/whitepapers/latest/aws-fault-isolation-boundaries/regional-services.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_fault_isolation_multiaz_region_system.html",
+        "https://docs.aws.amazon.com/whitepapers/latest/aws-fault-isolation-boundaries/regions.html"
+      ]
+    },
+    {
+      "id": "cloud-basics-global-infra-054",
+      "type": "matching",
+      "part": "multi",
+      "difficulty": 2,
+      "tags": [
+        "shared responsibility"
+      ],
+      "prompt": "Match each service with how the work is split.",
+      "pairs": [
+        {
+          "left": "Amazon EC2",
+          "right": "You update and patch the guest operating system yourself"
+        },
+        {
+          "left": "Amazon S3",
+          "right": "AWS runs the platform; you manage the stored objects and access to them"
+        },
+        {
+          "left": "AWS Lambda",
+          "right": "You supply code; AWS maintains, patches and scales the servers"
+        }
+      ],
+      "explanation": "Amazon EC2: the customer handles guest operating system updates and patches.\nAmazon S3: AWS runs the infrastructure, operating system and platforms, and the customer manages data and access.\nAWS Lambda: it runs your code with no servers to provision, and AWS handles server maintenance, scaling and patching.",
+      "simplePrompt": "Match each service with who does what.",
+      "simpleExplanation": "Amazon EC2: you keep the server's operating system up to date.\nAmazon S3: AWS runs what is underneath; you look after your data and who can reach it.\nAWS Lambda: you bring the code, and AWS looks after the servers.",
+      "sources": [
+        "https://aws.amazon.com/compliance/shared-responsibility-model/",
+        "https://docs.aws.amazon.com/lambda/latest/dg/welcome.html"
+      ]
+    },
+    {
+      "id": "cloud-basics-global-infra-055",
+      "type": "multi",
+      "part": "multi",
+      "difficulty": 2,
+      "tags": [
+        "shared responsibility",
+        "RDS"
+      ],
+      "compares": "cmp-responsibility",
+      "prompt": "Which TWO tasks belong to the customer for an Amazon RDS database?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Managing the logins of the database engine",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Detecting and replacing a failed database host",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Choosing which sources are allowed to connect",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Copying data to the standby in a Multi-AZ deployment",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Installing the operating system on the database server",
+          "correct": false
+        }
+      ],
+      "explanation": "For RDS the customer controls who manages the database resources, which sources can connect, database logins and whether to use encryption.\n\"Detecting and replacing a failed database host\" is wrong: Amazon RDS manages automatic failure detection and recovery.\n\"Copying data to the standby in a Multi-AZ deployment\" is wrong: in a Multi-AZ deployment RDS maintains the synchronous standby replica for you.\n\"Installing the operating system on the database server\" is wrong: with RDS, AWS handles operating system installation and patching.",
+      "simplePrompt": "Pick TWO jobs that are yours with an RDS database.",
+      "simpleExplanation": "With RDS you decide who can manage it, who can connect, the database logins and whether to encrypt.\n\"Detecting and replacing a failed database host\" is wrong: RDS spots failures and recovers by itself.\n\"Copying data to the standby in a Multi-AZ deployment\" is wrong: RDS keeps the standby copy up to date itself.\n\"Installing the operating system on the database server\" is wrong: AWS installs and patches the operating system for RDS.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/UsingWithRDS.html",
+        "https://aws.amazon.com/compliance/shared-responsibility-model/",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Welcome.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZSingleStandby.html"
+      ]
+    },
+    {
+      "id": "cloud-basics-global-infra-057",
+      "type": "multi",
+      "part": "multi",
+      "difficulty": 2,
+      "tags": [
+        "CloudFormation",
+        "console"
+      ],
+      "prompt": "Which TWO should a team expect when it sets up environments by hand in the console?",
+      "options": [
+        {
+          "id": "a",
+          "text": "The console blocks building the same setup in a second Region",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Dependencies between resources are worked out automatically",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Mistakes slip in because each step depends on a person",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Copies can drift apart until their settings differ",
+          "correct": true
+        }
+      ],
+      "explanation": "Manual setup is slow and error-prone and can lead to configuration drift.\n\"The console blocks building the same setup in a second Region\" is wrong: the same setup can be built by hand in another Region, but that is slow and error-prone.\n\"Dependencies between resources are worked out automatically\" is wrong: CloudFormation handles dependencies when it provisions from a template.",
+      "simplePrompt": "Pick TWO things that happen when you build everything by clicking.",
+      "simpleExplanation": "Building by hand is slow, mistakes creep in, and the copies can stop matching over time.\n\"The console blocks building the same setup in a second Region\" is wrong: you can build it again by hand in another Region; it is just slow and easy to get wrong.\n\"Dependencies between resources are worked out automatically\" is wrong: a CloudFormation template does that, not your clicks.",
+      "sources": [
+        "https://aws.amazon.com/what-is/iac/",
+        "https://docs.aws.amazon.com/wellarchitected/latest/operational-excellence-pillar/ops_dev_integ_auto_integ_deploy.html",
+        "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/Welcome.html"
+      ]
+    },
+    {
+      "id": "cloud-basics-global-infra-060",
+      "type": "mcq",
+      "part": "scenario",
+      "difficulty": 1,
+      "tags": [
+        "deployment models"
+      ],
+      "scenarioId": "tutor-sc",
+      "compares": "cmp-deploy",
+      "prompt": "Which deployment model fits the booking application?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Hybrid",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "On-premises",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Cloud",
+          "correct": true
+        }
+      ],
+      "explanation": "A cloud deployment runs all parts of the application in the cloud, and it can be built new there.\n\"Hybrid\" is wrong: it connects cloud resources with resources outside the cloud; it would be right if some existing system had to stay outside and connect.\n\"On-premises\" is wrong: it uses tools at your own site; it would be right if dedicated resources were the reason to choose it.",
+      "simplePrompt": "Which setup suits the new booking app?",
+      "simpleExplanation": "Cloud means the whole app runs in AWS, even if you build it from the start there.\n\"Hybrid\" is wrong: it mixes cloud and outside things; right if something had to stay out.\n\"On-premises\" is wrong: it runs on your own site; right if you wanted dedicated machines.",
+      "sources": [
+        "https://docs.aws.amazon.com/whitepapers/latest/aws-overview/types-of-cloud-computing.html"
+      ]
+    },
+    {
+      "id": "cloud-basics-global-infra-061",
+      "type": "mcq",
+      "part": "scenario",
+      "difficulty": 1,
+      "tags": [
+        "deployment models",
+        "on-premises"
+      ],
+      "scenarioId": "lab-sc",
+      "compares": "cmp-deploy",
+      "prompt": "Which deployment model is the director asking for?",
+      "options": [
+        {
+          "id": "a",
+          "text": "On-premises",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Hybrid",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Cloud",
+          "correct": false
+        }
+      ],
+      "explanation": "On-premises deployment uses virtualization and resource-management tools at your own site and is sometimes chosen for dedicated resources.\n\"Hybrid\" is wrong: it needs cloud resources connected to outside ones; it would be right if the lab also used AWS alongside these machines.\n\"Cloud\" is wrong: all parts would run in AWS; it would be right if the lab wanted to stop keeping its own hardware.",
+      "simplePrompt": "Which setup does the director want?",
+      "simpleExplanation": "On-premises runs on your own site, and people pick it to get their own dedicated machines.\n\"Hybrid\" is wrong: it mixes cloud and your own; right if the lab also used AWS.\n\"Cloud\" is wrong: everything would be in AWS; right if the lab did not want its own machines.",
+      "sources": [
+        "https://docs.aws.amazon.com/whitepapers/latest/aws-overview/types-of-cloud-computing.html",
+        "https://docs.aws.amazon.com/whitepapers/latest/aws-overview/six-advantages-of-cloud-computing.html"
+      ]
+    },
+    {
+      "id": "cloud-basics-global-infra-062",
+      "type": "mcq",
+      "part": "scenario",
+      "difficulty": 2,
+      "tags": [
+        "Availability Zone",
+        "RDS"
+      ],
+      "scenarioId": "clinic-sc",
+      "compares": "cmp-resilience",
+      "prompt": "How can the appointment database keep working if its current location fails?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Add a read replica of the database in the same zone",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Move the database to a larger instance class in its current zone",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Turn on the Multi-AZ option for the database",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Rely on RDS to spread across zones without any setting",
+          "correct": false
+        }
+      ],
+      "explanation": "RDS needs Multi-AZ switched on to keep a copy in another Availability Zone.\n\"Add a read replica of the database in the same zone\" is wrong: a replica in that zone is lost along with it; a read replica is right for scaling a read-heavy workload.\n\"Move the database to a larger instance class in its current zone\" is wrong: a bigger instance still sits in one zone and stops with it.\n\"Rely on RDS to spread across zones without any setting\" is wrong: services such as S3 do this by default, but RDS needs it switched on; relying on defaults is right for S3 or DynamoDB data.",
+      "simplePrompt": "How do you keep the database working if its place fails?",
+      "simpleExplanation": "You turn on Multi-AZ so there is a copy in another zone.\n\"Add a read replica of the database in the same zone\" is wrong: it fails with the same zone; right for sharing out lots of reading.\n\"Move the database to a larger instance class in its current zone\" is wrong: a bigger machine in the same zone still stops with that zone.\n\"Rely on RDS to spread across zones without any setting\" is wrong: S3 does that by itself, but RDS needs the setting turned on; defaults are right for S3 data.",
+      "sources": [
+        "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_fault_isolation_multiaz_region_system.html",
+        "https://docs.aws.amazon.com/whitepapers/latest/aws-fault-isolation-boundaries/regional-services.html",
+        "https://aws.amazon.com/rds/features/read-replicas/",
+        "https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/high-availability-is-not-disaster-recovery.html"
+      ]
+    },
+    {
+      "id": "cloud-basics-global-infra-064",
+      "type": "mcq",
+      "part": "scenario",
+      "difficulty": 2,
+      "tags": [
+        "Regions",
+        "compliance"
+      ],
+      "scenarioId": "insurer-sc",
+      "compares": "cmp-place",
+      "prompt": "Where should the new application and its records be placed?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Availability Zone",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "CloudFront edge location",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "The United States Region closest to Canada",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Additional Region",
+          "correct": true
+        }
+      ],
+      "explanation": "You can create resources in a specific Region to meet legal requirements about location, so the insurer adds a Region in Canada.\n\"Availability Zone\" is wrong: another zone stays inside the current Region; it would be right for surviving the failure of one location.\n\"CloudFront edge location\" is wrong: it caches copies for viewers and does not decide where application data is kept; it would be right for faster delivery of web content.\n\"The United States Region closest to Canada\" is wrong: that keeps the records outside Canada although the law requires them in the country; picking the nearest Region is right when only latency matters.",
+      "simplePrompt": "Where should the new app and its data go?",
+      "simpleExplanation": "Adding a Region in Canada lets the app and the records live there.\n\"Availability Zone\" is wrong: another zone is still in the same Region; right for staying up.\n\"CloudFront edge location\" is wrong: it keeps copies for speed, not your records; right for faster pages.\n\"The United States Region closest to Canada\" is wrong: it is still in the United States; right if only speed mattered.",
+      "sources": [
+        "https://docs.aws.amazon.com/global-infrastructure/latest/regions/aws-regions.html",
+        "https://aws.amazon.com/compliance/data-privacy-faq/",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/HowCloudFrontWorks.html",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Introduction.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/using-regions-availability-zones.html",
+        "https://docs.aws.amazon.com/whitepapers/latest/aws-fault-isolation-boundaries/regional-services.html"
+      ]
+    },
+    {
+      "id": "cloud-basics-global-infra-065",
+      "type": "mcq",
+      "part": "scenario",
+      "difficulty": 1,
+      "tags": [
+        "Regions",
+        "services"
+      ],
+      "scenarioId": "insurer-sc",
+      "compares": "cmp-region-factors",
+      "prompt": "Which other factor could rule out a location the law allows?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Price",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Service availability",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Latency to users",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Number of Availability Zones in the Region",
+          "correct": false
+        }
+      ],
+      "explanation": "Not every service is in every Region, so a Region must offer the services and features the application needs.\n\"Price\" is wrong: costs differ between Regions but a price gap does not remove a service; price is the factor when no legal or performance limit applies.\n\"Latency to users\" is wrong: it concerns network delay; it would decide the choice if users were complaining about slow responses.\n\"Number of Availability Zones in the Region\" is wrong: public Regions are built with at least three Availability Zones, and the count does not show whether a needed service is offered; it matters when you place copies in separate zones.",
+      "simplePrompt": "What else could stop you using a place the law allows?",
+      "simpleExplanation": "A Region is no good if it lacks a service your app needs.\n\"Price\" is wrong: price changes cost, not what exists; use it when nothing else limits you.\n\"Latency to users\" is wrong: it is about delay; right if people complained about slowness.\n\"Number of Availability Zones in the Region\" is wrong: zone count does not tell you which services exist; it matters for spreading copies.",
+      "sources": [
+        "https://docs.aws.amazon.com/global-infrastructure/latest/regions/aws-regions.html",
+        "https://aws.amazon.com/about-aws/global-infrastructure/regional-product-services/",
+        "https://docs.aws.amazon.com/wellarchitected/latest/cost-optimization-pillar/cost_pricing_model_region_cost.html",
+        "https://docs.aws.amazon.com/whitepapers/latest/aws-fault-isolation-boundaries/regions.html"
+      ]
+    },
+    {
+      "id": "cloud-basics-global-infra-066",
+      "type": "mcq",
+      "part": "scenario",
+      "difficulty": 1,
+      "tags": [
+        "Regions",
+        "price"
+      ],
+      "scenarioId": "studio-sc",
+      "compares": "cmp-region-factors",
+      "prompt": "What should drive the Region choice for the build-testing environment?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Service availability",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Compliance and data residency",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Price",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Latency to users",
+          "correct": false
+        }
+      ],
+      "explanation": "When no data-privacy, security or business obligation says otherwise, as with non-critical testing, pick a lower-priced Region.\n\"Service availability\" is wrong: nothing suggests a needed service is missing; it decides when a required service or feature is not offered somewhere.\n\"Compliance and data residency\" is wrong: the environment has no legal limit; this factor decides when a law or contract fixes where data is.\n\"Latency to users\" is wrong: no players use this environment; latency matters when users notice the delay.",
+      "simplePrompt": "What should decide the Region for the test setup?",
+      "simpleExplanation": "For a test setup with no limits, pick a cheaper Region.\n\"Service availability\" is wrong: no service is missing here; right if one were.\n\"Compliance and data residency\" is wrong: there is no rule here; right if a law fixed the place.\n\"Latency to users\" is wrong: no players use it; delay matters when users feel it.",
+      "sources": [
+        "https://docs.aws.amazon.com/wellarchitected/latest/cost-optimization-pillar/cost_pricing_model_region_cost.html",
+        "https://docs.aws.amazon.com/global-infrastructure/latest/regions/aws-regions.html",
+        "https://aws.amazon.com/about-aws/global-infrastructure/regional-product-services/"
+      ]
+    },
+    {
+      "id": "cloud-basics-global-infra-067",
+      "type": "mcq",
+      "part": "scenario",
+      "difficulty": 2,
+      "tags": [
+        "Regions",
+        "latency"
+      ],
+      "scenarioId": "studio-sc",
+      "compares": "cmp-region-factors",
+      "prompt": "What should drive the Region choice for the live game?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Latency to users",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Service availability",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Price",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Compliance and data residency",
+          "correct": false
+        }
+      ],
+      "explanation": "A Region close to most users lowers network latency, and a dearer Region is worth using for latency needs.\n\"Service availability\" is wrong: no missing service is described; this factor decides when a Region lacks what you need.\n\"Price\" is wrong: the cheaper Region leaves players with lag; price decides when no performance, legal or security need points elsewhere.\n\"Compliance and data residency\" is wrong: no law about location is described; this factor decides when data must stay in a place.",
+      "simplePrompt": "What should decide the Region for the live game?",
+      "simpleExplanation": "Put the game near its players to cut lag, even if that Region costs more.\n\"Service availability\" is wrong: nothing is missing; right if a service were.\n\"Price\" is wrong: cheap but laggy does not work; price wins only when nothing else matters.\n\"Compliance and data residency\" is wrong: no rule is mentioned; right if data had to stay somewhere.",
+      "sources": [
+        "https://docs.aws.amazon.com/global-infrastructure/latest/regions/aws-regions.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/cost-optimization-pillar/cost_pricing_model_region_cost.html"
+      ]
+    },
+    {
+      "id": "cloud-basics-global-infra-068",
+      "type": "mcq",
+      "part": "scenario",
+      "difficulty": 1,
+      "tags": [
+        "agility"
+      ],
+      "scenarioId": "factory-sc",
+      "compares": "cmp-speed-advantages",
+      "prompt": "Which advantage speaks to the programmers' problem?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Speed and agility",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Go global in minutes",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Stop guessing capacity",
+          "correct": false
+        }
+      ],
+      "explanation": "Increase speed and agility: resources are a click away, so the wait for developers drops from weeks to minutes.\n\"Go global in minutes\" is wrong: it is about deploying to more Regions; it would be right if the goal were users elsewhere.\n\"Stop guessing capacity\" is wrong: it is about matching capacity to demand; it would be right if nobody could predict how much load was coming.",
+      "simplePrompt": "Which advantage helps the programmers?",
+      "simpleExplanation": "With speed and agility, programmers get resources in minutes, not weeks.\n\"Go global in minutes\" is wrong: it is about new places; right for reaching users far away.\n\"Stop guessing capacity\" is wrong: it is about how much you need; right when demand is unknown.",
+      "sources": [
+        "https://docs.aws.amazon.com/whitepapers/latest/aws-overview/six-advantages-of-cloud-computing.html",
+        "https://aws.amazon.com/what-is-cloud-computing/"
+      ]
+    },
+    {
+      "id": "cloud-basics-global-infra-069",
+      "type": "mcq",
+      "part": "scenario",
+      "difficulty": 1,
+      "tags": [
+        "cloud benefits"
+      ],
+      "scenarioId": "recipe-sc",
+      "compares": "cmp-speed-advantages",
+      "prompt": "Which advantage describes reaching the new cooks quickly?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Go global in minutes",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Stop guessing capacity",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Speed and agility",
+          "correct": false
+        }
+      ],
+      "explanation": "Go global in minutes: you can deploy an application in multiple Regions with a few clicks, giving lower latency to people there.\n\"Stop guessing capacity\" is wrong: it is about the amount of demand, not the location; it would be right if the number of users were unknown.\n\"Speed and agility\" is wrong: it is about how fast resources become available to developers; it would be right if developers waited weeks for them.",
+      "simplePrompt": "Which advantage helps reach the new users fast?",
+      "simpleExplanation": "You can put the app in another part of the world quickly.\n\"Stop guessing capacity\" is wrong: it is about how many, not where; right if demand were unknown.\n\"Speed and agility\" is wrong: it is about fast resources for builders; right if they waited weeks.",
+      "sources": [
+        "https://docs.aws.amazon.com/whitepapers/latest/aws-overview/six-advantages-of-cloud-computing.html"
+      ]
+    },
+    {
+      "id": "cloud-basics-global-infra-070",
+      "type": "mcq",
+      "part": "scenario",
+      "difficulty": 1,
+      "tags": [
+        "cloud benefits"
+      ],
+      "scenarioId": "factory-sc",
+      "compares": "cmp-cost-advantages",
+      "prompt": "Which advantage speaks to how the two IT staff spend their days?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Variable instead of fixed expense",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Economies of scale",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "No data center upkeep",
+          "correct": true
+        }
+      ],
+      "explanation": "Stop spending money running and maintaining data centers: the team can focus on what sets the business apart instead of racking, stacking and powering servers.\n\"Variable instead of fixed expense\" is wrong: it is about paying as you consume instead of buying up front; it would be right if the worry were the initial purchase.\n\"Economies of scale\" is wrong: it is about lower prices from many customers' usage; it would be right if the question were why cloud prices are lower.",
+      "simplePrompt": "Which advantage helps the two IT people?",
+      "simpleExplanation": "You no longer look after server rooms, so your people can do other work.\n\"Variable instead of fixed expense\" is wrong: it is about paying as you go; right if buying first were the worry.\n\"Economies of scale\" is wrong: it is about cheaper prices; right if you asked why it costs less.",
+      "sources": [
+        "https://docs.aws.amazon.com/whitepapers/latest/aws-overview/six-advantages-of-cloud-computing.html"
+      ]
+    },
+    {
+      "id": "cloud-basics-global-infra-071",
+      "type": "mcq",
+      "part": "scenario",
+      "difficulty": 1,
+      "tags": [
+        "shared responsibility",
+        "EC2"
+      ],
+      "scenarioId": "photonest-sc-3",
+      "compares": "cmp-responsibility",
+      "prompt": "Where does fixing that open setting fall in the shared responsibility model?",
+      "options": [
+        {
+          "id": "a",
+          "text": "AWS",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "The EC2 service, which closes unneeded ports on its own",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Customer",
+          "correct": true
+        }
+      ],
+      "explanation": "With EC2 the customer configures the security groups that control which sources can connect.\n\"AWS\" is wrong: AWS secures the infrastructure that runs the services; it would be responsible if the problem were in the facilities or hardware.\n\"The EC2 service, which closes unneeded ports on its own\" is wrong: with EC2 the customer configures the security group rules that control which sources can connect.",
+      "simplePrompt": "Under shared responsibility, whose part is closing that open connection?",
+      "simpleExplanation": "You set up the security groups on your EC2 servers.\n\"AWS\" is wrong: AWS looks after buildings and hardware; its job if the fault were there.\n\"The EC2 service, which closes unneeded ports on its own\" is wrong: you set the rules for who can connect; EC2 does not tidy them for you.",
+      "sources": [
+        "https://aws.amazon.com/compliance/shared-responsibility-model/",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/using-regions-availability-zones.html"
+      ]
+    },
+    {
+      "id": "cloud-basics-global-infra-072",
+      "type": "mcq",
+      "part": "scenario",
+      "difficulty": 2,
+      "tags": [
+        "AWS CLI"
+      ],
+      "scenarioId": "accounts-sc",
+      "compares": "cmp-access",
+      "prompt": "Which tool fits the nightly copy?",
+      "options": [
+        {
+          "id": "a",
+          "text": "AWS SDKs",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "AWS CLI",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "AWS CloudShell",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "AWS Management Console",
+          "correct": false
+        }
+      ],
+      "explanation": "Command-line scripts automate repetitive tasks, and the AWS CLI runs from Linux shells.\n\"AWS SDKs\" is wrong: they are libraries for code inside an application; they would be right if a program the firm writes needed to call AWS.\n\"AWS CloudShell\" is wrong: it is a browser shell opened from the console, not the firm's own server; it would be right for quick commands with nothing to install.\n\"AWS Management Console\" is wrong: it needs a person clicking; it would be right for visual work such as checking account information.",
+      "simplePrompt": "Which tool suits the job every night?",
+      "simpleExplanation": "The CLI can run in a script on a Linux server again and again.\n\"AWS SDKs\" is wrong: they are for app code; right if the firm wrote its own program.\n\"AWS CloudShell\" is wrong: it lives in the browser; right for quick commands.\n\"AWS Management Console\" is wrong: someone has to click; right for looking at account details.",
+      "sources": [
+        "https://aws.amazon.com/what-is/cli/",
+        "https://docs.aws.amazon.com/cli/latest/userguide/cli-chap-welcome.html",
+        "https://docs.aws.amazon.com/awsconsolehelpdocs/latest/gsg/what-is.html",
+        "https://docs.aws.amazon.com/whitepapers/latest/aws-overview/accessing-aws-services.html",
+        "https://docs.aws.amazon.com/cloudshell/latest/userguide/welcome.html",
+        "https://aws.amazon.com/what-is/sdk/"
+      ]
+    },
+    {
+      "id": "cloud-basics-global-infra-073",
+      "type": "mcq",
+      "part": "scenario",
+      "difficulty": 1,
+      "tags": [
+        "SDK"
+      ],
+      "scenarioId": "recipe-sc",
+      "compares": "cmp-access",
+      "prompt": "What should the developers use so the app itself can store the dish photos?",
+      "options": [
+        {
+          "id": "a",
+          "text": "AWS Management Console",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "AWS CloudShell",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "AWS CLI",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "AWS SDKs",
+          "correct": true
+        }
+      ],
+      "explanation": "AWS SDKs give application code an API tailored to its programming language, so the app can call AWS services.\n\"AWS Management Console\" is wrong: it is a web interface that a person clicks; it would be right for browsing and checking things visually.\n\"AWS CloudShell\" is wrong: it is a shell in the browser for a person; it would be right for quick commands with nothing to install.\n\"AWS CLI\" is wrong: it runs commands from a shell; it would be right for automating a task from a terminal.",
+      "simplePrompt": "What lets the app itself save the photos?",
+      "simpleExplanation": "An SDK lets your app's code use AWS services in its own language.\n\"AWS Management Console\" is wrong: a person clicks it; right for looking things up.\n\"AWS CloudShell\" is wrong: it is a browser shell for a person; right for quick commands.\n\"AWS CLI\" is wrong: it is for typing or scripting commands; right for terminal automation.",
+      "sources": [
+        "https://docs.aws.amazon.com/whitepapers/latest/aws-overview/accessing-aws-services.html",
+        "https://aws.amazon.com/what-is/sdk/",
+        "https://docs.aws.amazon.com/cli/latest/userguide/cli-chap-welcome.html",
+        "https://docs.aws.amazon.com/awsconsolehelpdocs/latest/gsg/what-is.html",
+        "https://docs.aws.amazon.com/cloudshell/latest/userguide/welcome.html"
+      ]
+    },
+    {
+      "id": "cloud-basics-global-infra-074",
+      "type": "mcq",
+      "part": "scenario",
+      "difficulty": 1,
+      "tags": [
+        "Management Console"
+      ],
+      "scenarioId": "accounts-sc",
+      "compares": "cmp-access",
+      "prompt": "Which option should the partner open?",
+      "options": [
+        {
+          "id": "a",
+          "text": "AWS CLI",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "AWS CloudShell",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "AWS Management Console",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "AWS SDKs",
+          "correct": false
+        }
+      ],
+      "explanation": "The console is a web application with account and billing information, so no code or commands are needed.\n\"AWS CLI\" is wrong: it needs typed commands; it would be right for a task that has to be automated.\n\"AWS CloudShell\" is wrong: it is a place to type commands; it would be right for someone who wants to run quick CLI commands without installing anything.\n\"AWS SDKs\" is wrong: they are for developers writing application code; they would be right if an app needed to call AWS.",
+      "simplePrompt": "What should the partner use?",
+      "simpleExplanation": "The console is a web page that shows billing without any code.\n\"AWS CLI\" is wrong: it needs commands; right for automation.\n\"AWS CloudShell\" is wrong: it is for typing commands; right for quick CLI work.\n\"AWS SDKs\" is wrong: they are for programmers; right for app code.",
+      "sources": [
+        "https://docs.aws.amazon.com/awsconsolehelpdocs/latest/gsg/what-is.html",
+        "https://docs.aws.amazon.com/cli/latest/userguide/cli-chap-welcome.html",
+        "https://docs.aws.amazon.com/whitepapers/latest/aws-overview/accessing-aws-services.html",
+        "https://docs.aws.amazon.com/cloudshell/latest/userguide/welcome.html"
+      ]
+    },
+    {
+      "id": "cloud-basics-global-infra-077",
+      "type": "mcq",
+      "part": "scenario",
+      "difficulty": 1,
+      "tags": [
+        "hybrid",
+        "migration"
+      ],
+      "checkPool": true,
+      "scenarioId": "school-sc",
+      "compares": "cmp-deploy",
+      "prompt": "Which deployment model describes the district during the two years?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Cloud",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Hybrid",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "On-premises",
+          "correct": false
+        }
+      ],
+      "explanation": "Hybrid supports gradual migration with little disruption, because cloud resources stay connected to the systems not yet moved.\n\"Cloud\" is wrong: it has all parts in AWS; it would describe the district once everything has been migrated.\n\"On-premises\" is wrong: it keeps everything on tools at its own site; it would describe a district that moves nothing and wants dedicated resources.",
+      "simplePrompt": "What setup will the district have while it moves?",
+      "simpleExplanation": "Hybrid lets you move a few systems at a time while the old and new work together.\n\"Cloud\" is wrong: everything would be in AWS; true only after the move is done.\n\"On-premises\" is wrong: everything would stay on site; true if nothing moved.",
+      "sources": [
+        "https://aws.amazon.com/what-is/hybrid-cloud/",
+        "https://docs.aws.amazon.com/whitepapers/latest/aws-overview/types-of-cloud-computing.html"
+      ]
+    },
+    {
+      "id": "cloud-basics-global-infra-078",
+      "type": "mcq",
+      "part": "single",
+      "difficulty": 2,
+      "tags": [
+        "edge location"
+      ],
+      "checkPool": true,
+      "prompt": "Which statement about AWS points of presence is accurate?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Each one holds the only original copy of the files that it serves",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Each is a Region of its own, containing at least three separate zones",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Your EC2 instances are placed in them unless you pick a zone instead",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Each is isolated from the others and linked to Regions by AWS's backbone",
+          "correct": true
+        }
+      ],
+      "explanation": "Points of presence are each isolated from the others and connected to Regions over the AWS backbone.\n\"Each one holds the only original copy of the files that it serves\" is wrong: CloudFront keeps the definitive version at the origin and caches copies.\n\"Each is a Region of its own, containing at least three separate zones\" is wrong: that describes a Region, which has at least three Availability Zones.\n\"Your EC2 instances are placed in them unless you pick a zone instead\" is wrong: EC2 is a zonal service, so instances go in an Availability Zone that you specify.",
+      "simplePrompt": "Which sentence about points of presence is right?",
+      "simpleExplanation": "Each point of presence stands on its own and is linked to Regions by the AWS network.\n\"Each one holds the only original copy of the files that it serves\" is wrong: the original stays at the origin; these places keep copies.\n\"Each is a Region of its own, containing at least three separate zones\" is wrong: that is a Region, which has at least three zones.\n\"Your EC2 instances are placed in them unless you pick a zone instead\" is wrong: EC2 servers go into an Availability Zone.",
+      "sources": [
+        "https://docs.aws.amazon.com/whitepapers/latest/aws-fault-isolation-boundaries/points-of-presence.html",
+        "https://aws.amazon.com/about-aws/global-infrastructure/regions_az/",
+        "https://docs.aws.amazon.com/whitepapers/latest/aws-fault-isolation-boundaries/zonal-services.html",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Introduction.html"
+      ]
+    },
+    {
+      "id": "cloud-basics-global-infra-081",
+      "type": "mcq",
+      "part": "scenario",
+      "difficulty": 2,
+      "tags": [
+        "Availability Zone"
+      ],
+      "scenarioId": "tutor-sc",
+      "compares": "cmp-resilience",
+      "prompt": "How should the practice copy be spread?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Multi-AZ",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Single-AZ",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Multi-Region",
+          "correct": false
+        }
+      ],
+      "explanation": "A workload in one Availability Zone is not highly available, which is acceptable here because downtime does not matter and higher availability usually costs more.\n\"Multi-AZ\" is wrong: it adds protection against losing one location; it would be right for a production workload that must keep running.\n\"Multi-Region\" is wrong: it can add complexity and cost for protection that is not needed; it would be right if the loss of a whole Region mattered.",
+      "simplePrompt": "How spread out does the practice copy need to be?",
+      "simpleExplanation": "One zone is enough when being down does not matter, and staying up more costs more.\n\"Multi-AZ\" is wrong: it protects against one place failing; right for a live system.\n\"Multi-Region\" is wrong: that is extra work and cost; right if losing a whole Region mattered.",
+      "sources": [
+        "https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/high-availability-is-not-disaster-recovery.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/availability.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_fault_isolation_multiaz_region_system.html",
+        "https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options-in-the-cloud.html"
+      ]
+    },
+    {
+      "id": "cloud-basics-global-infra-082",
+      "type": "mcq",
+      "part": "scenario",
+      "difficulty": 2,
+      "tags": [
+        "CloudFormation",
+        "rollback"
+      ],
+      "scenarioId": "clinic-sc",
+      "compares": "cmp-provision",
+      "prompt": "What should staff do now?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Leave it to automatic rollback to undo that edit for the staff",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Update the stack with the earlier version of the template",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Restore last night's database snapshot",
+          "correct": false
+        }
+      ],
+      "explanation": "A template is a text file under version control, so you can roll back by using an earlier template.\n\"Leave it to automatic rollback to undo that edit for the staff\" is wrong: automatic rollback acts when an operation does not succeed, and this update was applied; it would be right if the update had failed.\n\"Restore last night's database snapshot\" is wrong: a database snapshot backs up the database instance, not the setup that the template describes; it would be right if data in the database were lost or damaged.",
+      "simplePrompt": "What should they do now?",
+      "simpleExplanation": "Old versions of the file are kept, so you apply the one that worked.\n\"Leave it to automatic rollback to undo that edit for the staff\" is wrong: nothing failed, so nothing rolls back; right if the update had failed.\n\"Restore last night's database snapshot\" is wrong: a snapshot brings back data, not the setup; right if data were lost.",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/Welcome.html",
+        "https://aws.amazon.com/cloudformation/faqs/",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_CreateSnapshot.html"
+      ]
+    }
+  ]
+}
