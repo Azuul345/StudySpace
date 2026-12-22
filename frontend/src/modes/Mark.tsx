@@ -2,6 +2,7 @@ const MARKS = {
   right: { className: 'correct', icon: '✓', text: 'Right answer' },
   wrong: { className: 'wrong', icon: '✗', text: 'Your pick, wrong' },
   missed: { className: 'correct', icon: '✓', text: 'You missed this' },
+  unanswered: { className: 'wrong', icon: '✗', text: 'Not answered' },
 } as const
 
 export type MarkKind = keyof typeof MARKS
