@@ -84,9 +84,7 @@ public static class ProgressEndpoints
             return error!;
         }
 
-        var rows = await db.BankItems.Where(b => b.Status == BankStatus.Active)
-            .Join(db.Questions.Where(q => q.ExamId == exam.Id), b => b.QuestionId, q => q.Id, (b, q) => new { b.QuestionId, b.ConsecutiveCorrect, b.LastWrongAt, q.Prompt, q.TopicId })
-            .ToListAsync(ct);
+        var (rows, groups) = await ActiveBank.Load(db, exam.Id, ct);
         var topics = await db.Topics.Where(t => t.ExamId == exam.Id).ToDictionaryAsync(t => t.Id, ct);
         var domains = await db.Domains.Where(d => d.ExamId == exam.Id).OrderBy(d => d.SortOrder).ToListAsync(ct);
 
@@ -108,6 +106,6 @@ public static class ProgressEndpoints
             .Where(c => c.Items.Count > 0)
             .ToList();
 
-        return Results.Ok(new { Total = rows.Count, Categories = categories });
+        return Results.Ok(new { Total = rows.Count, Categories = categories, Groups = groups });
     }
 }

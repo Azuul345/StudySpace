@@ -248,7 +248,16 @@ export interface BankItem {
   lastWrongAt: string | null
 }
 
+/// One weak-spot group: a path step ('' = questions outside every step) and its sections.
+export interface BankGroup {
+  stepId: string
+  title: string
+  count: number
+  sections: { part: string; count: number }[]
+}
+
 export interface Bank {
+  groups: BankGroup[]
   total: number
   categories: { domainId: number; domainName: string; items: BankItem[] }[]
 }

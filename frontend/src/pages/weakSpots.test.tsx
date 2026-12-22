@@ -17,6 +17,9 @@ const path: client.PathData = { steps: [step('step-1', 'Cloud basics', [1, 2]), 
 
 const bankWith = (...topicIds: number[]): client.Bank => ({
   total: topicIds.length,
+  groups: topicIds.length
+    ? [{ stepId: 'step-1', title: 'Cloud basics', count: topicIds.length, sections: [{ part: 'single', count: topicIds.length }] }]
+    : [],
   categories: [{ domainId: 1, domainName: 'D', items: topicIds.map((topicId, i) => ({ questionId: i + 1, topicId, topicName: 't', prompt: `Q${i}`, consecutiveCorrect: 0, countedToday: false, lastWrongAt: null })) }],
 })
 
@@ -42,10 +45,10 @@ beforeEach(() => {
 
 describe('Review weak spots', () => {
   it('shows a friendly message and no button when nothing is active', async () => {
-    vi.mocked(client.getBank).mockResolvedValue({ total: 0, categories: [] })
+    vi.mocked(client.getBank).mockResolvedValue(bankWith())
     renderPage()
     expect(await screen.findByText(/no weak spots/i)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /review weak spots/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /review all/i })).toBeNull()
   })
 
   it('shows only the decision cards of steps with active questions, then starts a bank session for this pack', async () => {
@@ -53,7 +56,7 @@ describe('Review weak spots', () => {
     renderPage()
     expect(await screen.findByText('Card of topic 3')).toBeInTheDocument()
     expect(screen.queryByText('Card of topic 1')).toBeNull()
-    await userEvent.click(screen.getByRole('button', { name: /review weak spots/i }))
+    await userEvent.click(screen.getByRole('button', { name: 'Review all (1)' }))
     expect(client.createAttempt).toHaveBeenCalledWith({ form: 'bank', examCode: 'CLF-SAA' })
     expect(await screen.findByText('Which?')).toBeInTheDocument()
   })
@@ -61,12 +64,55 @@ describe('Review weak spots', () => {
   it('shows the cards again after the session finishes', async () => {
     vi.mocked(client.getBank).mockResolvedValue(bankWith(1))
     renderPage()
-    await userEvent.click(await screen.findByRole('button', { name: /review weak spots/i }))
+    await userEvent.click(await screen.findByRole('button', { name: /review all/i }))
     await userEvent.click(await screen.findByLabelText(/alpha/i))
     await userEvent.click(screen.getByRole('button', { name: /submit|check/i }))
     await userEvent.click(await screen.findByRole('button', { name: /finish/i }))
     await waitFor(() => expect(screen.getAllByText('Card of topic 1').length).toBeGreaterThan(0))
     expect(screen.getByRole('heading', { name: /after the session/i })).toBeInTheDocument()
+  })
+})
+
+describe('Weak spot groups', () => {
+  const grouped: client.Bank = {
+    ...bankWith(1, 1, 1),
+    groups: [
+      { stepId: 'step-1', title: 'Cloud basics', count: 2, sections: [{ part: 'single', count: 1 }, { part: 'scenario', count: 1 }] },
+      { stepId: '', title: 'Other', count: 1, sections: [{ part: 'other', count: 1 }] },
+    ],
+  }
+  const request = { form: 'bank', examCode: 'CLF-SAA' }
+
+  it.each([
+    ['Review all (3)', request],
+    ['Review Cloud basics (2)', { ...request, stepId: 'step-1' }],
+    ['Review Cloud basics: Scenario questions (1)', { ...request, stepId: 'step-1', part: 'scenario' }],
+    ['Review Other (1)', { ...request, stepId: '' }],
+  ])('"%s" plays that group', async (name, expected) => {
+    vi.mocked(client.getBank).mockResolvedValue(grouped)
+    renderPage()
+    await userEvent.click(await screen.findByRole('button', { name }))
+    expect(client.createAttempt).toHaveBeenLastCalledWith(expected)
+  })
+
+  it('offers only "all" for an exam without a path', async () => {
+    vi.mocked(client.getPath).mockResolvedValue({ steps: [], overallPercent: 0, next: null })
+    vi.mocked(client.getBank).mockResolvedValue({ ...bankWith(1, 1), groups: [{ stepId: '', title: 'Other', count: 2, sections: [{ part: 'other', count: 2 }] }] })
+    renderPage()
+    expect(await screen.findByRole('button', { name: 'Review all (2)' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /review other/i })).toBeNull()
+    expect(screen.queryByText(/no weak spots/i)).toBeNull()
+  })
+
+  it('reloads the counts when choosing again after a session', async () => {
+    vi.mocked(client.getBank).mockResolvedValueOnce(bankWith(1, 1)).mockResolvedValue(bankWith(1))
+    renderPage()
+    await userEvent.click(await screen.findByRole('button', { name: 'Review all (2)' }))
+    await userEvent.click(await screen.findByLabelText(/alpha/i))
+    await userEvent.click(screen.getByRole('button', { name: /submit|check/i }))
+    await userEvent.click(await screen.findByRole('button', { name: /finish/i }))
+    await userEvent.click(await screen.findByRole('button', { name: /choose what to review/i }))
+    expect(await screen.findByRole('button', { name: 'Review all (1)' })).toBeInTheDocument()
   })
 })
 
