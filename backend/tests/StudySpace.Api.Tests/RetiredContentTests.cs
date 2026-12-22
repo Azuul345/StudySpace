@@ -23,9 +23,9 @@ public class RetiredContentTests : ApiTestBase
     }
 
     /// Version 2 of the same pack without q-mcq (it has the only caveat), q-scn2 and flashcard fc-2.
-    private Task ImportSmaller() => Factory.SeedAsync(ApiSamples.VerifiedPack("2026.10.2", path: PathJson).Select(f => f.Name switch
+    private Task ImportSmaller(params string[] alsoDropped) => Factory.SeedAsync(ApiSamples.VerifiedPack("2026.10.2", path: PathJson).Select(f => f.Name switch
     {
-        "topics/secure.json" => Without(f, "questions", "q-mcq", "q-scn2"),
+        "topics/secure.json" => Without(f, "questions", [.. alsoDropped, "q-mcq", "q-scn2"]),
         "flashcards.json" => Without(f, "cards", "fc-2"),
         "verification.json" => new PackFile(f.Name, """{"status":"verified","items":[]}"""),
         _ => f,
@@ -120,7 +120,7 @@ public class RetiredContentTests : ApiTestBase
         var check = await StartAttempt(new { examCode = "API-1", form = "path", stepId = "step-1", part = "check" });
         var typed = Question(check, "Name an encryption service.");
 
-        await ImportSmaller();
+        await ImportSmaller("q-typed");
 
         await AnswerWrong(check, "Pick b.");
         await Answer(check, typed, new { text = "kms" });
