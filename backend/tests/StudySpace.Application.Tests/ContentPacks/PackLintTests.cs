@@ -150,6 +150,18 @@ public class PackLintTests
         Assert.Empty(Run(Pack([mcq, multi])).Errors);
     }
 
+    [Fact]
+    public void G1_OrderingAndTypedLiveInTheMultiPart()
+    {
+        var files = PackSamples.ValidPack();
+        var topic = PackSamples.Topic.Replace("\"id\": \"s3sec-006\",", "\"id\": \"s3sec-006\", \"part\": \"multi\",", StringComparison.Ordinal)
+            .Replace("\"id\": \"s3sec-007\",", "\"id\": \"s3sec-007\", \"part\": \"single\",", StringComparison.Ordinal);
+        files[files.FindIndex(f => f.Name == "topics/s3-security.json")] = new("topics/s3-security.json", topic);
+        var errors = Run(files).Errors.Where(e => Has([e], "G1")).ToList();
+        Assert.Single(errors);
+        Assert.Contains("s3sec-007", errors[0].Message);
+    }
+
     // G2: option reuse
     [Fact]
     public void G2_SameOptionInThreeQuestionsOfOneStep_Error()

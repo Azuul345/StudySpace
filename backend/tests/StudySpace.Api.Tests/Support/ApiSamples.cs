@@ -5,12 +5,12 @@ namespace StudySpace.Api.Tests.Support;
 /// A small verified pack: two domains (30/70), two topics, one question of every type.
 internal static class ApiSamples
 {
-    public static List<PackFile> VerifiedPack(string version = "2026.10.1", string status = "verified", string? diagrams = null, string? path = null) =>
+    public static List<PackFile> VerifiedPack(string version = "2026.10.1", string status = "verified", string? diagrams = null, string? path = null, string? flashcards = null, bool singleAnswerScenario = false) =>
     [
         new("pack.json", Manifest("api-test", version, "API-1", "API exam")),
-        new("topics/secure.json", SecureTopic),
+        new("topics/secure.json", singleAnswerScenario ? SecureTopic.Replace("\"id\": \"q-scn2\", \"type\": \"scenario\"", "\"id\": \"q-scn2\", \"type\": \"mcq\"", StringComparison.Ordinal) : SecureTopic),
         new("topics/resilient.json", diagrams is null ? ResilientTopic : ResilientTopic.Replace("\"docLinks\":", $"\"diagrams\": {diagrams}, \"docLinks\":", StringComparison.Ordinal)),
-        new("flashcards.json", Flashcards),
+        new("flashcards.json", flashcards ?? Flashcards),
         .. (path is null ? Array.Empty<PackFile>() : [new PackFile("path.json", path)]),
         new("verification.json", "{\"status\":\"" + status + "\",\"items\":[{\"kind\":\"question\",\"id\":\"q-mcq\",\"result\":\"pass\",\"caveat\":\"Page does not state the limit.\"}]}"),
     ];
@@ -81,7 +81,7 @@ internal static class ApiSamples
 }
 """;
 
-    private const string Flashcards = """
+    internal const string Flashcards = """
 { "schemaVersion": 1, "cards": [
   { "id": "fc-1", "term": "KMS", "definition": "Key service.", "sources": [ "https://example.com/s" ] },
   { "id": "fc-2", "term": "WAF", "definition": "Web filter.", "sources": [ "https://example.com/s" ] }

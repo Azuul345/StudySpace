@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using StudySpace.Application.ContentPacks;
 using StudySpace.Domain.Scheduling;
@@ -22,7 +23,9 @@ public static class FlashcardEndpoints
     }
 
     /// Every verified card of the exam, due or not (the Name-it part needs a stable pool of distractors).
-    private static async Task<IResult> List(string? examCode, StudySpaceDbContext db, CancellationToken ct)
+    /// topicId (database id) or stepId (path step slug) keeps only the cards linked to those topics.
+    /// distractors is the card's two hand-written wrong descriptions, or an empty list.
+    private static async Task<IResult> List(string? examCode, int? topicId, string? stepId, StudySpaceDbContext db, CancellationToken ct)
     {
         var (exam, error) = await ProgressEndpoints.FindExam(examCode, db, ct);
         if (exam is null)
@@ -30,13 +33,37 @@ public static class FlashcardEndpoints
             return error!;
         }
 
-        var cards = await db.Flashcards
+        var query = db.Flashcards
             .Where(f => f.ExamId == exam.Id)
-            .Join(db.ContentPacks.Where(p => p.VerificationStatus == VerificationStatus.Verified), f => f.PackId, p => p.Id, (f, p) => f)
-            .OrderBy(f => f.Id)
-            .Select(f => new { f.Id, f.Term, f.Definition })
-            .ToListAsync(ct);
-        return Results.Ok(cards);
+            .Join(db.ContentPacks.Where(p => p.VerificationStatus == VerificationStatus.Verified), f => f.PackId, p => p.Id, (f, p) => f);
+
+        if (topicId is { } wanted)
+        {
+            query = query.Where(f => f.TopicId == wanted);
+        }
+
+        if (stepId is not null)
+        {
+            var step = await db.PathSteps.FirstOrDefaultAsync(s => s.ExamId == exam.Id && s.Slug == stepId, ct);
+            if (step is null)
+            {
+                return Results.Problem(statusCode: 404, title: "Path step not found.");
+            }
+
+            var slugs = JsonSerializer.Deserialize<List<string>>(step.TopicIdsJson) ?? [];
+            var ids = await db.Topics.Where(t => t.ExamId == exam.Id && slugs.Contains(t.Slug)).Select(t => (int?)t.Id).ToListAsync(ct);
+            query = query.Where(f => ids.Contains(f.TopicId));
+        }
+
+        var rows = await query.OrderBy(f => f.Id).Select(f => new { f.Id, f.Term, f.Definition, f.TopicId, f.DistractorsJson }).ToListAsync(ct);
+        return Results.Ok(rows.Select(f => new
+        {
+            f.Id,
+            f.Term,
+            f.Definition,
+            f.TopicId,
+            Distractors = f.DistractorsJson is null ? [] : JsonSerializer.Deserialize<List<string>>(f.DistractorsJson)!,
+        }));
     }
 
     private static async Task<IResult> GetDue(string? examCode, int? limit, StudySpaceDbContext db, TimeProvider clock, CancellationToken ct)
