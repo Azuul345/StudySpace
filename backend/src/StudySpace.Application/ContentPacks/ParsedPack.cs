@@ -66,4 +66,4 @@ public sealed record ParsedQuestion(
     string? Part = null,
     bool CheckPool = false);
 
-public sealed record ParsedFlashcard(string Id, string Term, string Definition);
+public sealed record ParsedFlashcard(string Id, string Term, string Definition, string? TopicId = null, IReadOnlyList<string>? Distractors = null);

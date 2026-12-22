@@ -30,7 +30,7 @@ public static class PackValidator
 
     private static readonly Dictionary<string, string[]> TypeFields = new()
     {
-        ["mcq"] = ["prompt", "options"],
+        ["mcq"] = ["prompt", "options", "scenarioId"],
         ["multi"] = ["prompt", "options"],
         ["scenario"] = ["prompt", "options", "scenarioId"],
         ["matching"] = ["prompt", "pairs"],
@@ -80,6 +80,7 @@ public static class PackValidator
 
         var questionIds = new HashSet<string>(StringComparer.Ordinal);
         var topicIds = new HashSet<string>(StringComparer.Ordinal);
+        PackFile? flashcardFile = null;
         foreach (var file in safeFiles)
         {
             if (file.Name == ManifestName || file.Name == VerificationName)
@@ -89,7 +90,7 @@ public static class PackValidator
 
             if (file.Name == FlashcardsName)
             {
-                ValidateFlashcards(file, errors);
+                flashcardFile = file;
             }
             else if (file.Name.StartsWith(TopicPrefix, StringComparison.Ordinal) && file.Name.EndsWith(".json", StringComparison.Ordinal))
             {
@@ -103,6 +104,11 @@ public static class PackValidator
             {
                 errors.Add(new ValidationError(file.Name, string.Empty, "Unexpected file in pack."));
             }
+        }
+
+        if (flashcardFile is not null)
+        {
+            ValidateFlashcards(flashcardFile, topicIds, errors);
         }
 
         if (safeFiles.FirstOrDefault(file => file.Name == PathName) is { } pathFile)
@@ -435,18 +441,20 @@ public static class PackValidator
         switch (type)
         {
             case "mcq":
+                // A single-answer scenario question: an mcq that also carries a scenarioId.
                 ValidateOptions(c, question, path, exactlyOne: true);
+                if (question.TryGetProperty("scenarioId", out var mcqScenario))
+                {
+                    CheckScenarioRef(c, mcqScenario, path, scenarioIds);
+                }
+
                 break;
             case "multi":
                 ValidateOptions(c, question, path, exactlyOne: false);
                 break;
             case "scenario":
                 ValidateOptions(c, question, path, exactlyOne: false);
-                if (c.Pattern(question, path, "scenarioId", SlugPattern, "a lowercase slug") is { } scenarioId && !scenarioIds.Contains(scenarioId))
-                {
-                    c.Error(PackChecker.Join(path, "scenarioId"), "Unknown scenario in this topic.");
-                }
-
+                CheckScenarioRef(c, c.Field(question, path, "scenarioId"), path, scenarioIds);
                 break;
             case "matching":
                 ValidatePairs(c, question, path);
@@ -457,6 +465,15 @@ public static class PackValidator
             case "typed":
                 ValidateRubric(c, question, path);
                 break;
+        }
+    }
+
+    private static void CheckScenarioRef(PackChecker c, JsonElement? element, string path, HashSet<string> scenarioIds)
+    {
+        var scenarioPath = PackChecker.Join(path, "scenarioId");
+        if (c.PatternAt(element, scenarioPath, SlugPattern, "a lowercase slug") is { } scenarioId && !scenarioIds.Contains(scenarioId))
+        {
+            c.Error(scenarioPath, "Unknown scenario in this topic.");
         }
     }
 
@@ -574,7 +591,7 @@ public static class PackValidator
         }
     }
 
-    private static void ValidateFlashcards(PackFile file, List<ValidationError> errors)
+    private static void ValidateFlashcards(PackFile file, HashSet<string> topicIds, List<ValidationError> errors)
     {
         var c = new PackChecker(file.Name, errors);
         if (c.ParseRoot(file.Content) is not { } root || !c.ObjectAt(root, string.Empty, FlashcardFileFields))
@@ -592,7 +609,7 @@ public static class PackValidator
         for (var i = 0; i < cards.Length; i++)
         {
             var path = $"cards[{i}]";
-            if (!c.ObjectAt(cards[i], path, ["id", "term", "definition", "sources"]))
+            if (!c.ObjectAt(cards[i], path, ["id", "term", "definition", "sources", "topicId", "distractors"]))
             {
                 continue;
             }
@@ -603,8 +620,48 @@ public static class PackValidator
             }
 
             c.Text(cards[i], path, "term", 200);
-            c.Text(cards[i], path, "definition", 1000);
+            var definition = c.Text(cards[i], path, "definition", 1000);
             UrlArray(c, cards[i], path, "sources", 1, 10);
+
+            if (cards[i].TryGetProperty("topicId", out var topicRef)
+                && c.PatternAt(topicRef, PackChecker.Join(path, "topicId"), SlugPattern, "a lowercase slug") is { } topicId
+                && !topicIds.Contains(topicId))
+            {
+                c.Error(PackChecker.Join(path, "topicId"), "Unknown topic. Add it under topics/ first.");
+            }
+
+            if (cards[i].TryGetProperty("distractors", out var distractors))
+            {
+                ValidateDistractors(c, distractors, PackChecker.Join(path, "distractors"), definition);
+            }
+        }
+    }
+
+    /// Exactly two plain-text wrong descriptions, each different from the definition and from each other.
+    private static void ValidateDistractors(PackChecker c, JsonElement element, string path, string? definition)
+    {
+        if (c.ArrayAt(element, path, 2, 2) is not { } items)
+        {
+            return;
+        }
+
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        if (definition is not null)
+        {
+            seen.Add(PackText.Normalize(definition));
+        }
+
+        for (var i = 0; i < items.Length; i++)
+        {
+            if (c.TextAt(items[i], $"{path}[{i}]", 1000) is not { } text)
+            {
+                continue;
+            }
+
+            if (!seen.Add(PackText.Normalize(text)))
+            {
+                c.Error($"{path}[{i}]", "Must differ from the definition and from the other distractor.");
+            }
         }
     }
 

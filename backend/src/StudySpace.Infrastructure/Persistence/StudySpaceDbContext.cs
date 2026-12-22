@@ -46,6 +46,7 @@ public class StudySpaceDbContext(DbContextOptions<StudySpaceDbContext> options) 
 
         b.Entity<FlashcardEntity>().HasIndex(f => new { f.ExamId, f.Slug }).IsUnique();
         b.Entity<FlashcardEntity>().HasOne<ExamEntity>().WithMany().HasForeignKey(f => f.ExamId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<FlashcardEntity>().HasOne<TopicEntity>().WithMany().HasForeignKey(f => f.TopicId).OnDelete(DeleteBehavior.SetNull);
         b.Entity<FlashcardEntity>().HasOne<ContentPackEntity>().WithMany().HasForeignKey(f => f.PackId).OnDelete(DeleteBehavior.Restrict);
 
         b.Entity<ContentPackEntity>().HasIndex(p => new { p.PackSlug, p.Version }).IsUnique();

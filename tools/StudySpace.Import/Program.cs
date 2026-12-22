@@ -3,7 +3,7 @@ using StudySpace.Application.ContentPacks;
 using StudySpace.Infrastructure.ContentPacks;
 using StudySpace.Infrastructure.Persistence;
 
-const string Usage = "Usage:\n  StudySpace.Import validate <pack-folder>\n  StudySpace.Import import <pack-folder> [--db <path>]";
+const string Usage = "Usage:\n  StudySpace.Import validate <pack-folder>\n  StudySpace.Import import <pack-folder> [--db <path>]\n\nvalidate also runs the content guard rails; --strict turns their warnings into errors.";
 
 if (args.Length < 2 || args[0] is not ("validate" or "import"))
 {
@@ -25,7 +25,18 @@ if (args[0] == "validate")
         return Report(validation.Errors);
     }
 
-    Console.WriteLine("Pack is valid.");
+    var lint = PackLint.Run(files, args.Contains("--strict"));
+    foreach (var warning in lint.Warnings)
+    {
+        Console.WriteLine($"warning {warning.File} {warning.Path}: {warning.Message}");
+    }
+
+    if (!lint.IsValid)
+    {
+        return Report(lint.Errors);
+    }
+
+    Console.WriteLine(lint.Warnings.Count == 0 ? "Pack is valid." : $"Pack is valid, with {lint.Warnings.Count} warning(s).");
     return 0;
 }
 

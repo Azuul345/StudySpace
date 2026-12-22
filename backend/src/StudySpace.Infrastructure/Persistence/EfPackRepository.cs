@@ -40,7 +40,7 @@ public sealed class EfPackRepository(StudySpaceDbContext db) : IPackRepository
         var domains = await UpsertDomains(exam.Id, pack, ct);
         var topics = await UpsertTopics(exam.Id, pack, domains, ct);
         await UpsertQuestions(exam.Id, packRow, pack, topics, ct);
-        await UpsertFlashcards(exam.Id, packRow, pack, ct);
+        await UpsertFlashcards(exam.Id, packRow, pack, topics, ct);
         await UpsertPath(exam.Id, packRow, pack, ct);
 
         await db.SaveChangesAsync(ct);
@@ -160,7 +160,7 @@ public sealed class EfPackRepository(StudySpaceDbContext db) : IPackRepository
         }
     }
 
-    private async Task UpsertFlashcards(int examId, ContentPackEntity packRow, ParsedPack pack, CancellationToken ct)
+    private async Task UpsertFlashcards(int examId, ContentPackEntity packRow, ParsedPack pack, Dictionary<string, TopicEntity> topics, CancellationToken ct)
     {
         var existing = await db.Flashcards.Where(f => f.ExamId == examId).ToDictionaryAsync(f => f.Slug, ct);
         foreach (var parsed in pack.Flashcards)
@@ -173,6 +173,8 @@ public sealed class EfPackRepository(StudySpaceDbContext db) : IPackRepository
 
             row.Term = parsed.Term;
             row.Definition = parsed.Definition;
+            row.TopicId = parsed.TopicId is null ? null : topics[parsed.TopicId].Id;
+            row.DistractorsJson = parsed.Distractors is null ? null : JsonSerializer.Serialize(parsed.Distractors);
             row.PackId = packRow.Id;
         }
     }

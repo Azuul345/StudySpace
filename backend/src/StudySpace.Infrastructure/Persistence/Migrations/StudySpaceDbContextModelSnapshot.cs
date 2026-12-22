@@ -234,6 +234,9 @@ namespace StudySpace.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("DistractorsJson")
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("ExamId")
                         .HasColumnType("INTEGER");
 
@@ -248,9 +251,14 @@ namespace StudySpace.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("TopicId")
+                        .HasColumnType("INTEGER");
+
                     b.HasKey("Id");
 
                     b.HasIndex("PackId");
+
+                    b.HasIndex("TopicId");
 
                     b.HasIndex("ExamId", "Slug")
                         .IsUnique();
@@ -660,6 +668,11 @@ namespace StudySpace.Infrastructure.Persistence.Migrations
                         .HasForeignKey("PackId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("StudySpace.Infrastructure.Persistence.TopicEntity", null)
+                        .WithMany()
+                        .HasForeignKey("TopicId")
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("StudySpace.Infrastructure.Persistence.FlashcardScheduleEntity", b =>
