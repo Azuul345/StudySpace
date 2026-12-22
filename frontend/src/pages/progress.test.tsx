@@ -25,8 +25,8 @@ const bank: client.Bank = {
   categories: [{
     domainId: 1, domainName: 'Secure',
     items: [
-      { questionId: 11, topicId: 7, topicName: 'S3 security', prompt: 'Which blocks public access?', consecutiveCorrect: 3, lastWrongAt: '2026-10-20T10:00:00Z' },
-      { questionId: 12, topicId: 7, topicName: 'S3 security', prompt: 'Which encrypts at rest?', consecutiveCorrect: 0, lastWrongAt: '2026-10-22T10:00:00Z' },
+      { questionId: 11, topicId: 7, topicName: 'S3 security', prompt: 'Which blocks public access?', consecutiveCorrect: 3, countedToday: true, lastWrongAt: '2026-10-20T10:00:00Z' },
+      { questionId: 12, topicId: 7, topicName: 'S3 security', prompt: 'Which encrypts at rest?', consecutiveCorrect: 0, countedToday: false, lastWrongAt: '2026-10-22T10:00:00Z' },
     ],
   }],
 }
@@ -77,8 +77,8 @@ describe('Wrong-answer bank page (REQ-BANK-001)', () => {
     expect(await screen.findByRole('heading', { name: /Secure/ })).toBeInTheDocument()
     expect(screen.getByText('2 questions to review')).toBeInTheDocument()
     expect(screen.getByText('Which blocks public access?')).toBeInTheDocument()
-    expect(screen.getByText(/3 of 5 correct in a row/)).toBeInTheDocument()
-    expect(screen.getByText(/0 of 5 correct in a row/)).toBeInTheDocument()
+    expect(screen.getByText(/3 of 4 correct in a row · today already counted/)).toBeInTheDocument()
+    expect(screen.getByText(/0 of 4 correct in a row$/)).toBeInTheDocument()
   })
 
   it('starts a bank review', async () => {

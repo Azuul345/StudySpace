@@ -44,7 +44,10 @@ export function TryIt({ examCode, stepId, onComplete }: PartProps) {
         }}
       </Async>
       {(error ?? skipError) && <p role="alert" className="error">{error ?? skipError}</p>}
-      <button type="button" onClick={done}>Done</button> <button type="button" onClick={skip}>Skip</button>
+      <div className="forward">
+        <button type="button" onClick={skip}>Skip</button>
+        <button type="button" onClick={done}>Done</button>
+      </div>
     </article>
   )
 }

@@ -124,7 +124,11 @@ function Deck({ cards, triggers, seed, onComplete }: { cards: Card[]; triggers: 
         )}
       </article>
       {error && <p role="alert" className="error">{error}</p>}
-      {picked !== null && <button type="button" onClick={() => void next()}>{last ? 'Finish' : 'Next'}</button>}
+      {picked !== null && (
+        <div className="forward">
+          <button type="button" onClick={() => void next()}>{last ? 'Finish' : 'Next'}</button>
+        </div>
+      )}
     </>
   )
 }
