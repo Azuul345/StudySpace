@@ -244,6 +244,7 @@ export interface BankItem {
   topicName: string
   prompt: string
   consecutiveCorrect: number
+  countedToday: boolean
   lastWrongAt: string | null
 }
 

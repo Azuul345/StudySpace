@@ -6,7 +6,7 @@ import { useLoad } from '../components/useLoad'
 import { BackToPath } from '../path/PathNav'
 
 // Mirrors the server's graduation rule (REQ-BANK-001).
-const STREAK_TO_MASTER = 5
+const STREAK_TO_MASTER = 4
 
 export function BankPage() {
   const { code = '' } = useParams()
@@ -21,6 +21,7 @@ export function BankPage() {
             <p>Nothing to review. Questions you get wrong will show up here.</p>
           ) : (
             <>
+              <p className="muted">A question leaves the bank after {STREAK_TO_MASTER} correct answers in a row, counted at most once a day.</p>
               <p>
                 {b.total} {b.total === 1 ? 'question' : 'questions'} to review
               </p>
@@ -34,6 +35,7 @@ export function BankPage() {
                         <p>{i.prompt}</p>
                         <small>
                           {i.topicName} · {i.consecutiveCorrect} of {STREAK_TO_MASTER} correct in a row
+                          {i.countedToday && ' · today already counted'}
                         </small>
                       </li>
                     ))}
