@@ -17,7 +17,7 @@ const path: client.PathData = { steps: [step('step-1', 'Cloud basics', [1, 2]), 
 
 const bankWith = (...topicIds: number[]): client.Bank => ({
   total: topicIds.length,
-  categories: [{ domainId: 1, domainName: 'D', items: topicIds.map((topicId, i) => ({ questionId: i + 1, topicId, topicName: 't', prompt: `Q${i}`, consecutiveCorrect: 0, lastWrongAt: null })) }],
+  categories: [{ domainId: 1, domainName: 'D', items: topicIds.map((topicId, i) => ({ questionId: i + 1, topicId, topicName: 't', prompt: `Q${i}`, consecutiveCorrect: 0, countedToday: false, lastWrongAt: null })) }],
 })
 
 const lesson = (title: string): client.TopicDetail => ({

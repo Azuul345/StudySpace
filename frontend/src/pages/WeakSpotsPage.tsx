@@ -49,7 +49,7 @@ function Cards({ steps }: { steps: StepCards[] }) {
   )
 }
 
-/// Review weak spots: a normal practice session of this exam's active bank questions (5 in a row graduates one),
+/// Review weak spots: a normal practice session of this exam's active bank questions (4 in a row, once a day, graduates one),
 /// framed by the decision cards of the steps they belong to.
 export function WeakSpotsPage() {
   const { code = '' } = useParams()
