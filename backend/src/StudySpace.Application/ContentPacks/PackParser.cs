@@ -27,7 +27,10 @@ public static class PackParser
         {
             using var cardDoc = JsonDocument.Parse(cardFile.Content);
             flashcards.AddRange(cardDoc.RootElement.GetProperty("cards").EnumerateArray()
-                .Select(c => new ParsedFlashcard(Str(c, "id"), Str(c, "term"), Str(c, "definition"))));
+                .Select(c => new ParsedFlashcard(
+                    Str(c, "id"), Str(c, "term"), Str(c, "definition"),
+                    OptionalText(c, "topicId"),
+                    c.TryGetProperty("distractors", out _) ? Strings(c, "distractors") : null)));
         }
 
         var verification = files.FirstOrDefault(f => f.Name == "verification.json");
