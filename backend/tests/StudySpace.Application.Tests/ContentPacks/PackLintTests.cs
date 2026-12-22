@@ -7,7 +7,7 @@ namespace StudySpace.Application.Tests.ContentPacks;
 [Trait("Req", "REQ-IMP-001")]
 public class PackLintTests
 {
-    private sealed record Q(string Id, string Type, string Prompt, string[] Correct, string[] Wrong, string? Part, string? ScenarioId = null);
+    private sealed record Q(string Id, string Type, string Prompt, string[] Correct, string[] Wrong, string? Part, string? ScenarioId = null, string? Compares = null, bool CheckPool = false);
 
     private static readonly string[] Pool = ["Alpha service", "Beta service", "Gamma service", "Delta service", "Epsilon service", "Zeta service", "Eta service", "Theta service", "Iota service", "Kappa service", "Lambda service", "Mu service"];
 
@@ -27,6 +27,8 @@ public class PackLintTests
         };
         if (q.Part is not null) { d["part"] = q.Part; }
         if (q.ScenarioId is not null) { d["scenarioId"] = q.ScenarioId; }
+        if (q.Compares is not null) { d["compares"] = q.Compares; }
+        if (q.CheckPool) { d["checkPool"] = true; }
         return JsonSerializer.Serialize(d);
     }
 
@@ -287,5 +289,126 @@ public class PackLintTests
     {
         var q = new Q("q-x", "scenario", "Which service fits here?", ["Alpha service"], ["Beta service", "Gamma service"], "scenario", "sc-1");
         Assert.Contains(Run(Pack([q])).Warnings, w => Has([w], "G8"));
+    }
+
+    // Comparison cards (G9, G10)
+    private static string CardJson(string? id, params string[] names) => JsonSerializer.Serialize(new Dictionary<string, object>
+    {
+        ["title"] = "Compare", ["chooseWhen"] = new[] { "x" }, ["options"] = names.Select(n => new { name = n, what = "w", chooseWhen = "c", dontChooseWhen = "d" }).ToList(),
+    }.Concat(id is null ? [] : new Dictionary<string, object> { ["id"] = id }).ToDictionary(p => p.Key, p => p.Value));
+
+    private static List<PackFile> WithCards(List<PackFile> files, params string[] cards)
+    {
+        var i = files.FindIndex(f => f.Name == "topics/t1.json");
+        files[i] = new(files[i].Name, PackSamples.Replace(files[i].Content, "\"scenarios\":", $"\"decisionCards\": [ {string.Join(",", cards)} ], \"scenarios\":"));
+        return files;
+    }
+
+    private static Q Comparing(string id, int seed, string? card = "cmp-a") => Single(id, seed, prompt: $"{id} needs what?") with { Compares = card };
+
+    private static List<ValidationError> Found(List<PackFile> files, string rule) => Run(files).Warnings.Where(w => Has([w], rule)).ToList();
+
+    [Theory]
+    [InlineData(2, 1)]
+    [InlineData(3, 0)]
+    public void G9_CardNeedsThreeComparesQuestions(int count, int findings)
+    {
+        var qs = Enumerable.Range(1, count).Select(i => Comparing($"q-{i}", i)).ToArray();
+        qs[0] = qs[0] with { CheckPool = true }; // held-back questions count too
+        var found = Found(WithCards(Pack(qs), CardJson("cmp-a", "Red", "Blue")), "G9");
+        Assert.Equal(findings, found.Count);
+        Assert.All(found, w => Assert.Contains("cmp-a", w.Message));
+    }
+
+    [Fact]
+    public void G9_ComparisonCardWithoutId_Warning() => Assert.Single(Found(WithCards(Pack(Clean()), CardJson(null, "Red", "Blue")), "G9"));
+
+    [Fact]
+    public void G10_ScenarioQuestionWithoutCompares_OnlyWhereComparisonCardsExist()
+    {
+        var q = new Q("q-s", "mcq", "Which service fits?", ["Alpha service"], ["Beta service", "Gamma service"], "scenario", "sc-1");
+        Assert.Empty(Found(Pack([q]), "G10"));
+        var warning = Assert.Single(Found(WithCards(Pack([q, .. Clean()]), CardJson("cmp-a", "Red", "Blue")), "G10"));
+        Assert.Contains("q-s", warning.Message);
+    }
+
+    // G11: the correct answer is the longest option too often
+    private static Q[] Lengths(int total, int longest) => Enumerable.Range(1, total)
+        .Select(i => new Q($"q-{i}", "mcq", $"{i} is the case here?", [i <= longest ? $"The very long right answer {i}" : $"Ok {i}"], [$"Wrong one {i}", $"Wrong two {i}"], "single"))
+        .ToArray();
+
+    [Theory]
+    [InlineData(10, 5, 1)]
+    [InlineData(10, 4, 0)]
+    [InlineData(9, 9, 0)]
+    public void G11_CorrectLongest_MoreThanFortyPercentOfTenOrMore(int total, int longest, int findings) =>
+        Assert.Equal(findings, Found(Pack(Lengths(total, longest)), "G11").Count);
+
+    [Fact]
+    public void G11_IsCountedPerStep()
+    {
+        var other = Lengths(20, 0).Select(q => q with { Id = "b" + q.Id, Prompt = "Other " + q.Prompt, Correct = ["b" + q.Correct[0]], Wrong = q.Wrong.Select(w => "b" + w).ToArray() }).ToArray();
+        var warning = Assert.Single(Found(Pack(Lengths(10, 6), other), "G11"));
+        Assert.Contains("step-a", warning.Message);
+    }
+
+    // G12: repeated prompt openings
+    [Theory]
+    [InlineData(3, 0)]
+    [InlineData(4, 1)]
+    public void G12_SameThreeOpeningWords_MoreThanThreeQuestions(int count, int findings)
+    {
+        var qs = Enumerable.Range(1, count).Select(i => Single($"q-{i}", i, prompt: $"A company wants thing {i}.")).ToArray();
+        Assert.Equal(findings, Found(Pack(qs), "G12").Count);
+    }
+
+    [Fact]
+    public void G12_LargeStep_AllowsTenPercent()
+    {
+        var qs = Enumerable.Range(1, 50).Select(i => Single($"q-{i}", i, prompt: i <= 5 ? $"A company wants thing {i}." : $"{i} is the case here?")).ToArray();
+        Assert.Empty(Found(Pack(qs), "G12"));
+    }
+
+    // G13: a correct answer given away in another question's prompt
+    private static Q[] GiveAway() =>
+    [
+        new("q-a", "mcq", "First prompt?", ["Edge location"], ["Beta service", "Gamma service"], "single"),
+        new("q-b", "mcq", "What does an edge location cache?", ["Delta service"], ["Epsilon service", "Zeta service"], "single"),
+    ];
+
+    [Fact]
+    public void G13_CorrectAnswerInAnotherPrompt_Warning()
+    {
+        var warning = Assert.Single(Found(Pack(GiveAway()), "G13"));
+        Assert.Contains("q-a", warning.Message);
+        Assert.Contains("q-b", warning.Message);
+    }
+
+    [Fact]
+    public void ComparedNames_AreExemptFromGiveAwayAndOptionReuse()
+    {
+        Q[] qs =
+        [
+            .. GiveAway(),
+            new("q-c", "mcq", "Third prompt?", ["Edge location"], ["Eta service", "Theta service"], "single"),
+            new("q-d", "mcq", "Fourth prompt?", ["Iota service"], ["edge location", "Kappa service"], "single"),
+        ];
+        Assert.True(Has(Run(Pack(qs)).Errors, "G2"));
+
+        var result = Run(WithCards(Pack(qs), CardJson("cmp-a", "Edge Location", "Region")));
+        Assert.False(Has(result.Errors, "G2"));
+        Assert.False(Has(result.Warnings, "G2"));
+        Assert.False(Has(result.Warnings, "G13"));
+    }
+
+    [Fact]
+    public void PoolCounts_AreInformation_NotFindings()
+    {
+        var qs = Clean();
+        qs[2] = qs[2] with { CheckPool = true };
+        var result = Run(Pack(qs), strict: true);
+        Assert.Empty(result.Errors);
+        Assert.Equal(["Step step-a: single 2, multi 0, scenario 0, held back 1, total 3."], result.Info);
+        Assert.Empty(Run(Pack(qs, path: false)).Info);
     }
 }

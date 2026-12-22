@@ -26,6 +26,12 @@ if (args[0] == "validate")
     }
 
     var lint = PackLint.Run(files, args.Contains("--strict"));
+    // Printed first, so a failing --strict run still shows the counts.
+    foreach (var line in lint.Info)
+    {
+        Console.WriteLine($"info {line}");
+    }
+
     foreach (var warning in lint.Warnings)
     {
         Console.WriteLine($"warning {warning.File} {warning.Path}: {warning.Message}");
