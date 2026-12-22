@@ -64,7 +64,7 @@ public class PathStateTests
         var view = PathState.Build([Step("s1", 80, First(7)), Step("s2", 80, First(0)), Step("s3", 80, First(0))]);
 
         Assert.Equal([100, 0, 0], view.Steps.Select(s => s.Percent));
-        Assert.Equal(33, view.OverallPercent);
+        Assert.Equal(9, view.OverallPercent); // 7 of the full path's 77 parts
     }
 
     [Fact]
@@ -201,6 +201,16 @@ public class PathStateTests
         Assert.Equal(2, view.StepsTotal); // steps that exist in the pack
         Assert.Equal(11, view.StepsExpected);
         Assert.Equal(82, view.PercentToGo); // 100 - round(2/11)
+    }
+
+    [Fact]
+    public void OverallAndToGo_AreMeasuredAgainstAllElevenSteps_AndAgree()
+    {
+        var view = PathState.Build([Step("s1", 80, First(7))]);
+
+        Assert.Equal(100, view.Steps[0].Percent);
+        Assert.Equal(9, view.OverallPercent); // 7 of 77 parts
+        Assert.Equal(91, view.PercentToGo);
     }
 }
 

@@ -121,13 +121,13 @@ function WeakSpotsRound({ code, onChooseAgain }: { code: string; onChooseAgain: 
             <>
               {!attempt && (
                 <>
-                  {steps.length > 0 && <h2>Before you start</h2>}
-                  <Cards steps={steps} />
                   {countedToday > 0 && (
                     <p className="muted">{countedToday} of {total} questions: today already counted. Another correct answer today adds nothing.</p>
                   )}
                   {error && <p role="alert" className="error">{error}</p>}
                   <Chooser total={total} groups={groups} onPick={(only) => void start(only)} />
+                  {steps.length > 0 && <h2>Decision cards</h2>}
+                  <Cards steps={steps} />
                 </>
               )}
               {attempt && <Session key={attempt.attemptId} attempt={attempt} onFinished={() => setFinished(true)} after={finished ? <NextLinks examCode={code} /> : undefined} />}

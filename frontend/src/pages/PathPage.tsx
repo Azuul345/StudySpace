@@ -111,7 +111,7 @@ export function PathPage() {
                 <p role="status"><strong>SAA-ready!</strong> All 11 steps are done and the final mix is at 80% or more.</p>
               ) : (
                 path.stepsDone !== undefined && (
-                  <p>{path.stepsDone} of {path.stepsExpected ?? 11} steps done, {path.percentToGo ?? 100}% to go</p>
+                  <p>{path.stepsDone} of {path.stepsExpected ?? 11} steps done, {path.percentToGo ?? 100 - path.overallPercent}% to go</p>
                 )
               )}
               <progress aria-label="Overall progress" value={path.overallPercent} max={100} role="progressbar" aria-valuenow={path.overallPercent} />
@@ -123,7 +123,11 @@ export function PathPage() {
                   </Link>
                 </p>
               ) : (
-                <p>Nothing left on the path.</p>
+                <p>
+                  {path.steps.length < (path.stepsExpected ?? 11)
+                    ? 'No more parts to open for now: the remaining steps are not available yet.'
+                    : 'Nothing left on the path.'}
+                </p>
               )}
               <p>
                 <Link className="button" to={`/exams/${encodeURIComponent(code)}/weak-spots`}>Review weak spots</Link>

@@ -133,12 +133,21 @@ describe('Path page', () => {
     expect(within(row).queryByRole('button')).toBeNull()
   })
 
-  it('shows a finished message when there is no next part', async () => {
-    vi.mocked(client.getPath).mockResolvedValue({ ...midway, next: null })
+  it('says the remaining steps are not available yet when the pack has no more', async () => {
+    vi.mocked(client.getPath).mockResolvedValue({ ...midway, next: null, stepsExpected: 11 })
     renderAt('/exams/CLF-SAA/path')
     await screen.findByRole('heading', { name: /Cloud basics/ })
     expect(screen.queryByRole('link', { name: /continue/i })).toBeNull()
-    expect(screen.getByText(/nothing left/i)).toBeInTheDocument()
+    expect(screen.getByText(/remaining steps are not available yet/i)).toBeInTheDocument()
+    expect(screen.queryByText(/nothing left/i)).toBeNull()
+  })
+
+  it('says nothing is left only when the full path is in the pack', async () => {
+    const steps = Array.from({ length: 11 }, (_, i) => ({ ...fresh.steps[0], id: `step-${i + 1}`, title: `Step ${i + 1}` }))
+    vi.mocked(client.getPath).mockResolvedValue({ ...fresh, steps, next: null, stepsExpected: 11 })
+    renderAt('/exams/CLF-SAA/path')
+    expect(await screen.findByText(/nothing left/i)).toBeInTheDocument()
+    expect(screen.queryByText(/not available yet/i)).toBeNull()
   })
 })
 
