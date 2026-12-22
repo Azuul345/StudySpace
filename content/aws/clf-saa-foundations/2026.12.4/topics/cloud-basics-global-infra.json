@@ -1258,9 +1258,9 @@
           "correct": false
         }
       ],
-      "explanation": "CloudFormation lets you reuse one template to create the same resources in a consistent, repeatable way in multiple Regions.\n\"Run AWS CLI create commands, editing them for each Region\" is wrong: hand edits for each Region are manual work, which is error-prone and lets setups drift apart; the CLI is right for automating a repetitive task.\n\"Follow one written checklist in the console for each Region\" is wrong: a checklist is still manual work, so steps can be missed and the two builds can drift apart.\n\"Copy one web server's AMI and set up the rest by hand\" is wrong: an AMI gives servers the same configuration, but the rest built by hand is error-prone and can drift; an AMI is right for launching several matching instances.",
+      "explanation": "CloudFormation lets you reuse one template to create the same resources in a consistent, repeatable way in multiple Regions.\n\"Run AWS CLI create commands, editing them for each Region\" is wrong: hand edits for each Region are manual work, which is error-prone and lets setups drift apart; the CLI is right for automating a repetitive task.\n\"Follow one written checklist in the console for each Region\" is wrong: a checklist is still manual work, so steps can be missed and the two builds can drift apart; the console is right when you want to look around the services visually.\n\"Copy one web server's AMI and set up the rest by hand\" is wrong: an AMI gives servers the same configuration, but the rest built by hand is error-prone and can drift; an AMI is right for launching several matching instances.",
       "simplePrompt": "How do you keep both builds the same?",
-      "simpleExplanation": "One template can build the same things again in another Region.\n\"Run AWS CLI create commands, editing them for each Region\" is wrong: editing by hand invites differences; the CLI is right for automating a repeated task.\n\"Follow one written checklist in the console for each Region\" is wrong: people still do each step by hand, so the copies can end up different.\n\"Copy one web server's AMI and set up the rest by hand\" is wrong: the image covers only the servers; an AMI is right for launching several matching servers.",
+      "simpleExplanation": "One template can build the same things again in another Region.\n\"Run AWS CLI create commands, editing them for each Region\" is wrong: editing by hand invites differences; the CLI is right for automating a repeated task.\n\"Follow one written checklist in the console for each Region\" is wrong: people still do each step by hand, so the copies can end up different; the console is right for looking around visually.\n\"Copy one web server's AMI and set up the rest by hand\" is wrong: the image covers only the servers; an AMI is right for launching several matching servers.",
       "sources": [
         "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/Welcome.html",
         "https://aws.amazon.com/what-is/iac/",
@@ -2069,14 +2069,15 @@
           "correct": false
         }
       ],
-      "explanation": "RDS needs Multi-AZ switched on to keep a copy in another Availability Zone.\n\"Add a read replica of the database in the same zone\" is wrong: a replica in that zone is lost along with it; a read replica is right for scaling a read-heavy workload.\n\"Move the database to a larger instance class in its current zone\" is wrong: a bigger instance still sits in one zone and stops with it.\n\"Rely on RDS to spread across zones without any setting\" is wrong: services such as S3 do this by default, but RDS needs it switched on; relying on defaults is right for S3 or DynamoDB data.",
+      "explanation": "RDS needs Multi-AZ switched on to keep a copy in another Availability Zone.\n\"Add a read replica of the database in the same zone\" is wrong: a replica in that zone is lost along with it; a read replica is right for scaling a read-heavy workload.\n\"Move the database to a larger instance class in its current zone\" is wrong: a bigger instance still sits in one zone and stops with it; it would be right if the database needed more compute or memory.\n\"Rely on RDS to spread across zones without any setting\" is wrong: services such as S3 do this by default, but RDS needs it switched on; relying on defaults is right for S3 or DynamoDB data.",
       "simplePrompt": "How do you keep the database working if its place fails?",
-      "simpleExplanation": "You turn on Multi-AZ so there is a copy in another zone.\n\"Add a read replica of the database in the same zone\" is wrong: it fails with the same zone; right for sharing out lots of reading.\n\"Move the database to a larger instance class in its current zone\" is wrong: a bigger machine in the same zone still stops with that zone.\n\"Rely on RDS to spread across zones without any setting\" is wrong: S3 does that by itself, but RDS needs the setting turned on; defaults are right for S3 data.",
+      "simpleExplanation": "You turn on Multi-AZ so there is a copy in another zone.\n\"Add a read replica of the database in the same zone\" is wrong: it fails with the same zone; right for sharing out lots of reading.\n\"Move the database to a larger instance class in its current zone\" is wrong: a bigger machine in the same zone still stops with that zone; right if it needed more power.\n\"Rely on RDS to spread across zones without any setting\" is wrong: S3 does that by itself, but RDS needs the setting turned on; defaults are right for S3 data.",
       "sources": [
         "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_fault_isolation_multiaz_region_system.html",
         "https://docs.aws.amazon.com/whitepapers/latest/aws-fault-isolation-boundaries/regional-services.html",
         "https://aws.amazon.com/rds/features/read-replicas/",
-        "https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/high-availability-is-not-disaster-recovery.html"
+        "https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/high-availability-is-not-disaster-recovery.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.DBInstanceClass.html"
       ]
     },
     {
@@ -2380,7 +2381,7 @@
         },
         {
           "id": "b",
-          "text": "The EC2 service, which closes unneeded ports on its own",
+          "text": "Shared, with AWS writing the rules and the customer checking them",
           "correct": false
         },
         {
@@ -2389,9 +2390,9 @@
           "correct": true
         }
       ],
-      "explanation": "With EC2 the customer configures the security groups that control which sources can connect.\n\"AWS\" is wrong: AWS secures the infrastructure that runs the services; it would be responsible if the problem were in the facilities or hardware.\n\"The EC2 service, which closes unneeded ports on its own\" is wrong: with EC2 the customer configures the security group rules that control which sources can connect.",
+      "explanation": "With EC2 the customer configures the security groups that control which sources can connect.\n\"AWS\" is wrong: AWS secures the infrastructure that runs the services; it would be responsible if the problem were in the facilities or hardware.\n\"Shared, with AWS writing the rules and the customer checking them\" is wrong: with EC2 the customer configures the security group rules; in a shared control each side does its own part, so shared would be the right answer for patch management.",
       "simplePrompt": "Under shared responsibility, whose part is closing that open connection?",
-      "simpleExplanation": "You set up the security groups on your EC2 servers.\n\"AWS\" is wrong: AWS looks after buildings and hardware; its job if the fault were there.\n\"The EC2 service, which closes unneeded ports on its own\" is wrong: you set the rules for who can connect; EC2 does not tidy them for you.",
+      "simpleExplanation": "You set up the security groups on your EC2 servers.\n\"AWS\" is wrong: AWS looks after buildings and hardware; its job if the fault were there.\n\"Shared, with AWS writing the rules and the customer checking them\" is wrong: you write those rules yourself; shared is right for jobs both sides do, such as patching.",
       "sources": [
         "https://aws.amazon.com/compliance/shared-responsibility-model/",
         "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/using-regions-availability-zones.html"
@@ -2674,15 +2675,21 @@
           "id": "c",
           "text": "Restore last night's database snapshot",
           "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Run scripts that repeat the setup steps on top of the copies",
+          "correct": false
         }
       ],
-      "explanation": "A template is a text file under version control, so you can roll back by using an earlier template.\n\"Leave it to automatic rollback to undo that edit for the staff\" is wrong: automatic rollback acts when an operation does not succeed, and this update was applied; it would be right if the update had failed.\n\"Restore last night's database snapshot\" is wrong: a database snapshot backs up the database instance, not the setup that the template describes; it would be right if data in the database were lost or damaged.",
+      "explanation": "A template is a text file under version control, so you can roll back by using an earlier template.\n\"Leave it to automatic rollback to undo that edit for the staff\" is wrong: automatic rollback acts when an operation does not succeed, and this update was applied; it would be right if the update had failed.\n\"Restore last night's database snapshot\" is wrong: a database snapshot backs up the database instance, not the setup that the template describes; it would be right if data in the database were lost or damaged.\n\"Run scripts that repeat the setup steps on top of the copies\" is wrong: scripts run steps as commands and do not return the stack to its saved version; scripts would be right for automating a task from a terminal.",
       "simplePrompt": "What should they do now?",
-      "simpleExplanation": "Old versions of the file are kept, so you apply the one that worked.\n\"Leave it to automatic rollback to undo that edit for the staff\" is wrong: nothing failed, so nothing rolls back; right if the update had failed.\n\"Restore last night's database snapshot\" is wrong: a snapshot brings back data, not the setup; right if data were lost.",
+      "simpleExplanation": "Old versions of the file are kept, so you apply the one that worked.\n\"Leave it to automatic rollback to undo that edit for the staff\" is wrong: nothing failed, so nothing rolls back; right if the update had failed.\n\"Restore last night's database snapshot\" is wrong: a snapshot brings back data, not the setup; right if data were lost.\n\"Run scripts that repeat the setup steps on top of the copies\" is wrong: that does not bring back the saved version; scripts are right for automating a task.",
       "sources": [
         "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/Welcome.html",
         "https://aws.amazon.com/cloudformation/faqs/",
-        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_CreateSnapshot.html"
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_CreateSnapshot.html",
+        "https://aws.amazon.com/what-is/cli/"
       ]
     }
   ]
