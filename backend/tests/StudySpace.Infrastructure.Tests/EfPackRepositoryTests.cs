@@ -156,6 +156,68 @@ public class EfPackRepositoryTests
     }
 
     [Fact]
+    public async Task Save_NewVersion_RetiresWhatItDropped_AndReactivatesWhatReturns()
+    {
+        using var db = new TestDb();
+        var full = Pack();
+        var topic = full.Topics[0];
+        await Save(db, full, "h1");
+        int id;
+        await using (var c = db.NewContext())
+        {
+            id = (await c.Questions.SingleAsync(q => q.Slug == "q-2")).Id;
+        }
+
+        await Save(db, full with { Version = "2", Topics = [topic with { Questions = [topic.Questions[0]] }], Flashcards = [] }, "h2");
+
+        await using (var c = db.NewContext())
+        {
+            Assert.Equal(["q-1"], await c.Questions.Select(q => q.Slug).ToListAsync());
+            Assert.Empty(await c.Flashcards.ToListAsync());
+            Assert.Equal(2, await c.Questions.IgnoreQueryFilters().CountAsync()); // kept for history
+            Assert.Equal(1, await c.Flashcards.IgnoreQueryFilters().CountAsync());
+        }
+
+        await Save(db, full with { Version = "3" }, "h3");
+
+        await using var after = db.NewContext();
+        Assert.Equal(id, (await after.Questions.SingleAsync(q => q.Slug == "q-2")).Id);
+        Assert.Equal(1, await after.Flashcards.CountAsync());
+    }
+
+    [Fact]
+    public async Task Save_DroppedTopic_RetiresItsQuestions()
+    {
+        using var db = new TestDb();
+        await Save(db, Pack(), "h1");
+
+        await Save(db, Pack(version: "2") with { Topics = [] }, "h2");
+
+        await using var c = db.NewContext();
+        Assert.Empty(await c.Questions.ToListAsync());
+    }
+
+    [Fact]
+    public async Task Save_AnotherPackOnTheSameExam_RetiresNothingOfTheFirst()
+    {
+        using var db = new TestDb();
+        await Save(db, Pack(), "h1");
+        var other = Pack();
+        var topic = other.Topics[0];
+
+        await Save(db, other with
+        {
+            PackId = "other-pack",
+            Topics = [topic with { Questions = [topic.Questions[0] with { Id = "other-q" }] }],
+            Flashcards = [],
+        }, "h2");
+
+        await using var c = db.NewContext();
+        Assert.Equal(3, await c.Questions.CountAsync());
+        Assert.Equal(1, await c.Flashcards.CountAsync());
+    }
+
+    [Fact]
     public async Task FullImport_ThroughTheImporter_IsIdempotent()
     {
         using var db = new TestDb();

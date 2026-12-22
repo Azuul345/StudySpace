@@ -243,6 +243,9 @@ namespace StudySpace.Infrastructure.Persistence.Migrations
                     b.Property<int>("PackId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("Retired")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Slug")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -449,6 +452,9 @@ namespace StudySpace.Infrastructure.Persistence.Migrations
                     b.Property<string>("Prompt")
                         .IsRequired()
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("Retired")
+                        .HasColumnType("INTEGER");
 
                     b.Property<int?>("ScenarioId")
                         .HasColumnType("INTEGER");
