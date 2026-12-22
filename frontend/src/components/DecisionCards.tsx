@@ -3,6 +3,10 @@ import type { DecisionCardData } from '../api/client'
 
 const COLUMNS = ['Name', 'What it is', 'Choose it when', "Don't choose it when"] as const
 
+/// A browser may break a line after a hyphen ("On-" / "premises"); keep each hyphenated word of a name in one piece.
+const wholeWords = (name: string) =>
+  name.split(/([^\s-]+(?:-[^\s-]+)+)/).map((piece, i) => (i % 2 ? <span key={i} className="nobreak">{piece}</span> : piece))
+
 function CardView({ card, heading: Heading }: { card: DecisionCardData; heading: 'h3' | 'h4' }) {
   const titleId = useId()
   return (
@@ -21,7 +25,7 @@ function CardView({ card, heading: Heading }: { card: DecisionCardData; heading:
           <tbody>
             {card.options.map((o, i) => (
               <tr key={i}>
-                <th scope="row">{o.name}</th>
+                <th scope="row">{wholeWords(o.name)}</th>
                 {[o.what, o.chooseWhen, o.dontChooseWhen].map((text, j) => (
                   <td key={j} data-label={COLUMNS[j + 1]}>{text}</td>
                 ))}

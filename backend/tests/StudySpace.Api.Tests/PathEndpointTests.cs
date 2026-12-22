@@ -103,7 +103,7 @@ public class PathEndpointTests : ApiTestBase
         var step = body.GetProperty("steps")[0];
         Assert.Equal("done", step.GetProperty("parts")[0].GetProperty("status").GetString());
         Assert.Equal(14, step.GetProperty("percent").GetInt32());
-        Assert.Equal(7, body.GetProperty("overallPercent").GetInt32());
+        Assert.Equal(1, body.GetProperty("overallPercent").GetInt32()); // 1 of 77 parts
         Assert.Equal("nameIt", (await GetPath()).GetProperty("next").GetProperty("part").GetString());
     }
 

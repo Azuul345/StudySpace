@@ -43,6 +43,15 @@ describe('ModeSwitch', () => {
   })
 })
 
+describe('ModeSwitch selected state', () => {
+  it('ticks only the selected style, without changing the button names', () => {
+    render(<ModeSwitch mode="simple" onChange={() => {}} />)
+
+    expect(screen.getByRole('button', { name: 'Simple' })).toHaveTextContent('✓')
+    expect(screen.getByRole('button', { name: 'Professional' })).not.toHaveTextContent('✓')
+  })
+})
+
 describe('Mnemonic', () => {
   it('shows nothing when there is no mnemonic', () => {
     const { container } = render(<Mnemonic text={null} />)

@@ -71,6 +71,14 @@ describe('Review weak spots', () => {
     else expect(screen.queryByText(/today already counted/)).toBeNull()
   })
 
+  it('puts the play buttons before the decision cards', async () => {
+    vi.mocked(client.getBank).mockResolvedValue(bankWith(1))
+    renderPage()
+    const card = (await screen.findAllByText('Card of topic 1'))[0]
+    const play = screen.getByRole('button', { name: 'Review all (1)' })
+    expect(play.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
   it('shows a comparison card as the same table', async () => {
     vi.mocked(client.getBank).mockResolvedValue(bankWith(1))
     const topic = lesson('Compare')

@@ -5,9 +5,11 @@ export function ModeSwitch({ mode, onChange }: { mode: StudyMode; onChange: (mod
   return (
     <div className="mode-switch" role="group" aria-label="Explanation style">
       <button type="button" aria-pressed={mode === 'professional'} onClick={() => onChange('professional')}>
+        {mode === 'professional' && <span aria-hidden="true">✓</span>}
         Professional
       </button>{' '}
       <button type="button" aria-pressed={mode === 'simple'} onClick={() => onChange('simple')}>
+        {mode === 'simple' && <span aria-hidden="true">✓</span>}
         Simple
       </button>
     </div>
