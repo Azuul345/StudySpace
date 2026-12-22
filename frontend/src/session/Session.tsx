@@ -111,6 +111,7 @@ export function Session({ attempt, onFinished, after }: { attempt: Attempt; onFi
             question={mode === 'simple' && question.simplePrompt ? { ...question, prompt: question.simplePrompt } : question}
             onSubmit={answer}
             disabled={busy || result !== null}
+            result={result && !result.needsConfirmation ? { given, correct: result.correct } : undefined}
           />
         </>
       )}
