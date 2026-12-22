@@ -4,7 +4,7 @@ import { Async } from '../components/Async'
 import { useLoad } from '../components/useLoad'
 import type { PartProps } from '../pages/PathPage'
 
-type Card = { id: number; term: string; definition: string }
+type Card = { id: number; term: string; definition: string; distractors?: string[] }
 
 /// Small seedable generator so tests can fix the shuffle.
 export function mulberry32(seed: number) {
@@ -27,13 +27,17 @@ function shuffle<T>(items: T[], rng: () => number) {
   return out
 }
 
-/// The card's definition plus up to two definitions of other cards, shuffled. Fewer when the deck is small.
+/// The card's definition plus its own two distractors; with none, two definitions of other cards. Shuffled.
 export function buildChoices(cards: Card[], index: number, rng: () => number) {
   const correct = cards[index].definition
-  const others = shuffle(
-    [...new Set(cards.filter((_, i) => i !== index).map((c) => c.definition))].filter((d) => d !== correct),
-    rng,
-  ).slice(0, 2)
+  const own = [...new Set(cards[index].distractors ?? [])].filter((d) => d !== correct)
+  const others =
+    own.length >= 2
+      ? own.slice(0, 2)
+      : shuffle(
+          [...new Set(cards.filter((_, i) => i !== index).map((c) => c.definition))].filter((d) => d !== correct),
+          rng,
+        ).slice(0, 2)
   const options = shuffle([correct, ...others], rng)
   return { options, correctIndex: options.indexOf(correct) }
 }
@@ -128,7 +132,7 @@ function Deck({ cards, triggers, seed, onComplete }: { cards: Card[]; triggers: 
 /// Part 2 of a step: pick the right description for each term. Answers feed the existing SM-2 schedule.
 export function NameIt({ examCode, stepId, onComplete, seed }: PartProps & { seed?: number }) {
   const load = useCallback(async () => {
-    const [cards, path] = await Promise.all([listFlashcards(examCode), getPath(examCode)])
+    const [cards, path] = await Promise.all([listFlashcards(examCode, stepId), getPath(examCode)])
     const step = path.steps.find((s) => s.id === stepId)
     const topics = await Promise.all((step?.topicIds ?? []).map((id) => getTopic(id)))
     return { cards, triggers: topics.flatMap((t) => t.lesson?.triggerWords ?? []) }

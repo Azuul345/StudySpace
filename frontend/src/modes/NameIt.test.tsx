@@ -36,6 +36,25 @@ describe('buildChoices', () => {
   })
 })
 
+describe('buildChoices with distractors', () => {
+  const withD = [
+    { ...cards[0], distractors: ['Wrong A.', 'Wrong B.'] },
+    cards[1],
+    cards[2],
+  ]
+  it('uses the card\'s own two distractors instead of other cards\' definitions', () => {
+    const r = buildChoices(withD, 0, mulberry32(5))
+    expect([...r.options].sort()).toEqual([cards[0].definition, 'Wrong A.', 'Wrong B.'].sort())
+    expect(r.options[r.correctIndex]).toBe(cards[0].definition)
+  })
+  it('falls back to two definitions of other cards when distractors are missing or empty', () => {
+    for (const card of [withD[1], { ...cards[1], distractors: [] }]) {
+      const r = buildChoices([withD[0], card, cards[2]], 1, mulberry32(5))
+      expect([...r.options].sort()).toEqual([cards[1].definition, cards[0].definition, cards[2].definition].sort())
+    }
+  })
+})
+
 describe('matchTriggers', () => {
   const triggers = ['users far away = nearer Region or edge', 'automate from a terminal = AWS CLI', 'cloud plus own servers = hybrid', 'unrelated = nothing']
   it('attaches a trigger to the card whose term sits in its answer part', () => {
@@ -46,8 +65,8 @@ describe('matchTriggers', () => {
   })
 })
 
-const setup = (onComplete = vi.fn().mockResolvedValue(undefined)) => {
-  vi.mocked(client.listFlashcards).mockResolvedValue(cards.slice(0, 3))
+const setup = (onComplete = vi.fn().mockResolvedValue(undefined), deck: client.Flashcard[] | object[] = cards.slice(0, 3)) => {
+  vi.mocked(client.listFlashcards).mockResolvedValue(deck as never)
   vi.mocked(client.reviewFlashcard).mockResolvedValue({})
   vi.mocked(client.getPath).mockResolvedValue({
     steps: [{ id: 'step-1', title: 'S', passMarkPercent: 80, parts: [], percent: 0, bestCheckScore: null, complete: false, status: 'open', warnOnContinue: false, topicIds: [7] }],
@@ -109,6 +128,19 @@ describe('NameIt', () => {
     vi.mocked(client.listFlashcards).mockResolvedValue([])
     render(<NameIt examCode="X" stepId="step-1" part="nameIt" onComplete={vi.fn()} />)
     expect(await screen.findByText(/no flashcards/i)).toBeInTheDocument()
+  })
+})
+
+describe('NameIt step cards', () => {
+  it('asks the API for the current step\'s cards only', async () => {
+    setup()
+    await screen.findByRole('heading', { name: 'Region' })
+    expect(client.listFlashcards).toHaveBeenCalledWith('CLF-SAA', 'step-1')
+  })
+  it('shows the card\'s distractors as the wrong options', async () => {
+    setup(undefined, [{ ...cards[0], distractors: ['Wrong A.', 'Wrong B.'] }, cards[1]])
+    const options = await screen.findAllByRole('button', { name: /Wrong|A place with several zones/ })
+    expect(options.map((b) => b.textContent).sort()).toEqual(['A place with several zones.', 'Wrong A.', 'Wrong B.'].sort())
   })
 })
 
