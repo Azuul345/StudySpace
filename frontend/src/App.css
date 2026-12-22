@@ -103,12 +103,12 @@ select { font: inherit; padding: 0.4rem 0.6rem; border-radius: 8px; border: 1px 
 .ratings { display: flex; gap: 0.6rem; flex-wrap: wrap; justify-content: center; }
 .score { font-size: 1.4rem; font-weight: 700; color: var(--text-h); }
 .review { padding-left: 1.2rem; display: grid; gap: 0.9rem; }
-.review li { padding: 0.9rem 1rem; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
-.review li.review-item { border-left-width: 6px; }
-.review li.ok { border-left-color: var(--primary); }
-.review li.bad { border-left-color: var(--danger); }
-.review li.skipped { border-left-color: var(--muted); }
-.review li::marker { color: var(--muted); }
+.review > li { padding: 0.9rem 1rem; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+.review > li.review-item { border-left-width: 6px; }
+.review > li.ok { border-left-color: var(--primary); }
+.review > li.bad { border-left-color: var(--danger); }
+.review > li.skipped { border-left-color: var(--muted); }
+.review > li::marker { color: var(--muted); }
 
 /* Progress */
 table { width: 100%; border-collapse: collapse; }
@@ -172,3 +172,12 @@ legend { margin-bottom: 1.1rem; }
 .feedback-row.answer-given { border-left-color: var(--danger); }
 .feedback-row.answer-right { border-left-color: var(--primary); }
 .review-prompt { font-weight: 650; color: var(--text-h); margin: 0 0 0.7rem; }
+
+/* Marks on answered options. The :checked variant beats .option:has(input:checked), so a wrong pick is never shown as selected-green. */
+.option.correct, .option.correct:has(input:checked) { border: 2px solid var(--primary); background: var(--primary-soft); }
+.option.wrong, .option.wrong:has(input:checked) { border: 2px solid var(--danger); background: var(--danger-soft); }
+.mark { margin-left: auto; padding-left: 0.5rem; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; white-space: nowrap; }
+.mark.correct { color: var(--link); }
+.mark.wrong { color: var(--danger); }
+.review legend { font-size: 1.05rem; }
+.explanation { white-space: pre-line; }
