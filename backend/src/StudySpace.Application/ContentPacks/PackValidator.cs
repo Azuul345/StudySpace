@@ -652,7 +652,7 @@ public static class PackValidator
         for (var i = 0; i < cards.Length; i++)
         {
             var path = $"cards[{i}]";
-            if (!c.ObjectAt(cards[i], path, ["id", "term", "definition", "sources", "topicId", "distractors"]))
+            if (!c.ObjectAt(cards[i], path, ["id", "term", "definition", "sources", "topicId", "distractors", "deck"]))
             {
                 continue;
             }
@@ -671,6 +671,12 @@ public static class PackValidator
                 && !topicIds.Contains(topicId))
             {
                 c.Error(PackChecker.Join(path, "topicId"), "Unknown topic. Add it under topics/ first.");
+            }
+
+            if (cards[i].TryGetProperty("deck", out var deck)
+                && !(deck.ValueKind == JsonValueKind.String && deck.GetString() == FlashcardDecks.Services))
+            {
+                c.Error(PackChecker.Join(path, "deck"), $"Must be \"{FlashcardDecks.Services}\" or left out.");
             }
 
             if (cards[i].TryGetProperty("distractors", out var distractors))

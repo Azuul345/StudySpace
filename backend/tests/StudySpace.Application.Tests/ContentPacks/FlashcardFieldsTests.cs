@@ -79,4 +79,13 @@ public class FlashcardFieldsTests
         var result = PackValidator.Validate(WithTopic(PackSamples.Replace(PackSamples.Topic, from, to)));
         Assert.Contains(result.Errors, e => e.File == TopicFile && e.Path.StartsWith(path, StringComparison.Ordinal) && e.Message.Contains("zero-width", StringComparison.OrdinalIgnoreCase));
     }
+
+    [Theory]
+    [InlineData("\"deck\": \"services\"", true)]
+    [InlineData("\"deck\": \"other\"", false)]
+    [InlineData("\"deck\": 1", false)]
+    public void Deck_OnlyServicesIsKnown(string field, bool valid)
+    {
+        Assert.Equal(valid, PackValidator.Validate(WithCard(field)).IsValid);
+    }
 }

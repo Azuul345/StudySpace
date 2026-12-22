@@ -65,7 +65,7 @@ describe('matchTriggers', () => {
   })
 })
 
-const setup = (onComplete = vi.fn().mockResolvedValue(undefined), deck: client.Flashcard[] | object[] = cards.slice(0, 3)) => {
+const setup = (onComplete = vi.fn().mockResolvedValue(undefined), deck: client.Flashcard[] | object[] = cards.slice(0, 3), part = 'nameIt') => {
   vi.mocked(client.listFlashcards).mockResolvedValue(deck as never)
   vi.mocked(client.reviewFlashcard).mockResolvedValue({})
   vi.mocked(client.getPath).mockResolvedValue({
@@ -76,7 +76,7 @@ const setup = (onComplete = vi.fn().mockResolvedValue(undefined), deck: client.F
     id: 7, slug: 't', name: 'T', examCode: 'CLF-SAA', domain: { id: 1, name: 'D' }, questionCount: 0,
     lesson: { summary: 's', keyPoints: [], docLinks: [], triggerWords: ['users far away = nearer Region or edge'] },
   })
-  render(<NameIt examCode="CLF-SAA" stepId="step-1" part="nameIt" onComplete={onComplete} seed={3} />)
+  render(<NameIt examCode="CLF-SAA" stepId="step-1" part={part} onComplete={onComplete} seed={3} />)
   return onComplete
 }
 
@@ -155,5 +155,25 @@ describe('NameIt feedback', () => {
     await userEvent.click(screen.getByRole('button', { name: wrongText }))
     expect(screen.getByRole('button', { name: new RegExp(cards[1].definition) })).toHaveTextContent('Right description')
     expect(screen.getByRole('button', { name: new RegExp(wrongText) })).toHaveTextContent('Your pick')
+  })
+})
+
+describe('Services part', () => {
+  const mixed = [
+    { id: 1, term: 'Region', definition: 'A place with several zones.' },
+    { id: 5, term: 'Amazon EC2', definition: 'Virtual servers.', deck: 'services', distractors: ['Object storage.', 'Functions.'] },
+  ]
+
+  it('Name it leaves the service cards out', async () => {
+    setup(undefined, mixed)
+    expect(await screen.findByRole('heading', { name: 'Region' })).toBeInTheDocument()
+    expect(screen.getByText('Card 1 of 1')).toBeInTheDocument()
+  })
+
+  it('the services part shows only the service cards, under its own heading', async () => {
+    setup(undefined, mixed, 'services')
+    expect(await screen.findByRole('heading', { name: 'Amazon EC2' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Services' })).toBeInTheDocument()
+    expect(screen.getByText('Card 1 of 1')).toBeInTheDocument()
   })
 })

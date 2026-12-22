@@ -133,18 +133,20 @@ function Deck({ cards, triggers, seed, onComplete }: { cards: Card[]; triggers: 
   )
 }
 
-/// Part 2 of a step: pick the right description for each term. Answers feed the existing SM-2 schedule.
-export function NameIt({ examCode, stepId, onComplete, seed }: PartProps & { seed?: number }) {
+/// The Name it and Services parts: pick the right description for each term. Services shows the services deck,
+/// Name it everything else. Answers feed the existing SM-2 schedule.
+export function NameIt({ examCode, stepId, part, onComplete, seed }: PartProps & { seed?: number }) {
+  const services = part === 'services'
   const load = useCallback(async () => {
     const [cards, path] = await Promise.all([listFlashcards(examCode, stepId), getPath(examCode)])
     const step = path.steps.find((s) => s.id === stepId)
     const topics = await Promise.all((step?.topicIds ?? []).map((id) => getTopic(id)))
-    return { cards, triggers: topics.flatMap((t) => t.lesson?.triggerWords ?? []) }
-  }, [examCode, stepId])
+    return { cards: cards.filter((c) => (c.deck === 'services') === services), triggers: topics.flatMap((t) => t.lesson?.triggerWords ?? []) }
+  }, [examCode, stepId, services])
   const state = useLoad(load)
   return (
     <article>
-      <h2>Name it</h2>
+      <h2>{services ? 'Services' : 'Name it'}</h2>
       <Async state={state}>
         {({ cards, triggers }) =>
           cards.length === 0 ? <p>This exam has no flashcards yet.</p> : <Deck cards={cards} triggers={triggers} seed={seed} onComplete={onComplete} />

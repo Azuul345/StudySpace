@@ -24,7 +24,7 @@ public static class FlashcardEndpoints
 
     /// Every verified card of the exam, due or not (the Name-it part needs a stable pool of distractors).
     /// topicId (database id) or stepId (path step slug) keeps only the cards linked to those topics.
-    /// distractors is the card's two hand-written wrong descriptions, or an empty list.
+    /// distractors is the card's two hand-written wrong descriptions, or an empty list. deck is "services" or null.
     private static async Task<IResult> List(string? examCode, int? topicId, string? stepId, StudySpaceDbContext db, CancellationToken ct)
     {
         var (exam, error) = await ProgressEndpoints.FindExam(examCode, db, ct);
@@ -55,13 +55,14 @@ public static class FlashcardEndpoints
             query = query.Where(f => ids.Contains(f.TopicId));
         }
 
-        var rows = await query.OrderBy(f => f.Id).Select(f => new { f.Id, f.Term, f.Definition, f.TopicId, f.DistractorsJson }).ToListAsync(ct);
+        var rows = await query.OrderBy(f => f.Id).Select(f => new { f.Id, f.Term, f.Definition, f.TopicId, f.DistractorsJson, f.Deck }).ToListAsync(ct);
         return Results.Ok(rows.Select(f => new
         {
             f.Id,
             f.Term,
             f.Definition,
             f.TopicId,
+            f.Deck,
             Distractors = f.DistractorsJson is null ? [] : JsonSerializer.Deserialize<List<string>>(f.DistractorsJson)!,
         }));
     }

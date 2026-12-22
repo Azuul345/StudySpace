@@ -14,6 +14,7 @@ import { TryIt } from '../path/TryIt'
 export const PART_LABELS: Record<string, string> = {
   summary: 'Summary',
   nameIt: 'Name it',
+  services: 'Services',
   single: 'Single answer questions',
   multi: 'Multiple answer questions',
   scenario: 'Scenario questions',
@@ -59,6 +60,7 @@ export const PART_VIEWS: Partial<Record<string, ComponentType<PartProps>>> = {
   scenario: QuestionPart,
   summary: StepSummary,
   nameIt: NameIt,
+  services: NameIt,
   decisionCard: DecisionCard,
   check: Check,
   tryIt: TryIt,
@@ -115,7 +117,7 @@ export function PathPage() {
                 )
               )}
               <progress aria-label="Overall progress" value={path.overallPercent} max={100} role="progressbar" aria-valuenow={path.overallPercent} />
-              <p className="muted">Every step has eight parts, done in this order. Continue opens the next one for you.</p>
+              <p className="muted">The parts of a step are done in order. Continue opens the next one for you.</p>
               {path.next ? (
                 <p>
                   <Link className="btn btn-primary btn-lg" to={`${base}/${encodeURIComponent(path.next.stepId)}/${encodeURIComponent(path.next.part)}`}>

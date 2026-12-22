@@ -19,7 +19,8 @@ public class FlashcardLinkTests : ApiTestBase
         { "schemaVersion": 1, "cards": [
           { "id": "fc-1", "term": "KMS", "definition": "Key service.", "topicId": "s3-sec", "distractors": [ "Web filter.", "Object store." ], "sources": [ "https://example.com/s" ] },
           { "id": "fc-2", "term": "WAF", "definition": "Web filter.", "topicId": "ha", "sources": [ "https://example.com/s" ] },
-          { "id": "fc-3", "term": "S3", "definition": "Object store.", "sources": [ "https://example.com/s" ] }
+          { "id": "fc-3", "term": "S3", "definition": "Object store.", "sources": [ "https://example.com/s" ] },
+          { "id": "fc-4", "term": "EC2", "definition": "Virtual servers.", "topicId": "ha", "deck": "services", "sources": [ "https://example.com/s" ] }
         ] }
         """;
 
@@ -56,14 +57,14 @@ public class FlashcardLinkTests : ApiTestBase
     [Fact]
     public async Task List_FilterByTopicId()
     {
-        Assert.Equal(["WAF"], Terms(await List($"&topicId={await TopicId("High availability")}")));
+        Assert.Equal(["EC2", "WAF"], Terms(await List($"&topicId={await TopicId("High availability")}")));
     }
 
     [Fact]
     public async Task List_FilterByStepId_OnlyCardsOfThatStepsTopics()
     {
         Assert.Equal(["KMS"], Terms(await List("&stepId=step-1")));
-        Assert.Equal(["WAF"], Terms(await List("&stepId=step-2")));
+        Assert.Equal(["EC2", "WAF"], Terms(await List("&stepId=step-2")));
     }
 
     [Fact]
@@ -83,5 +84,32 @@ public class FlashcardLinkTests : ApiTestBase
         Assert.Equal(HttpStatusCode.BadRequest, (await Answer(drill, question, new { selected = new[] { "a", "b" } })).StatusCode);
         var graded = await Json(await Answer(drill, question, new { selected = new[] { "b" } }));
         Assert.True(graded.GetProperty("isCorrect").GetBoolean());
+    }
+
+    [Fact]
+    public async Task List_ReturnsTheDeck()
+    {
+        var cards = await List();
+
+        Assert.Equal("services", cards.Single(c => c.GetProperty("term").GetString() == "EC2").GetProperty("deck").GetString());
+        Assert.Equal(JsonValueKind.Null, cards.Single(c => c.GetProperty("term").GetString() == "KMS").GetProperty("deck").ValueKind);
+    }
+
+    [Fact]
+    public async Task Path_HasServicesPart_OnlyOnTheStepWithServiceCards()
+    {
+        var path = await Client.GetFromJsonAsync<JsonElement>("/api/v1/exams/API-1/path");
+        string[] Parts(int step) => path.GetProperty("steps")[step].GetProperty("parts").EnumerateArray().Select(p => p.GetProperty("part").GetString()!).ToArray();
+
+        Assert.DoesNotContain("services", Parts(0));
+        Assert.Equal("services", Parts(1)[2]);
+    }
+
+    [Fact]
+    public async Task Complete_ServicesOnAStepWithoutServiceCards_IsRejected()
+    {
+        var response = await Client.PostAsJsonAsync("/api/v1/exams/API-1/path/complete", new { stepId = "step-1", part = "services", skipped = true });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 }

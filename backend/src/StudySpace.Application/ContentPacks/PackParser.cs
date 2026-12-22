@@ -30,7 +30,8 @@ public static class PackParser
                 .Select(c => new ParsedFlashcard(
                     Str(c, "id"), Str(c, "term"), Str(c, "definition"),
                     OptionalText(c, "topicId"),
-                    c.TryGetProperty("distractors", out _) ? Strings(c, "distractors") : null)));
+                    c.TryGetProperty("distractors", out _) ? Strings(c, "distractors") : null,
+                    OptionalText(c, "deck"))));
         }
 
         var verification = files.FirstOrDefault(f => f.Name == "verification.json");
