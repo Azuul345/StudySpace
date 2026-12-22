@@ -49,7 +49,7 @@ public class AttemptCreationTests : ApiTestBase
 
         var mcq = Question(attempt, "Pick b.");
         Assert.Equal("mcq", mcq.GetProperty("type").GetString());
-        Assert.Equal(["a", "b"], mcq.GetProperty("options").EnumerateArray().Select(o => o.GetProperty("id").GetString()));
+        Assert.Equal(["a", "b"], mcq.GetProperty("options").EnumerateArray().Select(o => o.GetProperty("id").GetString()).Order()); // shuffled
 
         var order = Question(attempt, "Order.");
         Assert.Equal(["x", "y", "z"], order.GetProperty("steps").EnumerateArray().Select(s => s.GetString()));

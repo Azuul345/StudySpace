@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using StudySpace.Application.Path;
 using StudySpace.Infrastructure.Persistence;
 
 namespace StudySpace.Api.Endpoints;
@@ -28,10 +29,10 @@ public sealed record QuestionView(
 
 public static class QuestionViews
 {
-    public static QuestionView ForAnswering(QuestionEntity q, ScenarioEntity? scenario)
+    public static QuestionView ForAnswering(QuestionEntity q, ScenarioEntity? scenario, Random shuffle)
     {
         IReadOnlyList<OptionView>? options = q.Options.Count > 0
-            ? q.Options.OrderBy(o => o.SortOrder).Select(o => new OptionView(o.Slug, o.Text)).ToList()
+            ? QuestionRotation.Shuffle(q.Options.OrderBy(o => o.SortOrder).Select(o => new OptionView(o.Slug, o.Text)), shuffle) // graded by id
             : null;
 
         PairsView? pairs = null;

@@ -4,13 +4,15 @@ namespace StudySpace.Application.Tests.Path;
 
 public class CheckRulesTests
 {
-    private static List<CheckCandidate> Pool(int count, Func<int, bool> seen) =>
-        Enumerable.Range(1, count).Select(i => new CheckCandidate(i, seen(i))).ToList();
+    private static readonly DateTimeOffset Start = new(2026, 10, 1, 0, 0, 0, TimeSpan.Zero);
+
+    private static List<RotationCandidate> Pool(int count, Func<int, bool> seen) =>
+        Enumerable.Range(1, count).Select(i => new RotationCandidate(i, seen(i) ? Start : null)).ToList();
 
     [Fact]
     public void Pick_DrawsTwentyFromABiggerPool()
     {
-        var ids = CheckSelector.Pick(Pool(30, _ => false), 7);
+        var ids = QuestionRotation.Pick(Pool(30, _ => false), 7, 20);
 
         Assert.Equal(20, ids.Count);
         Assert.Equal(20, ids.Distinct().Count());
@@ -19,7 +21,7 @@ public class CheckRulesTests
     [Fact]
     public void Pick_UsesTheWholePoolWhenSmallerThanTwenty()
     {
-        var ids = CheckSelector.Pick(Pool(12, _ => false), 7);
+        var ids = QuestionRotation.Pick(Pool(12, _ => false), 7, 20);
 
         Assert.Equal(Enumerable.Range(1, 12).Order(), ids.Order());
     }
@@ -27,7 +29,7 @@ public class CheckRulesTests
     [Fact]
     public void Pick_PrefersUnseenQuestions()
     {
-        var ids = CheckSelector.Pick(Pool(30, i => i <= 18), 3); // 12 unseen (19..30), 18 seen
+        var ids = QuestionRotation.Pick(Pool(30, i => i <= 18), 3, 20); // 12 unseen (19..30), 18 seen
 
         Assert.All(Enumerable.Range(19, 12), id => Assert.Contains(id, ids));
         Assert.Equal(8, ids.Count(id => id <= 18));
@@ -36,9 +38,20 @@ public class CheckRulesTests
     [Fact]
     public void Pick_WithEnoughUnseen_NeverTakesSeen()
     {
-        var ids = CheckSelector.Pick(Pool(40, i => i <= 15), 3); // 25 unseen
+        var ids = QuestionRotation.Pick(Pool(40, i => i <= 15), 3, 20); // 25 unseen
 
         Assert.All(ids, id => Assert.True(id > 15));
+    }
+
+    [Fact]
+    public void Pick_WhenAllAreSeen_TakesTheLeastRecentlySeen()
+    {
+        var pool = Enumerable.Range(1, 30).Select(i => new RotationCandidate(i, Start.AddMinutes(30 - i))).ToList(); // 30 is the oldest
+
+        var ids = QuestionRotation.Pick(pool, 3, 8);
+
+        Assert.Equal(Enumerable.Range(23, 8), ids.Order());
+        Assert.NotEqual(ids.Order(), ids); // the order asked is shuffled
     }
 
     [Fact]
@@ -46,12 +59,12 @@ public class CheckRulesTests
     {
         var pool = Pool(30, _ => false);
 
-        Assert.Equal(CheckSelector.Pick(pool, 42), CheckSelector.Pick(pool, 42));
-        Assert.NotEqual(CheckSelector.Pick(pool, 42), CheckSelector.Pick(pool, 43));
+        Assert.Equal(QuestionRotation.Pick(pool, 42, 20), QuestionRotation.Pick(pool, 42, 20));
+        Assert.NotEqual(QuestionRotation.Pick(pool, 42, 20), QuestionRotation.Pick(pool, 43, 20));
     }
 
     [Fact]
-    public void Pick_EmptyPool_IsEmpty() => Assert.Empty(CheckSelector.Pick([], 1));
+    public void Pick_EmptyPool_IsEmpty() => Assert.Empty(QuestionRotation.Pick([], 1, 20));
 
     [Theory]
     [InlineData(16, 20, 80)]
