@@ -212,5 +212,35 @@ public class PathStateTests
         Assert.Equal(9, view.OverallPercent); // 7 of 77 parts
         Assert.Equal(91, view.PercentToGo);
     }
-}
 
+    private static StepInput WithServices(string slug, params PartRecord[] done) => new(slug, slug, 80, done, HasServices: true);
+
+    [Fact]
+    public void Services_ComesAfterNameIt_OnlyForStepsThatHaveServiceCards()
+    {
+        var view = PathState.Build([WithServices("s1", Done("summary"), Done("nameIt")), Step("s2")]);
+
+        Assert.Equal(new NextPart("s1", "services"), view.Next);
+        Assert.Equal(["summary", "nameIt", "services", "single", "multi", "scenario", "decisionCard", "check", "tryIt"],
+            view.Steps[0].Parts.Select(p => p.Part));
+        Assert.DoesNotContain(view.Steps[1].Parts, p => p.Part == "services");
+        Assert.Equal(25, view.Steps[0].Percent); // 2 of 8
+    }
+
+    [Fact]
+    public void Services_GatesTheLaterParts_AndSkippingUnlocksThem()
+    {
+        Assert.False(PathState.IsUnlocked(WithServices("s1", Done("summary"), Done("nameIt")), "single"));
+        Assert.True(PathState.IsUnlocked(WithServices("s1", Done("summary"), Done("nameIt"), Skip("services")), "single"));
+    }
+
+    [Fact]
+    public void Overall_WeighsEveryStepTheSame()
+    {
+        var all = PathParts.RequiredFor(true).Select(p => Done(p)).ToArray();
+        var view = PathState.Build([WithServices("s1", all)]);
+
+        Assert.Equal(100, view.Steps[0].Percent);
+        Assert.Equal(9, view.OverallPercent); // 1 of 11 steps
+    }
+}

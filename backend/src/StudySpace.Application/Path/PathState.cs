@@ -1,24 +1,29 @@
 namespace StudySpace.Application.Path;
 
-/// The eight parts of a path step, in order. The first seven gate each other and count toward progress; tryIt is optional.
+/// The parts of a path step, in order. All but tryIt gate each other and count toward progress. services exists only on steps with service cards.
 public static class PathParts
 {
     public const string Summary = "summary";
     public const string Check = "check";
     public const string TryIt = "tryIt";
+    public const string Services = "services";
 
     public static readonly IReadOnlyList<string> All =
         ["summary", "nameIt", "single", "multi", "scenario", "decisionCard", "check", "tryIt"];
 
     public static readonly IReadOnlyList<string> Required = All.Take(7).ToList();
 
-    public static bool IsKnown(string? part) => part is not null && All.Contains(part);
+    private static readonly IReadOnlyList<string> RequiredWithServices = [.. Required.Take(2), Services, .. Required.Skip(2)];
+
+    public static IReadOnlyList<string> RequiredFor(bool hasServices) => hasServices ? RequiredWithServices : Required;
+
+    public static bool IsKnown(string? part) => part is not null && (part == Services || All.Contains(part));
 }
 
 /// A part the user finished (or skipped). Score is only set on the check part.
 public sealed record PartRecord(string Part, bool Skipped, int? Score);
 
-public sealed record StepInput(string Slug, string Title, int PassMarkPercent, IReadOnlyList<PartRecord> Done);
+public sealed record StepInput(string Slug, string Title, int PassMarkPercent, IReadOnlyList<PartRecord> Done, bool HasServices = false);
 
 public sealed record PartView(string Part, string Status);
 
@@ -40,10 +45,10 @@ public static class PathState
     {
         var views = steps.Select(BuildStep).ToList();
         var next = steps
-            .SelectMany(s => PathParts.Required.Where(p => !IsFinished(s, p)).Take(1).Select(p => new NextPart(s.Slug, p)))
+            .SelectMany(s => PathParts.RequiredFor(s.HasServices).Where(p => !IsFinished(s, p)).Take(1).Select(p => new NextPart(s.Slug, p)))
             .FirstOrDefault();
         // Against the full path, not the steps the pack has so far, so a part-built pack never reads as finished.
-        var overall = Percent(steps.Sum(Earned), Math.Max(steps.Count, ExpectedSteps) * PathParts.Required.Count);
+        var overall = (int)Math.Round(100.0 * steps.Sum(Share) / Math.Max(steps.Count, ExpectedSteps), MidpointRounding.AwayFromZero);
         var done = views.Count(v => v.Complete);
         // Ready only on the full path: steps 1 to 10 complete and the final mix step's best check at 80 or more.
         var ready = views.Count == ExpectedSteps && views.Take(ExpectedSteps - 1).All(v => v.Complete)
@@ -54,19 +59,20 @@ public static class PathState
     /// A required part opens once every earlier required part is done or skipped. tryIt is never locked.
     public static bool IsUnlocked(StepInput step, string part)
     {
-        var index = PathParts.Required.ToList().IndexOf(part);
-        return index <= 0 || PathParts.Required.Take(index).All(p => IsFinished(step, p));
+        var required = PathParts.RequiredFor(step.HasServices).ToList();
+        var index = required.IndexOf(part);
+        return index <= 0 || required.Take(index).All(p => IsFinished(step, p));
     }
 
     private static StepView BuildStep(StepInput step)
     {
-        var parts = PathParts.All.Select(p => new PartView(p, StatusOf(step, p))).ToList();
+        var parts = PathParts.RequiredFor(step.HasServices).Append(PathParts.TryIt).Select(p => new PartView(p, StatusOf(step, p))).ToList();
         var best = step.Done.FirstOrDefault(d => d.Part == PathParts.Check && !d.Skipped)?.Score;
         var complete = best is { } score && CheckGate.Passed(score, step.PassMarkPercent);
         // A check taken below the pass mark, or skipped, leaves the step "not yet complete": the next step stays open, with a warning.
         var needsRetry = !complete && IsFinished(step, PathParts.Check);
         return new StepView(step.Slug, step.Title, step.PassMarkPercent, parts,
-            Percent(Earned(step), PathParts.Required.Count), best, complete,
+            (int)Math.Round(100 * Share(step), MidpointRounding.AwayFromZero), best, complete,
             complete ? "complete" : needsRetry ? "needsRetry" : "open", needsRetry);
     }
 
@@ -75,7 +81,10 @@ public static class PathState
 
     private static bool IsFinished(StepInput step, string part) => step.Done.Any(d => d.Part == part);
 
-    private static int Earned(StepInput step) => PathParts.Required.Count(p => StatusOf(step, p) == "done");
-
-    private static int Percent(int part, int whole) => (int)Math.Round(100.0 * part / whole, MidpointRounding.AwayFromZero);
+    /// Done parts out of the step's required parts, 0 to 1.
+    private static double Share(StepInput step)
+    {
+        var required = PathParts.RequiredFor(step.HasServices);
+        return (double)required.Count(p => StatusOf(step, p) == "done") / required.Count;
+    }
 }

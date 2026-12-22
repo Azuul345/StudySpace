@@ -80,7 +80,7 @@ export function ExamPage() {
                 </div>
                 <div className="section-head">
                   <h2>The path</h2>
-                  <p className="muted">Each step has eight parts, done in order.</p>
+                  <p className="muted">Each step is done in parts, in order.</p>
                 </div>
                 <ol className="path-steps">
                   {path.steps.map((s) => (

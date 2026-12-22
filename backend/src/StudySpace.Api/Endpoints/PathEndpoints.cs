@@ -45,7 +45,13 @@ public static class PathEndpoints
         var rows = await db.PathProgress.Where(p => p.StepId == step.Id).ToListAsync(ct);
         var existing = rows.FirstOrDefault(r => r.Part == part);
         var skipped = request.Skipped ?? false;
-        var input = new StepInput(step.Slug, step.Title, step.PassMarkPercent, rows.Select(ToRecord).ToList());
+        var hasServices = (await StepsWithServices(exam.Id, [step], db, ct)).Contains(step.Id);
+        if (part == PathParts.Services && !hasServices)
+        {
+            return Results.Problem(statusCode: 400, title: "Invalid request.", detail: "This step has no services part.");
+        }
+
+        var input = new StepInput(step.Slug, step.Title, step.PassMarkPercent, rows.Select(ToRecord).ToList(), hasServices);
         if (existing is null && !PathState.IsUnlocked(input, part))
         {
             return Results.Problem(statusCode: 409, title: "Part is locked.", detail: "Finish or skip the earlier parts first.");
@@ -121,6 +127,19 @@ public static class PathEndpoints
         db.PathSteps.Where(s => s.ExamId == examId)
             .Join(db.ContentPacks.Where(p => p.VerificationStatus == VerificationStatus.Verified), s => s.PackId, p => p.Id, (s, _) => s);
 
+    /// Ids of the steps whose topics have at least one card in the services deck (from a verified pack).
+    private static async Task<HashSet<int>> StepsWithServices(int examId, IReadOnlyList<PathStepEntity> steps, StudySpaceDbContext db, CancellationToken ct)
+    {
+        var slugs = (await db.Flashcards
+            .Where(f => f.ExamId == examId && f.Deck == FlashcardDecks.Services)
+            .Join(db.ContentPacks.Where(p => p.VerificationStatus == VerificationStatus.Verified), f => f.PackId, p => p.Id, (f, _) => f)
+            .Join(db.Topics, f => f.TopicId, t => (int?)t.Id, (_, t) => t.Slug)
+            .Distinct().ToListAsync(ct)).ToHashSet();
+        return steps
+            .Where(s => (System.Text.Json.JsonSerializer.Deserialize<List<string>>(s.TopicIdsJson) ?? []).Any(slugs.Contains))
+            .Select(s => s.Id).ToHashSet();
+    }
+
     private static PartRecord ToRecord(PathProgressEntity r) => new(r.Part, r.Skipped, r.BestCheckScore);
 
     private static async Task<object> Load(int examId, StudySpaceDbContext db, CancellationToken ct)
@@ -133,8 +152,9 @@ public static class PathEndpoints
         var topicsByStep = steps.ToDictionary(s => s.Slug, s =>
             (System.Text.Json.JsonSerializer.Deserialize<List<string>>(s.TopicIdsJson) ?? [])
                 .Where(topicIds.ContainsKey).Select(slug => topicIds[slug]).ToList());
+        var withServices = await StepsWithServices(examId, steps, db, ct);
         var view = PathState.Build(steps
-            .Select(s => new StepInput(s.Slug, s.Title, s.PassMarkPercent, progress[s.Id].Select(ToRecord).ToList())).ToList());
+            .Select(s => new StepInput(s.Slug, s.Title, s.PassMarkPercent, progress[s.Id].Select(ToRecord).ToList(), withServices.Contains(s.Id))).ToList());
 
         return new
         {

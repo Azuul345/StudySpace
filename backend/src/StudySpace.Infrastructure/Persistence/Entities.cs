@@ -113,6 +113,7 @@ public class FlashcardEntity
     /// Optional link to a topic (and so to a path step), and two hand-written wrong descriptions as a JSON array.
     public int? TopicId { get; set; }
     public string? DistractorsJson { get; set; }
+    public string? Deck { get; set; }
 
     /// Set when a newer version of the pack no longer contains the card. Kept for its review schedule.
     public bool Retired { get; set; }

@@ -178,6 +178,7 @@ public sealed class EfPackRepository(StudySpaceDbContext db) : IPackRepository
             row.Definition = parsed.Definition;
             row.TopicId = parsed.TopicId is null ? null : topics[parsed.TopicId].Id;
             row.DistractorsJson = parsed.Distractors is null ? null : JsonSerializer.Serialize(parsed.Distractors);
+            row.Deck = parsed.Deck;
             row.PackId = packRow.Id;
         }
     }

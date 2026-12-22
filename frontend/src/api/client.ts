@@ -192,6 +192,8 @@ export interface Flashcard {
   term: string
   definition: string
   distractors?: string[]
+  /// "services" for the Services part; null or missing for Name it.
+  deck?: string | null
   isNew: boolean
 }
 
@@ -218,7 +220,7 @@ export const overrideTyped = (questionId: number, attemptId: number, correct: bo
 export const getDueFlashcards = (examCode: string, limit = 20) =>
   get<Flashcard[]>(`/flashcards/due?examCode=${encodeURIComponent(examCode)}&limit=${limit}`)
 export const listFlashcards = (examCode: string, stepId?: string) =>
-  get<Pick<Flashcard, 'id' | 'term' | 'definition' | 'distractors'>[]>(
+  get<Pick<Flashcard, 'id' | 'term' | 'definition' | 'distractors' | 'deck'>[]>(
     `/flashcards?examCode=${encodeURIComponent(examCode)}${stepId ? `&stepId=${encodeURIComponent(stepId)}` : ''}`,
   )
 export const reviewFlashcard = (id: number, quality: number) => post<unknown>(`/flashcards/${id}/review`, { quality })

@@ -70,4 +70,10 @@ public sealed record ParsedQuestion(
     bool CheckPool = false,
     string? Compares = null);
 
-public sealed record ParsedFlashcard(string Id, string Term, string Definition, string? TopicId = null, IReadOnlyList<string>? Distractors = null);
+public sealed record ParsedFlashcard(string Id, string Term, string Definition, string? TopicId = null, IReadOnlyList<string>? Distractors = null, string? Deck = null);
+
+/// Named flashcard decks. A card without a deck is a plain term card (Name it).
+public static class FlashcardDecks
+{
+    public const string Services = "services";
+}
