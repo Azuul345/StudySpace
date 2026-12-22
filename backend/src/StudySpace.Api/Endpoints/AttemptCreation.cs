@@ -17,8 +17,10 @@ internal static class AttemptCreation
     private const int ExamQuestions = 65;
     private const int ExamSeconds = 130 * 60;
     private const int MaxCount = 100;
+    private const int CheckQuestions = 20;
+    private const int MaxMissedOnTop = 4;
     private static readonly string[] Forms = ["full", "drill", "daily", "bank", "scenario", "path"];
-    private static readonly string[] PathPartNames = ["single", "multi", "scenario"];
+    private static readonly Dictionary<string, int> PathPartSizes = new() { ["single"] = 8, ["multi"] = 6, ["scenario"] = 6 };
     public const string CheckForm = "check";
 
     private sealed record Row(int Id, int TopicId, int DomainId, int? ScenarioId);
@@ -50,6 +52,7 @@ internal static class AttemptCreation
         }
 
         var now = clock.GetUtcNow();
+        var seed = (int)(now.UtcTicks % int.MaxValue); // decides every random choice of this attempt
         var rows = await LoadVerified(db, exam.Id, ct);
         List<int> ids;
 
@@ -66,8 +69,8 @@ internal static class AttemptCreation
                 break;
             case "path":
                 var (pathIds, pathError) = request.Part == PathParts.Check
-                    ? await StepCheckQuestions(db, exam.Id, request.StepId, now, ct)
-                    : await PathPartQuestions(db, exam.Id, request.StepId, request.Part, ct);
+                    ? await StepCheckQuestions(db, exam.Id, request.StepId, seed, ct)
+                    : await PathPartQuestions(db, exam.Id, request.StepId, request.Part, seed, ct);
                 if (pathError is not null)
                 {
                     return pathError;
@@ -85,14 +88,15 @@ internal static class AttemptCreation
                 break;
             case "bank":
                 var active = await db.BankItems.Where(b => b.Status == BankStatus.Active).Select(b => b.QuestionId).ToListAsync(ct);
-                ids = rows.Where(r => active.Contains(r.Id)).Select(r => r.Id).OrderBy(id => id).Take(count ?? fallback).ToList();
+                var oldest = rows.Where(r => active.Contains(r.Id)).Select(r => r.Id).OrderBy(id => id).Take(count ?? fallback);
+                ids = QuestionRotation.Shuffle(oldest, new Random(seed)).ToList();
                 break;
             case "daily":
                 ids = DailyDrillPlanner.Plan(await DailyPools(db, exam.Id, rows, now, ct), count ?? fallback);
                 break;
             default:
                 var weights = await db.Domains.Where(d => d.ExamId == exam.Id).ToDictionaryAsync(d => d.Id, d => d.WeightPercent, ct);
-                ids = ExamPlanner.Pick(rows.Select(r => new PlanCandidate(r.Id, r.DomainId)).ToList(), weights, ExamQuestions, (int)(now.UtcTicks % int.MaxValue));
+                ids = ExamPlanner.Pick(rows.Select(r => new PlanCandidate(r.Id, r.DomainId)).ToList(), weights, ExamQuestions, seed);
                 break;
         }
 
@@ -121,16 +125,17 @@ internal static class AttemptCreation
             attempt.Form,
             attempt.StartedAt,
             attempt.TimeLimitSeconds,
-            Questions = ids.Select(id => QuestionViews.ForAnswering(questions[id], questions[id].ScenarioId is { } s ? scenarios[s] : null)),
+            Questions = ids.Select(id => QuestionViews.ForAnswering(questions[id], questions[id].ScenarioId is { } s ? scenarios[s] : null, new Random(unchecked(seed * 397 ^ id)))),
         }, statusCode: 201);
     }
 
-    /// Practice questions of one path step and part. Check-pool-only questions are kept for the step check (REQ-PATH).
-    private static async Task<(List<int>?, IResult?)> PathPartQuestions(StudySpaceDbContext db, int examId, string? stepId, string? part, CancellationToken ct)
+    /// Practice questions of one path step and part: a rotating slice of the section, plus up to 4 missed ones from it.
+    /// Check-pool-only questions are kept for the step check (REQ-PATH), even when they are in the bank.
+    private static async Task<(List<int>?, IResult?)> PathPartQuestions(StudySpaceDbContext db, int examId, string? stepId, string? part, int seed, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(stepId) || part is null || !PathPartNames.Contains(part))
+        if (string.IsNullOrWhiteSpace(stepId) || part is null || !PathPartSizes.TryGetValue(part, out var size))
         {
-            return (null, Bad($"A path attempt needs a stepId and a part, one of: {string.Join(", ", PathPartNames)}, check."));
+            return (null, Bad($"A path attempt needs a stepId and a part, one of: {string.Join(", ", PathPartSizes.Keys)}, check."));
         }
 
         var topicIds = await StepTopicIds(db, examId, stepId, ct);
@@ -143,14 +148,21 @@ internal static class AttemptCreation
             .Where(q => q.ExamId == examId && q.VerificationStatus == VerificationStatus.Verified && !q.CheckPool && topicIds.Contains(q.TopicId))
             .Select(q => new { q.Id, q.Part, q.Type })
             .ToListAsync(ct);
-        var ids = found
+        var section = found
             .Where(q => q.Part == part || (part == "multi" && q.Part is null && q.Type == "matching"))
-            .Select(q => q.Id).OrderBy(id => id).Take(MaxCount).ToList();
-        return (ids, null);
+            .Select(q => q.Id).ToList();
+
+        var candidates = await Candidates(db, section, ct);
+        var picked = QuestionRotation.Pick(candidates, seed, size);
+        var active = await db.BankItems.Where(b => b.Status == BankStatus.Active && section.Contains(b.QuestionId)).Select(b => b.QuestionId).ToListAsync(ct);
+        var missed = candidates.Where(c => active.Contains(c.Id) && !picked.Contains(c.Id))
+            .OrderBy(c => c.LastSeen).ThenBy(c => c.Id)
+            .Take(MaxMissedOnTop).Select(c => c.Id);
+        return (QuestionRotation.Shuffle(picked.Concat(missed), new Random(seed)).ToList(), null);
     }
 
-    /// The step check: 20 questions from every verified question of the step's topics (check-pool ones included), unseen first.
-    private static async Task<(List<int>?, IResult?)> StepCheckQuestions(StudySpaceDbContext db, int examId, string? stepId, DateTimeOffset now, CancellationToken ct)
+    /// The step check: 20 questions from every verified question of the step's topics (check-pool ones included).
+    private static async Task<(List<int>?, IResult?)> StepCheckQuestions(StudySpaceDbContext db, int examId, string? stepId, int seed, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(stepId))
         {
@@ -158,14 +170,18 @@ internal static class AttemptCreation
         }
 
         var pool = await StepPoolIds(db, examId, stepId, ct);
-        if (pool is null)
-        {
-            return (null, Results.Problem(statusCode: 404, title: "Step not found."));
-        }
+        return pool is null
+            ? (null, Results.Problem(statusCode: 404, title: "Step not found."))
+            : (QuestionRotation.Pick(await Candidates(db, pool, ct), seed, CheckQuestions), null);
+    }
 
-        var seen = (await db.AnswerRecords.Where(a => a.Confirmed && pool.Contains(a.QuestionId)).Select(a => a.QuestionId).Distinct().ToListAsync(ct)).ToHashSet();
-        var ids = CheckSelector.Pick(pool.Select(id => new CheckCandidate(id, seen.Contains(id))).ToList(), (int)(now.UtcTicks % int.MaxValue));
-        return (ids, null);
+    /// Each question with the time of its latest confirmed answer. Aggregated in memory: SQLite cannot compare DateTimeOffset.
+    private static async Task<List<RotationCandidate>> Candidates(StudySpaceDbContext db, List<int> ids, CancellationToken ct)
+    {
+        var lastSeen = (await db.AnswerRecords.Where(a => a.Confirmed && ids.Contains(a.QuestionId))
+                .Select(a => new { a.QuestionId, a.AnsweredAt }).ToListAsync(ct))
+            .GroupBy(a => a.QuestionId).ToDictionary(g => g.Key, g => g.Max(a => a.AnsweredAt));
+        return ids.Select(id => new RotationCandidate(id, lastSeen.TryGetValue(id, out var at) ? at : null)).ToList();
     }
 
     /// Database ids of the step's topics, or null when the step does not exist in a verified pack.
