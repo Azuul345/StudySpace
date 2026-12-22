@@ -200,10 +200,12 @@ internal static class AttemptCreation
     }
 
     /// Every verified question of the step's topics: the pool a step check draws from.
-    internal static async Task<List<int>?> StepPoolIds(StudySpaceDbContext db, int examId, string stepId, CancellationToken ct)
+    /// includeRetired is for grading a check that was started before an import; never for serving.
+    internal static async Task<List<int>?> StepPoolIds(StudySpaceDbContext db, int examId, string stepId, CancellationToken ct, bool includeRetired = false)
     {
         var topicIds = await StepTopicIds(db, examId, stepId, ct);
-        return topicIds is null ? null : await db.Questions
+        var questions = includeRetired ? db.Questions.IgnoreQueryFilters() : db.Questions;
+        return topicIds is null ? null : await questions
             .Where(q => q.ExamId == examId && q.VerificationStatus == VerificationStatus.Verified && topicIds.Contains(q.TopicId))
             .Select(q => q.Id).ToListAsync(ct);
     }

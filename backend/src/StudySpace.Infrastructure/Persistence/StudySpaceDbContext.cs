@@ -44,6 +44,10 @@ public class StudySpaceDbContext(DbContextOptions<StudySpaceDbContext> options) 
         b.Entity<QuestionEntity>().HasMany(q => q.Options).WithOne().HasForeignKey(o => o.QuestionId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<QuestionEntity>().Property(q => q.VerificationStatus).HasConversion<string>();
 
+        // Retired content is invisible to every query. History and the importer opt out with IgnoreQueryFilters().
+        b.Entity<QuestionEntity>().HasQueryFilter(q => !q.Retired);
+        b.Entity<FlashcardEntity>().HasQueryFilter(f => !f.Retired);
+
         b.Entity<FlashcardEntity>().HasIndex(f => new { f.ExamId, f.Slug }).IsUnique();
         b.Entity<FlashcardEntity>().HasOne<ExamEntity>().WithMany().HasForeignKey(f => f.ExamId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<FlashcardEntity>().HasOne<TopicEntity>().WithMany().HasForeignKey(f => f.TopicId).OnDelete(DeleteBehavior.SetNull);

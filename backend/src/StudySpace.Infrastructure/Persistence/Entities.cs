@@ -86,6 +86,8 @@ public class QuestionEntity
     public VerificationStatus VerificationStatus { get; set; }
     /// What the verifier could not fully confirm. Null means fully verified.
     public string? VerificationCaveat { get; set; }
+    /// Set when a newer version of the pack no longer contains the question. Kept for answer history.
+    public bool Retired { get; set; }
     public List<QuestionOptionEntity> Options { get; set; } = [];
 }
 
@@ -111,6 +113,9 @@ public class FlashcardEntity
     /// Optional link to a topic (and so to a path step), and two hand-written wrong descriptions as a JSON array.
     public int? TopicId { get; set; }
     public string? DistractorsJson { get; set; }
+
+    /// Set when a newer version of the pack no longer contains the card. Kept for its review schedule.
+    public bool Retired { get; set; }
 }
 
 public class ContentPackEntity

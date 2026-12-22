@@ -42,6 +42,7 @@ public sealed class EfPackRepository(StudySpaceDbContext db) : IPackRepository
         await UpsertQuestions(exam.Id, packRow, pack, topics, ct);
         await UpsertFlashcards(exam.Id, packRow, pack, topics, ct);
         await UpsertPath(exam.Id, packRow, pack, ct);
+        await RetireDropped(exam.Id, pack, ct);
 
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
@@ -118,7 +119,7 @@ public sealed class EfPackRepository(StudySpaceDbContext db) : IPackRepository
     private async Task UpsertQuestions(int examId, ContentPackEntity packRow, ParsedPack pack, Dictionary<string, TopicEntity> topics, CancellationToken ct)
     {
         await db.SaveChangesAsync(ct);
-        var existing = await db.Questions.Include(q => q.Options)
+        var existing = await db.Questions.IgnoreQueryFilters().Include(q => q.Options)
             .Where(q => q.ExamId == examId).ToDictionaryAsync(q => q.Slug, ct);
 
         foreach (var topic in pack.Topics)
@@ -132,6 +133,7 @@ public sealed class EfPackRepository(StudySpaceDbContext db) : IPackRepository
                     db.Questions.Add(row);
                 }
 
+                row.Retired = false;
                 row.TopicId = topicRow.Id;
                 row.ScenarioId = parsed.ScenarioId is null ? null : topicRow.Scenarios.First(s => s.Slug == parsed.ScenarioId).Id;
                 row.Type = parsed.Type;
@@ -162,7 +164,7 @@ public sealed class EfPackRepository(StudySpaceDbContext db) : IPackRepository
 
     private async Task UpsertFlashcards(int examId, ContentPackEntity packRow, ParsedPack pack, Dictionary<string, TopicEntity> topics, CancellationToken ct)
     {
-        var existing = await db.Flashcards.Where(f => f.ExamId == examId).ToDictionaryAsync(f => f.Slug, ct);
+        var existing = await db.Flashcards.IgnoreQueryFilters().Where(f => f.ExamId == examId).ToDictionaryAsync(f => f.Slug, ct);
         foreach (var parsed in pack.Flashcards)
         {
             if (!existing.TryGetValue(parsed.Id, out var row))
@@ -171,11 +173,32 @@ public sealed class EfPackRepository(StudySpaceDbContext db) : IPackRepository
                 db.Flashcards.Add(row);
             }
 
+            row.Retired = false;
             row.Term = parsed.Term;
             row.Definition = parsed.Definition;
             row.TopicId = parsed.TopicId is null ? null : topics[parsed.TopicId].Id;
             row.DistractorsJson = parsed.Distractors is null ? null : JsonSerializer.Serialize(parsed.Distractors);
             row.PackId = packRow.Id;
+        }
+    }
+
+    /// Retires what any earlier version of this pack had and this one does not. Other packs' content is left alone.
+    private async Task RetireDropped(int examId, ParsedPack pack, CancellationToken ct)
+    {
+        var versions = await db.ContentPacks.Where(p => p.PackSlug == pack.PackId).Select(p => p.Id).ToListAsync(ct);
+
+        var questionSlugs = pack.Topics.SelectMany(t => t.Questions).Select(q => q.Id).ToHashSet();
+        var questions = await db.Questions.Where(q => q.ExamId == examId && versions.Contains(q.PackId)).ToListAsync(ct);
+        foreach (var row in questions.Where(q => !questionSlugs.Contains(q.Slug)))
+        {
+            row.Retired = true;
+        }
+
+        var cardSlugs = pack.Flashcards.Select(f => f.Id).ToHashSet();
+        var cards = await db.Flashcards.Where(f => f.ExamId == examId && versions.Contains(f.PackId)).ToListAsync(ct);
+        foreach (var row in cards.Where(f => !cardSlugs.Contains(f.Slug)))
+        {
+            row.Retired = true;
         }
     }
 
