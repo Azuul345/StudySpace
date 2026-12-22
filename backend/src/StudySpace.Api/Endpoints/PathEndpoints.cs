@@ -101,7 +101,7 @@ public static class PathEndpoints
             return (null, Results.Problem(statusCode: 404, title: "Attempt not found."));
         }
 
-        var pool = await AttemptCreation.StepPoolIds(db, examId, stepId, ct);
+        var pool = await AttemptCreation.StepPoolIds(db, examId, stepId, ct, includeRetired: true);
         var ids = attempt.Questions.Select(q => q.QuestionId).ToList();
         if (attempt.Form != AttemptCreation.CheckForm || pool is null || ids.Count == 0 || ids.Any(id => !pool.Contains(id)))
         {

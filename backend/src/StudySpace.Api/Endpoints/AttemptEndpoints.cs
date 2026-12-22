@@ -51,7 +51,8 @@ public static class AttemptEndpoints
             return Results.Problem(statusCode: 409, title: "This question is already answered in this attempt.");
         }
 
-        var question = await db.Questions.Include(q => q.Options).FirstAsync(q => q.Id == questionId, ct);
+        // The attempt may be older than an import that retired the question.
+        var question = await db.Questions.IgnoreQueryFilters().Include(q => q.Options).FirstAsync(q => q.Id == questionId, ct);
         var grade = QuestionGrader.Grade(
             new GradableQuestion(question.Type, question.Options.Select(o => new GradableOption(o.Slug, o.IsCorrect)).ToList(), question.DataJson),
             request.Answer);
@@ -101,7 +102,7 @@ public static class AttemptEndpoints
             return Results.Problem(statusCode: 404, title: "Attempt not found.");
         }
 
-        var question = await db.Questions.FirstOrDefaultAsync(q => q.Id == questionId, ct);
+        var question = await db.Questions.IgnoreQueryFilters().FirstOrDefaultAsync(q => q.Id == questionId, ct);
         if (question is null)
         {
             return Results.Problem(statusCode: 404, title: "Question not found.");
@@ -156,7 +157,7 @@ public static class AttemptEndpoints
         }
 
         var ids = attempt.Questions.Select(q => q.QuestionId).ToList();
-        var questions = await db.Questions.Include(q => q.Options).Where(q => ids.Contains(q.Id)).ToDictionaryAsync(q => q.Id, ct);
+        var questions = await db.Questions.IgnoreQueryFilters().Include(q => q.Options).Where(q => ids.Contains(q.Id)).ToDictionaryAsync(q => q.Id, ct);
         var byQuestion = answers.ToDictionary(a => a.QuestionId);
 
         var results = attempt.Questions.OrderBy(q => q.Position).Select(aq =>
