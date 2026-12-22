@@ -26,7 +26,7 @@ public static class PackValidator
     private static readonly string[] ManifestFields = ["schemaVersion", "packId", "version", "exam", "domains", "sources"];
     private static readonly string[] TopicFields = ["schemaVersion", "topicId", "domainId", "name", "lesson", "scenarios", "questions", "story", "triggerWords", "decisionCards", "tryIt"];
     private static readonly string[] FlashcardFileFields = ["schemaVersion", "cards"];
-    private static readonly string[] QuestionCommonFields = ["id", "type", "difficulty", "tags", "explanation", "sources", "simplePrompt", "simpleExplanation", "mnemonic", "part", "checkPool"];
+    private static readonly string[] QuestionCommonFields = ["id", "type", "difficulty", "tags", "explanation", "sources", "simplePrompt", "simpleExplanation", "mnemonic", "part", "checkPool", "compares"];
 
     private static readonly Dictionary<string, string[]> TypeFields = new()
     {
@@ -80,6 +80,8 @@ public static class PackValidator
 
         var questionIds = new HashSet<string>(StringComparer.Ordinal);
         var topicIds = new HashSet<string>(StringComparer.Ordinal);
+        var cardIds = new HashSet<string>(StringComparer.Ordinal);
+        var compares = new List<(string File, string Path, string CardId)>();
         PackFile? flashcardFile = null;
         foreach (var file in safeFiles)
         {
@@ -94,7 +96,7 @@ public static class PackValidator
             }
             else if (file.Name.StartsWith(TopicPrefix, StringComparison.Ordinal) && file.Name.EndsWith(".json", StringComparison.Ordinal))
             {
-                ValidateTopic(file, domainIds, questionIds, topicIds, errors);
+                ValidateTopic(file, domainIds, questionIds, topicIds, cardIds, compares, errors);
             }
             else if (file.Name == PathName)
             {
@@ -105,6 +107,10 @@ public static class PackValidator
                 errors.Add(new ValidationError(file.Name, string.Empty, "Unexpected file in pack."));
             }
         }
+
+        // A card may live in another topic file, so references are resolved after all of them are read.
+        errors.AddRange(compares.Where(r => !cardIds.Contains(r.CardId))
+            .Select(r => new ValidationError(r.File, r.Path, "Unknown decision card id.")));
 
         if (flashcardFile is not null)
         {
@@ -184,7 +190,8 @@ public static class PackValidator
         }
     }
 
-    private static void ValidateTopic(PackFile file, HashSet<string> domainIds, HashSet<string> questionIds, HashSet<string> topicIds, List<ValidationError> errors)
+    private static void ValidateTopic(PackFile file, HashSet<string> domainIds, HashSet<string> questionIds, HashSet<string> topicIds,
+        HashSet<string> cardIds, List<(string File, string Path, string CardId)> compares, List<ValidationError> errors)
     {
         var c = new PackChecker(file.Name, errors);
         if (c.ParseRoot(file.Content) is not { } root || !c.ObjectAt(root, string.Empty, TopicFields))
@@ -204,7 +211,7 @@ public static class PackValidator
         }
 
         c.Text(root, string.Empty, "name", 120);
-        ValidateOptionalTopicFields(c, root);
+        ValidateOptionalTopicFields(c, root, cardIds);
 
         if (c.Object(root, string.Empty, "lesson", ["summary", "keyPoints", "docLinks", "diagrams", "simpleSummary", "mnemonic"]) is { } lesson)
         {
@@ -260,12 +267,18 @@ public static class PackValidator
         {
             for (var i = 0; i < questions.Length; i++)
             {
-                ValidateQuestion(c, questions[i], $"questions[{i}]", questionIds, scenarioIds);
+                var path = $"questions[{i}]";
+                ValidateQuestion(c, questions[i], path, questionIds, scenarioIds);
+                if (questions[i].ValueKind == JsonValueKind.Object && questions[i].TryGetProperty("compares", out var card)
+                    && c.PatternAt(card, $"{path}.compares", SlugPattern, "a decision card id") is { } cardId)
+                {
+                    compares.Add((file.Name, $"{path}.compares", cardId));
+                }
             }
         }
     }
 
-    private static void ValidateOptionalTopicFields(PackChecker c, JsonElement root)
+    private static void ValidateOptionalTopicFields(PackChecker c, JsonElement root, HashSet<string> cardIds)
     {
         OptionalText(c, root, string.Empty, "story", 3000);
 
@@ -277,12 +290,12 @@ public static class PackValidator
             }
         }
 
-        if (root.TryGetProperty("decisionCards", out var cards) && c.ArrayAt(cards, "decisionCards", 1, 10) is { } cardList)
+        if (root.TryGetProperty("decisionCards", out var cards) && c.ArrayAt(cards, "decisionCards", 1, 20) is { } cardList)
         {
             for (var i = 0; i < cardList.Length; i++)
             {
                 var path = $"decisionCards[{i}]";
-                if (!c.ObjectAt(cardList[i], path, ["title", "chooseWhen"]))
+                if (!c.ObjectAt(cardList[i], path, ["title", "chooseWhen", "id", "purpose", "options"]))
                 {
                     continue;
                 }
@@ -295,6 +308,8 @@ public static class PackValidator
                         c.TextAt(lines[j], $"{path}.chooseWhen[{j}]", 300);
                     }
                 }
+
+                ValidateComparison(c, cardList[i], path, cardIds);
             }
         }
 
@@ -308,6 +323,34 @@ public static class PackValidator
                 {
                     c.TextAt(steps[i], $"tryIt.steps[{i}]", 300);
                 }
+            }
+        }
+    }
+
+    /// The optional comparison part of a decision card: id, purpose and the options of its table.
+    private static void ValidateComparison(PackChecker c, JsonElement card, string path, HashSet<string> cardIds)
+    {
+        if (card.TryGetProperty("id", out var idElement)
+            && c.PatternAt(idElement, $"{path}.id", SlugPattern, "a lowercase slug") is { } id && !cardIds.Add(id))
+        {
+            c.Error($"{path}.id", "Duplicate decision card id across the pack.");
+        }
+
+        OptionalText(c, card, path, "purpose", 300);
+        if (!card.TryGetProperty("options", out var element) || c.ArrayAt(element, $"{path}.options", 2, 8) is not { } options)
+        {
+            return;
+        }
+
+        for (var i = 0; i < options.Length; i++)
+        {
+            var optionPath = $"{path}.options[{i}]";
+            if (c.ObjectAt(options[i], optionPath, ["name", "what", "chooseWhen", "dontChooseWhen"]))
+            {
+                c.Text(options[i], optionPath, "name", 120);
+                c.Text(options[i], optionPath, "what", 300);
+                c.Text(options[i], optionPath, "chooseWhen", 300);
+                c.Text(options[i], optionPath, "dontChooseWhen", 300);
             }
         }
     }

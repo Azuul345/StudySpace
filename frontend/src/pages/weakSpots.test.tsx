@@ -71,6 +71,16 @@ describe('Review weak spots', () => {
     else expect(screen.queryByText(/today already counted/)).toBeNull()
   })
 
+  it('shows a comparison card as the same table', async () => {
+    vi.mocked(client.getBank).mockResolvedValue(bankWith(1))
+    const topic = lesson('Compare')
+    topic.lesson!.decisionCards![0].options = [{ name: 'S3', what: 'Objects.', chooseWhen: 'Files.', dontChooseWhen: 'Disks.' }]
+    vi.mocked(client.getTopic).mockResolvedValue(topic)
+    renderPage()
+    expect(await screen.findAllByRole('table', { name: 'Compare' })).toHaveLength(2) // one per topic of the step
+    expect(screen.getAllByRole('heading', { level: 4, name: 'Compare' })).toHaveLength(2)
+  })
+
   it('shows the cards again after the session finishes', async () => {
     vi.mocked(client.getBank).mockResolvedValue(bankWith(1))
     renderPage()
