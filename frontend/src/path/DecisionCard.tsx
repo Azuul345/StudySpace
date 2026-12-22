@@ -29,7 +29,9 @@ export function DecisionCard({ examCode, stepId, onComplete }: PartProps) {
         }}
       </Async>
       {error && <p role="alert" className="error">{error}</p>}
-      <button type="button" onClick={done}>Done</button>
+      <div className="forward">
+        <button type="button" onClick={done}>Done</button>
+      </div>
     </article>
   )
 }

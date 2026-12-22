@@ -140,15 +140,17 @@ export function Session({ attempt, onFinished, after }: { attempt: Attempt; onFi
                 explanation={mode === 'simple' && result.simpleExplanation ? result.simpleExplanation : result.explanation}
                 caveat={result.caveat}
               />
-              {isLast ? (
-                <button type="button" disabled={busy} onClick={() => void finish()}>
-                  Finish
-                </button>
-              ) : (
-                <button type="button" onClick={next}>
-                  Next question
-                </button>
-              )}
+              <div className="forward">
+                {isLast ? (
+                  <button type="button" disabled={busy} onClick={() => void finish()}>
+                    Finish
+                  </button>
+                ) : (
+                  <button type="button" onClick={next}>
+                    Next question
+                  </button>
+                )}
+              </div>
             </>
           )}
         </div>

@@ -45,7 +45,9 @@ function Placeholder({ part, onComplete }: PartProps) {
       <h2>{PART_LABELS[part]}</h2>
       <p>This part is not built yet.</p>
       {error && <p role="alert" className="error">{error}</p>}
-      <button type="button" onClick={done}>Mark done</button>
+      <div className="forward">
+        <button type="button" onClick={done}>Mark done</button>
+      </div>
     </article>
   )
 }
