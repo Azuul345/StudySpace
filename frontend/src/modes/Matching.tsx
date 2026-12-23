@@ -1,4 +1,4 @@
-import { expandAcronyms as x } from '../glossary/expand'
+import { expanderFor } from '../glossary/expand'
 import { useState } from 'react'
 import { Mark, markClass, type MarkKind } from './Mark'
 import { Submit } from './Submit'
@@ -12,6 +12,7 @@ export function Matching({ question, onSubmit, disabled, result }: ModeProps) {
   const [choice, setChoice] = useState<Record<string, string>>({})
   const complete = lefts.every((l) => choice[l])
 
+  const x = expanderFor(question.ref, !!result)
   const given = byLeft(result?.given)
   const right = byLeft(result?.correct)
 

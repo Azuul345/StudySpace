@@ -1,4 +1,4 @@
-import { expandAcronyms as x } from '../glossary/expand'
+import { expanderFor } from '../glossary/expand'
 import { useState } from 'react'
 import { Mark, markClass, markOf } from './Mark'
 import { Submit } from './Submit'
@@ -15,6 +15,7 @@ export function OptionList({ question, onSubmit, disabled, result, many }: ModeP
   const right = (result?.correct as { selected?: string[] } | undefined)?.selected ?? []
 
   const { scenario } = question
+  const x = expanderFor(question.ref, !!result)
   // The scenario sits in its own box; the question under it must not repeat it.
   const prompt = scenario && question.prompt.includes(scenario.text) ? question.prompt.replace(scenario.text, '').trim() : question.prompt
 

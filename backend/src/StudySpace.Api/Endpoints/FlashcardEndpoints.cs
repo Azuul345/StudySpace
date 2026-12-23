@@ -55,10 +55,11 @@ public static class FlashcardEndpoints
             query = query.Where(f => ids.Contains(f.TopicId));
         }
 
-        var rows = await query.OrderBy(f => f.Id).Select(f => new { f.Id, f.Term, f.Definition, f.TopicId, f.DistractorsJson, f.Deck }).ToListAsync(ct);
+        var rows = await query.OrderBy(f => f.Id).Select(f => new { f.Id, f.Slug, f.Term, f.Definition, f.TopicId, f.DistractorsJson, f.Deck }).ToListAsync(ct);
         return Results.Ok(rows.Select(f => new
         {
             f.Id,
+            Ref = f.Slug,
             f.Term,
             f.Definition,
             f.TopicId,
@@ -93,7 +94,7 @@ public static class FlashcardEndpoints
             .Where(x => x.Schedule is null || x.Schedule.DueAt <= now)
             .OrderBy(x => x.Schedule is null ? 1 : 0).ThenBy(x => x.Schedule?.DueAt).ThenBy(x => x.Card.Id)
             .Take(take)
-            .Select(x => new { x.Card.Id, x.Card.Term, x.Card.Definition, IsNew = x.Schedule is null })
+            .Select(x => new { x.Card.Id, Ref = x.Card.Slug, x.Card.Term, x.Card.Definition, IsNew = x.Schedule is null })
             .ToList();
 
         return Results.Ok(due);
