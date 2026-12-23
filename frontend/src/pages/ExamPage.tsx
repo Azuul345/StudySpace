@@ -1,10 +1,11 @@
 import { useCallback } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { getExam } from '../api/client'
+import { getExam, type PathStep } from '../api/client'
 import { Async } from '../components/Async'
 import { useLoad } from '../components/useLoad'
 import { pathFacts, pathUrl, usePath } from '../path/PathNav'
 
+const hasServices = (s: PathStep) => s.parts.some((p) => p.part === 'services')
 const plural = (n: number) => `${n} ${n === 1 ? 'question' : 'questions'}`
 
 export function ExamPage() {
@@ -96,6 +97,18 @@ export function ExamPage() {
                 <details>
                   <summary>Other practice</summary>
                   {generic}
+                  {path.steps.some(hasServices) && (
+                    <div className="services-by-module">
+                      <h2>Services by module</h2>
+                      <nav aria-label="Services by module" className="actions">
+                        {path.steps.map((s, i) =>
+                          hasServices(s) ? (
+                            <Link className="btn" key={s.id} to={`/exams/${c}/services/${encodeURIComponent(s.id)}`}>{`${i + 1}. ${s.title}`}</Link>
+                          ) : null,
+                        )}
+                      </nav>
+                    </div>
+                  )}
                   {lessons}
                 </details>
               </>

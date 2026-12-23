@@ -3,6 +3,7 @@ import { ApiError, completePart, createAttempt } from '../api/client'
 import type { Attempt, AttemptSummary, PathData, PathStep } from '../api/client'
 import { Async } from '../components/Async'
 import { useLoad } from '../components/useLoad'
+import { CheckAreas } from './CheckAreas'
 import { NextLinks } from './PathNav'
 import { Session } from '../session/Session'
 import { PART_LABELS, type PartProps } from '../pages/PathPage'
@@ -23,9 +24,11 @@ export function Check({ examCode, stepId, part }: PartProps) {
 
   const [result, setResult] = useState<{ path: PathData; step: PathStep | undefined; percent: number } | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [finished, setFinished] = useState<AttemptSummary | null>(null)
 
   const onFinished = async (summary: AttemptSummary) => {
     setError(null)
+    setFinished(summary)
     try {
       const path = await completePart(examCode, stepId, part, false, summary.attemptId)
       setResult({ path, step: path.steps.find((s) => s.id === stepId), percent: summary.percent })
@@ -36,6 +39,7 @@ export function Check({ examCode, stepId, part }: PartProps) {
 
   const retry = () => {
     setResult(null)
+    setFinished(null)
     setError(null)
     setRound((r) => r + 1)
   }
@@ -50,7 +54,12 @@ export function Check({ examCode, stepId, part }: PartProps) {
               key={a.attemptId}
               attempt={a}
               onFinished={(s) => void onFinished(s)}
-              after={result?.step ? <Result examCode={examCode} stepId={stepId} path={result.path} step={result.step} percent={result.percent} onRetry={retry} /> : undefined}
+              after={
+                <>
+                  {result?.step && <Result examCode={examCode} stepId={stepId} path={result.path} step={result.step} percent={result.percent} onRetry={retry} />}
+                  {finished && <CheckAreas examCode={examCode} stepId={stepId} passMark={result?.step?.passMarkPercent ?? 80} questions={a.questions} summary={finished} />}
+                </>
+              }
             />
             {error && <p role="alert" className="error">Could not save your score: {error}</p>}
           </>
