@@ -1,0 +1,3754 @@
+{
+  "schemaVersion": 1,
+  "topicId": "identity-and-security",
+  "domainId": "foundations",
+  "name": "Identity and security",
+  "lesson": {
+    "summary": "Authentication proves who is calling and authorization decides what that principal may do. Guard the root user with MFA and use other identities for daily work. Give people and programs temporary credentials through roles and IAM Identity Center, grant least privilege with policies, and keep secrets out of code. Protect web apps with AWS Shield, AWS WAF and security groups, encrypt data at rest and in transit, and use the detection services to find threats, weaknesses, sensitive data and causes. The decision cards compare the choices that are easy to mix up.",
+    "simpleSummary": "First AWS checks who you are, then what you may do. Lock the first account login with a second factor and do daily work with another one. Give out short-term keys through roles, give only the rights needed, and keep passwords out of code. Protect the website from floods and bad requests, lock data while stored and while moving, and let the watching services warn you. Use the cards to tell similar choices apart.",
+    "mnemonic": "Who, then what. Lock the root away, borrow a role, give the least. Lock data at rest and on the road. Guard finds threats, Inspector finds holes, Macie finds private data, Detective finds why.",
+    "keyPoints": [
+      "Authentication matches credentials to a principal; authorization checks that principal's permissions when a request is made.",
+      "The root user has complete access: require MFA, create no root access keys and do daily work with another identity.",
+      "Groups share permissions among IAM users; roles give temporary credentials to whoever is allowed to assume them.",
+      "Requests are denied by default, an explicit deny beats any allow, and least privilege grants only what a task needs.",
+      "IAM Identity Center gives a workforce single sign-on to accounts and apps; Secrets Manager rotates secrets and Parameter Store holds configuration values.",
+      "Shield Standard is automatic and free for common layer 3 and 4 DDoS attacks; Shield Advanced is paid; AWS WAF inspects web requests.",
+      "Encrypt data at rest and in transit: KMS manages keys, ACM manages certificates, CloudHSM gives single-tenant hardware.",
+      "GuardDuty detects threats, Inspector scans for vulnerabilities, Macie finds sensitive data in S3 and Detective investigates root cause.",
+      "Security Hub CSPM checks your environment against standards; AWS Security Hub brings findings from security services together."
+    ],
+    "diagrams": [
+      "clf-identity-access",
+      "clf-defense-layers",
+      "clf-data-protection",
+      "clf-detect-respond"
+    ],
+    "docLinks": [
+      "https://docs.aws.amazon.com/IAM/latest/UserGuide/introduction.html",
+      "https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html",
+      "https://docs.aws.amazon.com/IAM/latest/UserGuide/root-user-best-practices.html",
+      "https://docs.aws.amazon.com/singlesignon/latest/userguide/what-is.html",
+      "https://docs.aws.amazon.com/secretsmanager/latest/userguide/intro.html",
+      "https://docs.aws.amazon.com/waf/latest/developerguide/what-is-aws-waf.html",
+      "https://docs.aws.amazon.com/waf/latest/developerguide/ddos-standard-summary.html",
+      "https://docs.aws.amazon.com/kms/latest/developerguide/overview.html",
+      "https://docs.aws.amazon.com/guardduty/latest/ug/what-is-guardduty.html",
+      "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/choosing-aws-security-services.html"
+    ]
+  },
+  "story": "Chapter 2: PhotoNest locks the doors. The app has members, and Maya and Tomas notice how open things are. Both still sign in with the email that opened the account. That identity is the root user, so they turn on MFA, put it away for the few jobs that need it, and set up an administrative identity for daily work.\n\nThen the team grows. Developers get their permissions through a user group instead of copy and paste. The thumbnail program stops carrying a typed-in key and takes a role. A printing partner is let into one bucket, and staff reach the development, test and production accounts through IAM Identity Center with the sign-in they already have. The database password moves out of the source code.\n\nSuccess brings noise. Someone pokes the login form with database commands, so they add web firewall rules. Before a televised campaign they weigh paid DDoS protection. Visitors get HTTPS, stored files stay encrypted, and they decide who controls the keys.\n\nOne morning a server runs flat out for no reason. Now they want to know who spotted it, which software is weak, where card numbers are hiding, how it happened and how the whole setup measures up. Each of those is a different job with a different service.",
+  "triggerWords": [
+    "who are you = authentication",
+    "what may you do = authorization",
+    "complete access to the account = root user",
+    "many users same permissions = user group",
+    "temporary credentials = IAM role",
+    "staff single sign-on = IAM Identity Center",
+    "rotate database password = Secrets Manager",
+    "plain config value = Parameter Store",
+    "SQL injection or XSS = AWS WAF",
+    "DDoS response team = Shield Advanced",
+    "TLS certificate = ACM",
+    "single-tenant HSM = CloudHSM",
+    "cryptomining, stolen credentials = GuardDuty",
+    "software vulnerabilities = Inspector",
+    "sensitive data in S3 = Macie",
+    "root cause of a finding = Detective",
+    "standards and security score = Security Hub CSPM",
+    "shared outside the account = IAM Access Analyzer"
+  ],
+  "decisionCards": [
+    {
+      "title": "IAM user, user group or role",
+      "chooseWhen": [
+        "Choose a user when a workload cannot use roles or federation.",
+        "Choose a user group when several IAM users need the same permissions.",
+        "Choose a role when access should be temporary."
+      ],
+      "id": "cmp-principals",
+      "purpose": "How to give an identity its permissions.",
+      "options": [
+        {
+          "name": "IAM user",
+          "what": "An entity with a name and credentials for a person or workload.",
+          "chooseWhen": "A tool or workload cannot use roles or federation, or for emergency access.",
+          "dontChooseWhen": "A person can sign in through federation, or code on AWS compute can use a role."
+        },
+        {
+          "name": "IAM user group",
+          "what": "A collection of IAM users that receive its permissions.",
+          "chooseWhen": "Several users need the same permissions or people move between jobs.",
+          "dontChooseWhen": "You need something to sign in as, a policy principal or nested groups."
+        },
+        {
+          "name": "IAM role",
+          "what": "An identity whoever needs it can assume, with temporary credentials.",
+          "chooseWhen": "AWS services, other accounts or federated users need access.",
+          "dontChooseWhen": "You want to hand the same permissions to a list of IAM users automatically."
+        }
+      ]
+    },
+    {
+      "title": "Identity-based or resource-based policy",
+      "chooseWhen": [
+        "Choose identity-based to say what a user, group or role can do.",
+        "Choose resource-based to say who can access one resource."
+      ],
+      "id": "cmp-policy-type",
+      "purpose": "Where a permission statement is attached.",
+      "options": [
+        {
+          "name": "Identity-based policy",
+          "what": "Attached to a user, group or role.",
+          "chooseWhen": "You are defining what an identity can do across resources.",
+          "dontChooseWhen": "You want to state on the resource itself who may access it."
+        },
+        {
+          "name": "Resource-based policy",
+          "what": "Attached to a resource such as an S3 bucket; inline only.",
+          "chooseWhen": "You grant access on the resource, including to another account.",
+          "dontChooseWhen": "The service does not support it, or you want one reusable managed policy."
+        }
+      ]
+    },
+    {
+      "title": "IAM or IAM Identity Center",
+      "chooseWhen": [
+        "Choose IAM for workload roles and the narrow IAM user cases.",
+        "Choose IAM Identity Center for staff access to several accounts and apps."
+      ],
+      "id": "cmp-iam-idc",
+      "purpose": "Managing access inside an account versus for a workforce.",
+      "options": [
+        {
+          "name": "AWS IAM",
+          "what": "Users, roles and policies in an account.",
+          "chooseWhen": "A workload needs a role, or a case needs an IAM user.",
+          "dontChooseWhen": "You would create IAM users just to give a workforce many accounts."
+        },
+        {
+          "name": "IAM Identity Center",
+          "what": "Single sign-on to AWS accounts and applications for a workforce.",
+          "chooseWhen": "Staff need several accounts, perhaps with your existing identity provider.",
+          "dontChooseWhen": "The people are customers of your web or mobile app; Amazon Cognito serves those."
+        }
+      ]
+    },
+    {
+      "title": "Root user or everyday identity",
+      "chooseWhen": [
+        "Choose the root user only for tasks that require it.",
+        "Choose an administrative identity for daily work."
+      ],
+      "id": "cmp-root",
+      "purpose": "Which sign-in to use for which work.",
+      "options": [
+        {
+          "name": "Root user",
+          "what": "The account's first identity, with complete access.",
+          "chooseWhen": "A task requires it, such as closing a standalone account.",
+          "dontChooseWhen": "You are doing everyday work or looking for access keys."
+        },
+        {
+          "name": "Everyday admin identity",
+          "what": "A separate identity with the permissions you grant it.",
+          "chooseWhen": "You are doing daily work, including administration.",
+          "dontChooseWhen": "The task is one that only the root user can do."
+        }
+      ]
+    },
+    {
+      "title": "Secrets Manager or Parameter Store",
+      "chooseWhen": [
+        "Choose Secrets Manager for credentials that must rotate.",
+        "Choose Parameter Store for configuration values."
+      ],
+      "id": "cmp-secrets",
+      "purpose": "Where to keep values an application reads.",
+      "options": [
+        {
+          "name": "Secrets Manager",
+          "what": "Stores, retrieves and rotates secrets; charged per secret and per call.",
+          "chooseWhen": "Credentials need automatic rotation or copies in other Regions.",
+          "dontChooseWhen": "The value is plain configuration and you do not want a per-secret charge."
+        },
+        {
+          "name": "Parameter Store",
+          "what": "Central store for configuration values, part of Systems Manager.",
+          "chooseWhen": "You keep endpoints, AMI IDs or names, with no charge for standard ones.",
+          "dontChooseWhen": "The credential must rotate automatically; it has no built-in rotation."
+        }
+      ]
+    },
+    {
+      "title": "Shield, WAF or security group",
+      "chooseWhen": [
+        "Choose Shield Standard for automatic protection from common attacks.",
+        "Choose Shield Advanced for expert help and cost protection.",
+        "Choose AWS WAF to judge web request content.",
+        "Choose a security group to filter ports and sources."
+      ],
+      "id": "cmp-protection",
+      "purpose": "Which protection meets which kind of traffic.",
+      "options": [
+        {
+          "name": "Shield Standard",
+          "what": "Automatic, free defence against common network and transport layer DDoS attacks.",
+          "chooseWhen": "You want baseline protection without doing anything.",
+          "dontChooseWhen": "You want the Shield Response Team or DDoS cost protection."
+        },
+        {
+          "name": "Shield Advanced",
+          "what": "Paid subscription with a one-year commitment and extra protection.",
+          "chooseWhen": "You face larger or more sophisticated attacks and want experts and cost credits.",
+          "dontChooseWhen": "A small app needs protection from common attacks and no subscription."
+        },
+        {
+          "name": "AWS WAF",
+          "what": "Web application firewall for HTTP and HTTPS requests.",
+          "chooseWhen": "You block SQL injection, script injection, countries, addresses or high rates.",
+          "dontChooseWhen": "You want to filter other traffic to an instance by port and protocol."
+        },
+        {
+          "name": "Security group",
+          "what": "Stateful virtual firewall on resources, with allow rules.",
+          "chooseWhen": "You control traffic by protocol, port and source or destination.",
+          "dontChooseWhen": "You need to deny one address by rule or judge request content."
+        }
+      ]
+    },
+    {
+      "title": "Encryption at rest or in transit",
+      "chooseWhen": [
+        "Choose at rest for data that is stored.",
+        "Choose in transit for data moving between systems."
+      ],
+      "id": "cmp-encryption-state",
+      "purpose": "Which state of the data you are protecting.",
+      "options": [
+        {
+          "name": "Encryption at rest",
+          "what": "Protects data persisted in storage, for example S3 or EBS encryption.",
+          "chooseWhen": "The concern is stored objects, volumes, tables or backups.",
+          "dontChooseWhen": "The concern is data crossing a network; TLS covers that."
+        },
+        {
+          "name": "Encryption in transit",
+          "what": "Protects data sent from one system to another, for example with TLS.",
+          "chooseWhen": "The concern is traffic between clients and services.",
+          "dontChooseWhen": "The concern is stored copies; storage encryption covers those."
+        }
+      ]
+    },
+    {
+      "title": "KMS, ACM or CloudHSM",
+      "chooseWhen": [
+        "Choose AWS KMS to manage keys for your data.",
+        "Choose ACM for TLS certificates.",
+        "Choose CloudHSM for single-tenant hardware."
+      ],
+      "id": "cmp-keys",
+      "purpose": "Keys, certificates or dedicated hardware.",
+      "options": [
+        {
+          "name": "AWS KMS",
+          "what": "Managed service to create and control keys that encrypt and sign data.",
+          "chooseWhen": "You want managed keys for AWS services and your applications.",
+          "dontChooseWhen": "You need a website certificate or dedicated single-tenant hardware."
+        },
+        {
+          "name": "AWS Certificate Manager",
+          "what": "Creates, stores and renews SSL/TLS certificates.",
+          "chooseWhen": "Your websites or applications need TLS certificates.",
+          "dontChooseWhen": "You need data encryption keys, code signing or email encryption."
+        },
+        {
+          "name": "AWS CloudHSM",
+          "what": "Single-tenant hardware security modules under your control.",
+          "chooseWhen": "You need a dedicated HSM, or interfaces or algorithms KMS lacks.",
+          "dontChooseWhen": "A managed key service is enough; you take on more responsibility here."
+        }
+      ]
+    },
+    {
+      "title": "GuardDuty, Inspector or Macie",
+      "chooseWhen": [
+        "Choose GuardDuty for suspicious activity.",
+        "Choose Inspector for software weaknesses.",
+        "Choose Macie for sensitive data in S3."
+      ],
+      "id": "cmp-detectors",
+      "purpose": "What kind of problem you want found.",
+      "options": [
+        {
+          "name": "Amazon GuardDuty",
+          "what": "Threat detection that monitors logs and data sources.",
+          "chooseWhen": "You want alerts about stolen credentials, mining or data theft.",
+          "dontChooseWhen": "You want a list of unpatched packages; Inspector does that."
+        },
+        {
+          "name": "Amazon Inspector",
+          "what": "Vulnerability scanning of EC2, container images, Lambda and more.",
+          "chooseWhen": "You want weaknesses and network exposure found and ranked.",
+          "dontChooseWhen": "You want to hear about live malicious activity; GuardDuty does that."
+        },
+        {
+          "name": "Amazon Macie",
+          "what": "Sensitive data discovery in S3.",
+          "chooseWhen": "You need to know which objects hold personal or financial data.",
+          "dontChooseWhen": "You are after threats in account activity; GuardDuty does that."
+        }
+      ]
+    },
+    {
+      "title": "Detective, Security Hub or Security Hub CSPM",
+      "chooseWhen": [
+        "Choose Detective to investigate a root cause.",
+        "Choose Security Hub to see findings together.",
+        "Choose Security Hub CSPM to check against standards."
+      ],
+      "id": "cmp-investigate",
+      "purpose": "What to do with findings and posture.",
+      "options": [
+        {
+          "name": "Amazon Detective",
+          "what": "Investigates findings with visualizations built from log data.",
+          "chooseWhen": "You have a finding and want to know how it happened.",
+          "dontChooseWhen": "You want standards checks; Security Hub CSPM does those."
+        },
+        {
+          "name": "AWS Security Hub",
+          "what": "Unified solution bringing findings from security services together.",
+          "chooseWhen": "You want one view across accounts and Regions, with automation.",
+          "dontChooseWhen": "You expect it to replace the detector consoles; it does not."
+        },
+        {
+          "name": "Security Hub CSPM",
+          "what": "Posture checks against security standards, with scores.",
+          "chooseWhen": "You must measure the environment against a benchmark.",
+          "dontChooseWhen": "You want to trace one incident; Detective does that."
+        }
+      ]
+    },
+    {
+      "title": "Authentication or authorization",
+      "chooseWhen": [
+        "Think authentication when the question is who is calling.",
+        "Think authorization when the question is what they may do."
+      ],
+      "id": "cmp-authn-authz",
+      "purpose": "Identity first, then permission.",
+      "options": [
+        {
+          "name": "Authentication",
+          "what": "Matching sign-in credentials to a trusted principal.",
+          "chooseWhen": "The problem is proving identity, such as signing in.",
+          "dontChooseWhen": "The person is already signed in and an action is refused."
+        },
+        {
+          "name": "Authorization",
+          "what": "Checking the principal has permission for the request.",
+          "chooseWhen": "The problem is which actions and resources are permitted.",
+          "dontChooseWhen": "The person cannot prove who they are yet."
+        }
+      ]
+    }
+  ],
+  "tryIt": {
+    "title": "Check sign-in protection and simulate a policy",
+    "minutes": 10,
+    "steps": [
+      "This activity is optional and suggests looking, not building. IAM has no additional charge. Details: https://docs.aws.amazon.com/IAM/latest/UserGuide/introduction.html",
+      "Sign in with an administrative identity rather than the root user, then open the IAM console.",
+      "Download the credential report and look at the root row and the MFA column. Details: https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_getting-report.html",
+      "The report lists account details. Do not share it, and delete the downloaded file when you are done.",
+      "If root MFA is off, consider turning it on (needs root sign-in). Never write down the QR code or secret key. Guide: https://docs.aws.amazon.com/IAM/latest/UserGuide/enable-virt-mfa-for-root.html",
+      "Open the IAM policy simulator, pick a user or role you already have and test an S3 action. It sends no real request. Details: https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_testing-policies.html",
+      "Read the result as allowed or denied, and leave your real policies unchanged."
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "idsec-sc-founders",
+      "text": "PhotoNest's two founders still sign in with the email and password they used to open the AWS account, and they do everything that way: deploying code, reading logs and paying invoices. A contractor is about to join, and an investor has asked how the account is protected."
+    },
+    {
+      "id": "idsec-sc-team",
+      "text": "PhotoNest has hired four developers, each with an IAM user. One founder has been copying the same permissions onto each of them by hand, and one developer will move to customer support next month."
+    },
+    {
+      "id": "idsec-sc-thumbnails",
+      "text": "A program on an EC2 instance makes thumbnails and saves them into a PhotoNest bucket. A draft of the program has an access key pair typed into its configuration file."
+    },
+    {
+      "id": "idsec-sc-printer",
+      "text": "A photo-printing partner has its own AWS account and needs to read the files in one PhotoNest bucket. The partner's system signs in with identities from the partner's account, and PhotoNest does not want to create users for them."
+    },
+    {
+      "id": "idsec-sc-workforce",
+      "text": "PhotoNest now runs separate AWS accounts for development, testing and production. Staff already sign in to email through an external identity provider, and the founders want them to reach the accounts with that same identity."
+    },
+    {
+      "id": "idsec-sc-dbpass",
+      "text": "The gallery service connects to a relational database with a password written into its source code. The same service also needs the address of an internal endpoint and the name of its environment, neither of which is sensitive."
+    },
+    {
+      "id": "idsec-sc-signin",
+      "text": "A moderator at PhotoNest types the right password and lands in the console. When the moderator then tries to delete a reported album's files from storage, the request is refused."
+    },
+    {
+      "id": "idsec-sc-login",
+      "text": "PhotoNest's web app is served through CloudFront. The logs show text crafted to manipulate database queries arriving in the login form, and a handful of addresses hammering the same page thousands of times."
+    },
+    {
+      "id": "idsec-sc-launch",
+      "text": "PhotoNest is now large and is about to run a televised campaign. The founders fear a big, sophisticated flood of traffic and want specialists to help during an attack, without being left with the whole scaling bill."
+    },
+    {
+      "id": "idsec-sc-gallery",
+      "text": "PhotoNest's gallery is delivered through CloudFront. Some visitors still load it over plain HTTP, and the company wants a certificate for its own domain name that will not need manual renewal."
+    },
+    {
+      "id": "idsec-sc-auditor",
+      "text": "A large customer's auditor asks PhotoNest how encryption keys are controlled. One contract requires hardware dedicated to PhotoNest for a specialised signing library; the rest of the app just needs ordinary encryption of stored files."
+    },
+    {
+      "id": "idsec-sc-odd",
+      "text": "A PhotoNest server suddenly starts using all its processing power overnight, and there are sign-ins from places where nobody on the team works. Members also upload scans of documents that might contain card numbers."
+    },
+    {
+      "id": "idsec-sc-release",
+      "text": "Before each release PhotoNest wants to know whether its servers and functions contain packages with known weaknesses, and which of them matter most."
+    },
+    {
+      "id": "idsec-sc-review",
+      "text": "After an alert about an unusual database sign-in, PhotoNest's engineer has to work out how it happened. Separately, the founders must show a customer how the whole AWS setup measures up to a published security benchmark."
+    }
+  ],
+  "questions": [
+    {
+      "id": "identity-and-security-001",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Sign-in and the root user"
+      ],
+      "compares": "cmp-authn-authz",
+      "prompt": "Where can requests for authorization in your account come from?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Any AWS account that knows your account ID",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Your own account or another account you trust",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Your own account, with outside accounts shut out",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "User groups that sign in on behalf of their members",
+          "correct": false
+        }
+      ],
+      "explanation": "They can come from principals in your own account or from another account that you trust.\n\"Any AWS account that knows your account ID\" is wrong: another account has to be one that you trust.\n\"Your own account, with outside accounts shut out\" is wrong: principals from another account that you trust can send them as well.\n\"User groups that sign in on behalf of their members\" is wrong: groups are about permissions and are not used for authentication.",
+      "simplePrompt": "Who can ask to be allowed to do something in your account?",
+      "simpleExplanation": "They can come from your account or from an account you trust.\n\"Any AWS account that knows your account ID\" is wrong: knowing the number is not the same as being trusted.\n\"Your own account, with outside accounts shut out\" is wrong: trusted outside accounts can ask too.\n\"User groups that sign in on behalf of their members\" is wrong: a group does not sign in.",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/introduction.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_root-user.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_groups.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-002",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Sign-in and the root user"
+      ],
+      "compares": "cmp-root",
+      "statement": "A brand new AWS account begins with a single sign-in identity that has complete access to the account.",
+      "answer": true,
+      "explanation": "This is true because the account starts with the root user, which has complete access to all services and resources.",
+      "simplePrompt": "A new AWS account starts with one login that can do everything in it.",
+      "simpleExplanation": "This is true because the first login is the root user, and it can use everything in the account.",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_root-user.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-003",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Sign-in and the root user"
+      ],
+      "compares": "cmp-root",
+      "prompt": "Which change on a standalone account can be made without signing in as the root user?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Changing the email address of the account",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Creating or changing the root access keys",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Updating the contact details of the account",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Closing the standalone AWS account for good",
+          "correct": false
+        }
+      ],
+      "explanation": "A standalone account can change the account name or contact details without root.\n\"Changing the email address of the account\" is wrong: a standalone account needs the root user to change the account email.\n\"Creating or changing the root access keys\" is wrong: root access keys are a root-only change on a standalone account.\n\"Closing the standalone AWS account for good\" is wrong: closing a standalone account is one of the tasks that needs root.",
+      "simplePrompt": "Which change does NOT need the root user on a single account?",
+      "simpleExplanation": "You can change the account name or contact details without the root login.\n\"Changing the email address of the account\" is wrong: changing the account email needs the root user.\n\"Creating or changing the root access keys\" is wrong: root access keys need the root user.\n\"Closing the standalone AWS account for good\" is wrong: closing the account needs the root user.",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_root-user.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-004",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Sign-in and the root user"
+      ],
+      "statement": "An IAM user can register up to eight MFA devices.",
+      "answer": true,
+      "explanation": "This is true because the root user and IAM users can each register up to eight MFA devices.",
+      "simplePrompt": "An IAM user can register as many as eight MFA devices.",
+      "simpleExplanation": "This is true because the limit is eight devices for each of them.",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_mfa.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-005",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Sign-in and the root user"
+      ],
+      "compares": "cmp-root",
+      "prompt": "Which email address does AWS guidance suggest for the root user of a business account?",
+      "options": [
+        {
+          "id": "a",
+          "text": "The personal address of the developer who deploys most",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "The public support inbox that customers already write to",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "The work address of whichever founder signed up first",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A business-managed group address kept for this purpose",
+          "correct": true
+        }
+      ],
+      "explanation": "Root best practice is a group address that the business manages and uses for nothing else.\n\"The personal address of the developer who deploys most\" is wrong: a personal address is not managed by the business as a group address.\n\"The public support inbox that customers already write to\" is wrong: the address should not be used for other purposes.\n\"The work address of whichever founder signed up first\" is wrong: the guidance asks for a group address, not one person's mailbox.",
+      "simplePrompt": "What kind of email should the root user have?",
+      "simpleExplanation": "Use a shared business address that is kept just for this login.\n\"The personal address of the developer who deploys most\" is wrong: one person's own address is not a shared business one.\n\"The public support inbox that customers already write to\" is wrong: the address should not be used for anything else.\n\"The work address of whichever founder signed up first\" is wrong: it should be a group address, not one person's.",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/root-user-best-practices.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-006",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Users, groups and roles"
+      ],
+      "compares": "cmp-principals",
+      "prompt": "What makes up an IAM user?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A collection of identities that share their permissions",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A set of permissions that whoever needs it can take on",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A JSON document that lists allowed or denied actions",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A name and credentials for one person or workload",
+          "correct": true
+        }
+      ],
+      "explanation": "An IAM user is an entity in your account with a name and credentials, standing for a person or a workload.\n\"A collection of identities that share their permissions\" is wrong: that describes a user group.\n\"A set of permissions that whoever needs it can take on\" is wrong: that describes a role, which is not tied to one person.\n\"A JSON document that lists allowed or denied actions\" is wrong: that describes a policy, which defines permissions.",
+      "simplePrompt": "What is an IAM user made of?",
+      "simpleExplanation": "An IAM user is a name plus sign-in details for a person or a program.\n\"A collection of identities that share their permissions\" is wrong: that is a user group.\n\"A set of permissions that whoever needs it can take on\" is wrong: that is a role.\n\"A JSON document that lists allowed or denied actions\" is wrong: that is a policy.",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_users.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_groups.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-007",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Users, groups and roles"
+      ],
+      "compares": "cmp-principals",
+      "statement": "One IAM user can belong to more than one user group at the same time.",
+      "answer": true,
+      "explanation": "This is true because a user can belong to several groups, although a group cannot contain another group.",
+      "simplePrompt": "A user can be in several groups at once.",
+      "simpleExplanation": "This is true because a person can be in more than one group, but groups cannot be put inside groups.",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_groups.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-008",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Users, groups and roles"
+      ],
+      "prompt": "With identity federation, where are people's identities kept?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Inside IAM, as one new IAM user for each person",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Outside AWS, with no new AWS identity for them",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Inside an IAM user group that the team signs in to",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Inside a role that stores each person's password",
+          "correct": false
+        }
+      ],
+      "explanation": "With identity federation the identities are stored outside AWS, so no new AWS identities are needed for those people.\n\"Inside IAM, as one new IAM user for each person\" is wrong: federation does not require creating new AWS identities for those people.\n\"Inside an IAM user group that the team signs in to\" is wrong: a group is a collection of IAM users and is not something anyone signs in to.\n\"Inside a role that stores each person's password\" is wrong: a role has no long-term password.",
+      "simplePrompt": "With federation, where do the user accounts live?",
+      "simpleExplanation": "They are kept outside AWS, so you do not make new AWS identities for them.\n\"Inside IAM, as one new IAM user for each person\" is wrong: you do not need to create IAM users for them.\n\"Inside an IAM user group that the team signs in to\" is wrong: nobody signs in to a group.\n\"Inside a role that stores each person's password\" is wrong: a role keeps no passwords.",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_temp.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_groups.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-009",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 3,
+      "tags": [
+        "Users, groups and roles"
+      ],
+      "prompt": "A script requests a role session through the CLI and states no duration, so how long does the session last?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Twelve hours",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Fifteen minutes",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Until it is revoked",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "One hour",
+          "correct": true
+        }
+      ],
+      "explanation": "A role session requested by CLI or API lasts one hour unless a duration is given.\n\"Twelve hours\" is wrong: twelve hours is the highest value a role's maximum session setting can take.\n\"Fifteen minutes\" is wrong: temporary credentials can be as short as minutes, but the stated default for this request is one hour.\n\"Until it is revoked\" is wrong: temporary credentials expire by themselves.",
+      "simplePrompt": "A script takes on a role and asks for no length. How long does it last?",
+      "simpleExplanation": "Without a stated time, a role session lasts one hour.\n\"Twelve hours\" is wrong: twelve hours is the biggest maximum you can set.\n\"Fifteen minutes\" is wrong: sessions can be short, but the default here is one hour.\n\"Until it is revoked\" is wrong: the session ends on its own.",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_iam-quotas.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_temp.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-010",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Users, groups and roles"
+      ],
+      "compares": "cmp-principals",
+      "statement": "While an IAM user is using a switched role, the user's own permissions are added to the role's permissions.",
+      "answer": false,
+      "explanation": "This is false because a user who switches to a role gives up their own permissions for that time.\nWhat is true: the permissions are not cumulative, and the originals return when the user leaves the role.",
+      "simplePrompt": "When you switch to a role, you keep your own permissions as well.",
+      "simpleExplanation": "This is false because your own permissions are set aside while you use the role.\nWhat is true: they do not add up, and you get yours back when you leave the role.",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_switch-role-console.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-011",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Policies and permissions"
+      ],
+      "statement": "For an IAM identity, a request is refused unless some policy explicitly allows it.",
+      "answer": true,
+      "explanation": "This is true because access is denied by default until a policy allows it.",
+      "simplePrompt": "An IAM identity is refused unless a policy says yes.",
+      "simpleExplanation": "This is true because the starting answer is no, until a policy says yes.",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_effect.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-012",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Policies and permissions"
+      ],
+      "prompt": "A support tool needs to read two tables and nothing else, so which principle says to grant just that?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Explicit deny",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Implicit deny",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Permissions boundary",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Least privilege",
+          "correct": true
+        }
+      ],
+      "explanation": "Least privilege means granting only the permissions needed for a task.\n\"Explicit deny\" is wrong: an explicit deny is a statement that overrides any allow, not a way of sizing a grant.\n\"Implicit deny\" is wrong: it describes that requests are refused until allowed, not how much to grant.\n\"Permissions boundary\" is wrong: a boundary sets a maximum for a user or role and grants nothing by itself.",
+      "simplePrompt": "Which idea says to give only what a task needs?",
+      "simpleExplanation": "Least privilege means giving just what the job needs.\n\"Explicit deny\" is wrong: that is a rule that blocks, even when something else allows.\n\"Implicit deny\" is wrong: that just means the starting answer is no.\n\"Permissions boundary\" is wrong: a boundary is a ceiling and gives nothing.",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-013",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Policies and permissions"
+      ],
+      "prompt": "What happens to an inline policy when the identity that holds it is deleted?",
+      "options": [
+        {
+          "id": "a",
+          "text": "It becomes a managed policy that others can attach",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "It is deleted along with that identity",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "It stays in the account until someone removes it",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "It moves over to the group the identity belonged to",
+          "correct": false
+        }
+      ],
+      "explanation": "An inline policy belongs to exactly one identity and is deleted with it.\n\"It becomes a managed policy that others can attach\" is wrong: a managed policy is the separate kind that can be attached to many identities.\n\"It stays in the account until someone removes it\" is wrong: an inline policy does not live apart from its one identity.\n\"It moves over to the group the identity belonged to\" is wrong: an inline policy belongs to exactly one identity.",
+      "simplePrompt": "An identity with an inline policy is deleted. What happens to that policy?",
+      "simpleExplanation": "An inline policy lives and dies with its one identity.\n\"It becomes a managed policy that others can attach\" is wrong: a managed policy is a different kind that many can use.\n\"It stays in the account until someone removes it\" is wrong: it does not stay behind.\n\"It moves over to the group the identity belonged to\" is wrong: it does not move to another identity.",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-014",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Policies and permissions"
+      ],
+      "prompt": "What does a permissions boundary do on its own?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Grants each action that is listed inside it",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Lets another account assume the role it is set on",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Sets a ceiling and grants no permissions",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Blocks requests from outside the organization",
+          "correct": false
+        }
+      ],
+      "explanation": "A permissions boundary sets the maximum permissions for a user or role and grants nothing by itself.\n\"Grants each action that is listed inside it\" is wrong: a boundary limits what other policies can give and grants nothing.\n\"Lets another account assume the role it is set on\" is wrong: who can assume a role is defined by the role's trust policy.\n\"Blocks requests from outside the organization\" is wrong: a boundary applies a maximum to one user or role rather than filtering by origin.",
+      "simplePrompt": "What does a permissions boundary give you by itself?",
+      "simpleExplanation": "A boundary is a ceiling and hands out nothing.\n\"Grants each action that is listed inside it\" is wrong: it limits; it does not give.\n\"Lets another account assume the role it is set on\" is wrong: a trust policy decides who can take on a role.\n\"Blocks requests from outside the organization\" is wrong: it caps one user or role, not where calls come from.",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-015",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Policies and permissions"
+      ],
+      "prompt": "Which tool tests how policies would evaluate a request without sending a real one to a service?",
+      "options": [
+        {
+          "id": "a",
+          "text": "IAM policy simulator",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "IAM credential report",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "IAM Access Analyzer unused access",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "IAM Access Analyzer external access",
+          "correct": false
+        }
+      ],
+      "explanation": "The IAM policy simulator evaluates policies without sending a real request to any AWS service.\n\"IAM credential report\" is wrong: it lists users and the status of their passwords, keys and MFA devices.\n\"IAM Access Analyzer unused access\" is wrong: it finds unused roles, keys, passwords, services and actions.\n\"IAM Access Analyzer external access\" is wrong: it finds resources shared outside your zone of trust.",
+      "simplePrompt": "Which tool tries out a policy without making a real call?",
+      "simpleExplanation": "The IAM policy simulator checks the rules without doing anything real.\n\"IAM credential report\" is wrong: it lists users and the state of their sign-in details.\n\"IAM Access Analyzer unused access\" is wrong: it finds access that nobody uses.\n\"IAM Access Analyzer external access\" is wrong: it finds things shared with outsiders.",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_testing-policies.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_getting-report.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/what-is-access-analyzer.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-016",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Policies and permissions"
+      ],
+      "statement": "One external access analyzer created in a single Region monitors resources in every Region.",
+      "answer": false,
+      "explanation": "This is false because the external access analyzer works per Region.\nWhat is true: you create one in each Region that you want monitored.",
+      "simplePrompt": "One external access analyzer covers all Regions.",
+      "simpleExplanation": "This is false because it only watches the Region where you made it.\nWhat is true: make one in every Region you want watched.",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-create-external.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-017",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Workforce access and secrets"
+      ],
+      "compares": "cmp-iam-idc",
+      "statement": "When you assign a person access in IAM Identity Center, it creates an IAM user for that person.",
+      "answer": false,
+      "explanation": "This is false because Identity Center does not create IAM users or groups.\nWhat is true: assigning a permission set makes it create matching IAM roles in the chosen accounts.",
+      "simplePrompt": "IAM Identity Center makes an IAM user for each person.",
+      "simpleExplanation": "This is false because Identity Center does not make IAM users or groups.\nWhat is true: it creates matching IAM roles in the accounts you choose.",
+      "sources": [
+        "https://aws.amazon.com/iam/identity-center/faqs/",
+        "https://docs.aws.amazon.com/singlesignon/latest/userguide/permissionsetsconcept.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-018",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Workforce access and secrets"
+      ],
+      "compares": "cmp-iam-idc",
+      "prompt": "How many identity sources can one organization use in IAM Identity Center at once?",
+      "options": [
+        {
+          "id": "a",
+          "text": "One",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "One per account",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "One per Region",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Two, as a backup pair",
+          "correct": false
+        }
+      ],
+      "explanation": "Only one identity source is allowed per organization, whether external, Active Directory or built-in.\n\"One per account\" is wrong: the limit applies to the organization, not to each account.\n\"One per Region\" is wrong: the limit is stated per organization.\n\"Two, as a backup pair\" is wrong: a second source is not offered alongside the first.",
+      "simplePrompt": "How many places can Identity Center take people from at once?",
+      "simpleExplanation": "An organization picks one identity source.\n\"One per account\" is wrong: it is one for the whole organization, not per account.\n\"One per Region\" is wrong: it is counted per organization.\n\"Two, as a backup pair\" is wrong: you cannot run a second one next to it.",
+      "sources": [
+        "https://docs.aws.amazon.com/singlesignon/latest/userguide/manage-your-identity-source.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-019",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Workforce access and secrets"
+      ],
+      "compares": "cmp-secrets",
+      "prompt": "How should an application get a secret that is kept in Secrets Manager?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Copy it into the source code at build time",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Read it from a public object in an S3 bucket",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Fetch it with an API call while running",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Type it into the server settings after each launch",
+          "correct": false
+        }
+      ],
+      "explanation": "The application fetches the secret at run time with an API call instead of hard-coding it.\n\"Copy it into the source code at build time\" is wrong: hard-coding the secret is what this replaces.\n\"Read it from a public object in an S3 bucket\" is wrong: a public object exposes the value, while the service hands it out through an API call.\n\"Type it into the server settings after each launch\" is wrong: a copy typed by hand is stored on the server rather than fetched when needed.",
+      "simplePrompt": "How does an app get a secret from Secrets Manager?",
+      "simpleExplanation": "The app asks for the secret when it runs.\n\"Copy it into the source code at build time\" is wrong: putting it in the code is what you want to avoid.\n\"Read it from a public object in an S3 bucket\" is wrong: a public file would show it to anyone.\n\"Type it into the server settings after each launch\" is wrong: typing it in keeps a copy on the server.",
+      "sources": [
+        "https://docs.aws.amazon.com/secretsmanager/latest/userguide/intro.html",
+        "https://docs.aws.amazon.com/macie/latest/user/what-is-macie.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-020",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 3,
+      "tags": [
+        "Workforce access and secrets"
+      ],
+      "compares": "cmp-secrets",
+      "statement": "Sharing a parameter with another AWS account needs the advanced parameter tier, which is charged.",
+      "answer": true,
+      "explanation": "This is true because sharing across accounts needs the advanced tier, and advanced parameters are charged.",
+      "simplePrompt": "To share a parameter with another account you need the paid advanced tier.",
+      "simpleExplanation": "This is true because only the paid advanced tier can be shared with other accounts.",
+      "sources": [
+        "https://docs.aws.amazon.com/systems-manager/latest/userguide/parameter-store-advanced-parameters.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-021",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Network and application protection"
+      ],
+      "prompt": "What sets a DDoS attack apart from a DoS attack?",
+      "options": [
+        {
+          "id": "a",
+          "text": "It comes from many controlled sources",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Its goal is to copy data out of the database",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Its requests target the application layer",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Its traffic is encrypted while it travels",
+          "correct": false
+        }
+      ],
+      "explanation": "A DDoS attack uses multiple compromised or controlled sources.\n\"Its goal is to copy data out of the database\" is wrong: both kinds aim to make a system unavailable to legitimate users.\n\"Its requests target the application layer\" is wrong: attacks can hit different layers, and the difference lies in the number of sources.\n\"Its traffic is encrypted while it travels\" is wrong: encryption does not define either kind of attack.",
+      "simplePrompt": "How is a DDoS attack different from a DoS attack?",
+      "simpleExplanation": "A DDoS attack comes from many machines at once.\n\"Its goal is to copy data out of the database\" is wrong: both try to knock a system offline, not copy data.\n\"Its requests target the application layer\" is wrong: layers vary; the difference is how many sources.\n\"Its traffic is encrypted while it travels\" is wrong: encryption has nothing to do with it.",
+      "sources": [
+        "https://aws.amazon.com/shield/ddos-attack-protection/"
+      ]
+    },
+    {
+      "id": "identity-and-security-022",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Network and application protection"
+      ],
+      "compares": "cmp-protection",
+      "statement": "A customer has to subscribe before Shield Standard protects their resources.",
+      "answer": false,
+      "explanation": "This is false because Shield Standard automatically protects all AWS customers at no additional charge.\nWhat is true: it covers the most common network and transport layer DDoS attacks without a subscription.",
+      "simplePrompt": "You must sign up before Shield Standard protects you.",
+      "simpleExplanation": "This is false because Shield Standard is on for every customer for free.\nWhat is true: it guards against common attacks with no sign-up.",
+      "sources": [
+        "https://docs.aws.amazon.com/waf/latest/developerguide/ddos-standard-summary.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-023",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Network and application protection"
+      ],
+      "compares": "cmp-protection",
+      "prompt": "Which statement describes the rules of a security group?",
+      "options": [
+        {
+          "id": "a",
+          "text": "They count matching web requests and report them",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "They allow traffic and have no deny action",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "They deny listed addresses ahead of allow rules",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "They answer blocked clients with an HTTP 403 page",
+          "correct": false
+        }
+      ],
+      "explanation": "Security group rules can allow traffic but cannot deny it.\n\"They count matching web requests and report them\" is wrong: counting requests is an action of AWS WAF rules.\n\"They deny listed addresses ahead of allow rules\" is wrong: security group rules can allow but not deny.\n\"They answer blocked clients with an HTTP 403 page\" is wrong: a 403 or custom response is how AWS WAF can answer a blocked request.",
+      "simplePrompt": "What can security group rules do?",
+      "simpleExplanation": "Security group rules say what to allow; there is no deny rule.\n\"They count matching web requests and report them\" is wrong: counting requests is something WAF does.\n\"They deny listed addresses ahead of allow rules\" is wrong: security groups have no deny rules.\n\"They answer blocked clients with an HTTP 403 page\" is wrong: that reply comes from WAF.",
+      "sources": [
+        "https://docs.aws.amazon.com/vpc/latest/userguide/security-group-rules.html",
+        "https://docs.aws.amazon.com/waf/latest/developerguide/what-is-aws-waf.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-024",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Network and application protection"
+      ],
+      "prompt": "Which service applies WAF, Shield Advanced and security group protections across many accounts?",
+      "options": [
+        {
+          "id": "a",
+          "text": "AWS Network Firewall",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "AWS Firewall Manager",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "AWS Certificate Manager",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "AWS Systems Manager",
+          "correct": false
+        }
+      ],
+      "explanation": "AWS Firewall Manager applies these protections across many accounts and resources.\n\"AWS Network Firewall\" is wrong: it is a managed network firewall with intrusion detection and prevention.\n\"AWS Certificate Manager\" is wrong: it creates, stores and renews SSL/TLS certificates.\n\"AWS Systems Manager\" is wrong: it views, manages and operates nodes at scale.",
+      "simplePrompt": "Which service pushes firewall protections to many accounts?",
+      "simpleExplanation": "Firewall Manager applies the protections across many accounts.\n\"AWS Network Firewall\" is wrong: it is a network firewall itself.\n\"AWS Certificate Manager\" is wrong: it handles certificates.\n\"AWS Systems Manager\" is wrong: it looks after servers and other nodes.",
+      "sources": [
+        "https://docs.aws.amazon.com/waf/latest/developerguide/what-is-aws-waf.html",
+        "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/choosing-aws-security-services.html",
+        "https://docs.aws.amazon.com/acm/latest/userguide/acm-overview.html",
+        "https://docs.aws.amazon.com/systems-manager/latest/userguide/what-is-systems-manager.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-025",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Network and application protection"
+      ],
+      "compares": "cmp-protection",
+      "prompt": "Which web ACL rule type limits sources that send too many requests in a short window?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Header match rule",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "String match rule",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Request length match rule",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Rate-based rule",
+          "correct": true
+        }
+      ],
+      "explanation": "A rate-based rule limits sources that send more than a set number of requests in one or five minutes.\n\"Header match rule\" is wrong: it looks at the headers of a request, not how often a source sends.\n\"String match rule\" is wrong: it looks for given text in a request.\n\"Request length match rule\" is wrong: it looks at the length of a request, not the number sent.",
+      "simplePrompt": "Which WAF rule slows down a source that sends too much?",
+      "simpleExplanation": "A rate-based rule caps how many requests one source can send in a few minutes.\n\"Header match rule\" is wrong: it looks at headers, not the count.\n\"String match rule\" is wrong: it looks for certain words.\n\"Request length match rule\" is wrong: it looks at how long a request is.",
+      "sources": [
+        "https://docs.aws.amazon.com/waf/latest/developerguide/what-is-aws-waf.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-026",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Encryption, keys and certificates"
+      ],
+      "compares": "cmp-encryption-state",
+      "prompt": "Which example involves data in transit?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A browser sending a photo to a web server",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "A photo saved as an object in an S3 bucket",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A database snapshot kept for next month",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A log file written to a disk and left there",
+          "correct": false
+        }
+      ],
+      "explanation": "Data in transit is data sent from one system to another.\n\"A photo saved as an object in an S3 bucket\" is wrong: a stored object is data at rest.\n\"A database snapshot kept for next month\" is wrong: a kept snapshot is data persisted in storage.\n\"A log file written to a disk and left there\" is wrong: data persisted on a disk is at rest.",
+      "simplePrompt": "Which of these is data on the move?",
+      "simpleExplanation": "Data in transit is data moving from one system to another.\n\"A photo saved as an object in an S3 bucket\" is wrong: a saved file is data at rest.\n\"A database snapshot kept for next month\" is wrong: a kept copy is stored data.\n\"A log file written to a disk and left there\" is wrong: a file sitting on a disk is at rest.",
+      "sources": [
+        "https://docs.aws.amazon.com/wellarchitected/latest/security-pillar/protecting-data-at-rest.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/security-pillar/protecting-data-in-transit.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-027",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Encryption, keys and certificates"
+      ],
+      "compares": "cmp-encryption-state",
+      "statement": "New objects uploaded to S3 are stored unencrypted until you switch encryption on.",
+      "answer": false,
+      "explanation": "This is false because S3 encrypts all new objects at rest by default.\nWhat is true: the default uses S3 managed keys, at no extra cost.",
+      "simplePrompt": "S3 does not encrypt new files until you turn it on.",
+      "simpleExplanation": "This is false because S3 encrypts new files for you by default.\nWhat is true: S3 uses its own managed keys by default, for free.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/default-encryption-faq.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-028",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Encryption, keys and certificates"
+      ],
+      "compares": "cmp-keys",
+      "prompt": "Which kind of KMS key can you view in your account but not manage?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Customer managed key",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "AWS managed key",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "AWS owned key",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Exported data key",
+          "correct": false
+        }
+      ],
+      "explanation": "AWS managed keys are created in your account by a service, and you can view them but cannot manage them.\n\"Customer managed key\" is wrong: you create and control it, including its policy and rotation.\n\"AWS owned key\" is wrong: it lives in a service account, where you cannot view it.\n\"Exported data key\" is wrong: a data key is used to encrypt data and can be exported, so it is not a kind of KMS key.",
+      "simplePrompt": "Which key can you see but not control?",
+      "simpleExplanation": "AWS managed keys show up in your account but you cannot control them.\n\"Customer managed key\" is wrong: you control that one yourself.\n\"AWS owned key\" is wrong: you cannot even see that one.\n\"Exported data key\" is wrong: a data key is not a KMS key type.",
+      "sources": [
+        "https://docs.aws.amazon.com/kms/latest/developerguide/concepts.html",
+        "https://aws.amazon.com/kms/faqs/"
+      ]
+    },
+    {
+      "id": "identity-and-security-029",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Encryption, keys and certificates"
+      ],
+      "compares": "cmp-keys",
+      "statement": "When automatic rotation runs on a KMS key, data encrypted earlier is encrypted again under the new material.",
+      "answer": false,
+      "explanation": "This is false because automatic rotation does not re-encrypt existing data.\nWhat is true: rotation is optional for customer managed keys and leaves data already encrypted unchanged.",
+      "simplePrompt": "Rotating a KMS key re-encrypts the old data.",
+      "simpleExplanation": "This is false because rotation leaves old data as it was.\nWhat is true: rotation is a choice, and old data is not redone.",
+      "sources": [
+        "https://docs.aws.amazon.com/kms/latest/developerguide/rotate-keys.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-030",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Encryption, keys and certificates"
+      ],
+      "compares": "cmp-keys",
+      "statement": "An ACM certificate used with CloudFront has to be in the US East (N. Virginia) Region.",
+      "answer": true,
+      "explanation": "This is true because ACM certificates are Regional and CloudFront needs one from US East (N. Virginia).",
+      "simplePrompt": "A certificate for CloudFront must be in US East (N. Virginia).",
+      "simpleExplanation": "This is true because CloudFront takes its certificate from US East (N. Virginia).",
+      "sources": [
+        "https://docs.aws.amazon.com/acm/latest/userguide/acm-overview.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-031",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Detection and response"
+      ],
+      "compares": "cmp-detectors",
+      "prompt": "How do GuardDuty's foundational data sources reach it?",
+      "options": [
+        {
+          "id": "a",
+          "text": "You deliver flow logs into an S3 bucket for it",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "You forward each service's management events to it",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "You turn on DNS query logging on each instance",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "It reads them without you enabling those logs",
+          "correct": true
+        }
+      ],
+      "explanation": "GuardDuty takes its foundational sources without you having to enable those logs yourself.\n\"You deliver flow logs into an S3 bucket for it\" is wrong: flow logs are a source, but you do not have to enable them for GuardDuty.\n\"You forward each service's management events to it\" is wrong: management events are read without you enabling or forwarding them.\n\"You turn on DNS query logging on each instance\" is wrong: DNS logs are a foundational source that you do not set up.",
+      "simplePrompt": "How does GuardDuty get its basic logs?",
+      "simpleExplanation": "GuardDuty gets these logs itself; you do not have to switch them on.\n\"You deliver flow logs into an S3 bucket for it\" is wrong: you do not have to set up flow logs for it.\n\"You forward each service's management events to it\" is wrong: you do not have to send those over.\n\"You turn on DNS query logging on each instance\" is wrong: you do not have to set up DNS logs.",
+      "sources": [
+        "https://docs.aws.amazon.com/guardduty/latest/ug/guardduty_data-sources.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-032",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Detection and response"
+      ],
+      "compares": "cmp-detectors",
+      "statement": "Amazon Inspector rescans a workload when something changes, without you scheduling a scan.",
+      "answer": true,
+      "explanation": "This is true because Inspector rescans on changes such as a new package, a patch or a newly published CVE.",
+      "simplePrompt": "Inspector scans again on its own when something changes.",
+      "simpleExplanation": "This is true because a change, such as a new package or a newly known flaw, starts a new scan.",
+      "sources": [
+        "https://docs.aws.amazon.com/inspector/latest/user/what-is-inspector.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-033",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Detection and response"
+      ],
+      "compares": "cmp-detectors",
+      "prompt": "Which two kinds of findings does Amazon Macie produce?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Policy and sensitive data findings",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Threat findings and vulnerability findings",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Exposure findings and attack path graphs",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Control findings and security scores",
+          "correct": false
+        }
+      ],
+      "explanation": "Macie makes policy findings about a bucket's security and sensitive data findings about objects.\n\"Threat findings and vulnerability findings\" is wrong: threats and software vulnerabilities are what GuardDuty and Inspector look for.\n\"Exposure findings and attack path graphs\" is wrong: those belong to the paid Security Hub Essentials plan.\n\"Control findings and security scores\" is wrong: those describe Security Hub CSPM standards checks.",
+      "simplePrompt": "What two types of findings does Macie make?",
+      "simpleExplanation": "Macie reports on bucket safety settings and on private data in files.\n\"Threat findings and vulnerability findings\" is wrong: those come from GuardDuty and Inspector.\n\"Exposure findings and attack path graphs\" is wrong: those come from a paid Security Hub plan.\n\"Control findings and security scores\" is wrong: those come from Security Hub CSPM.",
+      "sources": [
+        "https://docs.aws.amazon.com/macie/latest/user/findings-types.html",
+        "https://docs.aws.amazon.com/guardduty/latest/ug/what-is-guardduty.html",
+        "https://docs.aws.amazon.com/inspector/latest/user/what-is-inspector.html",
+        "https://docs.aws.amazon.com/securityhub/latest/userguide/what-is-securityhub-v2.html",
+        "https://docs.aws.amazon.com/securityhub/latest/userguide/what-is-securityhub.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-034",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Detection and response"
+      ],
+      "compares": "cmp-investigate",
+      "prompt": "How far back can the historical event data in Amazon Detective reach?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Up to one month",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Up to one year",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Up to seven days",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Up to ten years",
+          "correct": false
+        }
+      ],
+      "explanation": "Detective offers up to a year of historical event data.\n\"Up to one month\" is wrong: the page states up to a year.\n\"Up to seven days\" is wrong: the history is much longer than a week.\n\"Up to ten years\" is wrong: a year is the stated limit.",
+      "simplePrompt": "How much history can Detective look back over?",
+      "simpleExplanation": "Detective can look back up to a year.\n\"Up to one month\" is wrong: it goes back further than a month.\n\"Up to seven days\" is wrong: it goes back much further than a week.\n\"Up to ten years\" is wrong: a year is the limit.",
+      "sources": [
+        "https://docs.aws.amazon.com/detective/latest/userguide/what-is-detective.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-035",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Detection and response"
+      ],
+      "compares": "cmp-investigate",
+      "statement": "AWS Security Hub replaces the GuardDuty, Inspector and Macie consoles.",
+      "answer": false,
+      "explanation": "This is false because Security Hub does not replace those consoles.\nWhat is true: it gives a unified view over them.",
+      "simplePrompt": "Security Hub takes the place of the GuardDuty, Inspector and Macie consoles.",
+      "simpleExplanation": "This is false because those consoles are still used.\nWhat is true: it shows them together in one view.",
+      "sources": [
+        "https://aws.amazon.com/security-hub/faqs/"
+      ]
+    },
+    {
+      "id": "identity-and-security-036",
+      "type": "matching",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Sign-in and the root user"
+      ],
+      "compares": "cmp-authn-authz",
+      "prompt": "Match each kind of user with how that user signs in.",
+      "pairs": [
+        {
+          "left": "Root user",
+          "right": "Email address and password"
+        },
+        {
+          "left": "IAM user",
+          "right": "Account ID or alias, user name and password"
+        },
+        {
+          "left": "Federated user",
+          "right": "Authenticated by an identity provider"
+        }
+      ],
+      "explanation": "Root user: signs in with the email and password of the account.\nIAM user: gives the account ID or alias, then the user name and password.\nFederated user: an identity provider does the authentication.",
+      "simplePrompt": "How does each kind of user sign in? Match them.",
+      "simpleExplanation": "Root user: uses the account email and password.\nIAM user: needs the account number or alias, a user name and a password.\nFederated user: an outside sign-in system checks who they are.",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/intro-structure.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-037",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Sign-in and the root user"
+      ],
+      "compares": "cmp-root",
+      "prompt": "Which TWO measures protect the root user of a company account?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Sign in as root for daily deployments to keep it monitored",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Give the password and the MFA device to different groups",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Store a root access key pair in the deployment scripts",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Leave the root user without any access keys",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "Register the root email address as a shared public inbox",
+          "correct": false
+        }
+      ],
+      "explanation": "Splitting the password and MFA device between groups and leaving root without access keys both limit who can use its full access.\n\"Sign in as root for daily deployments to keep it monitored\" is wrong: the root user should not be used for everyday tasks.\n\"Store a root access key pair in the deployment scripts\" is wrong: root access keys should not be created, because root has full access.\n\"Register the root email address as a shared public inbox\" is wrong: the address should be a business-managed one that is not used for other purposes.",
+      "simplePrompt": "Pick TWO ways to protect the root user.",
+      "simpleExplanation": "Sharing the two sign-in pieces between groups and having no root keys both keep it safer.\n\"Sign in as root for daily deployments to keep it monitored\" is wrong: root is not for daily work.\n\"Store a root access key pair in the deployment scripts\" is wrong: do not make root keys or put them in scripts.\n\"Register the root email address as a shared public inbox\" is wrong: the root address should be kept for that job alone.",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/root-user-best-practices.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_root-user.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-038",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Sign-in and the root user"
+      ],
+      "compares": "cmp-authn-authz",
+      "prompt": "Which TWO pieces of information does a request carry for IAM to evaluate?",
+      "options": [
+        {
+          "id": "a",
+          "text": "The policies attached to the principal",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "An entry from the credential report",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "The action being requested",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Findings about its unused permissions",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "The source IP address and time",
+          "correct": true
+        }
+      ],
+      "explanation": "A request carries the action, the resource, the principal and environment data, which IAM evaluates.\n\"The policies attached to the principal\" is wrong: IAM looks these up to decide, and they are not details the request brings.\n\"An entry from the credential report\" is wrong: the report lists the state of users' passwords, keys and MFA devices.\n\"Findings about its unused permissions\" is wrong: unused access is reported by Access Analyzer rather than sent with a request.",
+      "simplePrompt": "Pick TWO things a request tells IAM.",
+      "simpleExplanation": "A request says what you want to do, to what, who you are and facts such as your address.\n\"The policies attached to the principal\" is wrong: AWS looks these up itself.\n\"An entry from the credential report\" is wrong: that report is a separate list about sign-in details.\n\"Findings about its unused permissions\" is wrong: idle access is reported separately.",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/intro-structure.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/introduction.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_getting-report.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/what-is-access-analyzer.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-039",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Users, groups and roles"
+      ],
+      "compares": "cmp-principals",
+      "prompt": "Which TWO limits apply to IAM user groups?",
+      "options": [
+        {
+          "id": "a",
+          "text": "No default group holds each user in the account",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Its members have to switch into it to use permissions",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A policy cannot name one of them as its principal",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "It holds its own access keys for the team to share",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Its permissions lapse when a member's session ends",
+          "correct": false
+        }
+      ],
+      "explanation": "No group automatically contains every user, and a group cannot be named as a principal in a policy.\n\"Its members have to switch into it to use permissions\" is wrong: users in a group get its permissions automatically.\n\"It holds its own access keys for the team to share\" is wrong: a group is a collection of users, while access keys are long-term credentials of a user.\n\"Its permissions lapse when a member's session ends\" is wrong: a group's permissions apply to its users, while expiry belongs to temporary credentials.",
+      "simplePrompt": "Pick TWO things a user group cannot do or does not do.",
+      "simpleExplanation": "No group holds everyone by default, and a policy cannot name a group as who gets access.\n\"Its members have to switch into it to use permissions\" is wrong: members get the rights without switching.\n\"It holds its own access keys for the team to share\" is wrong: keys belong to users, not groups.\n\"Its permissions lapse when a member's session ends\" is wrong: running out is what short-term keys do.",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_groups.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/root-user-best-practices.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_temp.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-040",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Users, groups and roles"
+      ],
+      "compares": "cmp-principals",
+      "prompt": "Which THREE can assume an IAM role?",
+      "options": [
+        {
+          "id": "a",
+          "text": "An IAM user from another account",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "An IAM user group, taken as one unit",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "An AWS service acting for you",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "A customer managed policy document",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "A signed-in SAML federated user",
+          "correct": true
+        }
+      ],
+      "explanation": "Roles can be assumed by IAM users, AWS services and users authenticated by a SAML or OpenID Connect provider, among others.\n\"An IAM user group, taken as one unit\" is wrong: a group is a collection of users, not one of the listed principals.\n\"A customer managed policy document\" is wrong: a policy is a permissions document, not a principal.",
+      "simplePrompt": "Pick THREE that can take on a role.",
+      "simpleExplanation": "IAM users, AWS services and people checked by an outside sign-in system can all take on a role.\n\"An IAM user group, taken as one unit\" is wrong: a group cannot take on a role.\n\"A customer managed policy document\" is wrong: a policy is a list of rules, not someone.",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_groups.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-041",
+      "type": "matching",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Users, groups and roles"
+      ],
+      "compares": "cmp-principals",
+      "prompt": "Match each IAM item with its description.",
+      "pairs": [
+        {
+          "left": "Service role",
+          "right": "Lets an AWS offering act on your behalf"
+        },
+        {
+          "left": "Service-linked role",
+          "right": "Administrators can view its permissions but not edit them"
+        },
+        {
+          "left": "Trust policy",
+          "right": "Names which principals are allowed to assume something"
+        }
+      ],
+      "explanation": "Service role: a service assumes it to do work for you.\nService-linked role: the service owns it, and administrators cannot edit its permissions.\nTrust policy: it defines who can assume a role.",
+      "simplePrompt": "Match each item with what it is.",
+      "simpleExplanation": "Service role: a service uses it to work for you.\nService-linked role: the service owns it and you can look but not change.\nTrust policy: it says who can take on a role.",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-042",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Users, groups and roles"
+      ],
+      "prompt": "Which TWO statements about IAM access keys are accurate?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A lost secret can be downloaded again from the console",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A user can hold at most two of them",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "A role keeps a pair of them for whoever assumes it",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "The secret part is retrievable at creation time",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "Keys expire on their own after one hour of use",
+          "correct": false
+        }
+      ],
+      "explanation": "A user can have at most two access keys, and a secret access key can be retrieved only when it is created.\n\"A lost secret can be downloaded again from the console\" is wrong: a lost secret cannot be retrieved, so the key is deleted and a new one made.\n\"A role keeps a pair of them for whoever assumes it\" is wrong: a role has no long-term access keys.\n\"Keys expire on their own after one hour of use\" is wrong: access keys are long-term credentials.",
+      "simplePrompt": "Pick TWO true facts about access keys.",
+      "simpleExplanation": "You can have two keys at most, and you see the secret part just once, when it is made.\n\"A lost secret can be downloaded again from the console\" is wrong: you cannot get it back; make a new key.\n\"A role keeps a pair of them for whoever assumes it\" is wrong: roles have no lasting keys.\n\"Keys expire on their own after one hour of use\" is wrong: these keys do not run out on their own.",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/root-user-best-practices.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_access-keys.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-043",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Policies and permissions"
+      ],
+      "compares": "cmp-policy-type",
+      "prompt": "Which TWO statements about resource-based policies are accurate?",
+      "options": [
+        {
+          "id": "a",
+          "text": "They cap what an identity is able to be granted",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Support for them differs between AWS services",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "They are attached to user groups to share permissions",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "One managed version is reused across many buckets",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "They exist in inline form rather than managed form",
+          "correct": true
+        }
+      ],
+      "explanation": "Resource-based policies are supported by only some services and exist only as inline policies.\n\"They cap what an identity is able to be granted\" is wrong: a ceiling on a user or role is what a permissions boundary sets.\n\"They are attached to user groups to share permissions\" is wrong: policies attached to users, groups or roles are identity-based.\n\"One managed version is reused across many buckets\" is wrong: there are no managed resource-based policies.",
+      "simplePrompt": "Pick TWO true facts about policies placed on resources.",
+      "simpleExplanation": "Just some services allow them, and they have no reusable managed form.\n\"They cap what an identity is able to be granted\" is wrong: a ceiling is what a permissions boundary does.\n\"They are attached to user groups to share permissions\" is wrong: a policy on a group is the identity kind.\n\"One managed version is reused across many buckets\" is wrong: they cannot be made as reusable managed ones.",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_identity-vs-resource.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-044",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Policies and permissions"
+      ],
+      "compares": "cmp-policy-type",
+      "prompt": "Which TWO are common examples of resource-based policies?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A customer managed policy on a group",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "An S3 bucket policy",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "An inline policy on an IAM user",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "An IAM role trust policy",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "An AWS managed policy on a role",
+          "correct": false
+        }
+      ],
+      "explanation": "An S3 bucket policy and an IAM role trust policy are the most common resource-based policies.\n\"A customer managed policy on a group\" is wrong: a policy attached to a group is identity-based.\n\"An inline policy on an IAM user\" is wrong: a policy attached to a user is identity-based.\n\"An AWS managed policy on a role\" is wrong: a managed permissions policy attached to a role is identity-based.",
+      "simplePrompt": "Pick TWO policies that sit on a resource.",
+      "simpleExplanation": "A bucket policy and a role trust policy are both placed on a resource.\n\"A customer managed policy on a group\" is wrong: a group policy is the identity kind.\n\"An inline policy on an IAM user\" is wrong: a user policy is the identity kind.\n\"An AWS managed policy on a role\" is wrong: it says what the role can do, so it is the identity kind.",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_identity-vs-resource.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-045",
+      "type": "matching",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Policies and permissions"
+      ],
+      "prompt": "Match each IAM Access Analyzer capability with what it does.",
+      "pairs": [
+        {
+          "left": "External access",
+          "right": "Finds resources shared outside your zone of trust"
+        },
+        {
+          "left": "Unused access",
+          "right": "Finds roles and keys that nobody is using"
+        },
+        {
+          "left": "Policy validation",
+          "right": "Checks grammar and best practices in a document"
+        },
+        {
+          "left": "Policy generation",
+          "right": "Writes a narrow one from logged activity"
+        }
+      ],
+      "explanation": "External access: it finds sharing with entities outside your account or organization.\nUnused access: it reports unused roles, keys, passwords, services and actions.\nPolicy validation: it runs more than 100 checks on policies.\nPolicy generation: it creates a fine-grained policy from logged access activity.",
+      "simplePrompt": "Match each Access Analyzer feature with its job.",
+      "simpleExplanation": "External access: it spots things shared with outsiders.\nUnused access: it spots access that sits idle.\nPolicy validation: it checks how a policy is written.\nPolicy generation: it writes a tight policy from what was actually used.",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/what-is-access-analyzer.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-046",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Policies and permissions"
+      ],
+      "prompt": "Which TWO statements describe how AWS decides on a request?",
+      "options": [
+        {
+          "id": "a",
+          "text": "An explicit deny wins over a matching allow",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "The most recently attached allow overrides older denies",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "The root user is refused until a policy allows it",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "An organization guardrail grants no permissions",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "Within one account both policy types have to allow it",
+          "correct": false
+        }
+      ],
+      "explanation": "An explicit deny beats any allow, and organization guardrail policies grant no permissions of their own.\n\"The most recently attached allow overrides older denies\" is wrong: an explicit deny overrides any allow regardless of when it was added.\n\"The root user is refused until a policy allows it\" is wrong: the root user is the exception to the default refusal.\n\"Within one account both policy types have to allow it\" is wrong: within one account an allow in either one is generally enough.",
+      "simplePrompt": "Pick TWO rules AWS uses to decide.",
+      "simpleExplanation": "A deny always wins, and organization guardrails give nothing by themselves.\n\"The most recently attached allow overrides older denies\" is wrong: a deny beats an allow, however new.\n\"The root user is refused until a policy allows it\" is wrong: the first account login is not refused by default.\n\"Within one account both policy types have to allow it\" is wrong: in one account, one yes is generally enough.",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_identity-vs-resource.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-047",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Workforce access and secrets"
+      ],
+      "compares": "cmp-iam-idc",
+      "prompt": "Which TWO statements about IAM Identity Center are accurate?",
+      "options": [
+        {
+          "id": "a",
+          "text": "It takes a Cognito user pool as its identity source",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Existing IAM users and roles keep working with it",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "It bills a monthly fee for each staff member",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A portal lists a person's assigned applications",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "A member account instance manages other accounts",
+          "correct": false
+        }
+      ],
+      "explanation": "Existing IAM users and roles keep working after you enable it, and users get one portal of their assignments.\n\"It takes a Cognito user pool as its identity source\" is wrong: Cognito user pools are not a supported identity source.\n\"It bills a monthly fee for each staff member\" is wrong: it is offered at no extra charge.\n\"A member account instance manages other accounts\" is wrong: an organization instance is the only type that manages access to AWS accounts.",
+      "simplePrompt": "Pick TWO true facts about Identity Center.",
+      "simpleExplanation": "Your old IAM sign-ins still work, and workers see their accounts and apps on one page.\n\"It takes a Cognito user pool as its identity source\" is wrong: it cannot take people from a Cognito pool.\n\"It bills a monthly fee for each staff member\" is wrong: it costs nothing extra.\n\"A member account instance manages other accounts\" is wrong: only the organization-wide kind handles AWS accounts.",
+      "sources": [
+        "https://aws.amazon.com/iam/identity-center/faqs/",
+        "https://docs.aws.amazon.com/singlesignon/latest/userguide/what-is.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-048",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Workforce access and secrets"
+      ],
+      "compares": "cmp-secrets",
+      "prompt": "Which TWO capabilities does Secrets Manager offer for a stored database password?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Issuing a TLS certificate for the database",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Scanning it for software vulnerabilities",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Versioning it at each change of value",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Replacing it with a short-lived STS session",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Replicating it to other Regions",
+          "correct": true
+        }
+      ],
+      "explanation": "Secrets Manager can replicate a secret to other Regions and creates a new version each time the value changes.\n\"Issuing a TLS certificate for the database\" is wrong: certificates are issued by AWS Certificate Manager.\n\"Scanning it for software vulnerabilities\" is wrong: vulnerability scanning of workloads is Amazon Inspector's job.\n\"Replacing it with a short-lived STS session\" is wrong: STS issues temporary AWS credentials, and it does not rewrite a stored password.",
+      "simplePrompt": "Pick TWO things Secrets Manager can do with a password.",
+      "simpleExplanation": "It can copy the password to other Regions and keeps a new version after each change.\n\"Issuing a TLS certificate for the database\" is wrong: certificates come from ACM.\n\"Scanning it for software vulnerabilities\" is wrong: scanning for flaws is Inspector's job.\n\"Replacing it with a short-lived STS session\" is wrong: STS gives short-term AWS logins, a different thing.",
+      "sources": [
+        "https://docs.aws.amazon.com/secretsmanager/latest/userguide/whats-in-a-secret.html",
+        "https://docs.aws.amazon.com/acm/latest/userguide/acm-overview.html",
+        "https://docs.aws.amazon.com/inspector/latest/user/what-is-inspector.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_temp.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-049",
+      "type": "matching",
+      "part": "multi",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Workforce access and secrets"
+      ],
+      "compares": "cmp-secrets",
+      "prompt": "Match each AWS service with the need it meets.",
+      "pairs": [
+        {
+          "left": "Parameter Store",
+          "right": "Holding String, StringList and SecureString values"
+        },
+        {
+          "left": "Secrets Manager",
+          "right": "Looking after OAuth tokens and API keys"
+        },
+        {
+          "left": "Amazon Cognito",
+          "right": "Signing up the users of a mobile app"
+        },
+        {
+          "left": "AWS Systems Manager",
+          "right": "Operating a fleet of servers at scale"
+        }
+      ],
+      "explanation": "Parameter Store: these are its parameter types.\nSecrets Manager: it manages secrets such as these.\nAmazon Cognito: an identity platform for web and mobile apps.\nAWS Systems Manager: views, manages and operates nodes.",
+      "simplePrompt": "Match each service with what it is for.",
+      "simpleExplanation": "Parameter Store: these are the kinds of value it holds.\nSecrets Manager: looks after passwords and keys.\nAmazon Cognito: handles your app's users.\nAWS Systems Manager: looks after many machines.",
+      "sources": [
+        "https://docs.aws.amazon.com/systems-manager/latest/userguide/systems-manager-parameter-store.html",
+        "https://docs.aws.amazon.com/secretsmanager/latest/userguide/intro.html",
+        "https://docs.aws.amazon.com/cognito/latest/developerguide/what-is-amazon-cognito.html",
+        "https://docs.aws.amazon.com/systems-manager/latest/userguide/what-is-systems-manager.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-050",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Network and application protection"
+      ],
+      "compares": "cmp-protection",
+      "prompt": "Which TWO features belong to Shield Advanced rather than the free level?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Automatic defence against common layer 3 and 4 attacks",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Coverage of standard WAF costs for protected items",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Protection for Route 53 hosted zones at no extra charge",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Bot Control and CAPTCHA charges are covered as well",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Protection reaches application-layer attacks too",
+          "correct": true
+        }
+      ],
+      "explanation": "Shield Advanced covers standard AWS WAF costs for protected resources and adds application-layer protection.\n\"Automatic defence against common layer 3 and 4 attacks\" is wrong: Shield Standard already gives this to all customers.\n\"Protection for Route 53 hosted zones at no extra charge\" is wrong: Standard is the free level and gives particular benefit to Route 53.\n\"Bot Control and CAPTCHA charges are covered as well\" is wrong: those costs are the ones the coverage leaves out.",
+      "simplePrompt": "Pick TWO extras of the paid Shield level.",
+      "simpleExplanation": "The paid level pays the normal WAF costs for what it protects and also guards the application layer.\n\"Automatic defence against common layer 3 and 4 attacks\" is wrong: everyone already gets that for free.\n\"Protection for Route 53 hosted zones at no extra charge\" is wrong: the free level already helps Route 53.\n\"Bot Control and CAPTCHA charges are covered as well\" is wrong: those extra costs are not included.",
+      "sources": [
+        "https://docs.aws.amazon.com/waf/latest/developerguide/ddos-advanced-summary.html",
+        "https://aws.amazon.com/shield/faqs/",
+        "https://docs.aws.amazon.com/waf/latest/developerguide/ddos-standard-summary.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-051",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Network and application protection"
+      ],
+      "compares": "cmp-protection",
+      "prompt": "Which TWO conditions can an AWS WAF rule match on a web request?",
+      "options": [
+        {
+          "id": "a",
+          "text": "The country the request comes from",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "The patch level of the web server",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "The personal data stored in a bucket",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A cross-site scripting attempt in it",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "The unused passwords in the account",
+          "correct": false
+        }
+      ],
+      "explanation": "WAF rules can match the country and cross-site scripting, among other request attributes.\n\"The patch level of the web server\" is wrong: software weaknesses are found by vulnerability scanning, not by request rules.\n\"The personal data stored in a bucket\" is wrong: finding sensitive data in S3 is Macie's job.\n\"The unused passwords in the account\" is wrong: unused access is reported by Access Analyzer.",
+      "simplePrompt": "Pick TWO things a WAF rule can look for.",
+      "simpleExplanation": "WAF can check the country and look for injected script.\n\"The patch level of the web server\" is wrong: server updates are not part of a web request.\n\"The personal data stored in a bucket\" is wrong: private data in storage is Macie's job.\n\"The unused passwords in the account\" is wrong: idle logins are a job for Access Analyzer.",
+      "sources": [
+        "https://docs.aws.amazon.com/waf/latest/developerguide/what-is-aws-waf.html",
+        "https://docs.aws.amazon.com/inspector/latest/user/what-is-inspector.html",
+        "https://docs.aws.amazon.com/macie/latest/user/what-is-macie.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/what-is-access-analyzer.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-052",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Network and application protection"
+      ],
+      "prompt": "Which TWO steps help a web application cope with a DDoS attack?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Run the whole site on one very large server",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Reduce what is exposed to the internet",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Give each resource a public address of its own",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Encrypt the disks that hold the database",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Serve traffic through a load balancer or CDN",
+          "correct": true
+        }
+      ],
+      "explanation": "Shrinking the exposed surface and putting resources behind load balancers or a CDN both help absorb an attack.\n\"Run the whole site on one very large server\" is wrong: load balancers help by shifting load so no single resource is overwhelmed.\n\"Give each resource a public address of its own\" is wrong: more public addresses widen the exposed surface.\n\"Encrypt the disks that hold the database\" is wrong: disk encryption protects stored data, not availability.",
+      "simplePrompt": "Pick TWO ways to get ready for a DDoS attack.",
+      "simpleExplanation": "Showing less to the internet and spreading traffic both help.\n\"Run the whole site on one very large server\" is wrong: one server can be swamped.\n\"Give each resource a public address of its own\" is wrong: more open doors means more to attack.\n\"Encrypt the disks that hold the database\" is wrong: encryption does not stop a flood.",
+      "sources": [
+        "https://aws.amazon.com/shield/ddos-attack-protection/",
+        "https://docs.aws.amazon.com/wellarchitected/latest/security-pillar/protecting-data-at-rest.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/security-pillar/protecting-data-in-transit.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-053",
+      "type": "matching",
+      "part": "multi",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Network and application protection"
+      ],
+      "compares": "cmp-protection",
+      "prompt": "Match each protection with what it does.",
+      "pairs": [
+        {
+          "left": "Security group",
+          "right": "Filters a resource's traffic by protocol, port and source"
+        },
+        {
+          "left": "AWS WAF",
+          "right": "Inspects HTTP and HTTPS requests to web resources"
+        },
+        {
+          "left": "AWS Network Firewall",
+          "right": "Managed filtering with intrusion detection and prevention"
+        }
+      ],
+      "explanation": "Security group: a virtual firewall on the resources it is associated with.\nAWS WAF: a web application firewall.\nAWS Network Firewall: a managed network firewall for intrusion detection and prevention.",
+      "simplePrompt": "Match each protection with its job.",
+      "simpleExplanation": "Security group: a filter for ports and sources.\nAWS WAF: reads web requests.\nAWS Network Firewall: watches network traffic and stops intrusions.",
+      "sources": [
+        "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-security-groups.html",
+        "https://docs.aws.amazon.com/waf/latest/developerguide/what-is-aws-waf.html",
+        "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/choosing-aws-security-services.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-054",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Encryption, keys and certificates"
+      ],
+      "compares": "cmp-encryption-state",
+      "prompt": "Which TWO steps turn an existing unencrypted EBS volume into an encrypted one?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Switch encryption on in the settings of the volume",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Take a snapshot of the current volume",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Attach a TLS certificate to the running instance",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Create an encrypted volume from the snapshot",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "Set the S3 bucket default encryption to SSE-KMS",
+          "correct": false
+        }
+      ],
+      "explanation": "You cannot encrypt the volume directly, so you snapshot it and create an encrypted volume from that snapshot.\n\"Switch encryption on in the settings of the volume\" is wrong: an existing unencrypted volume cannot be encrypted directly.\n\"Attach a TLS certificate to the running instance\" is wrong: certificates protect network connections, not a volume.\n\"Set the S3 bucket default encryption to SSE-KMS\" is wrong: that setting applies to new objects in S3, not to EBS volumes.",
+      "simplePrompt": "Pick TWO steps to encrypt a disk that is not encrypted.",
+      "simpleExplanation": "Take a copy of the disk, then make a new encrypted disk from the copy.\n\"Switch encryption on in the settings of the volume\" is wrong: you cannot just flip it on.\n\"Attach a TLS certificate to the running instance\" is wrong: certificates are for connections.\n\"Set the S3 bucket default encryption to SSE-KMS\" is wrong: that is for files in S3.",
+      "sources": [
+        "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-encryption.html",
+        "https://docs.aws.amazon.com/acm/latest/userguide/acm-overview.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingEncryption.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/default-encryption-faq.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-055",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Encryption, keys and certificates"
+      ],
+      "compares": "cmp-keys",
+      "prompt": "Which TWO statements about deleting a KMS key are accurate?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Disabling the key has the same lasting effect",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A waiting period precedes destroying the key",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "The service decrypts the stored data beforehand",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "The data moves over to an AWS managed key instead",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "It cannot be undone once the deletion completes",
+          "correct": true
+        }
+      ],
+      "explanation": "Deleting a KMS key has a waiting period, and once done it is irreversible.\n\"Disabling the key has the same lasting effect\" is wrong: a disabled key can be re-enabled, which makes disabling the safe alternative.\n\"The service decrypts the stored data beforehand\" is wrong: deleting a key does not decrypt data, and data under it becomes unrecoverable with a few exceptions.\n\"The data moves over to an AWS managed key instead\" is wrong: data encrypted under a deleted key is not moved to another key and becomes unrecoverable with a few exceptions.",
+      "simplePrompt": "Pick TWO true facts about deleting a key.",
+      "simpleExplanation": "There is a waiting time first, and after the deletion you cannot go back.\n\"Disabling the key has the same lasting effect\" is wrong: a disabled key can be switched back on.\n\"The service decrypts the stored data beforehand\" is wrong: nothing is unlocked for you first.\n\"The data moves over to an AWS managed key instead\" is wrong: the data does not switch to another key.",
+      "sources": [
+        "https://docs.aws.amazon.com/kms/latest/developerguide/deleting-keys.html",
+        "https://aws.amazon.com/kms/faqs/"
+      ]
+    },
+    {
+      "id": "identity-and-security-056",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Encryption, keys and certificates"
+      ],
+      "compares": "cmp-keys",
+      "prompt": "Which TWO statements about ACM are accurate?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Public certificates require proof of domain control",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Its public certificates can sign application code",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "It accepts certificates imported from third parties",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "It renews the imported certificates for you",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "It builds a private certificate authority hierarchy",
+          "correct": false
+        }
+      ],
+      "explanation": "ACM public certificates are domain validated, and you can import third-party certificates into ACM.\n\"Its public certificates can sign application code\" is wrong: ACM certificates cannot be used for code signing.\n\"It renews the imported certificates for you\" is wrong: imported certificates are not renewed by ACM.\n\"It builds a private certificate authority hierarchy\" is wrong: that is the job of AWS Private CA.",
+      "simplePrompt": "Pick TWO true facts about ACM.",
+      "simpleExplanation": "You prove you control the domain for public certificates, and you can bring your own certificates.\n\"Its public certificates can sign application code\" is wrong: they cannot sign code.\n\"It renews the imported certificates for you\" is wrong: it does not renew ones you bring.\n\"It builds a private certificate authority hierarchy\" is wrong: that is Private CA's job.",
+      "sources": [
+        "https://docs.aws.amazon.com/acm/latest/userguide/acm-certificate-characteristics.html",
+        "https://docs.aws.amazon.com/acm/latest/userguide/acm-overview.html",
+        "https://docs.aws.amazon.com/acm/latest/userguide/managed-renewal.html",
+        "https://aws.amazon.com/certificate-manager/faqs/",
+        "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/choosing-aws-security-services.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-057",
+      "type": "matching",
+      "part": "multi",
+      "checkPool": true,
+      "difficulty": 3,
+      "tags": [
+        "Encryption, keys and certificates"
+      ],
+      "compares": "cmp-encryption-state",
+      "prompt": "Match each data protection technique with its description.",
+      "pairs": [
+        {
+          "left": "Encryption",
+          "right": "Content becomes unreadable without the right key"
+        },
+        {
+          "left": "Tokenization",
+          "right": "A meaningless stand-in replaces the sensitive value"
+        },
+        {
+          "left": "Masking",
+          "right": "Part of a value is redacted from view"
+        },
+        {
+          "left": "Envelope encryption",
+          "right": "A data key protects data and is itself locked by another key"
+        }
+      ],
+      "explanation": "Encryption: the key is needed to turn the content back into plaintext.\nTokenization: sensitive data is swapped for a meaningless token.\nMasking: some of the value is hidden.\nEnvelope encryption: data is encrypted with a data key, and that key is encrypted under a KMS key.",
+      "simplePrompt": "Match each way of protecting data with its meaning.",
+      "simpleExplanation": "Encryption: you need the key to read it.\nTokenization: a made-up stand-in takes its place.\nMasking: part of it is blanked out.\nEnvelope encryption: a key locks the data, and another key locks that key.",
+      "sources": [
+        "https://docs.aws.amazon.com/wellarchitected/latest/security-pillar/protecting-data-at-rest.html",
+        "https://aws.amazon.com/kms/faqs/"
+      ]
+    },
+    {
+      "id": "identity-and-security-058",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Detection and response"
+      ],
+      "compares": "cmp-detectors",
+      "prompt": "Which THREE can Amazon Inspector scan?",
+      "options": [
+        {
+          "id": "a",
+          "text": "S3 bucket contents",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "EC2 instances",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Lambda functions",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "IAM user passwords",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Container images",
+          "correct": true
+        }
+      ],
+      "explanation": "Inspector scans EC2 instances, Lambda functions and container images, among other targets.\n\"S3 bucket contents\" is wrong: discovering sensitive data in S3 is what Macie does.\n\"IAM user passwords\" is wrong: password and key status appears in the IAM credential report.",
+      "simplePrompt": "Pick THREE things Inspector can check.",
+      "simpleExplanation": "Inspector checks servers, functions and container images.\n\"S3 bucket contents\" is wrong: that is Macie's job.\n\"IAM user passwords\" is wrong: that is in the IAM credential report.",
+      "sources": [
+        "https://docs.aws.amazon.com/inspector/latest/user/what-is-inspector.html",
+        "https://aws.amazon.com/inspector/faqs/",
+        "https://docs.aws.amazon.com/macie/latest/user/what-is-macie.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_getting-report.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-059",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Detection and response"
+      ],
+      "compares": "cmp-investigate",
+      "prompt": "Which TWO tasks can AWS Security Hub carry out?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Scanning network logs for signs of stolen credentials",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Applying automation rules to findings",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Building visual graphs that trace the cause of an event",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Classifying personal data held inside stored objects",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Passing work on to Jira or ServiceNow",
+          "correct": true
+        }
+      ],
+      "explanation": "Security Hub applies automation rules to the findings it brings together and integrates with Jira and ServiceNow.\n\"Scanning network logs for signs of stolen credentials\" is wrong: monitoring data sources for malicious activity is what GuardDuty does.\n\"Building visual graphs that trace the cause of an event\" is wrong: root cause visualizations are what Detective builds.\n\"Classifying personal data held inside stored objects\" is wrong: discovering sensitive data in objects is what Macie does.",
+      "simplePrompt": "Pick TWO jobs of AWS Security Hub.",
+      "simpleExplanation": "It can act on findings by rules and connect with ticket tools.\n\"Scanning network logs for signs of stolen credentials\" is wrong: that is GuardDuty's job.\n\"Building visual graphs that trace the cause of an event\" is wrong: that is Detective's job.\n\"Classifying personal data held inside stored objects\" is wrong: that is Macie's job.",
+      "sources": [
+        "https://docs.aws.amazon.com/securityhub/latest/userguide/what-is-securityhub-v2.html",
+        "https://docs.aws.amazon.com/guardduty/latest/ug/what-is-guardduty.html",
+        "https://docs.aws.amazon.com/detective/latest/userguide/what-is-detective.html",
+        "https://docs.aws.amazon.com/macie/latest/user/what-is-macie.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-060",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Detection and response"
+      ],
+      "compares": "cmp-detectors",
+      "prompt": "Which TWO statements about Amazon Inspector are accurate?",
+      "options": [
+        {
+          "id": "a",
+          "text": "EC2 package scans can run with or without an agent",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "A finding names the resource but gives no fix advice",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A finding closes once the issue is detected as fixed",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Its findings stay in the console with no other route",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Scanning an EC2 instance requires the SSM Agent",
+          "correct": false
+        }
+      ],
+      "explanation": "EC2 package scanning can be agent-based or agentless, and Inspector closes a finding when it detects that the issue is fixed.\n\"A finding names the resource but gives no fix advice\" is wrong: each finding gives remediation recommendations.\n\"Its findings stay in the console with no other route\" is wrong: findings are also available through the API and EventBridge.\n\"Scanning an EC2 instance requires the SSM Agent\" is wrong: agentless scanning uses EBS snapshots instead.",
+      "simplePrompt": "Pick TWO true facts about Inspector.",
+      "simpleExplanation": "It can check servers with or without an agent, and it closes a finding once the problem is fixed.\n\"A finding names the resource but gives no fix advice\" is wrong: it does suggest how to fix.\n\"Its findings stay in the console with no other route\" is wrong: you can get them elsewhere too.\n\"Scanning an EC2 instance requires the SSM Agent\" is wrong: it can also work from disk snapshots.",
+      "sources": [
+        "https://docs.aws.amazon.com/inspector/latest/user/scanning-ec2.html",
+        "https://docs.aws.amazon.com/inspector/latest/user/what-is-inspector.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-061",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Sign-in and the root user"
+      ],
+      "scenarioId": "idsec-sc-founders",
+      "compares": "cmp-root",
+      "prompt": "What should the founders do for their day-to-day work?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Keep using this sign-in and add a second password",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Make access keys for it and use the command line",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Hand the contractor the same email and password",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Create an administrative user and work from that",
+          "correct": true
+        }
+      ],
+      "explanation": "Daily work belongs to an administrative identity, keeping the root user for the tasks that require it.\n\"Keep using this sign-in and add a second password\" is wrong: the account would still be used with full access every day; more sign-in protection fits the root user when root is truly needed.\n\"Make access keys for it and use the command line\" is wrong: root access keys should not be created; access keys would be right for an IAM user in a narrow case such as a workload that cannot use roles.\n\"Hand the contractor the same email and password\" is wrong: sharing the all-powerful sign-in spreads full access; splitting its parts between groups would be right for multi-person approval of root use.",
+      "simplePrompt": "What should the founders use every day?",
+      "simpleExplanation": "Make a separate admin login for daily work and keep root for special jobs.\n\"Keep using this sign-in and add a second password\" is wrong: they would still use full access daily; extra sign-in checks are for the rare root visit.\n\"Make access keys for it and use the command line\" is wrong: do not make root keys; keys would be right for an IAM user used by a program that cannot use roles.\n\"Hand the contractor the same email and password\" is wrong: that gives the contractor full control; splitting the parts between groups would be right for careful root use.",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/root-user-best-practices.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_root-user.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-062",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Sign-in and the root user"
+      ],
+      "scenarioId": "idsec-sc-founders",
+      "compares": "cmp-root",
+      "prompt": "Which statement about the investor's concern is accurate for this account's root user?",
+      "options": [
+        {
+          "id": "a",
+          "text": "It is exempt from MFA because it owns the account",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A long password removes the need for a second factor",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Member accounts need MFA, while this account does not",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "AWS requires multi-factor authentication for it",
+          "correct": true
+        }
+      ],
+      "explanation": "AWS requires MFA on the root user for all account types.\n\"It is exempt from MFA because it owns the account\" is wrong: the requirement covers the root user of all account types; no account type would make this right.\n\"A long password removes the need for a second factor\" is wrong: a strong password has its own rules and does not replace MFA; password rules matter when setting that password.\n\"Member accounts need MFA, while this account does not\" is wrong: standalone and management accounts need it too; what would be true of member accounts is that their root credentials can also be removed centrally.",
+      "simplePrompt": "What is true about protecting the root login?",
+      "simpleExplanation": "AWS makes root logins use MFA on every kind of account.\n\"It is exempt from MFA because it owns the account\" is wrong: owning the account gives no exemption, so this would not be right for any account.\n\"A long password removes the need for a second factor\" is wrong: a long password does not replace MFA; password rules are a separate matter.\n\"Member accounts need MFA, while this account does not\" is wrong: single accounts need it too; it would be right to say member accounts can have root logins removed centrally.",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/root-user-best-practices.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_root-enable-root-access.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-063",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Sign-in and the root user"
+      ],
+      "scenarioId": "idsec-sc-signin",
+      "compares": "cmp-authn-authz",
+      "prompt": "Which step had already succeeded when the moderator reached the console?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Authorization",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Authentication",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Encryption in transit",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Tokenization",
+          "correct": false
+        }
+      ],
+      "explanation": "Signing in with the right credentials is authentication, which establishes who the principal is.\n\"Authorization\" is wrong: it is about permission for a request; it would be the answer if the delete had gone through.\n\"Encryption in transit\" is wrong: it protects data moving over the network; it would fit a question about reading traffic.\n\"Tokenization\" is wrong: it replaces sensitive data with a token; it would fit hiding card numbers in records.",
+      "simplePrompt": "What had worked when the moderator got in?",
+      "simpleExplanation": "Getting in shows that AWS knows who the person is.\n\"Authorization\" is wrong: that is about what you may do; it would fit if the delete had worked.\n\"Encryption in transit\" is wrong: that protects moving data; it fits questions about snooping.\n\"Tokenization\" is wrong: that swaps secrets for stand-ins; it fits hiding card numbers.",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/introduction.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/intro-structure.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/security-pillar/protecting-data-at-rest.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/security-pillar/protecting-data-in-transit.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-064",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Sign-in and the root user"
+      ],
+      "scenarioId": "idsec-sc-signin",
+      "compares": "cmp-authn-authz",
+      "prompt": "Where should the team look to explain the refusal?",
+      "options": [
+        {
+          "id": "a",
+          "text": "The strength of the moderator's password",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "The MFA device registered to the moderator",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "The policies that apply to the moderator",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "The certificate installed on the web server",
+          "correct": false
+        }
+      ],
+      "explanation": "Authorization is checked when a service is used, by looking at the identity and the policies in effect.\n\"The strength of the moderator's password\" is wrong: the password already worked; it would matter if sign-in had failed.\n\"The MFA device registered to the moderator\" is wrong: MFA is part of signing in; it would matter if the moderator could not get in.\n\"The certificate installed on the web server\" is wrong: certificates protect connections; it would matter for browser connection warnings.",
+      "simplePrompt": "What should the team check to find out why?",
+      "simpleExplanation": "AWS checks the person's policies when they try the action.\n\"The strength of the moderator's password\" is wrong: the password worked; it would matter if login had failed.\n\"The MFA device registered to the moderator\" is wrong: MFA is about getting in; it would matter if that failed.\n\"The certificate installed on the web server\" is wrong: certificates protect the connection; they matter for browser warnings.",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/introduction.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_mfa.html",
+        "https://docs.aws.amazon.com/acm/latest/userguide/acm-overview.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-065",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Users, groups and roles"
+      ],
+      "scenarioId": "idsec-sc-team",
+      "compares": "cmp-principals",
+      "prompt": "What is the best way to stop repeating the permission setup for each developer?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Attach the policies once to a shared user group",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Have the developers share one IAM user and its password",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Nest a junior group inside a senior group for inheritance",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Write the same inline policy on each developer's user",
+          "correct": false
+        }
+      ],
+      "explanation": "A user group gives its permissions automatically to the users placed in it.\n\"Have the developers share one IAM user and its password\" is wrong: an IAM user stands for one person or workload; it would fit a single tool that needs credentials.\n\"Nest a junior group inside a senior group for inheritance\" is wrong: groups cannot contain other groups; a second separate group would fit a second set of permissions.\n\"Write the same inline policy on each developer's user\" is wrong: an inline policy belongs to exactly one identity, so copies stay separate; it would fit a rule meant for one user.",
+      "simplePrompt": "How can they stop setting up each person by hand?",
+      "simpleExplanation": "Put the developers in a group and give the rights to the group.\n\"Have the developers share one IAM user and its password\" is wrong: one user is for one person or program; it fits a single tool.\n\"Nest a junior group inside a senior group for inheritance\" is wrong: groups cannot hold groups; a second group fits a second set of rights.\n\"Write the same inline policy on each developer's user\" is wrong: each copy stands alone; it would fit a right for one person.",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_groups.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_users.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-066",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Users, groups and roles"
+      ],
+      "scenarioId": "idsec-sc-team",
+      "compares": "cmp-principals",
+      "prompt": "Which change fits the developer who is moving to support?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Move the user from one group to the other",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Edit the user's own policies line by line",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Delete the user and create it again as new",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Keep both groups so nothing is interrupted",
+          "correct": false
+        }
+      ],
+      "explanation": "Moving the user out of the old group and into the new one swaps their permissions without editing them one by one.\n\"Edit the user's own policies line by line\" is wrong: that repeats the manual work; a user-specific change fits a permission nobody else needs.\n\"Delete the user and create it again as new\" is wrong: moving groups changes permissions without rebuilding; deleting fits someone who leaves.\n\"Keep both groups so nothing is interrupted\" is wrong: the person would keep developer permissions they no longer need; two groups fit someone doing both jobs.",
+      "simplePrompt": "What should they do for the person changing jobs?",
+      "simpleExplanation": "Move the person from the developer group to the support group.\n\"Edit the user's own policies line by line\" is wrong: that is hand work again; it fits a right only one person needs.\n\"Delete the user and create it again as new\" is wrong: no need to rebuild; deleting fits someone who leaves.\n\"Keep both groups so nothing is interrupted\" is wrong: they would keep rights they no longer need; two groups fit someone with two jobs.",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_groups.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-067",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Users, groups and roles"
+      ],
+      "scenarioId": "idsec-sc-thumbnails",
+      "compares": "cmp-principals",
+      "prompt": "How should the thumbnail program get its AWS credentials?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Through an IAM user kept for the program",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Through the root user's access key pair",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Through a role passed to the instance",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Through a user group joined by the server",
+          "correct": false
+        }
+      ],
+      "explanation": "A role attached to the instance through an instance profile delivers temporary credentials to the compute resource.\n\"Through an IAM user kept for the program\" is wrong: long-term keys would have to be distributed; an IAM user fits a workload that cannot use roles.\n\"Through the root user's access key pair\" is wrong: root access keys should not exist; the root user fits the few tasks that require it.\n\"Through a user group joined by the server\" is wrong: a group is a collection of IAM users; it would fit several people needing equal permissions.",
+      "simplePrompt": "How should the program get its AWS keys?",
+      "simpleExplanation": "Give the server a role, and AWS hands the program short-term keys.\n\"Through an IAM user kept for the program\" is wrong: the keys would need handing out; a user fits programs that cannot use roles.\n\"Through the root user's access key pair\" is wrong: root keys should not exist; root would be right for the few tasks that require it.\n\"Through a user group joined by the server\" is wrong: groups hold users, not servers; they fit people with the same job.",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_create_for-service.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/root-user-best-practices.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_root-user.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_groups.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-068",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Users, groups and roles"
+      ],
+      "scenarioId": "idsec-sc-thumbnails",
+      "compares": "cmp-principals",
+      "prompt": "What advantage do the recommended credentials have over the typed-in key pair?",
+      "options": [
+        {
+          "id": "a",
+          "text": "They stay valid as long as the server runs",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "They can be read back later from IAM",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "They encrypt the thumbnails as they are saved",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "They expire and need not be distributed",
+          "correct": true
+        }
+      ],
+      "explanation": "A role gives temporary credentials that expire, so there is no long-lived key to distribute to the workload.\n\"They stay valid as long as the server runs\" is wrong: temporary credentials expire; lasting validity would describe IAM user access keys instead.\n\"They can be read back later from IAM\" is wrong: they are generated on request rather than stored with a user; no kind of key would fit this, since secret access keys show only at creation.\n\"They encrypt the thumbnails as they are saved\" is wrong: credentials identify the caller; S3 encryption settings would be the right answer for protecting the saved files.",
+      "simplePrompt": "Why is the role's kind of key safer than typed-in keys?",
+      "simpleExplanation": "Role keys run out after a while, so no lasting key has to be placed on the server.\n\"They stay valid as long as the server runs\" is wrong: they run out; this would describe an IAM user's access keys.\n\"They can be read back later from IAM\" is wrong: they are made when needed; even access keys would not fit, as the secret shows only once.\n\"They encrypt the thumbnails as they are saved\" is wrong: sign-in keys do not lock files; S3 settings would be right for that.",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_temp.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/root-user-best-practices.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_access-keys.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/default-encryption-faq.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-069",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Policies and permissions"
+      ],
+      "scenarioId": "idsec-sc-printer",
+      "compares": "cmp-policy-type",
+      "prompt": "What could PhotoNest attach to the bucket itself to name the partner?",
+      "options": [
+        {
+          "id": "a",
+          "text": "An identity-based policy on a PhotoNest group",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A bucket policy that names that outside account",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "A permissions boundary set on the bucket",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A security group that lists the partner's addresses",
+          "correct": false
+        }
+      ],
+      "explanation": "A resource-based policy sits on the bucket and says who can access it, including another account.\n\"An identity-based policy on a PhotoNest group\" is wrong: it sets what PhotoNest's own identities can do; it fits granting staff access.\n\"A permissions boundary set on the bucket\" is wrong: a boundary is a ceiling for a user or role and grants nothing; it fits limiting what staff can be given.\n\"A security group that lists the partner's addresses\" is wrong: it filters traffic of the resources it is associated with; it fits limiting network access to a server.",
+      "simplePrompt": "What goes on the bucket to let the partner in?",
+      "simpleExplanation": "A bucket policy says who may use the bucket, even from another account.\n\"An identity-based policy on a PhotoNest group\" is wrong: it is for your own people; it fits staff access.\n\"A permissions boundary set on the bucket\" is wrong: a boundary is a ceiling for users or roles; it fits capping staff rights.\n\"A security group that lists the partner's addresses\" is wrong: it filters network traffic; it fits guarding a server.",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_identity-vs-resource.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html",
+        "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-security-groups.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-070",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 3,
+      "tags": [
+        "Policies and permissions"
+      ],
+      "scenarioId": "idsec-sc-printer",
+      "compares": "cmp-policy-type",
+      "prompt": "Once PhotoNest's side allows it, what else do the partner's requests need?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Nothing more, since one allow is enough",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "An allow in an identity policy on their side",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "A new IAM user inside the PhotoNest account",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "An organization guardrail that grants the read",
+          "correct": false
+        }
+      ],
+      "explanation": "Across accounts both sides must allow, so the partner's identity also needs an allow from its own account.\n\"Nothing more, since one allow is enough\" is wrong: across accounts both sides must allow; one allow would generally be enough if both were in the same account.\n\"A new IAM user inside the PhotoNest account\" is wrong: access from another account does not require a user there; a user fits a workload that cannot use roles.\n\"An organization guardrail that grants the read\" is wrong: guardrail policies grant no permissions; they fit setting limits across accounts.",
+      "simplePrompt": "What else must be true for the partner to get in?",
+      "simpleExplanation": "With two accounts, both have to say yes.\n\"Nothing more, since one allow is enough\" is wrong: one yes would generally be enough inside one account, not between two.\n\"A new IAM user inside the PhotoNest account\" is wrong: no user is needed; a user fits programs that cannot use roles.\n\"An organization guardrail that grants the read\" is wrong: guardrails give nothing; they fit setting limits.",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_identity-vs-resource.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-071",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Workforce access and secrets"
+      ],
+      "scenarioId": "idsec-sc-workforce",
+      "compares": "cmp-iam-idc",
+      "prompt": "Which approach meets the founders' wish for staff access?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Create an IAM user per person in each account",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Add the staff to an Amazon Cognito user pool",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Share one root sign-in for each of the accounts",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Connect the provider to IAM Identity Center",
+          "correct": true
+        }
+      ],
+      "explanation": "IAM Identity Center connects an existing identity provider to multiple AWS accounts with single sign-on.\n\"Create an IAM user per person in each account\" is wrong: that adds new long-term sign-ins; IAM users fit cases federation does not cover.\n\"Add the staff to an Amazon Cognito user pool\" is wrong: Cognito serves customer-facing apps; it would fit members signing in to the PhotoNest app.\n\"Share one root sign-in for each of the accounts\" is wrong: root has complete access and is not for daily work; it fits the few tasks that require it.",
+      "simplePrompt": "What should they use to give staff access?",
+      "simpleExplanation": "Identity Center links the sign-in staff already have to all the accounts.\n\"Create an IAM user per person in each account\" is wrong: that makes many new logins; IAM users fit rare cases.\n\"Add the staff to an Amazon Cognito user pool\" is wrong: Cognito is for app users; it fits members of the app.\n\"Share one root sign-in for each of the accounts\" is wrong: root is too powerful for daily work; it fits a few special tasks.",
+      "sources": [
+        "https://docs.aws.amazon.com/singlesignon/latest/userguide/what-is.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles.html",
+        "https://aws.amazon.com/iam/identity-center/faqs/",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_root-user.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-072",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Workforce access and secrets"
+      ],
+      "scenarioId": "idsec-sc-workforce",
+      "compares": "cmp-iam-idc",
+      "prompt": "What does an administrator assign to decide what a staff member can do in an account?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A permission set",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "An IAM user group created in each account",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A bucket policy placed on each account",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A security group attached to each account",
+          "correct": false
+        }
+      ],
+      "explanation": "A permission set is a template of IAM policies, and assigning it creates matching roles in the chosen accounts.\n\"An IAM user group created in each account\" is wrong: Identity Center does not create IAM groups; a group fits organizing existing IAM users.\n\"A bucket policy placed on each account\" is wrong: a bucket policy controls one bucket; it fits sharing that bucket.\n\"A security group attached to each account\" is wrong: a security group filters network traffic of resources; it fits protecting a server.",
+      "simplePrompt": "What do you give a worker to set what they can do in an account?",
+      "simpleExplanation": "A permission set is a ready list of rights that becomes a role in each account you pick.\n\"An IAM user group created in each account\" is wrong: it does not make IAM groups; groups fit existing IAM users.\n\"A bucket policy placed on each account\" is wrong: a bucket policy covers one bucket; it fits sharing files.\n\"A security group attached to each account\" is wrong: it filters network traffic; it fits guarding a server.",
+      "sources": [
+        "https://docs.aws.amazon.com/singlesignon/latest/userguide/permissionsetsconcept.html",
+        "https://aws.amazon.com/iam/identity-center/faqs/",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_groups.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_identity-vs-resource.html",
+        "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-security-groups.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-073",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Workforce access and secrets"
+      ],
+      "scenarioId": "idsec-sc-dbpass",
+      "compares": "cmp-secrets",
+      "prompt": "Where should the database password live so that it can be changed automatically?",
+      "options": [
+        {
+          "id": "a",
+          "text": "In a Parameter Store SecureString",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "In an object in an encrypted S3 bucket",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "In a Secrets Manager secret",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "In an encrypted file inside the code",
+          "correct": false
+        }
+      ],
+      "explanation": "Secrets Manager stores database credentials and can rotate them automatically on a schedule.\n\"In a Parameter Store SecureString\" is wrong: it can hold an encrypted value but has no built-in rotation; it fits a protected setting that need not rotate.\n\"In an object in an encrypted S3 bucket\" is wrong: S3 encrypts the stored object, while rotating a password on a schedule is what a secrets service does; it would fit keeping files.\n\"In an encrypted file inside the code\" is wrong: the password would still be hard-coded and changed by hand; fetching at run time fits instead.",
+      "simplePrompt": "Where should the password go so it changes on its own?",
+      "simpleExplanation": "Secrets Manager keeps the password and can change it on a timetable.\n\"In a Parameter Store SecureString\" is wrong: it can hide the value but does not rotate; it fits settings that stay put.\n\"In an object in an encrypted S3 bucket\" is wrong: S3 locks the file but does not change the password; it fits keeping files.\n\"In an encrypted file inside the code\" is wrong: it would still sit in the code and need hand changes.",
+      "sources": [
+        "https://docs.aws.amazon.com/secretsmanager/latest/userguide/intro.html",
+        "https://docs.aws.amazon.com/systems-manager/latest/userguide/systems-manager-parameter-store.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/default-encryption-faq.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-074",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Workforce access and secrets"
+      ],
+      "scenarioId": "idsec-sc-dbpass",
+      "compares": "cmp-secrets",
+      "prompt": "Which store suits the endpoint address and environment name at no additional charge?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Secrets Manager secrets",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "AWS KMS customer managed keys",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Parameter Store standard parameters",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Parameter Store advanced parameters",
+          "correct": false
+        }
+      ],
+      "explanation": "Parameter Store holds configuration values, and standard parameters have no additional charge.\n\"Secrets Manager secrets\" is wrong: they are charged per secret; they fit credentials that need rotation.\n\"AWS KMS customer managed keys\" is wrong: these encrypt data and carry a monthly fee; they fit controlling your own keys.\n\"Parameter Store advanced parameters\" is wrong: the advanced tier is charged; it fits bigger values, policies or sharing across accounts.",
+      "simplePrompt": "Where can the plain settings go for free?",
+      "simpleExplanation": "Parameter Store keeps settings, and its standard kind costs nothing extra.\n\"Secrets Manager secrets\" is wrong: each one costs money; they fit passwords that must change.\n\"AWS KMS customer managed keys\" is wrong: these are for locking data and cost monthly; they fit key control.\n\"Parameter Store advanced parameters\" is wrong: the advanced kind costs money; it fits sharing or larger values.",
+      "sources": [
+        "https://docs.aws.amazon.com/systems-manager/latest/userguide/systems-manager-parameter-store.html",
+        "https://docs.aws.amazon.com/systems-manager/latest/userguide/parameter-store-advanced-parameters.html",
+        "https://aws.amazon.com/secrets-manager/pricing/",
+        "https://docs.aws.amazon.com/kms/latest/developerguide/concepts.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-075",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Network and application protection"
+      ],
+      "scenarioId": "idsec-sc-login",
+      "compares": "cmp-protection",
+      "prompt": "Which protection can act on both problems seen in the logs?",
+      "options": [
+        {
+          "id": "a",
+          "text": "AWS WAF rules on the CloudFront distribution",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "A security group on the web servers behind it",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Shield Standard with its default settings",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Amazon Inspector scans of the web servers",
+          "correct": false
+        }
+      ],
+      "explanation": "AWS WAF inspects web requests, can match SQL injection and can limit sources with rate-based rules.\n\"A security group on the web servers behind it\" is wrong: it filters by protocol, port and source without reading request content; it fits closing unused ports.\n\"Shield Standard with its default settings\" is wrong: it covers common network and transport layer attacks; it fits floods of packets at those layers.\n\"Amazon Inspector scans of the web servers\" is wrong: it finds software weaknesses and network exposure; it fits checking for vulnerable packages.",
+      "simplePrompt": "What can stop both the bad text and the hammering?",
+      "simpleExplanation": "WAF reads web requests, spots injected database code and caps noisy sources.\n\"A security group on the web servers behind it\" is wrong: it looks at ports and sources, not request text; it fits closing ports.\n\"Shield Standard with its default settings\" is wrong: it covers lower network floods; it fits packet floods.\n\"Amazon Inspector scans of the web servers\" is wrong: it looks for flaws in software; it fits checking packages.",
+      "sources": [
+        "https://docs.aws.amazon.com/waf/latest/developerguide/what-is-aws-waf.html",
+        "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-security-groups.html",
+        "https://docs.aws.amazon.com/waf/latest/developerguide/ddos-standard-summary.html",
+        "https://docs.aws.amazon.com/inspector/latest/user/what-is-inspector.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-076",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Network and application protection"
+      ],
+      "scenarioId": "idsec-sc-launch",
+      "compares": "cmp-protection",
+      "prompt": "Which choice gives the founders the help and the cost cover they describe?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Rely on Shield Standard",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Subscribe to Shield Advanced",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Add stricter security group rules",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Write AWS WAF rules without a subscription",
+          "correct": false
+        }
+      ],
+      "explanation": "Shield Advanced offers the Shield Response Team and DDoS cost protection through credit requests.\n\"Rely on Shield Standard\" is wrong: it is automatic protection against common attacks; it fits a small app without such needs.\n\"Add stricter security group rules\" is wrong: these allow traffic by port and source; they fit narrowing who can connect.\n\"Write AWS WAF rules without a subscription\" is wrong: they filter web requests you describe; they fit blocking patterns you can define yourself.",
+      "simplePrompt": "Which option gives expert help and may cover extra cost?",
+      "simpleExplanation": "Shield Advanced brings an expert team and can give credits for attack costs.\n\"Rely on Shield Standard\" is wrong: it is basic free cover; it fits a small app.\n\"Add stricter security group rules\" is wrong: they narrow who can connect; they fit closing doors.\n\"Write AWS WAF rules without a subscription\" is wrong: they filter requests; they fit patterns you can describe.",
+      "sources": [
+        "https://aws.amazon.com/shield/faqs/",
+        "https://docs.aws.amazon.com/waf/latest/developerguide/ddos-standard-summary.html",
+        "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-security-groups.html",
+        "https://docs.aws.amazon.com/waf/latest/developerguide/what-is-aws-waf.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-077",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 3,
+      "tags": [
+        "Network and application protection"
+      ],
+      "scenarioId": "idsec-sc-launch",
+      "compares": "cmp-protection",
+      "prompt": "What commitment comes with the paid protection the founders are considering?",
+      "options": [
+        {
+          "id": "a",
+          "text": "No commitment, as it comes switched on",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A one-time payment per protected server",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A separate subscription in each linked account",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A one-year term with a monthly fee",
+          "correct": true
+        }
+      ],
+      "explanation": "Shield Advanced is a paid subscription with a one-year commitment, a monthly fee and data transfer out usage fees.\n\"No commitment, as it comes switched on\" is wrong: that would describe Shield Standard, which is automatic.\n\"A one-time payment per protected server\" is wrong: it is a subscription with recurring fees, so a one-time price would not describe either Shield level.\n\"A separate subscription in each linked account\" is wrong: one fee covers the accounts in a consolidated billing family; a separate fee would fit accounts billed apart.",
+      "simplePrompt": "What do you have to commit to for the paid level?",
+      "simpleExplanation": "You sign up for a year and pay monthly plus some data fees.\n\"No commitment, as it comes switched on\" is wrong: that would be right for the free Standard level.\n\"A one-time payment per protected server\" is wrong: it is paid as a subscription; neither level would be sold this way.\n\"A separate subscription in each linked account\" is wrong: accounts billed together share one fee; separate fees would fit accounts billed apart.",
+      "sources": [
+        "https://aws.amazon.com/shield/pricing/",
+        "https://docs.aws.amazon.com/waf/latest/developerguide/ddos-standard-summary.html",
+        "https://docs.aws.amazon.com/waf/latest/developerguide/ddos-advanced-summary.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-078",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Encryption, keys and certificates"
+      ],
+      "scenarioId": "idsec-sc-gallery",
+      "compares": "cmp-keys",
+      "prompt": "Which service meets the certificate need?",
+      "options": [
+        {
+          "id": "a",
+          "text": "AWS Key Management Service",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "AWS CloudHSM",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "AWS Secrets Manager",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "AWS Certificate Manager",
+          "correct": true
+        }
+      ],
+      "explanation": "ACM issues SSL/TLS certificates and renews eligible DNS-validated ones automatically.\n\"AWS Key Management Service\" is wrong: it manages keys for encrypting and signing data; it fits protecting stored files with your own key.\n\"AWS CloudHSM\" is wrong: it provides dedicated hardware security modules; it fits a need for single-tenant key hardware.\n\"AWS Secrets Manager\" is wrong: it stores and rotates credentials and other secrets; it fits database passwords.",
+      "simplePrompt": "Which service gives and renews the certificate?",
+      "simpleExplanation": "ACM makes the certificate and can renew it for you.\n\"AWS Key Management Service\" is wrong: it manages data keys; it fits locking stored files.\n\"AWS CloudHSM\" is wrong: it is your own key hardware; it fits strict key demands.\n\"AWS Secrets Manager\" is wrong: it keeps passwords; it fits database logins.",
+      "sources": [
+        "https://docs.aws.amazon.com/acm/latest/userguide/acm-overview.html",
+        "https://docs.aws.amazon.com/acm/latest/userguide/managed-renewal.html",
+        "https://docs.aws.amazon.com/kms/latest/developerguide/overview.html",
+        "https://docs.aws.amazon.com/cloudhsm/latest/userguide/introduction.html",
+        "https://docs.aws.amazon.com/secretsmanager/latest/userguide/intro.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-079",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Encryption, keys and certificates"
+      ],
+      "scenarioId": "idsec-sc-auditor",
+      "compares": "cmp-keys",
+      "prompt": "Which choice satisfies the contract's hardware requirement?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Use an AWS owned key for that workload",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Use AWS CloudHSM for that workload",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Use a customer managed key in AWS KMS",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Use an ACM certificate for that workload",
+          "correct": false
+        }
+      ],
+      "explanation": "CloudHSM provides single-tenant hardware security modules under your full control.\n\"Use an AWS owned key for that workload\" is wrong: you cannot view or manage such a key; it fits default encryption you do not need to control.\n\"Use a customer managed key in AWS KMS\" is wrong: you control the key in a managed service, not dedicated hardware; it fits ordinary encryption needs.\n\"Use an ACM certificate for that workload\" is wrong: certificates secure TLS connections; it fits a website's domain.",
+      "simplePrompt": "What meets the demand for hardware of their own?",
+      "simpleExplanation": "CloudHSM gives you hardware key modules that are yours alone.\n\"Use an AWS owned key for that workload\" is wrong: you cannot see or control it; it fits default encryption.\n\"Use a customer managed key in AWS KMS\" is wrong: you control the key but not your own hardware; it fits normal needs.\n\"Use an ACM certificate for that workload\" is wrong: certificates are for web connections; they fit domains.",
+      "sources": [
+        "https://docs.aws.amazon.com/cloudhsm/latest/userguide/introduction.html",
+        "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/guide.html",
+        "https://docs.aws.amazon.com/kms/latest/developerguide/concepts.html",
+        "https://docs.aws.amazon.com/acm/latest/userguide/acm-overview.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-080",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Encryption, keys and certificates"
+      ],
+      "scenarioId": "idsec-sc-auditor",
+      "compares": "cmp-encryption-state",
+      "prompt": "What gives PhotoNest its own control over the key that protects the stored files?",
+      "options": [
+        {
+          "id": "a",
+          "text": "The default S3 managed key encryption",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "TLS on the connections to the bucket",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "SSE-KMS with a customer managed key",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "An ACM certificate attached to the bucket",
+          "correct": false
+        }
+      ],
+      "explanation": "SSE-KMS with a customer managed key lets you set the key policy, rotation and disabling.\n\"The default S3 managed key encryption\" is wrong: files are encrypted but the key is S3 managed; it fits encryption with no key to manage.\n\"TLS on the connections to the bucket\" is wrong: TLS protects data while it moves; it fits protecting uploads on the network.\n\"An ACM certificate attached to the bucket\" is wrong: certificates serve TLS connections; it would be right for securing a website's domain.",
+      "simplePrompt": "How can they control the key for stored files themselves?",
+      "simpleExplanation": "Use your own KMS key with S3, and you set its rules.\n\"The default S3 managed key encryption\" is wrong: files are locked but S3 handles the key; it fits no-effort encryption.\n\"TLS on the connections to the bucket\" is wrong: that guards data on the move; it fits uploads.\n\"An ACM certificate attached to the bucket\" is wrong: certificates are for web connections; it would be right for a website.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/default-encryption-faq.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingEncryption.html",
+        "https://docs.aws.amazon.com/kms/latest/developerguide/concepts.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingEncryptionInTransit.html",
+        "https://docs.aws.amazon.com/acm/latest/userguide/acm-overview.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-081",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Detection and response"
+      ],
+      "scenarioId": "idsec-sc-odd",
+      "compares": "cmp-detectors",
+      "prompt": "Which service is built to raise alerts about these overnight events?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Amazon GuardDuty",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Amazon Inspector",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Amazon Macie",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Amazon Detective",
+          "correct": false
+        }
+      ],
+      "explanation": "GuardDuty continuously monitors logs and data sources for suspicious activity such as cryptomining and stolen credentials.\n\"Amazon Inspector\" is wrong: it scans workloads for weaknesses; it fits finding unpatched software before an attack.\n\"Amazon Macie\" is wrong: it discovers sensitive data in S3; it fits finding the card numbers in uploads.\n\"Amazon Detective\" is wrong: it helps investigate findings for a root cause; it fits the follow-up after an alert.",
+      "simplePrompt": "Which service warns about this strange activity?",
+      "simpleExplanation": "GuardDuty watches the logs and warns about mining and stolen logins.\n\"Amazon Inspector\" is wrong: it looks for weak spots; it fits checking before an attack.\n\"Amazon Macie\" is wrong: it finds private data; it fits the card numbers.\n\"Amazon Detective\" is wrong: it digs into alerts; it fits the step afterwards.",
+      "sources": [
+        "https://docs.aws.amazon.com/guardduty/latest/ug/what-is-guardduty.html",
+        "https://docs.aws.amazon.com/inspector/latest/user/what-is-inspector.html",
+        "https://docs.aws.amazon.com/macie/latest/user/what-is-macie.html",
+        "https://docs.aws.amazon.com/detective/latest/userguide/what-is-detective.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-082",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Detection and response"
+      ],
+      "scenarioId": "idsec-sc-odd",
+      "compares": "cmp-detectors",
+      "prompt": "What would tell the team which uploaded files hold card numbers?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Macie sensitive data discovery on the bucket",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "GuardDuty monitoring of the account's logs",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Inspector scanning of the upload servers",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Default encryption switched on for the bucket",
+          "correct": false
+        }
+      ],
+      "explanation": "Macie discovers sensitive data such as financial data in S3 using machine learning and pattern matching.\n\"GuardDuty monitoring of the account's logs\" is wrong: it looks for threats in activity; it fits spotting a stolen login.\n\"Inspector scanning of the upload servers\" is wrong: it looks for software vulnerabilities; it fits checking the servers' packages.\n\"Default encryption switched on for the bucket\" is wrong: encryption protects content without classifying it; it fits keeping stored files unreadable.",
+      "simplePrompt": "What finds which files have card numbers?",
+      "simpleExplanation": "Macie searches S3 files for private data, including financial details.\n\"GuardDuty monitoring of the account's logs\" is wrong: it watches for threats; it fits stolen logins.\n\"Inspector scanning of the upload servers\" is wrong: it checks software flaws; it fits server packages.\n\"Default encryption switched on for the bucket\" is wrong: it locks files but does not sort them; it fits protecting them.",
+      "sources": [
+        "https://docs.aws.amazon.com/macie/latest/user/what-is-macie.html",
+        "https://docs.aws.amazon.com/guardduty/latest/ug/what-is-guardduty.html",
+        "https://docs.aws.amazon.com/inspector/latest/user/what-is-inspector.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/security-pillar/protecting-data-at-rest.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/default-encryption-faq.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-083",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Detection and response"
+      ],
+      "scenarioId": "idsec-sc-release",
+      "compares": "cmp-detectors",
+      "prompt": "How does Amazon Inspector help decide which weaknesses to fix first?",
+      "options": [
+        {
+          "id": "a",
+          "text": "It ranks them by the sensitive data in buckets",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "It orders them by traffic from known bad addresses",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Its score adjusts severity to your environment",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "It scores them against a compliance standard",
+          "correct": false
+        }
+      ],
+      "explanation": "Its risk score adjusts the standard CVE severity to your environment, such as whether there is a network path from the internet.\n\"It ranks them by the sensitive data in buckets\" is wrong: sensitive data discovery is Macie's work; it fits classifying files.\n\"It orders them by traffic from known bad addresses\" is wrong: threat intelligence about addresses is used by GuardDuty; it fits spotting attacks in progress.\n\"It scores them against a compliance standard\" is wrong: standards checks and scores are Security Hub CSPM's work; it fits an audit benchmark.",
+      "simplePrompt": "How does Inspector help you pick what to fix first?",
+      "simpleExplanation": "Its score changes the usual rating to match your setup, for example how reachable the server is.\n\"It ranks them by the sensitive data in buckets\" is wrong: private data is Macie's job; it fits files.\n\"It orders them by traffic from known bad addresses\" is wrong: bad-address lists belong to GuardDuty; they fit live attacks.\n\"It scores them against a compliance standard\" is wrong: standards scores come from Security Hub CSPM; they fit audits.",
+      "sources": [
+        "https://docs.aws.amazon.com/inspector/latest/user/what-is-inspector.html",
+        "https://docs.aws.amazon.com/macie/latest/user/what-is-macie.html",
+        "https://docs.aws.amazon.com/guardduty/latest/ug/what-is-guardduty.html",
+        "https://docs.aws.amazon.com/securityhub/latest/userguide/what-is-securityhub.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-084",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Detection and response"
+      ],
+      "scenarioId": "idsec-sc-review",
+      "compares": "cmp-investigate",
+      "prompt": "Which service helps the engineer trace the cause of the alert?",
+      "options": [
+        {
+          "id": "a",
+          "text": "AWS Security Hub",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Security Hub CSPM",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Amazon GuardDuty",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Amazon Detective",
+          "correct": true
+        }
+      ],
+      "explanation": "Detective helps investigate findings to find the root cause, using collected log data and visualizations.\n\"AWS Security Hub\" is wrong: it brings findings from security services together; it fits one view across accounts.\n\"Security Hub CSPM\" is wrong: it checks the setup against standards; it fits the customer's benchmark question.\n\"Amazon GuardDuty\" is wrong: it detects suspicious activity; it would be right for raising the first alert.",
+      "simplePrompt": "Which service helps find why it happened?",
+      "simpleExplanation": "Detective gathers logs and draws pictures that help find the cause.\n\"AWS Security Hub\" is wrong: it gathers findings; it fits one overall view.\n\"Security Hub CSPM\" is wrong: it checks against rule sets; it fits the benchmark question.\n\"Amazon GuardDuty\" is wrong: it raises alarms; it would be right for the first warning.",
+      "sources": [
+        "https://docs.aws.amazon.com/detective/latest/userguide/what-is-detective.html",
+        "https://docs.aws.amazon.com/securityhub/latest/userguide/what-is-securityhub-v2.html",
+        "https://docs.aws.amazon.com/securityhub/latest/userguide/what-is-securityhub.html",
+        "https://docs.aws.amazon.com/guardduty/latest/ug/what-is-guardduty.html"
+      ]
+    },
+    {
+      "id": "identity-and-security-085",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Detection and response"
+      ],
+      "scenarioId": "idsec-sc-review",
+      "compares": "cmp-investigate",
+      "prompt": "What produces the benchmark comparison for the customer?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Detective graphs of the sign-in event",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Security Hub CSPM standards checks",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "GuardDuty findings from the last month",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Inspector scan results for the servers",
+          "correct": false
+        }
+      ],
+      "explanation": "Security Hub CSPM assesses the environment against security standards and computes scores.\n\"Detective graphs of the sign-in event\" is wrong: they explain one incident; they fit the engineer's investigation.\n\"GuardDuty findings from the last month\" is wrong: they report suspicious activity; they fit knowing what threats were seen.\n\"Inspector scan results for the servers\" is wrong: they list software vulnerabilities and exposure; they fit a patching plan.",
+      "simplePrompt": "What gives the score against the security rule set?",
+      "simpleExplanation": "Security Hub CSPM checks your setup against standards and gives scores.\n\"Detective graphs of the sign-in event\" is wrong: they explain one event; they fit the investigation.\n\"GuardDuty findings from the last month\" is wrong: they list threats seen; they fit threat questions.\n\"Inspector scan results for the servers\" is wrong: they list flaws; they fit a fix-it plan.",
+      "sources": [
+        "https://aws.amazon.com/security-hub/cspm/features/",
+        "https://docs.aws.amazon.com/securityhub/latest/userguide/what-is-securityhub.html",
+        "https://docs.aws.amazon.com/detective/latest/userguide/what-is-detective.html",
+        "https://docs.aws.amazon.com/guardduty/latest/ug/what-is-guardduty.html",
+        "https://docs.aws.amazon.com/inspector/latest/user/what-is-inspector.html"
+      ]
+    }
+  ]
+}
