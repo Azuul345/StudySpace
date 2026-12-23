@@ -1718,7 +1718,7 @@
         }
       ],
       "explanation": "No group automatically contains every user, and a group cannot be named as a principal in a policy.\n\"Its members have to switch into it to use permissions\" is wrong: users in a group get its permissions automatically.\n\"It holds its own access keys for the team to share\" is wrong: a group is a collection of users, while access keys are long-term credentials of a user.\n\"Its permissions lapse when a member's session ends\" is wrong: a group's permissions apply to its users, while expiry belongs to temporary credentials.",
-      "simplePrompt": "Pick TWO things a user group cannot do or does not do.",
+      "simplePrompt": "Pick TWO true limits of user groups.",
       "simpleExplanation": "No group holds everyone by default, and a policy cannot name a group as who gets access.\n\"Its members have to switch into it to use permissions\" is wrong: members get the rights without switching.\n\"It holds its own access keys for the team to share\" is wrong: keys belong to users, not groups.\n\"Its permissions lapse when a member's session ends\" is wrong: running out is what short-term keys do.",
       "sources": [
         "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_groups.html",
@@ -2290,9 +2290,9 @@
           "correct": true
         }
       ],
-      "explanation": "Shrinking the exposed surface and putting resources behind load balancers or a CDN both help absorb an attack.\n\"Turn on HTTPS so that floods are filtered out\" is wrong: TLS protects data in transit rather than filtering attack traffic.\n\"Let Amazon GuardDuty absorb the extra traffic\" is wrong: GuardDuty monitors logs and activity to detect threats.\n\"Add security group deny rules for the attackers\" is wrong: security group rules can allow traffic but cannot deny it.",
+      "explanation": "Shrinking the exposed surface limits what attackers can target, and load balancers or a CDN help handle the traffic.\n\"Turn on HTTPS so that floods are filtered out\" is wrong: TLS protects data in transit rather than filtering attack traffic.\n\"Let Amazon GuardDuty absorb the extra traffic\" is wrong: GuardDuty monitors logs and activity to detect threats.\n\"Add security group deny rules for the attackers\" is wrong: security group rules can allow traffic but cannot deny it.",
       "simplePrompt": "Pick TWO ways to get ready for a DDoS attack.",
-      "simpleExplanation": "Showing less to the internet and spreading traffic both help.\n\"Turn on HTTPS so that floods are filtered out\" is wrong: HTTPS hides data on the way; it does not stop floods.\n\"Let Amazon GuardDuty absorb the extra traffic\" is wrong: GuardDuty watches and warns; it does not soak up traffic.\n\"Add security group deny rules for the attackers\" is wrong: security groups have no deny rules.",
+      "simpleExplanation": "Shrinking the exposed surface limits what attackers can target, and load balancers or a CDN help handle the traffic.\n\"Turn on HTTPS so that floods are filtered out\" is wrong: HTTPS hides data on the way; it does not stop floods.\n\"Let Amazon GuardDuty absorb the extra traffic\" is wrong: GuardDuty watches and warns; it does not soak up traffic.\n\"Add security group deny rules for the attackers\" is wrong: security groups have no deny rules.",
       "sources": [
         "https://aws.amazon.com/shield/ddos-attack-protection/",
         "https://docs.aws.amazon.com/wellarchitected/latest/security-pillar/protecting-data-at-rest.html",
@@ -2590,7 +2590,7 @@
         },
         {
           "id": "d",
-          "text": "Creating and rotating the database passwords it stores",
+          "text": "Blocking malicious web requests before they reach an application",
           "correct": false
         },
         {
@@ -2599,14 +2599,14 @@
           "correct": true
         }
       ],
-      "explanation": "Security Hub applies automation rules to the findings it brings together and integrates with Jira and ServiceNow.\n\"Scanning network logs for signs of stolen credentials\" is wrong: monitoring data sources for malicious activity is what GuardDuty does.\n\"Building visual graphs that trace the cause of an event\" is wrong: root cause visualizations are what Detective builds.\n\"Creating and rotating the database passwords it stores\" is wrong: that is Secrets Manager's job.",
+      "explanation": "Security Hub applies automation rules to the findings it brings together and integrates with Jira and ServiceNow.\n\"Scanning network logs for signs of stolen credentials\" is wrong: monitoring data sources for malicious activity is what GuardDuty does.\n\"Building visual graphs that trace the cause of an event\" is wrong: root cause visualizations are what Detective builds.\n\"Blocking malicious web requests before they reach an application\" is wrong: that is AWS WAF's job.",
       "simplePrompt": "Pick TWO jobs of AWS Security Hub.",
-      "simpleExplanation": "It can act on findings by rules and connect with ticket tools.\n\"Scanning network logs for signs of stolen credentials\" is wrong: that is GuardDuty's job.\n\"Building visual graphs that trace the cause of an event\" is wrong: that is Detective's job.\n\"Creating and rotating the database passwords it stores\" is wrong: that is Secrets Manager's job.",
+      "simpleExplanation": "It can act on findings by rules and connect with ticket tools.\n\"Scanning network logs for signs of stolen credentials\" is wrong: that is GuardDuty's job.\n\"Building visual graphs that trace the cause of an event\" is wrong: that is Detective's job.\n\"Blocking malicious web requests before they reach an application\" is wrong: that is AWS WAF's job.",
       "sources": [
         "https://docs.aws.amazon.com/securityhub/latest/userguide/what-is-securityhub-v2.html",
         "https://docs.aws.amazon.com/guardduty/latest/ug/what-is-guardduty.html",
         "https://docs.aws.amazon.com/detective/latest/userguide/what-is-detective.html",
-        "https://docs.aws.amazon.com/secretsmanager/latest/userguide/intro.html"
+        "https://docs.aws.amazon.com/waf/latest/developerguide/what-is-aws-waf.html"
       ]
     },
     {
@@ -2776,9 +2776,9 @@
           "correct": false
         }
       ],
-      "explanation": "Signing in with the right credentials is authentication, which establishes who the principal is.\n\"Authorization\" is wrong: it is about permission for a request; it would be the answer if the delete had gone through.\n\"Granting least privilege\" is wrong: it is about how much a principal is allowed to do; it would fit a question about trimming the moderator's rights.\n\"Identity federation\" is wrong: it uses identities kept outside AWS; it would fit a question about signing in with an outside provider.",
+      "explanation": "Signing in with the right credentials is authentication, which establishes who the principal is.\n\"Authorization\" is wrong: it is the step that refused the delete.\n\"Granting least privilege\" is wrong: it is about how much a principal is allowed to do; it would fit a question about trimming the moderator's rights.\n\"Identity federation\" is wrong: it uses identities kept outside AWS; it would fit a question about signing in with an outside provider.",
       "simplePrompt": "What had worked when the moderator got in?",
-      "simpleExplanation": "Getting in shows that AWS knows who the person is.\n\"Authorization\" is wrong: that is about what you may do; it would fit if the delete had worked.\n\"Granting least privilege\" is wrong: that is about how much you may do; it fits trimming rights.\n\"Identity federation\" is wrong: that uses outside accounts; it fits signing in with another system.",
+      "simpleExplanation": "Getting in shows that AWS knows who the person is.\n\"Authorization\" is wrong: it is the step that refused the delete.\n\"Granting least privilege\" is wrong: that is about how much you may do; it fits trimming rights.\n\"Identity federation\" is wrong: that uses outside accounts; it fits signing in with another system.",
       "sources": [
         "https://docs.aws.amazon.com/IAM/latest/UserGuide/introduction.html",
         "https://docs.aws.amazon.com/IAM/latest/UserGuide/intro-structure.html",
@@ -2888,7 +2888,7 @@
       "options": [
         {
           "id": "a",
-          "text": "Swap developer access for support in one move",
+          "text": "Remove from developers, add to support",
           "correct": true
         },
         {
@@ -2907,9 +2907,9 @@
           "correct": false
         }
       ],
-      "explanation": "Taking away the developer access and giving the support access in one step swaps the permissions without editing them one by one.\n\"Edit each of the user's permissions by hand\" is wrong: that repeats the manual work; a user-specific change would fit a permission nobody else needs.\n\"Have them assume a support role when needed\" is wrong: a role gives temporary credentials, while this job change is lasting; it would fit short support shifts.\n\"Add support permissions and keep the old ones\" is wrong: the person would keep developer permissions they no longer need; that would fit someone doing both jobs.",
+      "explanation": "Removing the user from developers and adding them to support swaps the permissions without editing them one by one.\n\"Edit each of the user's permissions by hand\" is wrong: that repeats the manual work; a user-specific change would fit a permission nobody else needs.\n\"Have them assume a support role when needed\" is wrong: a role gives temporary credentials, while this job change is lasting; it would fit short support shifts.\n\"Add support permissions and keep the old ones\" is wrong: the person would keep developer permissions they no longer need; that would fit someone doing both jobs.",
       "simplePrompt": "What should they do for the person changing jobs?",
-      "simpleExplanation": "Swap the old rights for the new ones in one step.\n\"Edit each of the user's permissions by hand\" is wrong: that is hand work again; it fits a right only one person needs.\n\"Have them assume a support role when needed\" is wrong: a role is for a while; it fits short turns on support.\n\"Add support permissions and keep the old ones\" is wrong: they would keep rights they no longer need; it fits someone with two jobs.",
+      "simpleExplanation": "Take them off developers and add them to support to swap their rights.\n\"Edit each of the user's permissions by hand\" is wrong: that is hand work again; it fits a right only one person needs.\n\"Have them assume a support role when needed\" is wrong: a role is for a while; it fits short turns on support.\n\"Add support permissions and keep the old ones\" is wrong: they would keep rights they no longer need; it fits someone with two jobs.",
       "sources": [
         "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_groups.html",
         "https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html",
@@ -3698,9 +3698,9 @@
           "correct": true
         }
       ],
-      "explanation": "Detective helps investigate findings to find the root cause, using collected log data and visualizations.\n\"AWS Security Hub\" is wrong: it brings findings from security services together; it fits one view across accounts.\n\"Security Hub CSPM\" is wrong: it checks configuration against standards rather than tracing the cause of an event; it would be right for posture checks.\n\"Amazon GuardDuty\" is wrong: it detects suspicious activity; it would be right for raising the first alert.",
+      "explanation": "Detective helps investigate findings to find the root cause, using collected log data and visualizations.\n\"AWS Security Hub\" is wrong: it brings findings from security services together; it fits one view across accounts.\n\"Security Hub CSPM\" is wrong: it checks configuration rather than tracing the cause of an event.\n\"Amazon GuardDuty\" is wrong: it detects suspicious activity; it would be right for raising the first alert.",
       "simplePrompt": "Which service helps find why it happened?",
-      "simpleExplanation": "Detective gathers logs and draws pictures that help find the cause.\n\"AWS Security Hub\" is wrong: it gathers findings; it fits one overall view.\n\"Security Hub CSPM\" is wrong: it checks settings, not why something happened; it would be right for checking your setup.\n\"Amazon GuardDuty\" is wrong: it raises alarms; it would be right for the first warning.",
+      "simpleExplanation": "Detective gathers logs and draws pictures that help find the cause.\n\"AWS Security Hub\" is wrong: it gathers findings; it fits one overall view.\n\"Security Hub CSPM\" is wrong: it checks configuration rather than tracing the cause of an event.\n\"Amazon GuardDuty\" is wrong: it raises alarms; it would be right for the first warning.",
       "sources": [
         "https://docs.aws.amazon.com/detective/latest/userguide/what-is-detective.html",
         "https://docs.aws.amazon.com/securityhub/latest/userguide/what-is-securityhub-v2.html",
