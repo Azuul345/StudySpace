@@ -12,7 +12,7 @@ export const HIDDEN_UNTIL_ANSWERED = new Set([
   'cloud-basics-global-infra-010', 'cloud-basics-global-infra-073', 'compute-018', 'compute-026',
   'compute-037', 'compute-065', 'compute-071', 'compute-076',
   'compute-079', 'databases-014', 'databases-036', 'fc-010', 'fc-s03-05', 'fc-s03-11',
-  'fc-s04-01', 'identity-and-security-024', 'identity-and-security-053', 'identity-and-security-075',
+  'fc-s04-01', 'fc-s06-02', 'identity-and-security-024', 'identity-and-security-053', 'identity-and-security-075',
   'networking-042', 'networking-049', 'svc-ebs', 'svc-ec2',
   'svc-ecr', 'svc-ecs', 'svc-eks', 'svc-kms',
   'svc-private-ca', 'svc-rds', 'svc-s3', 'svc-security-hub-cspm',

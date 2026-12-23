@@ -266,7 +266,7 @@
       "Sign in with an administrative identity, open the DynamoDB console and start creating a table with one partition key, for example PhotoId.",
       "Choose customised settings and provisioned capacity with small values, to keep cost low; check what your account's free tier covers. Details: https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html",
       "Add an item with a caption attribute, then add a second item with a different attribute. Only the key is required in both. Details: https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.CoreComponents.html",
-      "Delete the table and check that no alarms or backups remain. Details: https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/getting-started-step-6.html and https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/provisioned-capacity-mode.html"
+      "Delete the table and check that no alarms remain. Details: https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/getting-started-step-6.html and https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/provisioned-capacity-mode.html"
     ]
   },
   "scenarios": [
@@ -332,7 +332,7 @@
     },
     {
       "id": "db-sc-readers",
-      "text": "PhotoNest's orders database needs automatic failover, and Maya wants the waiting copies to share the reading. Separately, its member database, a single Amazon RDS DB instance, is read slowly by staff on another continent. Their reports accept figures a few seconds old, and they need a copy there that could be promoted in a disaster."
+      "text": "PhotoNest's PostgreSQL payments database needs automatic failover, and Maya wants the waiting copies to share the reading. Separately, its member database, a single Amazon RDS DB instance, is read slowly by staff on another continent. Their reports accept figures a few seconds old, and they need a copy there that could be promoted in a disaster."
     },
     {
       "id": "db-sc-counters",
@@ -2776,7 +2776,7 @@
         "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html"
       ],
       "scenarioId": "db-sc-readers",
-      "prompt": "Which deployment should the orders database use?",
+      "prompt": "Which deployment should the payments database use?",
       "options": [
         {
           "id": "a",
@@ -2800,7 +2800,7 @@
         }
       ],
       "explanation": "Its two standbys give failover and can serve reads.\n\"A Multi-AZ DB instance deployment\" is wrong: Its standby serves no reads; it would be right when failover is the whole need.\n\"A single instance of a larger class\" is wrong: It adds capacity but leaves no standby; it would be right for a database short of power.\n\"A cache placed in front of the database\" is wrong: It takes repeated reads but gives the database no failover; it would be right for popular results.",
-      "simplePrompt": "Which setup suits the orders database?",
+      "simplePrompt": "Which setup suits the payments database?",
       "simpleExplanation": "Its standbys can take over and also read.\n\"A Multi-AZ DB instance deployment\" is wrong: The standby cannot read; it fits failover alone.\n\"A single instance of a larger class\" is wrong: There is no spare; it fits needing more power.\n\"A cache placed in front of the database\" is wrong: It does not take over; it fits popular results."
     },
     {
@@ -2818,7 +2818,8 @@
         "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZ.html",
         "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_WorkingWithAutomatedBackups.html",
         "https://docs.aws.amazon.com/aws-backup/latest/devguide/whatisbackup.html",
-        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html"
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html",
+        "https://aws.amazon.com/rds/features/multi-az/"
       ],
       "scenarioId": "db-sc-readers",
       "prompt": "What should Tomas create for the staff abroad?",
