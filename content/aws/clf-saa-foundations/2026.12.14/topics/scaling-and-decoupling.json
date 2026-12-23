@@ -97,7 +97,7 @@
       "title": "Which load balancer",
       "chooseWhen": [
         "Choose Application Load Balancer: You route by URL path, host header or other request content.",
-        "Choose Network Load Balancer: You need TCP or UDP, static IPs or very high connection volumes.",
+        "Choose Network Load Balancer: You need TCP or UDP, static IPs or very high request volumes.",
         "Choose Gateway Load Balancer: Traffic must pass through firewalls or inspection appliances."
       ],
       "id": "cmp-load-balancer",
@@ -112,7 +112,7 @@
         {
           "name": "Network Load Balancer",
           "what": "Layer 4 balancer for TCP, UDP and TLS.",
-          "chooseWhen": "You need TCP or UDP, static IPs or very high connection volumes.",
+          "chooseWhen": "You need TCP or UDP, static IPs or very high request volumes.",
           "dontChooseWhen": "You need routing by the content of web requests."
         },
         {
@@ -149,7 +149,7 @@
           "name": "Amazon EventBridge",
           "what": "An event bus that routes events; the default and Classic buses use rules.",
           "chooseWhen": "Route by content, take SaaS events or share events across accounts.",
-          "dontChooseWhen": "Events must arrive in order; the default and Classic buses do not promise it."
+          "dontChooseWhen": "Events must arrive in order and you use the default or a Classic bus, which do not promise it."
         }
       ]
     },
@@ -326,7 +326,7 @@
           "correct": false
         }
       ],
-      "explanation": "Vertical scaling adds resources to one computer.\n\"High availability\" is wrong: it is the share of time a workload is available for use, not the size of one server.\n\"Horizontal scaling\" is wrong: that means adding more computers, not making one bigger.\n\"Elasticity\" is wrong: it is about adding resources when needed and giving them back when not.",
+      "explanation": "Vertical scaling adds resources to one computer.\n\"High availability\" is wrong: it is about keeping a workload available for use, not the size of one server.\n\"Horizontal scaling\" is wrong: that means adding more computers, not making one bigger.\n\"Elasticity\" is wrong: it is about adding resources when needed and giving them back when not.",
       "simplePrompt": "One server is swapped for a much stronger one. What is that called?",
       "simpleExplanation": "Making one machine stronger is vertical scaling.\n\"High availability\" is wrong: that is about how much of the time the app works.\n\"Horizontal scaling\" is wrong: that adds more machines.\n\"Elasticity\" is wrong: that is growing and shrinking with need.",
       "sources": [
@@ -369,13 +369,14 @@
       ],
       "explanation": "A stateless web tier keeps session data in a store outside the servers, so any instance can serve any request.\n\"Turn on sticky sessions at the load balancer\" is wrong: they use cookies to support a session's tie to a target, so requests do not move freely between servers.\n\"Store each session on the web server's own EBS volume\" is wrong: the session then stays with a volume attached to that server, so other servers do not have it.\n\"Lengthen the target group's deregistration delay\" is wrong: it only gives requests already in progress more time while a server is removed, and moves no session data.",
       "simplePrompt": "How can any web server handle any member's next click, even after servers are swapped?",
-      "simpleExplanation": "Store sign-in session data outside the servers, so every server can read it.\n\"Turn on sticky sessions at the load balancer\" is wrong: they keep a member tied to one server.\n\"Store each session on the web server's own EBS volume\" is wrong: the other servers cannot use that server's disk.\n\"Lengthen the target group's deregistration delay\" is wrong: it only helps requests that are already running.",
+      "simpleExplanation": "Store sign-in session data outside the servers, so every server can read it.\n\"Turn on sticky sessions at the load balancer\" is wrong: they keep a member tied to one server.\n\"Store each session on the web server's own EBS volume\" is wrong: the session stays on that one server's disk.\n\"Lengthen the target group's deregistration delay\" is wrong: it only helps requests that are already running.",
       "sources": [
         "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_mitigate_interaction_failure_stateless.html",
         "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-target-groups.html",
         "https://docs.aws.amazon.com/wellarchitected/latest/framework/definitions.html",
         "https://docs.aws.amazon.com/autoscaling/ec2/userguide/asg-capacity-limits.html",
-        "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volumes.html"
+        "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volumes.html",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-target-group-attributes.html"
       ]
     },
     {
@@ -608,7 +609,8 @@
       "sources": [
         "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-target-groups.html",
         "https://docs.aws.amazon.com/elasticloadbalancing/latest/userguide/how-elastic-load-balancing-works.html",
-        "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/introduction.html"
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/introduction.html",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-target-group-attributes.html"
       ]
     },
     {
@@ -1003,7 +1005,8 @@
       "simplePrompt": "What should go between the order page and the program?",
       "simpleExplanation": "A queue holds each order until the program has processed it.\n\"Amazon SNS\" is wrong: it sends messages out right away; it fits telling many receivers at once.\n\"Amazon EventBridge\" is wrong: it forwards events; it fits sorting events by what they say.",
       "sources": [
-        "https://docs.aws.amazon.com/decision-guides/latest/sns-or-sqs-or-eventbridge/sns-or-sqs-or-eventbridge.html"
+        "https://docs.aws.amazon.com/decision-guides/latest/sns-or-sqs-or-eventbridge/sns-or-sqs-or-eventbridge.html",
+        "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-event-bus.html"
       ]
     },
     {
@@ -1079,7 +1082,7 @@
           "correct": false
         }
       ],
-      "explanation": "A FIFO queue keeps order within a message group, supports deduplication and is read by the worker itself.\n\"An SNS FIFO topic\" is wrong: it keeps order but delivers to subscribed queues, so alone it does not hand edits to the worker; it would be right for sending ordered messages to several queues.\n\"An SQS standard queue\" is wrong: its ordering is best effort and duplicates are possible; it would be right for work that tolerates both.\n\"An SNS standard topic\" is wrong: it orders on a best-effort basis, can deliver duplicates and pushes messages instead of being read; it would be right for notifying many subscribers.",
+      "explanation": "A FIFO queue keeps order within a message group, supports deduplication and is read by the worker itself.\n\"An SNS FIFO topic\" is wrong: it keeps order but delivers to subscribed queues, so alone it does not hand edits to the worker; it would be right for sending ordered messages to several queues.\n\"An SQS standard queue\" is wrong: its ordering is best effort and duplicates are possible; it would be right for work that tolerates both.\n\"An SNS standard topic\" is wrong: it is not the FIFO type that keeps messages in order, can deliver duplicates and pushes messages instead of being read; it would be right for notifying many subscribers.",
       "simplePrompt": "What should carry the edits?",
       "simpleExplanation": "A FIFO queue keeps the order and drops repeats.\n\"An SNS FIFO topic\" is wrong: a topic hands messages to queues first; it fits sending ordered messages to several queues.\n\"An SQS standard queue\" is wrong: it may mix up or repeat messages; it fits work where that is fine.\n\"An SNS standard topic\" is wrong: it pushes and may repeat; it fits telling many receivers.",
       "sources": [
@@ -1211,9 +1214,9 @@
           "correct": true
         }
       ],
-      "explanation": "Scheduled scaling changes capacity at a time you already know.\n\"Step scaling\" is wrong: it waits for an alarm to be breached before adjusting; it would be right for adjustments that grow with the size of a breach.\n\"Predictive scaling\" is wrong: it forecasts from recurring patterns in past data, and this event has none; it would be right for load that repeats daily or weekly.\n\"Target tracking scaling\" is wrong: it reacts once the metric moves, so capacity follows the rush; it would be right for a metric that drifts through the day.",
+      "explanation": "Scheduled scaling changes capacity at a time you already know.\n\"Step scaling\" is wrong: it waits for an alarm to be breached before adjusting; it would be right for adjustments that grow with the size of a breach.\n\"Predictive scaling\" is wrong: it forecasts from recurring patterns in past data, and this event has none; it would be right for load that repeats daily or weekly.\n\"Target tracking scaling\" is wrong: it reacts once the metric moves, so capacity follows the rush; it would be right for keeping a metric near a target as load changes.",
       "simplePrompt": "How can extra servers be ready when entries open?",
-      "simpleExplanation": "The time is known, so set it on a schedule.\n\"Step scaling\" is wrong: it acts after an alarm; it fits bigger changes for bigger problems.\n\"Predictive scaling\" is wrong: there is no past pattern to learn; it fits load that repeats.\n\"Target tracking scaling\" is wrong: it reacts after load rises; it fits slow drifting load.",
+      "simpleExplanation": "The time is known, so set it on a schedule.\n\"Step scaling\" is wrong: it acts after an alarm; it fits bigger changes for bigger problems.\n\"Predictive scaling\" is wrong: there is no past pattern to learn; it fits load that repeats.\n\"Target tracking scaling\" is wrong: it reacts after load rises; it fits holding a measure near a set level.",
       "sources": [
         "https://docs.aws.amazon.com/autoscaling/ec2/userguide/scaling-overview.html",
         "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-scheduled-scaling.html",
@@ -1621,7 +1624,7 @@
         },
         {
           "id": "b",
-          "text": "Replacing an instance that is unhealthy",
+          "text": "Registering the instance with the load balancer",
           "correct": false
         },
         {
@@ -1635,9 +1638,9 @@
           "correct": false
         }
       ],
-      "explanation": "Warmup is the time after an instance is in service before its metrics count.\n\"Removing instances from a warm pool\" is wrong: a warm pool is a separate feature that holds pre-initialized instances.\n\"Replacing an instance that is unhealthy\" is wrong: warmup concerns metrics, not health checks.\n\"Attaching the instance to its group\" is wrong: warmup is the time after the instance is already in service.",
+      "explanation": "Warmup is the time after an instance is in service before its metrics count.\n\"Removing instances from a warm pool\" is wrong: a warm pool is a separate feature that holds pre-initialized instances.\n\"Registering the instance with the load balancer\" is wrong: instances are registered before they enter service, and the warmup starts only after that.\n\"Attaching the instance to its group\" is wrong: warmup is the time after the instance is already in service.",
       "simplePrompt": "What waits until a new server has warmed up?",
-      "simpleExplanation": "New servers are not measured until they have settled.\n\"Removing instances from a warm pool\" is wrong: a warm pool is a different thing.\n\"Replacing an instance that is unhealthy\" is wrong: warmup is about measuring, not health.\n\"Attaching the instance to its group\" is wrong: the server is already in the group.",
+      "simpleExplanation": "New servers are not measured until they have settled.\n\"Removing instances from a warm pool\" is wrong: a warm pool is a different thing.\n\"Registering the instance with the load balancer\" is wrong: the server is registered before the wait begins.\n\"Attaching the instance to its group\" is wrong: the server is already in the group.",
       "sources": [
         "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-default-instance-warmup.html",
         "https://docs.aws.amazon.com/autoscaling/ec2/userguide/health-checks-overview.html",
@@ -2193,7 +2196,8 @@
       "simpleExplanation": "This is true: the group adds and removes them for you.",
       "sources": [
         "https://docs.aws.amazon.com/autoscaling/ec2/userguide/attach-load-balancer-asg.html",
-        "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/introduction.html"
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/introduction.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/what-is-amazon-ec2-auto-scaling.html"
       ]
     },
     {
@@ -2541,9 +2545,9 @@
           "correct": true
         }
       ],
-      "explanation": "A consumer deletes a processed message, and setting the timeout to 0 releases it at once.\n\"Hide it from others for a whole day\" is wrong: the visibility timeout is capped at 12 hours from first receipt.\n\"Move it ahead of other waiting messages\" is wrong: receiving gives no way to reorder the queue.\n\"Make the queue push it to other consumers\" is wrong: consumers pull from a queue by polling.",
+      "explanation": "A consumer deletes a processed message, and setting the timeout to 0 releases it at once.\n\"Hide it from others for a whole day\" is wrong: the visibility timeout is capped at 12 hours from first receipt.\n\"Move it ahead of other waiting messages\" is wrong: a consumer can delete a received message or change how long it stays hidden; neither sets its place in the queue.\n\"Make the queue push it to other consumers\" is wrong: consumers pull from a queue by polling.",
       "simplePrompt": "Pick TWO things a reader can do with a message.",
-      "simpleExplanation": "Delete it, or hand it back.\n\"Hide it from others for a whole day\" is wrong: 12 hours is the most.\n\"Move it ahead of other waiting messages\" is wrong: you cannot reorder the line.\n\"Make the queue push it to other consumers\" is wrong: readers have to ask for messages.",
+      "simpleExplanation": "Delete it, or hand it back.\n\"Hide it from others for a whole day\" is wrong: 12 hours is the most.\n\"Move it ahead of other waiting messages\" is wrong: a reader can delete it or change how long it is hidden, not move it up.\n\"Make the queue push it to other consumers\" is wrong: readers have to ask for messages.",
       "sources": [
         "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html",
         "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/quotas-messages.html",
@@ -2630,9 +2634,9 @@
           "correct": false
         }
       ],
-      "explanation": "The group balances instances across zones and, with best effort balancing, launches elsewhere if a zone cannot.\n\"Raise its maximum when one zone fails\" is wrong: the maximum is a limit that you set.\n\"Copy each server's data between zones\" is wrong: the group balances instances and does not replicate their data.\n\"Switch to a larger instance type if a zone fails\" is wrong: the instance type comes from the launch template and is not changed by zone balancing.",
+      "explanation": "The group balances instances across zones and, with best effort balancing, launches elsewhere if a zone cannot.\n\"Raise its maximum when one zone fails\" is wrong: the maximum is a limit that you set.\n\"Copy each server's data between zones\" is wrong: zone balancing is about how many instances run in each zone.\n\"Switch to a larger instance type if a zone fails\" is wrong: when launches fail in a zone, the group tries another healthy zone.",
       "simplePrompt": "Pick TWO things a group does across zones.",
-      "simpleExplanation": "It spreads servers out and uses another zone if needed.\n\"Raise its maximum when one zone fails\" is wrong: you set that limit.\n\"Copy each server's data between zones\" is wrong: it does not copy data.\n\"Switch to a larger instance type if a zone fails\" is wrong: a zone failure does not change the server type.",
+      "simpleExplanation": "It spreads servers out and uses another zone if needed.\n\"Raise its maximum when one zone fails\" is wrong: you set that limit.\n\"Copy each server's data between zones\" is wrong: it only spreads servers.\n\"Switch to a larger instance type if a zone fails\" is wrong: the group tries another zone instead.",
       "sources": [
         "https://docs.aws.amazon.com/autoscaling/ec2/userguide/what-is-amazon-ec2-auto-scaling.html",
         "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-availability-zone-balanced.html",
@@ -2725,9 +2729,9 @@
           "correct": true
         }
       ],
-      "explanation": "Health sources include EC2 status checks and custom checks, and an unhealthy instance is replaced.\n\"A change to the maximum size\" is wrong: it changes the upper limit and says nothing about health.\n\"High average processor use\" is wrong: that is a reason to scale, not a health result.\n\"The end of a cooldown period\" is wrong: a cooldown only spaces out simple scaling actions.",
+      "explanation": "Health sources include EC2 status checks and custom checks, and an unhealthy instance is replaced.\n\"A change to the maximum size\" is wrong: it changes the upper limit and says nothing about health.\n\"High average processor use\" is wrong: that is a reason to scale, not a health result.\n\"The end of a cooldown period\" is wrong: a cooldown is a pause between scaling activities, not a health result.",
       "simplePrompt": "Pick TWO reasons the group swaps a server.",
-      "simpleExplanation": "Sick servers get swapped.\n\"A change to the maximum size\" is wrong: limits are not health.\n\"High average processor use\" is wrong: busy is not sick.\n\"The end of a cooldown period\" is wrong: a pause ending changes nothing.",
+      "simpleExplanation": "Sick servers get swapped.\n\"A change to the maximum size\" is wrong: limits are not health.\n\"High average processor use\" is wrong: busy is not sick.\n\"The end of a cooldown period\" is wrong: a sick server is replaced without waiting for a pause.",
       "sources": [
         "https://docs.aws.amazon.com/autoscaling/ec2/userguide/health-checks-overview.html",
         "https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-scaling-target-tracking.html",
@@ -3078,9 +3082,9 @@
           "correct": true
         }
       ],
-      "explanation": "A custom metric of messages per instance works with target tracking for queue workers.\n\"Scheduled actions that add workers every evening\" is wrong: the amount of work follows no timetable; it would be right for a load with known times.\n\"Predictive scaling on the workers' past processor use\" is wrong: the busy days follow no stated pattern; it would be right for daily or weekly cycles.\n\"Target tracking on the total length of the queue\" is wrong: the raw queue length does not fall in proportion as workers are added; it would be right only after dividing it per worker.",
+      "explanation": "A custom metric of messages per instance works with target tracking for queue workers.\n\"Scheduled actions that add workers every evening\" is wrong: the amount of work follows no timetable; it would be right for a load with known times.\n\"Predictive scaling on the workers' past processor use\" is wrong: the busy days follow no stated pattern; it would be right for daily or weekly cycles.\n\"Target tracking on the total length of the queue\" is wrong: the raw queue length might not change in proportion to the number of workers; it would be right only after dividing it per worker.",
       "simplePrompt": "What should decide how many workers run?",
-      "simpleExplanation": "Track the backlog per worker.\n\"Scheduled actions that add workers every evening\" is wrong: the work has no timetable; it fits known times.\n\"Predictive scaling on the workers' past processor use\" is wrong: there is no pattern here; it fits regular cycles.\n\"Target tracking on the total length of the queue\" is wrong: the total is not per worker; it fits only after dividing it.",
+      "simpleExplanation": "Track the backlog per worker.\n\"Scheduled actions that add workers every evening\" is wrong: the work has no timetable; it fits known times.\n\"Predictive scaling on the workers' past processor use\" is wrong: no pattern is named here; it fits regular cycles.\n\"Target tracking on the total length of the queue\" is wrong: the total is not per worker; it fits only after dividing it.",
       "sources": [
         "https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-scaling-target-tracking.html",
         "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-scheduled-scaling.html",
@@ -3249,7 +3253,7 @@
           "correct": true
         }
       ],
-      "explanation": "A TCP listener on port 443 passes encrypted traffic through to the targets undecrypted.\n\"An HTTP listener on an Application Load Balancer\" is wrong: it takes unencrypted web traffic; it would be right for plain web requests or redirecting them.\n\"A TLS listener on a Network Load Balancer\" is wrong: a TLS listener offloads decryption to the load balancer; it would be right for taking that work off the servers.\n\"An HTTPS listener on an Application Load Balancer\" is wrong: it terminates TLS at the load balancer; it would be right for routing on the content of web requests.",
+      "explanation": "A TCP listener on port 443 passes encrypted traffic through to the targets undecrypted.\n\"An HTTP listener on an Application Load Balancer\" is wrong: it takes unencrypted web traffic; it would be right for plain web requests.\n\"A TLS listener on a Network Load Balancer\" is wrong: a TLS listener offloads decryption to the load balancer; it would be right for taking that work off the servers.\n\"An HTTPS listener on an Application Load Balancer\" is wrong: it terminates TLS at the load balancer; it would be right for routing on the content of web requests.",
       "simplePrompt": "Which listener should be used?",
       "simpleExplanation": "Plain TCP forwarding leaves the lock closed.\n\"An HTTP listener on an Application Load Balancer\" is wrong: it expects plain traffic; it fits simple web requests.\n\"A TLS listener on a Network Load Balancer\" is wrong: it decrypts too early; it fits taking that work off servers.\n\"An HTTPS listener on an Application Load Balancer\" is wrong: it opens the encryption; it fits reading web requests.",
       "sources": [

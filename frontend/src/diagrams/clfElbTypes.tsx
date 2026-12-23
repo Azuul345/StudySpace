@@ -2,7 +2,7 @@ import { Box, Note } from './parts'
 
 const rows = [
   { y: 15, label: 'Application Load Balancer', sub: 'layer 7: HTTP and HTTPS', notes: ['Routes by URL path, host name', 'and other request content'] },
-  { y: 90, label: 'Network Load Balancer', sub: 'layer 4: TCP, UDP, TLS', notes: ['Very high connection volumes and', 'a static IP address per zone'] },
+  { y: 90, label: 'Network Load Balancer', sub: 'layer 4: TCP, UDP, TLS', notes: ['Very high request volumes and', 'a static IP address per zone'] },
   { y: 165, label: 'Gateway Load Balancer', sub: 'layer 3 gateway', notes: ['Sends traffic through third-party', 'firewalls and inspection tools'] },
 ]
 
