@@ -17,7 +17,7 @@ internal static class AttemptCreation
     private const int ExamQuestions = 65;
     private const int ExamSeconds = 130 * 60;
     private const int MaxCount = 100;
-    private const int CheckQuestions = 20;
+    private const int CheckQuestions = 60;
     private const int MaxMissedOnTop = 4;
     private static readonly string[] Forms = ["full", "drill", "daily", "bank", "scenario", "path"];
     private static readonly Dictionary<string, int> PathPartSizes = new() { ["single"] = 8, ["multi"] = 6, ["scenario"] = 6 };
@@ -167,7 +167,7 @@ internal static class AttemptCreation
         return (QuestionRotation.Shuffle(picked.Concat(missed), new Random(seed)).ToList(), null);
     }
 
-    /// The step check: 20 questions from every verified question of the step's topics (check-pool ones included).
+    /// The step check: up to 60 questions from every verified question of the step's topics (check-pool ones included).
     private static async Task<(List<int>?, IResult?)> StepCheckQuestions(StudySpaceDbContext db, int examId, string? stepId, int seed, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(stepId))

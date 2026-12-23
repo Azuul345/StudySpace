@@ -12,6 +12,8 @@ vi.mock('../api/client', async (orig) => ({
   getPath: vi.fn(),
   getTopic: vi.fn(),
   completePart: vi.fn(),
+  listFlashcards: vi.fn(),
+  reviewFlashcard: vi.fn(),
   createAttempt: vi.fn(),
   submitAnswer: vi.fn(),
   finishAttempt: vi.fn(),
@@ -101,6 +103,40 @@ describe('Exam page for a path exam', () => {
     renderAt('/exams/SAA-C03')
     expect(await screen.findByText('100% of exam')).toBeInTheDocument()
     expect(screen.queryByText('Other practice')).toBeNull()
+  })
+})
+
+describe('Services practice by module', () => {
+  const withServices: client.PathData = {
+    ...midway,
+    steps: [{ ...midway.steps[0], parts: [{ part: 'summary', status: 'todo' }, { part: 'services', status: 'todo' }] }, midway.steps[1]],
+  }
+
+  it('lists only the modules that have services under Other practice', async () => {
+    vi.mocked(client.getPath).mockResolvedValue(withServices)
+    renderAt('/exams/CLF-SAA')
+    const nav = await screen.findByRole('navigation', { name: 'Services by module', hidden: true })
+    const links = within(nav).getAllByRole('link', { hidden: true })
+    expect(links.map((l) => [l.textContent, l.getAttribute('href')])).toEqual([['1. Cloud basics', '/exams/CLF-SAA/services/step-1']])
+  })
+
+  it('practices a locked services part without changing path progress', async () => {
+    vi.mocked(client.getPath).mockResolvedValue(withServices)
+    vi.mocked(client.completePart).mockClear()
+    vi.mocked(client.listFlashcards).mockResolvedValue([
+      { id: 1, term: 'Amazon EC2', definition: 'Virtual servers.', distractors: ['A.', 'B.'], deck: 'services' },
+      { id: 2, term: 'Region', definition: 'A place.' },
+    ])
+    vi.mocked(client.reviewFlashcard).mockResolvedValue(undefined as never)
+    renderAt('/exams/CLF-SAA/services/step-1')
+    await userEvent.click(await screen.findByRole('button', { name: 'Virtual servers.' }))
+    expect(screen.getByText('Card 1 of 1')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Finish' }))
+    expect(await screen.findByRole('button', { name: 'Practice again' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Back to CLF-SAA' })).toHaveAttribute('href', '/exams/CLF-SAA')
+    expect(client.completePart).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Practice again' }))
+    expect(await screen.findByRole('button', { name: 'Virtual servers.' })).toBeEnabled()
   })
 })
 

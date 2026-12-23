@@ -6,7 +6,7 @@ using StudySpace.Application.Path;
 
 namespace StudySpace.Api.Tests;
 
-/// The step check (T9): 20 from the step's pool (all questions of its topics), best score stored, soft gate at the pass mark.
+/// The step check (T9): 60 from the step's pool (all questions of its topics), best score stored, soft gate at the pass mark.
 public class StepCheckTests : ApiTestBase
 {
     private const string PathJson = """
@@ -78,7 +78,7 @@ public class StepCheckTests : ApiTestBase
     {
         var attempt = await StartCheck();
 
-        Assert.Equal(8, attempt.GetProperty("questions").GetArrayLength()); // fewer than 20 in the pool: all of them
+        Assert.Equal(8, attempt.GetProperty("questions").GetArrayLength()); // fewer than 60 in the pool: all of them
         Assert.DoesNotContain("\"correct\"", attempt.GetRawText());
         Assert.DoesNotContain("\"explanation\"", attempt.GetRawText());
     }

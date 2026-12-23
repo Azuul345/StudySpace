@@ -8,6 +8,7 @@ import { ProgressPage } from './pages/ProgressPage'
 import { BankPage } from './pages/BankPage'
 import { NeedsCheckingPage } from './pages/NeedsCheckingPage'
 import { PartPage, PathPage } from './pages/PathPage'
+import { ServicesPage } from './pages/ServicesPage'
 import { WeakSpotsPage } from './pages/WeakSpotsPage'
 import './App.css'
 
@@ -48,6 +49,7 @@ export function App() {
           <Route path="/exams/:code/path" element={<PathPage />} />
           <Route path="/exams/:code/weak-spots" element={<WeakSpotsPage />} />
           <Route path="/exams/:code/path/:stepId/:part" element={<PartPage />} />
+          <Route path="/exams/:code/services/:stepId" element={<ServicesPage />} />
           <Route path="/practice" element={<PracticePage />} />
           <Route path="*" element={<NotFound />} />
         </Routes>

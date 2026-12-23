@@ -50,6 +50,15 @@ public class RotationTests : ApiTestBase
         });
     }
 
+    [Fact]
+    public async Task TheStepCheck_Asks60DifferentQuestions()
+    {
+        var prompts = Prompts(await Start("check"));
+
+        Assert.Equal(60, prompts.Count);
+        Assert.Equal(60, prompts.Distinct().Count());
+    }
+
     private Task<JsonElement> Start(string part) => StartAttempt(new { examCode = "API-1", form = "path", stepId = "step-1", part });
 
     private static List<JsonElement> Questions(JsonElement attempt) => attempt.GetProperty("questions").EnumerateArray().ToList();
