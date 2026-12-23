@@ -32,6 +32,8 @@ import { ClfStorageTypesBody } from './clfStorageTypes'
 import { ClfS3LifecycleBody } from './clfS3Lifecycle'
 import { ClfDbChooseTypeBody } from './clfDbChooseType'
 import { ClfDbStandbyVsReplicaBody } from './clfDbStandbyVsReplica'
+import { ClfElbTypesBody } from './clfElbTypes'
+import { ClfQueueTopicBusBody } from './clfQueueTopicBus'
 import type { DiagramDef } from './types'
 
 /// Diagram ids that lessons may list. Unknown ids are ignored, so an older app never breaks on a newer pack.
@@ -273,5 +275,19 @@ export const diagramRegistry: Record<string, DiagramDef> = {
       'In an RDS Multi-AZ DB instance deployment the primary copies data synchronously to one standby in another Availability Zone, which takes over on failure and serves no reads. A read replica is updated asynchronously, answers read queries and can lag. A Multi-AZ DB cluster deployment is different: its two standbys can serve reads.',
     viewBox: '0 0 640 250',
     Body: ClfDbStandbyVsReplicaBody,
+  },
+  'clf-elb-types': {
+    title: 'Three load balancer types',
+    description:
+      'An Application Load Balancer works at layer 7 and routes web requests by their content, such as URL path or host name. A Network Load Balancer works at layer 4 with TCP, UDP and TLS, and has a static IP address per enabled Availability Zone. A Gateway Load Balancer works at layer 3 and sends traffic through third-party virtual appliances such as firewalls. The Classic Load Balancer is the previous generation.',
+    viewBox: '0 0 640 270',
+    Body: ClfElbTypesBody,
+  },
+  'clf-queue-topic-bus': {
+    title: 'Queue, topic and event bus',
+    description:
+      'Consumers pull messages from an SQS queue, which keeps each one until it is processed or its retention period ends. An SNS topic pushes each published message to its subscribers, and a subscribed queue can hold a copy. On the EventBridge default or Classic event bus, rules match incoming events and route them to targets.',
+    viewBox: '0 0 640 270',
+    Body: ClfQueueTopicBusBody,
   },
 }
