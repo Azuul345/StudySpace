@@ -1336,9 +1336,9 @@
           "correct": false
         }
       ],
-      "explanation": "EFS is elastic shared NFS storage that Linux instances in several Availability Zones can use at once, with no capacity to provision.\n\"FSx for Windows File Server\" is wrong: it serves SMB shares designed around Windows, while EFS gives Linux servers elastic storage with no capacity to provision; it would be right for Windows applications that rely on Active Directory.\n\"An EBS volume with Multi-Attach\" is wrong: all instances must be in one Availability Zone; it would be right for instances that all sit in one zone.\n\"An S3 bucket used through its API\" is wrong: the servers' file code would need rewriting; it would be right for an application written to store whole objects.",
+      "explanation": "EFS is elastic shared NFS storage that Linux instances in several Availability Zones can use at once, with no capacity to provision.\n\"FSx for Windows File Server\" is wrong: it serves SMB shares designed around Windows, while EFS gives Linux servers elastic storage with no capacity to provision; it would be right for Windows applications that rely on Active Directory.\n\"An EBS volume with Multi-Attach\" is wrong: all instances must be in one Availability Zone; it would be right for specially designed software whose instances all sit in one zone.\n\"An S3 bucket used through its API\" is wrong: the servers' file code would need rewriting; it would be right for an application written to store whole objects.",
       "simplePrompt": "Where should the shared template folder live?",
-      "simpleExplanation": "EFS is a shared folder for Linux servers that grows on its own.\n\"FSx for Windows File Server\" is wrong: it is made for Windows; it fits Windows apps.\n\"An EBS volume with Multi-Attach\" is wrong: it stays in one zone; it fits servers in that zone.\n\"An S3 bucket used through its API\" is wrong: the app would need new code; it fits apps built to save objects.",
+      "simpleExplanation": "EFS is a shared folder for Linux servers that grows on its own.\n\"FSx for Windows File Server\" is wrong: it is made for Windows; it fits Windows apps.\n\"An EBS volume with Multi-Attach\" is wrong: it stays in one zone; it fits special software in one zone.\n\"An S3 bucket used through its API\" is wrong: the app would need new code; it fits apps built to save objects.",
       "sources": [
         "https://docs.aws.amazon.com/efs/latest/ug/whatisefs.html",
         "https://aws.amazon.com/efs/faq/",
@@ -3256,16 +3256,11 @@
           "id": "c",
           "text": "FSx for Windows File Server over a VPN",
           "correct": false
-        },
-        {
-          "id": "d",
-          "text": "Tape Gateway",
-          "correct": false
         }
       ],
-      "explanation": "S3 File Gateway takes files over SMB, stores each as an S3 object and caches recent data locally.\n\"Volume Gateway with cached volumes\" is wrong: it presents iSCSI disks rather than shares; it would be right for servers short of local disk space.\n\"FSx for Windows File Server over a VPN\" is wrong: it keeps files on a Windows file system, not as S3 objects; it would be right for Windows shares hosted in AWS.\n\"Tape Gateway\" is wrong: it presents a virtual tape library; it would be right for backup software that writes tapes.",
+      "explanation": "S3 File Gateway takes files over SMB, stores each as an S3 object and caches recent data locally.\n\"Volume Gateway with cached volumes\" is wrong: it presents iSCSI disks rather than shares; it would be right for servers short of local disk space.\n\"FSx for Windows File Server over a VPN\" is wrong: it keeps files on a Windows file system, not as S3 objects; it would be right for Windows shares hosted in AWS.",
       "simplePrompt": "What should handle the scanned files?",
-      "simpleExplanation": "It turns saved files into S3 objects and keeps recent ones close.\n\"Volume Gateway with cached volumes\" is wrong: it gives disks, not shares; it fits growing disk needs.\n\"FSx for Windows File Server over a VPN\" is wrong: it does not make S3 objects; it fits Windows shares in the cloud.\n\"Tape Gateway\" is wrong: it acts like tapes; it fits tape backups.",
+      "simpleExplanation": "It turns saved files into S3 objects and keeps recent ones close.\n\"Volume Gateway with cached volumes\" is wrong: it gives disks, not shares; it fits growing disk needs.\n\"FSx for Windows File Server over a VPN\" is wrong: it does not make S3 objects; it fits Windows shares in the cloud.",
       "sources": [
         "https://docs.aws.amazon.com/filegateway/latest/files3/what-is-file-s3.html",
         "https://aws.amazon.com/storagegateway/faqs/",
@@ -3331,28 +3326,23 @@
       "options": [
         {
           "id": "a",
-          "text": "S3 File Gateway",
-          "correct": false
-        },
-        {
-          "id": "b",
           "text": "Volume Gateway with stored volumes",
           "correct": false
         },
         {
-          "id": "c",
+          "id": "b",
           "text": "Tape Gateway",
           "correct": true
         },
         {
-          "id": "d",
+          "id": "c",
           "text": "Volume Gateway with cached volumes",
           "correct": false
         }
       ],
-      "explanation": "Tape Gateway is a virtual tape library that replaces physical tapes without changing backup workflows.\n\"S3 File Gateway\" is wrong: it offers NFS and SMB shares, which would change how the software writes; it would be right for applications that save files.\n\"Volume Gateway with stored volumes\" is wrong: it presents disks rather than a tape library; it would be right for local disks with cloud snapshots.\n\"Volume Gateway with cached volumes\" is wrong: it presents disks with data held in S3; it would be right for a server running out of local space.",
+      "explanation": "Tape Gateway is a virtual tape library that replaces physical tapes without changing backup workflows.\n\"Volume Gateway with stored volumes\" is wrong: it presents disks rather than a tape library; it would be right for local disks with cloud snapshots.\n\"Volume Gateway with cached volumes\" is wrong: it presents disks with data held in S3; it would be right for a server running out of local space.",
       "simplePrompt": "Which gateway fits the nightly backups?",
-      "simpleExplanation": "Virtual tapes replace real ones, and the software carries on.\n\"S3 File Gateway\" is wrong: it gives shares, not tapes; it fits saving files.\n\"Volume Gateway with stored volumes\" is wrong: it gives disks, not tapes; it fits backing up disks.\n\"Volume Gateway with cached volumes\" is wrong: it gives disks, not tapes; it fits needing more disk space.",
+      "simpleExplanation": "Virtual tapes replace real ones, and the software carries on.\n\"Volume Gateway with stored volumes\" is wrong: it gives disks, not tapes; it fits backing up disks.\n\"Volume Gateway with cached volumes\" is wrong: it gives disks, not tapes; it fits needing more disk space.",
       "sources": [
         "https://aws.amazon.com/storagegateway/vtl/",
         "https://aws.amazon.com/storagegateway/faqs/",
@@ -3394,7 +3384,7 @@
           "correct": true
         }
       ],
-      "explanation": "Data Lifecycle Manager automates creating, retaining and deleting EBS snapshots at no additional cost.\n\"S3 Lifecycle rules\" is wrong: they act on objects in your buckets, and snapshots cannot be reached there; it would be right for aging S3 objects.\n\"EBS Snapshots Archive\" is wrong: it is a cheaper tier for rarely used snapshots; it would be right for keeping old ones at lower cost.\n\"S3 Intelligent-Tiering\" is wrong: it is a storage class for objects; it would be right for files with unknown access patterns.",
+      "explanation": "Data Lifecycle Manager automates creating, retaining and deleting EBS snapshots.\n\"S3 Lifecycle rules\" is wrong: they act on objects in your buckets, and snapshots cannot be reached there; it would be right for aging S3 objects.\n\"EBS Snapshots Archive\" is wrong: it is a cheaper tier for rarely used snapshots; it would be right for keeping old ones at lower cost.\n\"S3 Intelligent-Tiering\" is wrong: it is a storage class for objects; it would be right for files with unknown access patterns.",
       "simplePrompt": "What can do this job for Tomas?",
       "simpleExplanation": "It takes and deletes the backups for him.\n\"S3 Lifecycle rules\" is wrong: they only handle your bucket files; it fits old S3 objects.\n\"EBS Snapshots Archive\" is wrong: it is a cheap shelf; it fits old backups you want to keep.\n\"S3 Intelligent-Tiering\" is wrong: it is for S3 files; it fits unknown use.",
       "sources": [
