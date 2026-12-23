@@ -114,5 +114,5 @@ export const GLOSSARY: Record<string, string | [string, string]> = {
 /// Capitals that are not acronyms: emphasis, product names, identifiers. Add a word here only if it stands for nothing a learner needs.
 export const NOT_ACRONYMS = new Set([
   'NOT', 'TWO', 'THREE', 'IN', 'OF', 'OR', 'AND', 'ID', 'IDs', 'ARM', 'POST',
-  'MySQL', 'OpenID', 'OpenVPN', 'CloudHSM', 'AWSEC2',
+  'MySQL', 'OpenID', 'OpenVPN', 'CloudHSM', 'AWSEC2', 'FSx', 'NetApp', 'ONTAP', 'OpenZFS', 'ZFS',
 ])
