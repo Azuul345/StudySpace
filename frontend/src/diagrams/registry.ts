@@ -32,6 +32,10 @@ import { ClfStorageTypesBody } from './clfStorageTypes'
 import { ClfS3LifecycleBody } from './clfS3Lifecycle'
 import { ClfDbChooseTypeBody } from './clfDbChooseType'
 import { ClfDbStandbyVsReplicaBody } from './clfDbStandbyVsReplica'
+import { ClfWatchAuditBody } from './clfWatchAudit'
+import { ClfAccountGovernanceBody } from './clfAccountGovernance'
+import { ClfCostToolsBody } from './clfCostTools'
+import { ClfSupportHelpBody } from './clfSupportHelp'
 import type { DiagramDef } from './types'
 
 /// Diagram ids that lessons may list. Unknown ids are ignored, so an older app never breaks on a newer pack.
@@ -238,6 +242,34 @@ export const diagramRegistry: Record<string, DiagramDef> = {
       'An instance store is temporary block storage on the host computer of an EC2 instance, and its data is lost when the instance is stopped or terminated. An EBS volume is block storage in one Availability Zone that persists independently of the instance. A snapshot is a point-in-time backup of a volume, stored in Amazon S3, and can create a new volume in another Availability Zone of the Region.',
     viewBox: '0 0 640 265',
     Body: ClfEbsInstanceStoreBody,
+  },
+  'clf-watch-audit': {
+    title: 'CloudWatch, CloudTrail and AWS Config',
+    description:
+      'Amazon CloudWatch answers how resources perform, with metrics, logs and alarms. AWS CloudTrail answers who did what and when, with event history and trails. AWS Config answers how a resource was set up, with its history and rules, which evaluate but do not block changes.',
+    viewBox: '0 0 640 260',
+    Body: ClfWatchAuditBody,
+  },
+  'clf-account-governance': {
+    title: 'Governing many accounts',
+    description:
+      'AWS Control Tower sets up and governs a multi-account environment on top of AWS Organizations. A service control policy is a ceiling on permissions for an organizational unit and its member accounts; it grants nothing and does not restrict the management account, which pays the charges.',
+    viewBox: '0 0 640 270',
+    Body: ClfAccountGovernanceBody,
+  },
+  'clf-cost-tools': {
+    title: 'Cost tools and consolidated billing',
+    description:
+      'AWS Pricing Calculator estimates before building, AWS Budgets alerts while spending, and AWS Cost Explorer analyzes and forecasts. Consolidated billing gives one payer and adds up usage for volume pricing tiers.',
+    viewBox: '0 0 640 230',
+    Body: ClfCostToolsBody,
+  },
+  'clf-support-help': {
+    title: 'Support plans and other help',
+    description:
+      'The current plans are Basic without technical cases, Business Support+ with round-the-clock engineers, Enterprise with a designated Technical Account Manager and Unified Operations with specialist engineers. Other help: AWS re:Post, AWS Partners, AWS Marketplace and AWS Professional Services.',
+    viewBox: '0 0 640 210',
+    Body: ClfSupportHelpBody,
   },
   'clf-storage-gateway': {
     title: 'AWS Storage Gateway types',
