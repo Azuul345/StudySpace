@@ -4,7 +4,7 @@ import { Async } from '../components/Async'
 import { useLoad } from '../components/useLoad'
 import type { PartProps } from '../pages/PathPage'
 
-type Card = { id: number; term: string; definition: string; distractors?: string[] }
+export type Card = { id: number; term: string; definition: string; distractors?: string[] }
 
 /// Small seedable generator so tests can fix the shuffle.
 export function mulberry32(seed: number) {
@@ -55,7 +55,11 @@ export function matchTriggers(triggers: string[], card: Pick<Card, 'term'>) {
 const RIGHT = 4
 const WRONG = 1
 
-function Deck({ cards, triggers, seed, onComplete }: { cards: Card[]; triggers: string[]; seed?: number; onComplete: PartProps['onComplete'] }) {
+/// Told how a finished round went: the cards answered wrong, out of how many.
+type OnScore = (missed: Card[], total: number) => void
+
+function Deck({ cards, triggers, seed, onComplete, onScore }: { cards: Card[]; triggers: string[]; seed?: number; onComplete: PartProps['onComplete']; onScore?: OnScore }) {
+  const [missed, setMissed] = useState<Card[]>([])
   const [rng] = useState(() => mulberry32(seed ?? Math.floor(Math.random() * 2 ** 32)))
   const choices = useMemo(() => cards.map((_, i) => buildChoices(cards, i, rng)), [cards, rng])
   const [index, setIndex] = useState(0)
@@ -71,6 +75,7 @@ function Deck({ cards, triggers, seed, onComplete }: { cards: Card[]; triggers: 
     if (picked !== null) return
     setPicked(i)
     setError(null)
+    if (i !== correctIndex) setMissed((m) => [...m, card])
     try {
       await reviewFlashcard(card.id, i === correctIndex ? RIGHT : WRONG)
     } catch (e) {
@@ -85,6 +90,7 @@ function Deck({ cards, triggers, seed, onComplete }: { cards: Card[]; triggers: 
       setPicked(null)
       return
     }
+    onScore?.(missed, cards.length)
     try {
       await onComplete(false)
     } catch (e) {
@@ -135,21 +141,21 @@ function Deck({ cards, triggers, seed, onComplete }: { cards: Card[]; triggers: 
 
 /// The Name it and Services parts: pick the right description for each term. Services shows the services deck,
 /// Name it everything else. Answers feed the existing SM-2 schedule.
-export function NameIt({ examCode, stepId, part, onComplete, seed }: PartProps & { seed?: number }) {
+export function NameIt({ examCode, stepId, part, onComplete, seed, only, onScore }: PartProps & { seed?: number; only?: number[]; onScore?: OnScore }) {
   const services = part === 'services'
   const load = useCallback(async () => {
     const [cards, path] = await Promise.all([listFlashcards(examCode, stepId), getPath(examCode)])
     const step = path.steps.find((s) => s.id === stepId)
     const topics = await Promise.all((step?.topicIds ?? []).map((id) => getTopic(id)))
-    return { cards: cards.filter((c) => (c.deck === 'services') === services), triggers: topics.flatMap((t) => t.lesson?.triggerWords ?? []) }
-  }, [examCode, stepId, services])
+    return { cards: cards.filter((c) => (c.deck === 'services') === services && (!only || only.includes(c.id))), triggers: topics.flatMap((t) => t.lesson?.triggerWords ?? []) }
+  }, [examCode, stepId, services, only])
   const state = useLoad(load)
   return (
     <article>
       <h2>{services ? 'Services' : 'Name it'}</h2>
       <Async state={state}>
         {({ cards, triggers }) =>
-          cards.length === 0 ? <p>This exam has no flashcards yet.</p> : <Deck cards={cards} triggers={triggers} seed={seed} onComplete={onComplete} />
+          cards.length === 0 ? <p>This exam has no flashcards yet.</p> : <Deck cards={cards} triggers={triggers} seed={seed} onComplete={onComplete} onScore={onScore} />
         }
       </Async>
     </article>

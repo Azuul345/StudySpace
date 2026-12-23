@@ -132,11 +132,36 @@ describe('Services practice by module', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Virtual servers.' }))
     expect(screen.getByText('Card 1 of 1')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Finish' }))
-    expect(await screen.findByRole('button', { name: 'Practice again' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Practice all again' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Back to CLF-SAA' })).toHaveAttribute('href', '/exams/CLF-SAA')
     expect(client.completePart).not.toHaveBeenCalled()
-    await userEvent.click(screen.getByRole('button', { name: 'Practice again' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Practice all again' }))
     expect(await screen.findByRole('button', { name: 'Virtual servers.' })).toBeEnabled()
+  })
+})
+
+describe('Services score', () => {
+  it('shows the score, lists the missed services and drills only those', async () => {
+    vi.mocked(client.listFlashcards).mockResolvedValue([
+      { id: 1, term: 'Amazon EC2', definition: 'Virtual servers.', distractors: ['A1.', 'B1.'], deck: 'services' },
+      { id: 2, term: 'Amazon S3', definition: 'Object storage.', distractors: ['A2.', 'B2.'], deck: 'services' },
+    ])
+    vi.mocked(client.reviewFlashcard).mockResolvedValue(undefined as never)
+    renderAt('/exams/CLF-SAA/services/step-1')
+    await userEvent.click(await screen.findByRole('button', { name: 'Virtual servers.' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+    await userEvent.click(screen.getByRole('button', { name: 'A2.' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Finish' }))
+    expect(await screen.findByText('1 of 2 right (50%)')).toBeInTheDocument()
+    expect(screen.getAllByRole('term').map((t) => t.textContent)).toEqual(['Amazon S3'])
+    expect(screen.getByRole('definition')).toHaveTextContent('Object storage.')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Practice the 1 you missed' }))
+    expect(await screen.findByText('Card 1 of 1')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Object storage.' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Finish' }))
+    expect(await screen.findByText('1 of 1 right (100%)')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /you missed/ })).toBeNull()
   })
 })
 
