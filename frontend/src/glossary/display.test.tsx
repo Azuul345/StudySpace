@@ -20,8 +20,8 @@ const graded = (correct: unknown, explanation: string) =>
 describe('acronyms on screen', () => {
   it('expands prompt, options and feedback while the quoted-option matching keeps working', async () => {
     graded({ selected: ['a'] }, 'A VPC is private.\n"Use an EC2 host" is wrong: that is a server.')
-    render(<Session attempt={attempt({ ...base, id: 1, type: 'mcq', prompt: 'Which isolates a network in AWS?', options: [{ id: 'a', text: 'A VPC' }, { id: 'b', text: 'Use an EC2 host' }] })} />)
-    expect(screen.getByText('Which isolates a network in AWS (Amazon Web Services)?')).toBeInTheDocument()
+    render(<Session attempt={attempt({ ...base, id: 1, type: 'mcq', prompt: 'Which isolates a network for IT?', options: [{ id: 'a', text: 'A VPC' }, { id: 'b', text: 'Use an EC2 host' }] })} />)
+    expect(screen.getByText('Which isolates a network for IT (Information Technology)?')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('radio', { name: 'Use an EC2 (Elastic Compute Cloud) host' }))
     await userEvent.click(screen.getByRole('button', { name: /submit answer/i }))
     const box = await screen.findByRole('status')
@@ -31,11 +31,11 @@ describe('acronyms on screen', () => {
   })
 
   it('shows matching choices expanded but sends the pack text', async () => {
-    graded({ pairs: [{ left: 'IAM', right: 'Users in AWS' }] }, '')
-    render(<Session attempt={attempt({ ...base, id: 1, type: 'matching', prompt: 'Match', pairs: { lefts: ['IAM'], rights: ['Users in AWS'] } })} />)
-    await userEvent.selectOptions(screen.getByRole('combobox'), screen.getByRole('option', { name: 'Users in AWS (Amazon Web Services)' }))
+    graded({ pairs: [{ left: 'IAM', right: 'Users in a VPC' }] }, '')
+    render(<Session attempt={attempt({ ...base, id: 1, type: 'matching', prompt: 'Match', pairs: { lefts: ['IAM'], rights: ['Users in a VPC'] } })} />)
+    await userEvent.selectOptions(screen.getByRole('combobox'), screen.getByRole('option', { name: 'Users in a VPC (Virtual Private Cloud)' }))
     await userEvent.click(screen.getByRole('button', { name: /submit answer/i }))
-    expect(client.submitAnswer).toHaveBeenCalledWith(10, 1, { pairs: [{ left: 'IAM', right: 'Users in AWS' }] })
+    expect(client.submitAnswer).toHaveBeenCalledWith(10, 1, { pairs: [{ left: 'IAM', right: 'Users in a VPC' }] })
     await screen.findByRole('status')
     expect(screen.getByText('IAM (Identity and Access Management)')).toBeInTheDocument()
   })

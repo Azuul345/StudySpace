@@ -1,6 +1,7 @@
 // The one glossary of the app. A screen shows "VPC (Virtual Private Cloud)"; the content packs stay unchanged.
-// A new acronym in the content makes coverage.test.ts fail until it is added here.
-// Expansions were checked against AWS documentation pages (CLF and SAA are exam code labels AWS does not spell out).
+// A new acronym in the content makes coverage.test.tsx fail until it is added here.
+// Expansions were checked against AWS documentation pages, except US (ordinary English) and
+// CLF and SAA (exam code labels AWS does not spell out); "Media Access Control" inside MACsec is the IEEE standard name.
 
 /// To stop expanding an acronym, name it on this one line, for example ['AWS'].
 export const EXCLUDE: string[] = []
@@ -53,7 +54,7 @@ export const GLOSSARY: Record<string, string | [string, string]> = {
   JCE: 'Java Cryptography Extension',
   JSON: ['JavaScript Object Notation', 'JavaScript Object Notation'],
   KMS: 'Key Management Service',
-  MACsec: ['MAC Security', 'MAC Security'],
+  MACsec: ['Media Access Control Security', 'Media Access Control Security'],
   MFA: ['Multi-Factor Authentication', 'Multi-Factor Authentication'],
   NAT: 'Network Address Translation',
   NoSQL: ['Not Only SQL', 'Not Only SQL'],

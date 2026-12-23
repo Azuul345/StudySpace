@@ -1,3 +1,4 @@
+import { expandAcronyms } from '../glossary/expand'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as client from '../api/client'
@@ -29,7 +30,7 @@ beforeEach(() => vi.resetAllMocks())
 describe('TryIt', () => {
   it('shows title, minutes and unticked steps as plain text', async () => {
     setup()
-    expect(await screen.findByRole('heading', { name: 'Look around AWS (Amazon Web Services)' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: expandAcronyms('Look around AWS') })).toBeInTheDocument()
     expect(screen.getByText(/10 min/)).toBeInTheDocument()
     expect(screen.getByLabelText('Run <code>aws --version</code>')).not.toBeChecked()
   })

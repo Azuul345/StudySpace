@@ -107,7 +107,7 @@ describe('NameIt', () => {
     expect(client.reviewFlashcard).toHaveBeenCalledTimes(2)
     await userEvent.click(screen.getByRole('button', { name: 'Next' }))
 
-    await screen.findByRole('heading', { name: 'AWS (Amazon Web Services) CLI (Command Line Interface)' })
+    await screen.findByRole('heading', { name: expandAcronyms('AWS CLI') })
     expect(onComplete).not.toHaveBeenCalled()
     await userEvent.click(screen.getByRole('button', { name: cards[2].definition }))
     await userEvent.click(screen.getByRole('button', { name: 'Finish' }))
