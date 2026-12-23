@@ -33,7 +33,7 @@ export const diagramRegistry: Record<string, DiagramDef> = {
   'clf-regions-azs': {
     title: 'AWS Regions and Availability Zones',
     description:
-      'Each AWS Region is a separate geographic area with at least three Availability Zones. Each zone is one or more data centers with its own power and network. Spreading an application across zones keeps it running if one zone fails.',
+      'Each AWS Region is a separate geographic area with at least three Availability Zones. Each zone is one or more data centers with its own power and network. Designing an application to run across zones helps it keep running if one zone fails.',
     viewBox: '0 0 640 290',
     Body: ClfRegionsAzsBody,
   },
