@@ -21,6 +21,7 @@ export const HIDDEN_UNTIL_ANSWERED = new Set([
 
 /// A string is the full words (plural: add s). A pair gives [singular, plural].
 export const GLOSSARY: Record<string, string | [string, string]> = {
+  ACID: 'Atomicity, Consistency, Isolation, Durability',
   ACL: 'Access Control List',
   ACM: 'AWS Certificate Manager',
   ALB: 'Application Load Balancer',
@@ -38,7 +39,9 @@ export const GLOSSARY: Record<string, string | [string, string]> = {
   CPU: 'Central Processing Unit',
   CSPM: ['Cloud Security Posture Management', 'Cloud Security Posture Management'],
   CVE: ['Common Vulnerabilities and Exposures', 'Common Vulnerabilities and Exposures'],
+  DB: 'Database',
   DDoS: ['Distributed Denial of Service', 'Distributed Denials of Service'],
+  DMS: 'Database Migration Service',
   DNS: 'Domain Name System',
   DoS: ['Denial of Service', 'Denials of Service'],
   DSS: 'Data Security Standard',
@@ -110,5 +113,5 @@ export const GLOSSARY: Record<string, string | [string, string]> = {
 /// Capitals that are not acronyms: emphasis, product names, identifiers. Add a word here only if it stands for nothing a learner needs.
 export const NOT_ACRONYMS = new Set([
   'NOT', 'TWO', 'THREE', 'IN', 'OF', 'OR', 'AND', 'ID', 'IDs', 'ARM', 'POST',
-  'MySQL', 'OpenID', 'OpenVPN', 'CloudHSM', 'AWSEC2',
+  'MySQL', 'Db2', 'JOIN', 'JOINs', 'OpenID', 'OpenVPN', 'CloudHSM', 'AWSEC2',
 ])
