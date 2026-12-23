@@ -19,6 +19,9 @@ import { ClfIdentityAccessBody } from './clfIdentityAccess'
 import { ClfDefenseLayersBody } from './clfDefenseLayers'
 import { ClfDataProtectionBody } from './clfDataProtection'
 import { ClfDetectRespondBody } from './clfDetectRespond'
+import { ClfComputeOptionsBody } from './clfComputeOptions'
+import { ClfInstanceFamiliesBody } from './clfInstanceFamilies'
+import { ClfLambdaFlowBody } from './clfLambdaFlow'
 import type { DiagramDef } from './types'
 
 /// Diagram ids that lessons may list. Unknown ids are ignored, so an older app never breaks on a newer pack.
@@ -169,5 +172,26 @@ export const diagramRegistry: Record<string, DiagramDef> = {
       'GuardDuty detects threats, Inspector finds software vulnerabilities and unintended network exposure, and Macie finds sensitive data in Amazon S3. Security Hub brings their findings together. Detective helps investigate findings such as those from GuardDuty to find the root cause. Security Hub CSPM is a separate product that checks against security standards.',
     viewBox: '0 0 640 235',
     Body: ClfDetectRespondBody,
+  },
+  'clf-compute-options': {
+    title: 'Servers, containers or functions',
+    description:
+      'With Amazon EC2 you launch virtual servers and manage the guest operating system and software. With containers on AWS Fargate you package the application and set its CPU and memory, with no servers to manage. With AWS Lambda you bring code that runs in response to events. Simplified: containers can also run on EC2 instances that you manage.',
+    viewBox: '0 0 640 270',
+    Body: ClfComputeOptionsBody,
+  },
+  'clf-instance-families': {
+    title: 'EC2 instance type categories',
+    description:
+      'General purpose balances compute, memory and networking. Compute optimized suits work bound by the processor, memory optimized suits large data sets in memory, and storage optimized suits heavy reading and writing on local storage. Accelerated computing adds hardware accelerators, and HPC optimized runs high-performance computing at scale.',
+    viewBox: '0 0 640 315',
+    Body: ClfInstanceFamiliesBody,
+  },
+  'clf-lambda-flow': {
+    title: 'How an event starts a Lambda function',
+    description:
+      'An event source such as Amazon S3 is connected to a function by a trigger; a file upload is one such event. The function receives the event data and runs your code in the chosen runtime. By default, Lambda charges by the number of requests and by how long the code runs.',
+    viewBox: '0 0 640 180',
+    Body: ClfLambdaFlowBody,
   },
 }
