@@ -3,7 +3,7 @@ import { Box, Note } from './parts'
 const columns = [
   { x: 10, label: 'Block: EBS', sub: 'a disk for an instance', rows: ['Attached to one instance', 'Standard volume: one AZ', 'Databases, boot volumes'], accent: false },
   { x: 225, label: 'File: EFS', sub: 'a shared file system', rows: ['Mounted by many instances', 'Regional type spans AZs', 'Shared files, web content'], accent: false },
-  { x: 440, label: 'Object: S3', sub: 'objects behind an API', rows: ['Accessed through an API', 'Regional, no sizing needed', 'Static files, backups, data lakes'], accent: true },
+  { x: 440, label: 'Object: S3', sub: 'objects behind an API', rows: ['Accessed through an API', 'Regional, no sizing needed', 'Static files, backups'], accent: true },
 ]
 
 export function ClfStorageTypesBody() {
