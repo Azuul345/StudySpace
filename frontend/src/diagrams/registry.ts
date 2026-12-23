@@ -19,6 +19,10 @@ import { ClfIdentityAccessBody } from './clfIdentityAccess'
 import { ClfDefenseLayersBody } from './clfDefenseLayers'
 import { ClfDataProtectionBody } from './clfDataProtection'
 import { ClfDetectRespondBody } from './clfDetectRespond'
+import { ClfVpcFiltersBody } from './clfVpcFilters'
+import { ClfHybridConnectivityBody } from './clfHybridConnectivity'
+import { ClfVpcLinksBody } from './clfVpcLinks'
+import { ClfGlobalTrafficBody } from './clfGlobalTraffic'
 import type { DiagramDef } from './types'
 
 /// Diagram ids that lessons may list. Unknown ids are ignored, so an older app never breaks on a newer pack.
@@ -169,5 +173,33 @@ export const diagramRegistry: Record<string, DiagramDef> = {
       'GuardDuty detects threats, Inspector finds software vulnerabilities and unintended network exposure, and Macie finds sensitive data in Amazon S3. Security Hub brings their findings together. Detective helps investigate findings such as those from GuardDuty to find the root cause. Security Hub CSPM is a separate product that checks against security standards.',
     viewBox: '0 0 640 235',
     Body: ClfDetectRespondBody,
+  },
+  'clf-vpc-filters': {
+    title: 'Inside a VPC: subnets, gateways and traffic filters',
+    description:
+      'A public subnet has a route to an internet gateway and a private subnet does not. A NAT gateway in the public subnet lets private instances start connections to the internet, while the internet cannot start connections to them. A network ACL filters at the subnet level and is stateless, with allow and deny rules. A security group filters at the resource level and is stateful, with allow rules only.',
+    viewBox: '0 0 640 315',
+    Body: ClfVpcFiltersBody,
+  },
+  'clf-hybrid-connectivity': {
+    title: 'Ways to reach a VPC from outside AWS',
+    description:
+      'Site-to-Site VPN joins a data center or office network to a VPC with encrypted tunnels, usually over the internet. Direct Connect is a dedicated private link from your network to AWS. Client VPN lets individual remote users connect from any location with a VPN client. Simplified: Direct Connect runs through a Direct Connect location, and its traffic is not encrypted by default.',
+    viewBox: '0 0 640 265',
+    Body: ClfHybridConnectivityBody,
+  },
+  'clf-vpc-links': {
+    title: 'Peering, Transit Gateway and PrivateLink',
+    description:
+      'VPC peering connects two VPCs directly and is not transitive. A transit gateway is a central hub that connects many VPCs and on-premises networks. PrivateLink gives a VPC private access to a service through an endpoint with private IP addresses in your subnets.',
+    viewBox: '0 0 640 280',
+    Body: ClfVpcLinksBody,
+  },
+  'clf-global-traffic': {
+    title: 'Route 53, CloudFront and Global Accelerator',
+    description:
+      'Route 53 is the DNS service: it answers name lookups, and its routing policy decides which answer a user gets. CloudFront is a content delivery network that caches content at edge locations close to users. Global Accelerator gives an application static IP addresses and carries traffic over the AWS network to healthy endpoints.',
+    viewBox: '0 0 640 275',
+    Body: ClfGlobalTrafficBody,
   },
 }
