@@ -5,7 +5,7 @@
   "name": "Scaling and decoupling",
   "lesson": {
     "summary": "Scaling means meeting more demand: vertically with a bigger computer, or horizontally with more computers. EC2 Auto Scaling keeps the right number of instances, and Elastic Load Balancing spreads traffic over the healthy ones. Loose coupling helps keep one part's trouble from spreading: SQS queues hold work, SNS topics push a message to many subscribers, and EventBridge routes events, using rules on its default or Classic bus. The decision cards compare the choices that are easy to mix up.",
-    "simpleSummary": "When more people use an app, you can get a bigger computer or more computers. Auto Scaling adds and removes servers, and a load balancer shares the visitors among them. To stop one broken part from breaking the rest, put something in between: a queue that holds jobs, a topic that tells many listeners, or an event bus that sorts events.",
+    "simpleSummary": "When more people use an app, you can get a bigger computer or more computers. Auto Scaling adds and removes servers, and a load balancer shares the visitors among them. To help stop one broken part from breaking the rest, put something in between: a queue that holds jobs, a topic that tells many listeners, or an event bus that sorts events.",
     "mnemonic": "Queue waits, topic shouts, bus sorts. Up is bigger, out is more.",
     "keyPoints": [
       "Vertical scaling gives one computer more resources; horizontal scaling adds more computers.",
@@ -230,7 +230,7 @@
     },
     {
       "id": "scal-sc-payments",
-      "text": "An outside payment company that PhotoNest uses is a SaaS partner of AWS. It reports refunds, disputes and new subscriptions as events, and each kind should go to a different place depending on what the event says."
+      "text": "An outside payment company that PhotoNest uses is a SaaS partner of AWS. It reports refunds, disputes and new subscriptions as they happen, and each kind should go to a different place depending on what the report says."
     },
     {
       "id": "scal-sc-contest",
@@ -258,7 +258,7 @@
     },
     {
       "id": "scal-sc-backlog",
-      "text": "Uploaded videos wait in an SQS queue for a group of worker servers. Some days there are a few, some days thousands, and Maya wants the number of workers to follow how much work each one has waiting."
+      "text": "Uploaded videos wait in an SQS queue for a group of worker servers. Some days there are a few, some days thousands, and Maya wants the number of workers to follow how much work each one has to get through."
     },
     {
       "id": "scal-sc-announce",
@@ -401,7 +401,7 @@
         },
         {
           "id": "c",
-          "text": "The group grows to its maximum to compensate",
+          "text": "It is only removed from the load balancer",
           "correct": false
         },
         {
@@ -410,9 +410,9 @@
           "correct": false
         }
       ],
-      "explanation": "With no policies, the group holds its desired capacity and replaces instances that fail health checks.\n\"The group runs one short until you step in\" is wrong: the group itself replaces instances that fail health checks, without a policy.\n\"The group grows to its maximum to compensate\" is wrong: with no policies the group holds its desired capacity.\n\"It is restarted where it is and then kept\" is wrong: Auto Scaling replaces an unhealthy instance rather than keeping it.",
+      "explanation": "With no policies, the group holds its desired capacity and replaces instances that fail health checks.\n\"The group runs one short until you step in\" is wrong: the group itself replaces instances that fail health checks, without a policy.\n\"It is only removed from the load balancer\" is wrong: the group does more than stop traffic to it: it replaces the instance.\n\"It is restarted where it is and then kept\" is wrong: Auto Scaling replaces an unhealthy instance rather than keeping it.",
       "simplePrompt": "A group has no scaling rules. One server is unhealthy. What happens?",
-      "simpleExplanation": "The group keeps the wanted number by replacing sick servers.\n\"The group runs one short until you step in\" is wrong: the group replaces it on its own.\n\"The group grows to its maximum to compensate\" is wrong: the group stays at its wanted number.\n\"It is restarted where it is and then kept\" is wrong: the server is swapped for a new one.",
+      "simpleExplanation": "The group keeps the wanted number by replacing sick servers.\n\"The group runs one short until you step in\" is wrong: the group replaces it on its own.\n\"It is only removed from the load balancer\" is wrong: the group also swaps the server.\n\"It is restarted where it is and then kept\" is wrong: the server is swapped for a new one.",
       "sources": [
         "https://docs.aws.amazon.com/autoscaling/ec2/userguide/asg-capacity-limits.html",
         "https://docs.aws.amazon.com/autoscaling/ec2/userguide/scaling-overview.html",
@@ -873,7 +873,7 @@
         },
         {
           "id": "b",
-          "text": "Keeping original photos for several years",
+          "text": "Confirming that a new username is free",
           "correct": false
         },
         {
@@ -892,9 +892,9 @@
           "correct": true
         }
       ],
-      "explanation": "Work that needs no immediate response fits asynchronous processing through a queue.\n\"Checking a password during sign-in\" is wrong: the person waits for the result, so it needs an immediate answer.\n\"Keeping original photos for several years\" is wrong: that is storage, and a queue keeps a message for 14 days at most.\n\"Showing a print price on the order page\" is wrong: the page needs the figure right away.",
+      "explanation": "Work that needs no immediate response fits asynchronous processing through a queue.\n\"Checking a password during sign-in\" is wrong: the person waits for the result, so it needs an immediate answer.\n\"Confirming that a new username is free\" is wrong: the person signing up waits for the answer, so it is needed at once.\n\"Showing a print price on the order page\" is wrong: the page needs the figure right away.",
       "simplePrompt": "Pick TWO jobs that can wait in a queue.",
-      "simpleExplanation": "Queue the work nobody is waiting for.\n\"Checking a password during sign-in\" is wrong: the user is waiting.\n\"Keeping original photos for several years\" is wrong: a queue is not a place to store things for years.\n\"Showing a print price on the order page\" is wrong: the price is needed now.",
+      "simpleExplanation": "Queue the work nobody is waiting for.\n\"Checking a password during sign-in\" is wrong: the user is waiting.\n\"Confirming that a new username is free\" is wrong: the person is waiting for it.\n\"Showing a print price on the order page\" is wrong: the price is needed now.",
       "sources": [
         "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_prevent_interaction_failure_loosely_coupled_system.html",
         "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/quotas-messages.html"
@@ -1243,23 +1243,18 @@
         },
         {
           "id": "b",
-          "text": "Simple scaling",
-          "correct": false
-        },
-        {
-          "id": "c",
           "text": "Step scaling",
           "correct": false
         },
         {
-          "id": "d",
+          "id": "c",
           "text": "Predictive scaling",
           "correct": false
         }
       ],
-      "explanation": "Target tracking keeps a metric near a target and creates and manages the alarms itself.\n\"Simple scaling\" is wrong: it makes one adjustment per alarm that you create and then waits for a cooldown; it would be right for one fixed adjustment followed by a cooldown.\n\"Step scaling\" is wrong: you create and tune the alarms and step sizes yourself; it would be right for wanting different adjustment sizes at different breach levels.\n\"Predictive scaling\" is wrong: it forecasts from recurring patterns and only scales out; it would be right for daily or weekly peaks seen in history.",
+      "explanation": "Target tracking keeps a metric near a target and creates and manages the alarms itself.\n\"Step scaling\" is wrong: you create and tune the alarms and step sizes yourself; it would be right for wanting different adjustment sizes at different breach levels.\n\"Predictive scaling\" is wrong: it forecasts from recurring patterns and only scales out; it would be right for daily or weekly peaks seen in history.",
       "simplePrompt": "What should manage the ups and downs afterwards?",
-      "simpleExplanation": "Target tracking works like a thermostat and sets up its own alarms.\n\"Simple scaling\" is wrong: it needs your own alarm and then waits; it fits one fixed change and a pause.\n\"Step scaling\" is wrong: you must build the alarms; it fits custom step sizes.\n\"Predictive scaling\" is wrong: it needs a repeating pattern; it fits regular peaks.",
+      "simpleExplanation": "Target tracking works like a thermostat and sets up its own alarms.\n\"Step scaling\" is wrong: you must build the alarms; it fits custom step sizes.\n\"Predictive scaling\" is wrong: it needs a repeating pattern; it fits regular peaks.",
       "sources": [
         "https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-scaling-target-tracking.html",
         "https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-scaling-simple-step.html",
@@ -1367,7 +1362,7 @@
       "options": [
         {
           "id": "a",
-          "text": "Classic Load Balancer",
+          "text": "Application Load Balancer",
           "correct": false
         },
         {
@@ -1381,14 +1376,13 @@
           "correct": true
         }
       ],
-      "explanation": "A Gateway Load Balancer deploys and scales third-party virtual appliances such as firewalls.\n\"Classic Load Balancer\" is wrong: it is the previous generation that AWS advises migrating from; it would be right for an older setup that already uses it.\n\"Network Load Balancer\" is wrong: it is not the type built to run third-party appliances; it would be right for very high volumes of TCP or UDP connections.",
+      "explanation": "A Gateway Load Balancer deploys and scales third-party virtual appliances such as firewalls.\n\"Application Load Balancer\" is wrong: it works on web requests at layer 7; it would be right for routing HTTP by path or host.\n\"Network Load Balancer\" is wrong: it is not the type built to run third-party appliances; it would be right for very high volumes of TCP or UDP connections.",
       "simplePrompt": "What should sit in front of the firewalls?",
-      "simpleExplanation": "It is made to run and grow security appliances.\n\"Classic Load Balancer\" is wrong: it is the old type; it fits older setups that already use it.\n\"Network Load Balancer\" is wrong: it is not built to run security appliances; it fits heavy TCP or UDP traffic.",
+      "simpleExplanation": "It is made to run and grow security appliances.\n\"Application Load Balancer\" is wrong: it only reads web requests; it fits routing by web address.\n\"Network Load Balancer\" is wrong: it is not built to run security appliances; it fits heavy TCP or UDP traffic.",
       "sources": [
         "https://docs.aws.amazon.com/elasticloadbalancing/latest/gateway/introduction.html",
         "https://docs.aws.amazon.com/elasticloadbalancing/latest/network/introduction.html",
-        "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/introduction.html",
-        "https://docs.aws.amazon.com/elasticloadbalancing/latest/classic/introduction.html"
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/introduction.html"
       ]
     },
     {
@@ -1459,7 +1453,7 @@
         },
         {
           "id": "c",
-          "text": "Each one gains more processor and memory",
+          "text": "Each server then fails far less often",
           "correct": false
         },
         {
@@ -1468,9 +1462,9 @@
           "correct": false
         }
       ],
-      "explanation": "With several small resources, one failure has a smaller effect on the whole workload.\n\"No load balancer is then needed in front\" is wrong: several servers still need their traffic spread among them.\n\"Each one gains more processor and memory\" is wrong: adding resources to a computer is vertical scaling, not splitting into more computers.\n\"Each server can then keep its own sessions\" is wrong: keeping sessions on a server ties users to it, which is the opposite of a stateless design.",
+      "explanation": "With several small resources, one failure has a smaller effect on the whole workload.\n\"No load balancer is then needed in front\" is wrong: several servers still need their traffic spread among them.\n\"Each server then fails far less often\" is wrong: splitting the work does not make a server fail less; it makes one failure affect less.\n\"Each server can then keep its own sessions\" is wrong: keeping sessions on a server ties users to it, which is the opposite of a stateless design.",
       "simplePrompt": "Why use many small servers instead of one huge one?",
-      "simpleExplanation": "If one small server fails, the others carry on.\n\"No load balancer is then needed in front\" is wrong: traffic still has to be shared.\n\"Each one gains more processor and memory\" is wrong: that would be making servers bigger.\n\"Each server can then keep its own sessions\" is wrong: that ties users to one server.",
+      "simpleExplanation": "If one small server fails, the others carry on.\n\"No load balancer is then needed in front\" is wrong: traffic still has to be shared.\n\"Each server then fails far less often\" is wrong: each server can still fail.\n\"Each server can then keep its own sessions\" is wrong: that ties users to one server.",
       "sources": [
         "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/design-principles.html",
         "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_mitigate_interaction_failure_stateless.html",
@@ -1641,9 +1635,9 @@
           "correct": false
         }
       ],
-      "explanation": "Warmup is the time after an instance is in service before its metrics count.\n\"Removing instances from a warm pool\" is wrong: a warm pool is a separate feature that holds pre-initialized instances.\n\"Replacing an instance that is unhealthy\" is wrong: unhealthy instances are replaced without waiting.\n\"Attaching the instance to its group\" is wrong: warmup is the time after the instance is already in service.",
+      "explanation": "Warmup is the time after an instance is in service before its metrics count.\n\"Removing instances from a warm pool\" is wrong: a warm pool is a separate feature that holds pre-initialized instances.\n\"Replacing an instance that is unhealthy\" is wrong: warmup concerns metrics, not health checks.\n\"Attaching the instance to its group\" is wrong: warmup is the time after the instance is already in service.",
       "simplePrompt": "What waits until a new server has warmed up?",
-      "simpleExplanation": "New servers are not measured until they have settled.\n\"Removing instances from a warm pool\" is wrong: a warm pool is a different thing.\n\"Replacing an instance that is unhealthy\" is wrong: sick servers are swapped at once.\n\"Attaching the instance to its group\" is wrong: the server is already in the group.",
+      "simpleExplanation": "New servers are not measured until they have settled.\n\"Removing instances from a warm pool\" is wrong: a warm pool is a different thing.\n\"Replacing an instance that is unhealthy\" is wrong: warmup is about measuring, not health.\n\"Attaching the instance to its group\" is wrong: the server is already in the group.",
       "sources": [
         "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-default-instance-warmup.html",
         "https://docs.aws.amazon.com/autoscaling/ec2/userguide/health-checks-overview.html",
@@ -1706,7 +1700,7 @@
       "options": [
         {
           "id": "a",
-          "text": "A target group",
+          "text": "A step scaling policy",
           "correct": false
         },
         {
@@ -1716,7 +1710,7 @@
         },
         {
           "id": "c",
-          "text": "A longer default cooldown",
+          "text": "A new version of the launch template",
           "correct": false
         },
         {
@@ -1725,14 +1719,16 @@
           "correct": true
         }
       ],
-      "explanation": "A warm pool holds pre-initialized instances so that scale-out is faster.\n\"A target group\" is wrong: it lists the destinations a load balancer sends traffic to.\n\"A higher maximum capacity\" is wrong: it raises the upper limit but prepares no instance ahead of time.\n\"A longer default cooldown\" is wrong: it makes simple scaling wait longer, which does not prepare instances.",
+      "explanation": "A warm pool holds pre-initialized instances so that scale-out is faster.\n\"A step scaling policy\" is wrong: it adds capacity by how far an alarm is breached and prepares no instance beforehand.\n\"A higher maximum capacity\" is wrong: it raises the upper limit but prepares no instance ahead of time.\n\"A new version of the launch template\" is wrong: a template version records instance settings and keeps no instance ready.",
       "simplePrompt": "Servers start slowly. What keeps some ready in advance?",
-      "simpleExplanation": "A warm pool keeps servers half ready.\n\"A target group\" is wrong: it is a list for the load balancer.\n\"A higher maximum capacity\" is wrong: it only allows more servers.\n\"A longer default cooldown\" is wrong: it only makes the group wait.",
+      "simpleExplanation": "A warm pool keeps servers half ready.\n\"A step scaling policy\" is wrong: it adds servers only after trouble shows.\n\"A higher maximum capacity\" is wrong: it only allows more servers.\n\"A new version of the launch template\" is wrong: it is a list of settings, not a ready server.",
       "sources": [
         "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-warm-pools.html",
         "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-target-groups.html",
         "https://docs.aws.amazon.com/autoscaling/ec2/userguide/asg-capacity-limits.html",
-        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-scaling-cooldowns.html"
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-scaling-cooldowns.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-scaling-simple-step.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/launch-templates.html"
       ]
     },
     {
@@ -1748,7 +1744,7 @@
       "options": [
         {
           "id": "a",
-          "text": "Switch the group to scheduled scaling actions",
+          "text": "Add a lifecycle hook for terminating instances",
           "correct": false
         },
         {
@@ -1758,7 +1754,7 @@
         },
         {
           "id": "c",
-          "text": "Lengthen the default instance warmup time",
+          "text": "Turn on scale-in protection for the instances",
           "correct": false
         },
         {
@@ -1767,14 +1763,16 @@
           "correct": false
         }
       ],
-      "explanation": "By default the group acts only on EC2 health checks; with load balancer health checks on, it replaces instances reported unhealthy.\n\"Switch the group to scheduled scaling actions\" is wrong: they change capacity at set times and do not judge health.\n\"Lengthen the default instance warmup time\" is wrong: it delays when a new instance's metrics count.\n\"Raise the group's desired capacity by a few\" is wrong: that adds instances and leaves the unhealthy ones in place.",
+      "explanation": "By default the group acts only on EC2 health checks; with load balancer health checks on, it replaces instances reported unhealthy.\n\"Add a lifecycle hook for terminating instances\" is wrong: a hook pauses a termination for your own actions and does not decide which instances are unhealthy.\n\"Turn on scale-in protection for the instances\" is wrong: scale-in protection does not protect from health check replacement and causes none.\n\"Raise the group's desired capacity by a few\" is wrong: that adds instances and leaves the unhealthy ones in place.",
       "simplePrompt": "Servers look fine to EC2 but fail for visitors. What makes the group swap them?",
-      "simpleExplanation": "Tell the group to trust the load balancer's checks too.\n\"Switch the group to scheduled scaling actions\" is wrong: timers do not check health.\n\"Lengthen the default instance warmup time\" is wrong: it only changes when measuring starts.\n\"Raise the group's desired capacity by a few\" is wrong: it adds servers but keeps the sick ones.",
+      "simpleExplanation": "Tell the group to trust the load balancer's checks too.\n\"Add a lifecycle hook for terminating instances\" is wrong: it only pauses the removal.\n\"Turn on scale-in protection for the instances\" is wrong: it does not make the group swap sick servers.\n\"Raise the group's desired capacity by a few\" is wrong: it adds servers but keeps the sick ones.",
       "sources": [
         "https://docs.aws.amazon.com/autoscaling/ec2/userguide/attach-load-balancer-asg.html",
         "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-default-instance-warmup.html",
         "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-scheduled-scaling.html",
-        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/asg-capacity-limits.html"
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/asg-capacity-limits.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/lifecycle-hooks.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-instance-protection.html"
       ]
     },
     {
@@ -1876,16 +1874,17 @@
         },
         {
           "id": "d",
-          "text": "At the target group health check",
+          "text": "At the DNS record for the load balancer",
           "correct": false
         }
       ],
-      "explanation": "An HTTPS listener terminates TLS at the load balancer using a server certificate.\n\"Inside AWS Certificate Manager\" is wrong: it can supply the certificate, but it does not receive the client's connection.\n\"On each registered target instance\" is wrong: the HTTPS listener ends TLS at the load balancer, using a server certificate.\n\"At the target group health check\" is wrong: health checks find unhealthy targets and end no client connections.",
+      "explanation": "An HTTPS listener terminates TLS at the load balancer using a server certificate.\n\"Inside AWS Certificate Manager\" is wrong: it can supply the certificate, but it does not receive the client's connection.\n\"On each registered target instance\" is wrong: the HTTPS listener ends TLS at the load balancer, using a server certificate.\n\"At the DNS record for the load balancer\" is wrong: DNS returns the addresses of the load balancer and receives no client connection.",
       "simplePrompt": "Where is the visitor's encrypted connection opened up?",
-      "simpleExplanation": "The load balancer decrypts the traffic.\n\"Inside AWS Certificate Manager\" is wrong: it only provides the certificate.\n\"On each registered target instance\" is wrong: the load balancer does it first.\n\"At the target group health check\" is wrong: checks only test servers.",
+      "simpleExplanation": "The load balancer decrypts the traffic.\n\"Inside AWS Certificate Manager\" is wrong: it only provides the certificate.\n\"On each registered target instance\" is wrong: the load balancer does it first.\n\"At the DNS record for the load balancer\" is wrong: DNS only gives out addresses.",
       "sources": [
         "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/create-https-listener.html",
-        "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/introduction.html"
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/introduction.html",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/userguide/how-elastic-load-balancing-works.html"
       ]
     },
     {
@@ -1947,7 +1946,7 @@
         },
         {
           "id": "b",
-          "text": "Switch the workers over to short polling",
+          "text": "Raise the queue's message retention period",
           "correct": false
         },
         {
@@ -1961,12 +1960,13 @@
           "correct": false
         }
       ],
-      "explanation": "A consumer can extend the visibility timeout while it works, up to 12 hours from first receipt.\n\"Delete the message and finish afterwards\" is wrong: if the worker then fails, the message is already gone.\n\"Switch the workers over to short polling\" is wrong: polling changes how messages are received, not how long one stays hidden.\n\"Send a second copy of it to the queue\" is wrong: another consumer could then process the same work again.",
+      "explanation": "A consumer can extend the visibility timeout while it works, up to 12 hours from first receipt.\n\"Delete the message and finish afterwards\" is wrong: if the worker then fails, the message is already gone.\n\"Raise the queue's message retention period\" is wrong: retention sets how long a message is kept, not how long one stays hidden from others.\n\"Send a second copy of it to the queue\" is wrong: another consumer could then process the same work again.",
       "simplePrompt": "One job is taking longer than planned. What should the worker do?",
-      "simpleExplanation": "Ask the queue to keep it hidden longer.\n\"Delete the message and finish afterwards\" is wrong: a crash would lose the job.\n\"Switch the workers over to short polling\" is wrong: that is about asking for messages.\n\"Send a second copy of it to the queue\" is wrong: the job could be done twice.",
+      "simpleExplanation": "Ask the queue to keep it hidden longer.\n\"Delete the message and finish afterwards\" is wrong: a crash would lose the job.\n\"Raise the queue's message retention period\" is wrong: that only keeps messages longer.\n\"Send a second copy of it to the queue\" is wrong: the job could be done twice.",
       "sources": [
         "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html",
-        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-short-and-long-polling.html"
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-short-and-long-polling.html",
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/quotas-messages.html"
       ]
     },
     {
@@ -1987,23 +1987,18 @@
         },
         {
           "id": "b",
-          "text": "The visibility timeout of the queue",
-          "correct": false
-        },
-        {
-          "id": "c",
           "text": "The number of messages asked for per receive",
           "correct": false
         },
         {
-          "id": "d",
+          "id": "c",
           "text": "maxReceiveCount in the redrive policy",
           "correct": true
         }
       ],
-      "explanation": "The redrive policy's maxReceiveCount sets the number of receives before the move.\n\"The message retention period\" is wrong: it limits how long a message is kept, not how often it is received.\n\"The visibility timeout of the queue\" is wrong: it sets how long one received message stays hidden.\n\"The number of messages asked for per receive\" is wrong: it sets how many messages one call may return, not how often a message can be received.",
+      "explanation": "The redrive policy's maxReceiveCount sets the number of receives before the move.\n\"The message retention period\" is wrong: it limits how long a message is kept, not how often it is received.\n\"The number of messages asked for per receive\" is wrong: it sets how many messages one call may return, not how often a message can be received.",
       "simplePrompt": "What sets how many tries a message gets?",
-      "simpleExplanation": "The redrive policy counts the tries.\n\"The message retention period\" is wrong: that is a time limit.\n\"The visibility timeout of the queue\" is wrong: that is hiding time.\n\"The number of messages asked for per receive\" is wrong: that is how many come back at once.",
+      "simpleExplanation": "The redrive policy counts the tries.\n\"The message retention period\" is wrong: that is a time limit.\n\"The number of messages asked for per receive\" is wrong: that is how many come back at once.",
       "sources": [
         "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html",
         "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/quotas-messages.html",
@@ -2039,19 +2034,20 @@
         },
         {
           "id": "d",
-          "text": "An SNS filter policy",
+          "text": "A lifecycle hook on an instance",
           "correct": false
         }
       ],
-      "explanation": "EventBridge Scheduler runs one-time or recurring invocations of many AWS service APIs.\n\"An Auto Scaling scheduled action\" is wrong: it changes the capacity of a group, not runs a task of your choice.\n\"An SQS message timer\" is wrong: it delays a message by 15 minutes at most.\n\"An SNS filter policy\" is wrong: it limits which messages a subscriber gets and has no timing.",
+      "explanation": "EventBridge Scheduler runs one-time or recurring invocations of many AWS service APIs.\n\"An Auto Scaling scheduled action\" is wrong: it changes the capacity of a group, not runs a task of your choice.\n\"An SQS message timer\" is wrong: it delays a message by 15 minutes at most.\n\"A lifecycle hook on an instance\" is wrong: a lifecycle hook pauses an instance that is launching or terminating; it is not a way to schedule a task.",
       "simplePrompt": "What can start a job once, a few days ahead?",
-      "simpleExplanation": "Scheduler is made for timed jobs.\n\"An Auto Scaling scheduled action\" is wrong: it only changes the number of servers.\n\"An SQS message timer\" is wrong: it only waits a few minutes.\n\"An SNS filter policy\" is wrong: it sorts messages and has no clock.",
+      "simpleExplanation": "Scheduler is made for timed jobs.\n\"An Auto Scaling scheduled action\" is wrong: it only changes the number of servers.\n\"An SQS message timer\" is wrong: it only waits a few minutes.\n\"A lifecycle hook on an instance\" is wrong: a hook only pauses a server.",
       "sources": [
         "https://docs.aws.amazon.com/scheduler/latest/UserGuide/what-is-scheduler.html",
         "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/quotas-messages.html",
         "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-delay-queues.html",
         "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-scheduled-scaling.html",
-        "https://docs.aws.amazon.com/sns/latest/dg/sns-message-filtering.html"
+        "https://docs.aws.amazon.com/sns/latest/dg/sns-message-filtering.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/lifecycle-hooks.html"
       ]
     },
     {
@@ -2067,7 +2063,7 @@
       "options": [
         {
           "id": "a",
-          "text": "A second subscription to the same address",
+          "text": "A higher retry count on the subscription",
           "correct": false
         },
         {
@@ -2086,9 +2082,9 @@
           "correct": false
         }
       ],
-      "explanation": "After retries are used up a message is discarded unless the subscription has a dead-letter queue.\n\"A second subscription to the same address\" is wrong: it adds another delivery attempt path but keeps no failed message.\n\"A filter policy on that subscription\" is wrong: it decides which messages the subscriber gets, not what happens to failures.\n\"A FIFO topic in place of the standard one\" is wrong: a FIFO topic adds ordering and deduplication and does not by itself keep undeliverable messages.",
+      "explanation": "After retries are used up a message is discarded unless the subscription has a dead-letter queue.\n\"A higher retry count on the subscription\" is wrong: retries still run out, and the message is then discarded unless there is a dead-letter queue.\n\"A filter policy on that subscription\" is wrong: it decides which messages the subscriber gets, not what happens to failures.\n\"A FIFO topic in place of the standard one\" is wrong: a FIFO topic adds ordering and deduplication and does not by itself keep undeliverable messages.",
       "simplePrompt": "Delivery keeps failing. How do you keep the lost messages?",
-      "simpleExplanation": "A dead-letter queue catches the failures.\n\"A second subscription to the same address\" is wrong: it saves nothing.\n\"A filter policy on that subscription\" is wrong: it only picks messages.\n\"A FIFO topic in place of the standard one\" is wrong: that is about order and repeats.",
+      "simpleExplanation": "A dead-letter queue catches the failures.\n\"A higher retry count on the subscription\" is wrong: retries end too.\n\"A filter policy on that subscription\" is wrong: it only picks messages.\n\"A FIFO topic in place of the standard one\" is wrong: that is about order and repeats.",
       "sources": [
         "https://docs.aws.amazon.com/sns/latest/dg/sns-message-delivery-retries.html",
         "https://docs.aws.amazon.com/sns/latest/dg/sns-message-filtering.html",
@@ -2125,17 +2121,18 @@
         },
         {
           "id": "d",
-          "text": "A filter policy on a standard topic",
+          "text": "An SQS queue subscribed to the topic",
           "correct": false
         }
       ],
-      "explanation": "SNS FIFO topics can archive messages for replay to subscribers.\n\"A dead-letter queue on a subscription\" is wrong: it collects messages that could not be delivered, not the full history.\n\"Delivery retries for an HTTPS subscriber\" is wrong: they repeat a failed delivery and then give up.\n\"A filter policy on a standard topic\" is wrong: it limits which new messages arrive and stores nothing.",
+      "explanation": "SNS FIFO topics can archive messages for replay to subscribers.\n\"A dead-letter queue on a subscription\" is wrong: it collects messages that could not be delivered, not the full history.\n\"Delivery retries for an HTTPS subscriber\" is wrong: they repeat a failed delivery and then give up.\n\"An SQS queue subscribed to the topic\" is wrong: a subscribed queue holds its own copies for processing and does not replay past messages.",
       "simplePrompt": "How can old topic messages be sent again?",
-      "simpleExplanation": "FIFO topics can keep and replay messages.\n\"A dead-letter queue on a subscription\" is wrong: it holds only failures.\n\"Delivery retries for an HTTPS subscriber\" is wrong: they only retry failures.\n\"A filter policy on a standard topic\" is wrong: it keeps nothing.",
+      "simpleExplanation": "FIFO topics can keep and replay messages.\n\"A dead-letter queue on a subscription\" is wrong: it holds only failures.\n\"Delivery retries for an HTTPS subscriber\" is wrong: they only retry failures.\n\"An SQS queue subscribed to the topic\" is wrong: it holds new copies and replays nothing.",
       "sources": [
         "https://aws.amazon.com/sns/faqs/",
         "https://docs.aws.amazon.com/sns/latest/dg/sns-message-filtering.html",
-        "https://docs.aws.amazon.com/sns/latest/dg/sns-message-delivery-retries.html"
+        "https://docs.aws.amazon.com/sns/latest/dg/sns-message-delivery-retries.html",
+        "https://docs.aws.amazon.com/sns/latest/dg/sns-sqs-as-subscriber.html"
       ]
     },
     {
@@ -2244,37 +2241,37 @@
       "tags": [
         "Topics with SNS"
       ],
-      "prompt": "Which TWO can subscribe directly to an SNS FIFO topic?",
+      "prompt": "Which TWO statements about delivery from an SNS FIFO topic are correct?",
       "options": [
         {
           "id": "a",
-          "text": "An email address",
+          "text": "It can send its messages to email addresses",
           "correct": false
         },
         {
           "id": "b",
-          "text": "A queue of the FIFO type",
+          "text": "It reaches Lambda through a queue",
           "correct": true
         },
         {
           "id": "c",
-          "text": "A Lambda function",
+          "text": "It orders messages on a best-effort basis",
           "correct": false
         },
         {
           "id": "d",
-          "text": "An HTTPS endpoint",
-          "correct": false
+          "text": "It can deliver to a standard queue",
+          "correct": true
         },
         {
           "id": "e",
-          "text": "A queue of the standard type",
-          "correct": true
+          "text": "It can push to HTTPS endpoints directly",
+          "correct": false
         }
       ],
-      "explanation": "SNS FIFO topics deliver to SQS FIFO queues, or to standard queues when strict order is not needed.\n\"An email address\" is wrong: FIFO topics cannot deliver to email.\n\"A Lambda function\" is wrong: a FIFO topic does not deliver to Lambda directly, so a queue triggers the function.\n\"An HTTPS endpoint\" is wrong: FIFO topics cannot deliver to HTTP or HTTPS.",
-      "simplePrompt": "Pick TWO things that can receive from a FIFO topic.",
-      "simpleExplanation": "A FIFO topic delivers to queues.\n\"An email address\" is wrong: no email from FIFO topics.\n\"A Lambda function\" is wrong: it needs a queue in between.\n\"An HTTPS endpoint\" is wrong: no web addresses either.",
+      "explanation": "SNS FIFO topics deliver to SQS queues, using a standard queue when strict order is not needed and a queue to reach Lambda.\n\"It can send its messages to email addresses\" is wrong: FIFO topics cannot deliver to email.\n\"It orders messages on a best-effort basis\" is wrong: that describes standard topics, while FIFO topics keep order.\n\"It can push to HTTPS endpoints directly\" is wrong: FIFO topics cannot deliver to HTTP or HTTPS.",
+      "simplePrompt": "Pick TWO true facts about what a FIFO topic sends to.",
+      "simpleExplanation": "A FIFO topic delivers to queues, and a queue can start a function.\n\"It can send its messages to email addresses\" is wrong: no email from FIFO topics.\n\"It orders messages on a best-effort basis\" is wrong: that is the standard topic.\n\"It can push to HTTPS endpoints directly\" is wrong: no web addresses either.",
       "sources": [
         "https://docs.aws.amazon.com/sns/latest/dg/fifo-message-delivery.html",
         "https://aws.amazon.com/sns/faqs/"
@@ -2341,12 +2338,12 @@
       "options": [
         {
           "id": "a",
-          "text": "The name of the topic",
+          "text": "The message ID",
           "correct": false
         },
         {
           "id": "b",
-          "text": "The topic's delivery retries",
+          "text": "The message's subject line",
           "correct": false
         },
         {
@@ -2365,9 +2362,9 @@
           "correct": true
         }
       ],
-      "explanation": "A filter policy can match message attributes or the message body.\n\"The name of the topic\" is wrong: a filter policy checks the message attributes or the body, not what the topic is called.\n\"The topic's delivery retries\" is wrong: retries follow a failed delivery and are not matched by filters.\n\"The subscriber's protocol\" is wrong: a filter policy checks the message, not how a subscriber is reached.",
+      "explanation": "A filter policy can match message attributes or the message body.\n\"The message ID\" is wrong: a filter policy matches message attributes or the message body.\n\"The message's subject line\" is wrong: a filter policy matches message attributes or the message body.\n\"The subscriber's protocol\" is wrong: a filter policy checks the message, not how a subscriber is reached.",
       "simplePrompt": "Pick TWO things a filter can look at.",
-      "simpleExplanation": "Filters read the labels or the text.\n\"The name of the topic\" is wrong: the filter looks at the message.\n\"The topic's delivery retries\" is wrong: retries are about delivery.\n\"The subscriber's protocol\" is wrong: it looks at the message.",
+      "simpleExplanation": "Filters read the labels or the text.\n\"The message ID\" is wrong: the filter reads the labels or the text.\n\"The message's subject line\" is wrong: the filter reads the labels or the text.\n\"The subscriber's protocol\" is wrong: it looks at the message.",
       "sources": [
         "https://docs.aws.amazon.com/sns/latest/dg/sns-message-filtering.html",
         "https://docs.aws.amazon.com/sns/latest/dg/sns-message-delivery-retries.html",
@@ -2402,22 +2399,23 @@
         },
         {
           "id": "d",
-          "text": "It runs on servers that you must manage",
+          "text": "It stores past events for replay",
           "correct": false
         },
         {
           "id": "e",
-          "text": "Its schedules are rules on a partner bus",
+          "text": "It starts a target when an event matches a pattern",
           "correct": false
         }
       ],
-      "explanation": "Scheduler retries and delivers at least once.\n\"Its targets are limited to Lambda functions\" is wrong: it can invoke many AWS service APIs.\n\"It runs on servers that you must manage\" is wrong: Scheduler is serverless.\n\"Its schedules are rules on a partner bus\" is wrong: scheduled rules are a legacy bus feature and Scheduler is a separate, recommended one.",
+      "explanation": "Scheduler retries and delivers at least once.\n\"Its targets are limited to Lambda functions\" is wrong: it can invoke many AWS service APIs.\n\"It stores past events for replay\" is wrong: storing events for replay is what an event bus archive does.\n\"It starts a target when an event matches a pattern\" is wrong: a schedule runs by time, while matching events is what rules on the default or Classic bus do.",
       "simplePrompt": "Pick TWO true facts about the Scheduler.",
-      "simpleExplanation": "It tries again and may repeat.\n\"Its targets are limited to Lambda functions\" is wrong: it can call many services.\n\"It runs on servers that you must manage\" is wrong: there are no servers for you.\n\"Its schedules are rules on a partner bus\" is wrong: it is separate from bus rules.",
+      "simpleExplanation": "It tries again and may repeat.\n\"Its targets are limited to Lambda functions\" is wrong: it can call many services.\n\"It stores past events for replay\" is wrong: that is an event archive.\n\"It starts a target when an event matches a pattern\" is wrong: it works by time, not by events.",
       "sources": [
         "https://docs.aws.amazon.com/scheduler/latest/UserGuide/what-is-scheduler.html",
         "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-what-is.html",
-        "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-rules.html"
+        "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-rules.html",
+        "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-archive.html"
       ]
     },
     {
@@ -2477,40 +2475,33 @@
       "options": [
         {
           "id": "a",
-          "text": "Turning on content-based deduplication",
-          "correct": false
-        },
-        {
-          "id": "b",
           "text": "Sending requests over HTTPS",
           "correct": true
         },
         {
+          "id": "b",
+          "text": "Raising the visibility timeout",
+          "correct": false
+        },
+        {
           "id": "c",
-          "text": "Lifting the quota with high throughput mode",
+          "text": "Turning on long polling for the queue",
           "correct": false
         },
         {
           "id": "d",
-          "text": "Giving each message a group ID",
-          "correct": false
-        },
-        {
-          "id": "e",
           "text": "Encrypting bodies with KMS keys",
           "correct": true
         }
       ],
-      "explanation": "SQS can encrypt message bodies at rest with KMS keys, and HTTPS protects them in transit.\n\"Turning on content-based deduplication\" is wrong: it removes repeated sends and encrypts nothing.\n\"Lifting the quota with high throughput mode\" is wrong: that mode raises how many messages a FIFO queue handles and protects no data.\n\"Giving each message a group ID\" is wrong: a group ID orders messages in FIFO queues.",
+      "explanation": "SQS can encrypt message bodies at rest with KMS keys, and HTTPS protects them in transit.\n\"Raising the visibility timeout\" is wrong: it hides a received message from other consumers for longer and encrypts nothing.\n\"Turning on long polling for the queue\" is wrong: it reduces empty responses and protects no data.",
       "simplePrompt": "Pick TWO ways messages are kept safe.",
-      "simpleExplanation": "Lock them at rest and on the way.\n\"Turning on content-based deduplication\" is wrong: it only drops repeats.\n\"Lifting the quota with high throughput mode\" is wrong: that is about speed.\n\"Giving each message a group ID\" is wrong: it is for order.",
+      "simpleExplanation": "Lock them at rest and on the way.\n\"Raising the visibility timeout\" is wrong: hiding is not locking.\n\"Turning on long polling for the queue\" is wrong: it only cuts empty replies.",
       "sources": [
         "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-server-side-encryption.html",
         "https://aws.amazon.com/sqs/faqs/",
-        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html",
         "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html",
-        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-queue-types.html",
-        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/quotas-messages.html"
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-short-and-long-polling.html"
       ]
     },
     {
@@ -2588,18 +2579,13 @@
         },
         {
           "id": "d",
-          "text": "Turn on long polling for receivers",
-          "correct": false
-        },
-        {
-          "id": "e",
-          "text": "Make each message as large as allowed",
+          "text": "Turn on content-based deduplication",
           "correct": false
         }
       ],
-      "explanation": "Batching carries more messages per call, and high throughput mode raises the limit, which depends on the Region.\n\"Put all messages into one message group\" is wrong: a message group keeps its messages in order and does not raise the throughput quota.\n\"Turn on long polling for receivers\" is wrong: long polling cuts empty responses and does not lift the throughput quota.\n\"Make each message as large as allowed\" is wrong: a bigger message does not raise the number of messages handled each second.",
+      "explanation": "Batching carries more messages per call, and high throughput mode raises the limit, which depends on the Region.\n\"Put all messages into one message group\" is wrong: a message group keeps its messages in order and does not raise the throughput quota.\n\"Turn on content-based deduplication\" is wrong: it removes repeated sends and does not raise the throughput quota.",
       "simplePrompt": "Pick TWO ways to get more speed from a FIFO queue.",
-      "simpleExplanation": "Batch them or switch on the fast mode.\n\"Put all messages into one message group\" is wrong: one group is one line.\n\"Turn on long polling for receivers\" is wrong: it only reduces empty replies.\n\"Make each message as large as allowed\" is wrong: bigger is not more messages.",
+      "simpleExplanation": "Batch them or switch on the fast mode.\n\"Put all messages into one message group\" is wrong: one group is one line.\n\"Turn on content-based deduplication\" is wrong: it only drops repeats.",
       "sources": [
         "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/quotas-messages.html",
         "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-short-and-long-polling.html",
@@ -2640,17 +2626,18 @@
         },
         {
           "id": "e",
-          "text": "Require one group for every zone used",
+          "text": "Switch to a larger instance type if a zone fails",
           "correct": false
         }
       ],
-      "explanation": "The group balances instances across zones and, with best effort balancing, launches elsewhere if a zone cannot.\n\"Raise its maximum when one zone fails\" is wrong: the maximum is a limit that you set.\n\"Copy each server's data between zones\" is wrong: the group balances instances and does not replicate their data.\n\"Require one group for every zone used\" is wrong: one group can span several zones.",
+      "explanation": "The group balances instances across zones and, with best effort balancing, launches elsewhere if a zone cannot.\n\"Raise its maximum when one zone fails\" is wrong: the maximum is a limit that you set.\n\"Copy each server's data between zones\" is wrong: the group balances instances and does not replicate their data.\n\"Switch to a larger instance type if a zone fails\" is wrong: the instance type comes from the launch template and is not changed by zone balancing.",
       "simplePrompt": "Pick TWO things a group does across zones.",
-      "simpleExplanation": "It spreads servers out and uses another zone if needed.\n\"Raise its maximum when one zone fails\" is wrong: you set that limit.\n\"Copy each server's data between zones\" is wrong: it does not copy data.\n\"Require one group for every zone used\" is wrong: one group is enough.",
+      "simpleExplanation": "It spreads servers out and uses another zone if needed.\n\"Raise its maximum when one zone fails\" is wrong: you set that limit.\n\"Copy each server's data between zones\" is wrong: it does not copy data.\n\"Switch to a larger instance type if a zone fails\" is wrong: a zone failure does not change the server type.",
       "sources": [
         "https://docs.aws.amazon.com/autoscaling/ec2/userguide/what-is-amazon-ec2-auto-scaling.html",
         "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-availability-zone-balanced.html",
-        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/asg-capacity-limits.html"
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/asg-capacity-limits.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/launch-templates.html"
       ]
     },
     {
@@ -2710,7 +2697,7 @@
       "tags": [
         "Auto Scaling"
       ],
-      "prompt": "Which TWO findings can make an Auto Scaling group replace an instance?",
+      "prompt": "Which TWO can make an Auto Scaling group replace an instance?",
       "options": [
         {
           "id": "a",
@@ -2887,7 +2874,7 @@
       "options": [
         {
           "id": "a",
-          "text": "Make one the only holder of sessions",
+          "text": "Remove the load balancer in front of them",
           "correct": false
         },
         {
@@ -2907,61 +2894,17 @@
         },
         {
           "id": "e",
-          "text": "Give each its own copy of user sessions",
+          "text": "Change a running one's instance type",
           "correct": false
         }
       ],
-      "explanation": "In a stateless application any instance can serve any request, so instances can be replaced or added freely.\n\"Make one the only holder of sessions\" is wrong: that server would then hold state that the others lack.\n\"Keep each user tied to one of them\" is wrong: a stateless tier has no reason to tie users to a server, since sessions are not stored there.\n\"Give each its own copy of user sessions\" is wrong: session data belongs in a shared store outside the servers.",
+      "explanation": "In a stateless application any instance can serve any request, so instances can be replaced or added freely.\n\"Remove the load balancer in front of them\" is wrong: several instances still need requests spread among them.\n\"Keep each user tied to one of them\" is wrong: a stateless tier has no reason to tie users to a server, since sessions are not stored there.\n\"Change a running one's instance type\" is wrong: an instance has to be stopped before its type can be changed, whether or not it holds sessions.",
       "simplePrompt": "Pick TWO things that are safe when servers remember nothing.",
-      "simpleExplanation": "Swap or add servers as you like.\n\"Make one the only holder of sessions\" is wrong: that brings the memory back.\n\"Keep each user tied to one of them\" is wrong: there is no need to tie users.\n\"Give each its own copy of user sessions\" is wrong: keep sessions in one outside place.",
+      "simpleExplanation": "Swap or add servers as you like.\n\"Remove the load balancer in front of them\" is wrong: something must still share the visitors.\n\"Keep each user tied to one of them\" is wrong: there is no need to tie users.\n\"Change a running one's instance type\" is wrong: you must stop a server first.",
       "sources": [
-        "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_mitigate_interaction_failure_stateless.html"
-      ]
-    },
-    {
-      "id": "scaling-069",
-      "type": "multi",
-      "part": "multi",
-      "checkPool": true,
-      "difficulty": 1,
-      "tags": [
-        "Loose coupling"
-      ],
-      "compares": "cmp-coupling",
-      "prompt": "Which TWO describe loosely coupled components?",
-      "options": [
-        {
-          "id": "a",
-          "text": "A failure in one is less likely to spread",
-          "correct": true
-        },
-        {
-          "id": "b",
-          "text": "They talk through a published interface",
-          "correct": true
-        },
-        {
-          "id": "c",
-          "text": "A change in one forces changes in the rest",
-          "correct": false
-        },
-        {
-          "id": "d",
-          "text": "Each call waits for all parts to answer",
-          "correct": false
-        },
-        {
-          "id": "e",
-          "text": "They share session data held in memory",
-          "correct": false
-        }
-      ],
-      "explanation": "Loose coupling isolates components behind published interfaces so that trouble is less likely to spread.\n\"A change in one forces changes in the rest\" is wrong: that describes tight coupling.\n\"Each call waits for all parts to answer\" is wrong: a caller that waits depends on every part being available.\n\"They share session data held in memory\" is wrong: keeping shared state inside a component ties the others to it.",
-      "simplePrompt": "Pick TWO signs of loose coupling.",
-      "simpleExplanation": "Parts meet at a clear door and fail separately.\n\"A change in one forces changes in the rest\" is wrong: that is tight coupling.\n\"Each call waits for all parts to answer\" is wrong: waiting ties the parts together.\n\"They share session data held in memory\" is wrong: that ties them together.",
-      "sources": [
-        "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_prevent_interaction_failure_loosely_coupled_system.html",
-        "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_mitigate_interaction_failure_stateless.html"
+        "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_mitigate_interaction_failure_stateless.html",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/userguide/how-elastic-load-balancing-works.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/change-instance-type-of-ebs-backed-instance.html"
       ]
     },
     {
@@ -3003,58 +2946,12 @@
       ],
       "explanation": "The newer Custom Event Bus retains events and offers FIFO delivery within an event group.\n\"Automatic receipt of AWS service events\" is wrong: those arrive on the default event bus.\n\"Rules that each send to five targets\" is wrong: that describes rules on the default and Classic buses.\n\"Several targets behind each subscriber\" is wrong: it uses one target per subscriber.",
       "simplePrompt": "Pick TWO things the new custom bus can do.",
-      "simpleExplanation": "It keeps events and can keep them in order.\n\"Automatic receipt of AWS service events\" is wrong: the default bus gets those.\n\"Rules that each send to five targets\" is wrong: that is the Classic and default style.\n\"Several targets behind each subscriber\" is wrong: one subscriber has one target.",
+      "simpleExplanation": "It keeps events and can keep them in order.\n\"Automatic receipt of AWS service events\" is wrong: only the default bus gets those by itself.\n\"Rules that each send to five targets\" is wrong: that is the Classic and default style.\n\"Several targets behind each subscriber\" is wrong: one subscriber has one target.",
       "sources": [
         "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-custom-bus-what-is.html",
         "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-event-bus.html",
         "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-rules.html",
         "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-quota.html"
-      ]
-    },
-    {
-      "id": "scaling-071",
-      "type": "multi",
-      "part": "multi",
-      "checkPool": true,
-      "difficulty": 2,
-      "tags": [
-        "Events with EventBridge"
-      ],
-      "prompt": "Which TWO statements about an archive on a Classic event bus are correct?",
-      "options": [
-        {
-          "id": "a",
-          "text": "It can keep only events matching a pattern",
-          "correct": true
-        },
-        {
-          "id": "b",
-          "text": "Its replay goes back to the source bus",
-          "correct": true
-        },
-        {
-          "id": "c",
-          "text": "It runs new jobs on a cron schedule",
-          "correct": false
-        },
-        {
-          "id": "d",
-          "text": "It gives each event a code binding",
-          "correct": false
-        },
-        {
-          "id": "e",
-          "text": "It deletes events after 14 days at most",
-          "correct": false
-        }
-      ],
-      "explanation": "An archive can filter events by pattern and replays them to the source bus only.\n\"It runs new jobs on a cron schedule\" is wrong: scheduled runs are the job of EventBridge Scheduler.\n\"It gives each event a code binding\" is wrong: code bindings come from the schema registry.\n\"It deletes events after 14 days at most\" is wrong: it keeps events indefinitely by default or for the days you set.",
-      "simplePrompt": "Pick TWO true facts about an event archive.",
-      "simpleExplanation": "Keep some events and send them back where they came from.\n\"It runs new jobs on a cron schedule\" is wrong: that is the Scheduler.\n\"It gives each event a code binding\" is wrong: that is the schema registry.\n\"It deletes events after 14 days at most\" is wrong: you choose how long.",
-      "sources": [
-        "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-archive.html",
-        "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-schema.html",
-        "https://docs.aws.amazon.com/scheduler/latest/UserGuide/what-is-scheduler.html"
       ]
     },
     {
@@ -3068,7 +2965,7 @@
       ],
       "scenarioId": "scal-sc-morning",
       "compares": "cmp-scaling-policy",
-      "prompt": "Which approach has servers running before the regular peaks?",
+      "prompt": "Which approach works out each regular peak's size and has servers ready before it?",
       "options": [
         {
           "id": "a",
@@ -3092,7 +2989,7 @@
         }
       ],
       "explanation": "Predictive scaling forecasts daily and weekly patterns and adds capacity before the load, which suits slow-starting applications.\n\"Target tracking scaling\" is wrong: it reacts once the metric moves, which is late for a slow start; it would be right for holding a metric near a value.\n\"A longer default instance warmup\" is wrong: it delays when a new instance's metrics count and starts nothing early; it would be right when readings from booting servers mislead scaling.\n\"Scheduled scaling\" is wrong: you would set the sizes yourself, and the peaks differ each week; it would be right for known times with a known size.",
-      "simplePrompt": "How can servers be ready before the usual busy times?",
+      "simplePrompt": "Which way guesses how big each usual rush will be and gets servers ready?",
       "simpleExplanation": "It learns the pattern and starts servers early.\n\"Target tracking scaling\" is wrong: it reacts too late here; it fits steady tracking.\n\"A longer default instance warmup\" is wrong: it only delays measuring; it fits when new servers skew the numbers.\n\"Scheduled scaling\" is wrong: you would have to guess each size; it fits known times and sizes.",
       "sources": [
         "https://docs.aws.amazon.com/autoscaling/ec2/userguide/predictive-scaling-policy-overview.html",
@@ -3177,7 +3074,7 @@
         },
         {
           "id": "d",
-          "text": "Target tracking on messages waiting per worker",
+          "text": "Target tracking on backlog per worker",
           "correct": true
         }
       ],
@@ -3252,7 +3149,7 @@
         },
         {
           "id": "c",
-          "text": "A message group ID on each event",
+          "text": "An input transformer on a rule",
           "correct": false
         },
         {
@@ -3261,9 +3158,9 @@
           "correct": false
         }
       ],
-      "explanation": "A rule on the default event bus matches events against a JSON pattern and sends the matches to targets.\n\"An event schema in the registry\" is wrong: a schema describes the structure of events and routes nothing; it would be right for generating code bindings.\n\"A message group ID on each event\" is wrong: group IDs order messages in FIFO queues; it would be right for keeping related messages in order.\n\"A filter policy on a subscription\" is wrong: filter policies limit what an SNS subscriber gets from a topic; it would be right for messages published to a topic.",
+      "explanation": "A rule on the default event bus matches events against a JSON pattern and sends the matches to targets.\n\"An event schema in the registry\" is wrong: a schema describes the structure of events and routes nothing; it would be right for generating code bindings.\n\"An input transformer on a rule\" is wrong: it changes what a matched event looks like when sent on, not which events match; it would be right for reshaping events for a target.\n\"A filter policy on a subscription\" is wrong: filter policies limit what an SNS subscriber gets from a topic; it would be right for messages published to a topic.",
       "simplePrompt": "What picks which events start the function?",
-      "simpleExplanation": "A rule picks the events that match its pattern.\n\"An event schema in the registry\" is wrong: it only describes events; it fits writing code.\n\"A message group ID on each event\" is wrong: that is about order; it fits FIFO queues.\n\"A filter policy on a subscription\" is wrong: that is for topics; it fits topic subscribers.",
+      "simpleExplanation": "A rule picks the events that match its pattern.\n\"An event schema in the registry\" is wrong: it only describes events; it fits writing code.\n\"An input transformer on a rule\" is wrong: it reshapes events; it fits changing what the target receives.\n\"A filter policy on a subscription\" is wrong: that is for topics; it fits topic subscribers.",
       "sources": [
         "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-rules.html",
         "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-event-bus.html",
@@ -3297,7 +3194,7 @@
         },
         {
           "id": "c",
-          "text": "A queue that the function polls from now on",
+          "text": "A retry policy on the function target",
           "correct": false
         },
         {
@@ -3306,15 +3203,16 @@
           "correct": false
         }
       ],
-      "explanation": "An archive stores events from a bus and replays them to that source bus.\n\"A schema registry for the events\" is wrong: it holds event structures, not the events; it would be right for generating code bindings.\n\"A queue that the function polls from now on\" is wrong: it holds only what is sent to it after it is connected; it would be right for buffering coming work.\n\"A partner event source for the function\" is wrong: partner sources bring in events from SaaS partners; it would be right for an outside company's events.",
+      "explanation": "An archive stores events from a bus and replays them to that source bus.\n\"A schema registry for the events\" is wrong: it holds event structures, not the events; it would be right for generating code bindings.\n\"A retry policy on the function target\" is wrong: retries repeat a delivery that failed and do not resend events already delivered; it would be right for temporary delivery errors.\n\"A partner event source for the function\" is wrong: partner sources bring in events from SaaS partners; it would be right for an outside company's events.",
       "simplePrompt": "How can the same events be sent again later?",
-      "simpleExplanation": "Archive them, then replay.\n\"A schema registry for the events\" is wrong: it keeps shapes, not events; it fits writing code.\n\"A queue that the function polls from now on\" is wrong: it has nothing from the past; it fits holding new work.\n\"A partner event source for the function\" is wrong: that is for outside companies; it fits their events.",
+      "simpleExplanation": "Archive them, then replay.\n\"A schema registry for the events\" is wrong: it keeps shapes, not events; it fits writing code.\n\"A retry policy on the function target\" is wrong: it only retries failures; it fits short outages.\n\"A partner event source for the function\" is wrong: that is for outside companies; it fits their events.",
       "sources": [
         "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-archive.html",
         "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html",
         "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html",
         "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-schema.html",
-        "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-saas.html"
+        "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-saas.html",
+        "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-rule-retry-policy.html"
       ]
     },
     {
@@ -3475,16 +3373,11 @@
           "id": "c",
           "text": "Content-based deduplication on a FIFO queue",
           "correct": false
-        },
-        {
-          "id": "d",
-          "text": "A retention period longer than the conversion",
-          "correct": false
         }
       ],
-      "explanation": "A received message stays hidden for the visibility timeout, so the timeout has to cover the processing time.\n\"More workers reading from the same queue\" is wrong: extra consumers do not stop a message from reappearing when its timeout ends; it would be right for clearing a growing backlog.\n\"Content-based deduplication on a FIFO queue\" is wrong: deduplication concerns repeated sends, not a message reappearing after its timeout; it would be right for a producer that sends twice.\n\"A retention period longer than the conversion\" is wrong: retention limits how long a message is kept, not who sees it; it would be right for consumers that are offline for days.",
+      "explanation": "A received message stays hidden for the visibility timeout, so the timeout has to cover the processing time.\n\"More workers reading from the same queue\" is wrong: extra consumers do not stop a message from reappearing when its timeout ends; it would be right for clearing a growing backlog.\n\"Content-based deduplication on a FIFO queue\" is wrong: deduplication concerns repeated sends, not a message reappearing after its timeout; it would be right for a producer that sends twice.",
       "simplePrompt": "What stops two workers doing the same video?",
-      "simpleExplanation": "Keep it hidden until the job is done.\n\"More workers reading from the same queue\" is wrong: it does not keep the video hidden; it fits a growing pile of work.\n\"Content-based deduplication on a FIFO queue\" is wrong: it blocks double sending; it fits a sender that repeats.\n\"A retention period longer than the conversion\" is wrong: it only keeps messages; it fits long absences.",
+      "simpleExplanation": "Keep it hidden until the job is done.\n\"More workers reading from the same queue\" is wrong: it does not keep the video hidden; it fits a growing pile of work.\n\"Content-based deduplication on a FIFO queue\" is wrong: it blocks double sending; it fits a sender that repeats.",
       "sources": [
         "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html",
         "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-queue-types.html",
@@ -3507,7 +3400,7 @@
       "options": [
         {
           "id": "a",
-          "text": "Raise maxReceiveCount so they get more tries",
+          "text": "Allow more receives before they are moved away",
           "correct": false
         },
         {
@@ -3521,9 +3414,9 @@
           "correct": true
         }
       ],
-      "explanation": "A dead-letter queue collects messages that keep failing so that they can be inspected.\n\"Raise maxReceiveCount so they get more tries\" is wrong: more tries do not repair a damaged file; it would be right for failures that pass after a retry.\n\"Delete each one as soon as a worker receives it\" is wrong: failed work would be lost without a trace; it would be right for messages that are safe to lose.",
+      "explanation": "A dead-letter queue collects messages that keep failing so that they can be inspected.\n\"Allow more receives before they are moved away\" is wrong: more tries do not repair a damaged file; it would be right for failures that pass after a retry.\n\"Delete each one as soon as a worker receives it\" is wrong: failed work would be lost without a trace; it would be right for messages that are safe to lose.",
       "simplePrompt": "What should be done with files that always fail?",
-      "simpleExplanation": "Park the bad files for a look.\n\"Raise maxReceiveCount so they get more tries\" is wrong: a broken file stays broken; it fits passing errors.\n\"Delete each one as soon as a worker receives it\" is wrong: you would lose them; it fits data you do not need.",
+      "simpleExplanation": "Park the bad files for a look.\n\"Allow more receives before they are moved away\" is wrong: a broken file stays broken; it fits passing errors.\n\"Delete each one as soon as a worker receives it\" is wrong: you would lose them; it fits data you do not need.",
       "sources": [
         "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html",
         "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html",
@@ -3545,7 +3438,7 @@
       "options": [
         {
           "id": "a",
-          "text": "Call the recorder first and save only when it replies",
+          "text": "Put a load balancer in front of the recorder",
           "correct": false
         },
         {
@@ -3564,13 +3457,14 @@
           "correct": false
         }
       ],
-      "explanation": "A durable queue lets saving finish without the recorder, which processes the changes when it can.\n\"Call the recorder first and save only when it replies\" is wrong: saving would depend on the recorder even more; it would be right if the save needed the recorder's result.\n\"Run the recorder on a much larger server instead\" is wrong: a bigger server can still be down; it would be right for a recorder that is merely too slow.\n\"Call the recorder directly with a longer timeout\" is wrong: saving would still wait on the recorder; it would be right for a reply that the member needs.",
+      "explanation": "A durable queue lets saving finish without the recorder, which processes the changes when it can.\n\"Put a load balancer in front of the recorder\" is wrong: saving would still wait for a reply; it would be right for spreading requests over several recorders.\n\"Run the recorder on a much larger server instead\" is wrong: a bigger server can still be down; it would be right for a recorder that is merely too slow.\n\"Call the recorder directly with a longer timeout\" is wrong: saving would still wait on the recorder; it would be right for a reply that the member needs.",
       "simplePrompt": "What change stops saving from depending on the recorder?",
-      "simpleExplanation": "Leave a note and carry on.\n\"Call the recorder first and save only when it replies\" is wrong: it ties them closer; it fits when the save needs that result.\n\"Run the recorder on a much larger server instead\" is wrong: a big server can still fail; it fits pure slowness.\n\"Call the recorder directly with a longer timeout\" is wrong: saving still waits; it fits when the answer matters.",
+      "simpleExplanation": "Leave a note and carry on.\n\"Put a load balancer in front of the recorder\" is wrong: saving still waits; it fits sharing work among several recorders.\n\"Run the recorder on a much larger server instead\" is wrong: a big server can still fail; it fits pure slowness.\n\"Call the recorder directly with a longer timeout\" is wrong: saving still waits; it fits when the answer matters.",
       "sources": [
         "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_prevent_interaction_failure_loosely_coupled_system.html",
         "https://docs.aws.amazon.com/decision-guides/latest/sns-or-sqs-or-eventbridge/sns-or-sqs-or-eventbridge.html",
-        "https://docs.aws.amazon.com/wellarchitected/latest/framework/definitions.html"
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/definitions.html",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/userguide/how-elastic-load-balancing-works.html"
       ]
     },
     {
@@ -3598,7 +3492,7 @@
         },
         {
           "id": "c",
-          "text": "A partner event bus for the billing system",
+          "text": "Raw message delivery on the billing subscription",
           "correct": false
         },
         {
@@ -3607,14 +3501,14 @@
           "correct": false
         }
       ],
-      "explanation": "A filter policy on a subscription limits which messages it receives.\n\"A long polling wait time on the billing queue\" is wrong: it changes how receive requests wait, not what arrives; it would be right for workers that get many empty replies.\n\"A partner event bus for the billing system\" is wrong: partner buses take in events from SaaS partners; it would be right for an outside software company's events.\n\"A second queue that the billing system also polls\" is wrong: another queue filters nothing by itself; it would be right for separating work between consumers.",
+      "explanation": "A filter policy on a subscription limits which messages it receives.\n\"A long polling wait time on the billing queue\" is wrong: it changes how receive requests wait, not what arrives; it would be right for workers that get many empty replies.\n\"Raw message delivery on the billing subscription\" is wrong: it removes the SNS metadata around a message and filters nothing; it would be right for a receiver that wants the message exactly as sent.\n\"A second queue that the billing system also polls\" is wrong: another queue filters nothing by itself; it would be right for separating work between consumers.",
       "simplePrompt": "How can billing get only refunds?",
-      "simpleExplanation": "The topic sends only matching messages.\n\"A long polling wait time on the billing queue\" is wrong: it does not sort; it fits reducing empty replies.\n\"A partner event bus for the billing system\" is wrong: that is for outside companies; it fits their events.\n\"A second queue that the billing system also polls\" is wrong: a queue does not sort; it fits splitting work.",
+      "simpleExplanation": "The topic sends only matching messages.\n\"A long polling wait time on the billing queue\" is wrong: it does not sort; it fits reducing empty replies.\n\"Raw message delivery on the billing subscription\" is wrong: it does not sort; it fits getting the message as sent.\n\"A second queue that the billing system also polls\" is wrong: a queue does not sort; it fits splitting work.",
       "sources": [
         "https://docs.aws.amazon.com/sns/latest/dg/sns-message-filtering.html",
         "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-short-and-long-polling.html",
-        "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-saas.html",
-        "https://docs.aws.amazon.com/decision-guides/latest/sns-or-sqs-or-eventbridge/sns-or-sqs-or-eventbridge.html"
+        "https://docs.aws.amazon.com/decision-guides/latest/sns-or-sqs-or-eventbridge/sns-or-sqs-or-eventbridge.html",
+        "https://docs.aws.amazon.com/sns/latest/dg/sns-large-payload-raw-message-delivery.html"
       ]
     },
     {
@@ -3626,9 +3520,9 @@
       "tags": [
         "Queues with SQS"
       ],
-      "scenarioId": "scal-sc-printbook",
+      "scenarioId": "scal-sc-backlog",
       "compares": "cmp-messaging",
-      "prompt": "Which setting keeps orders from expiring if the program is off for a week?",
+      "prompt": "Which setting keeps uploads from expiring if the workers are off for a week?",
       "options": [
         {
           "id": "a",
@@ -3646,14 +3540,98 @@
           "correct": true
         }
       ],
-      "explanation": "Messages are kept for 4 days by default and can be kept up to 14 days by raising the retention period.\n\"A redrive policy with a high receive count\" is wrong: it governs moves to a dead-letter queue; it would be right for orders that keep failing.\n\"A longer visibility timeout\" is wrong: it applies only after a message has been received; it would be right for slow processing of a taken order.",
-      "simplePrompt": "What keeps orders safe if the program is off for a week?",
-      "simpleExplanation": "Keep messages longer than the default 4 days.\n\"A redrive policy with a high receive count\" is wrong: it is for failures; it fits bad orders.\n\"A longer visibility timeout\" is wrong: it works after pickup; it fits slow jobs.",
+      "explanation": "Messages are kept for 4 days by default and can be kept up to 14 days by raising the retention period.\n\"A redrive policy with a high receive count\" is wrong: it governs moves to a dead-letter queue; it would be right for videos that keep failing.\n\"A longer visibility timeout\" is wrong: it applies only after a message has been received; it would be right for slow processing of a taken video.",
+      "simplePrompt": "What keeps the videos safe if the workers are off for a week?",
+      "simpleExplanation": "Keep messages longer than the default 4 days.\n\"A redrive policy with a high receive count\" is wrong: it is for failures; it fits bad files.\n\"A longer visibility timeout\" is wrong: it works after pickup; it fits slow jobs.",
       "sources": [
         "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/quotas-messages.html",
         "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html",
         "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-delay-queues.html",
         "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html"
+      ]
+    },
+    {
+      "id": "scaling-086",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Queues with SQS"
+      ],
+      "prompt": "Which TWO statements about sharing an SQS queue are correct?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A redrive policy lets another account read it",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "An access policy on it grants permissions",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Sharing it places a copy in each account",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Its owner pays for the shared access",
+          "correct": true
+        }
+      ],
+      "explanation": "A queue is shared by attaching an access policy to it, and the queue owner pays for the shared access.\n\"A redrive policy lets another account read it\" is wrong: a redrive policy governs moves to a dead-letter queue.\n\"Sharing it places a copy in each account\" is wrong: the access policy is attached to the one queue that the other accounts are allowed to use.",
+      "simpleExplanation": "A policy says who may use it, and the owner pays.\n\"A redrive policy lets another account read it\" is wrong: that is for failed messages.\n\"Sharing it places a copy in each account\" is wrong: there is still just one queue.",
+      "simplePrompt": "Pick TWO true facts about sharing a queue.",
+      "sources": [
+        "https://aws.amazon.com/sqs/faqs/",
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html"
+      ]
+    },
+    {
+      "id": "scaling-087",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": true,
+      "difficulty": 3,
+      "tags": [
+        "Topics with SNS"
+      ],
+      "prompt": "For which TWO kinds of subscriber does SNS keep retrying failed deliveries the longest?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A Lambda function",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "An email address",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A phone number for text messages",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A mobile push endpoint",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "A queue in Amazon SQS",
+          "correct": true
+        }
+      ],
+      "explanation": "For SQS and Lambda endpoints SNS retries about 100,015 times over 23 days, far longer than for email, text messages or mobile push.\n\"An email address\" is wrong: email gets far fewer attempts, over hours.\n\"A phone number for text messages\" is wrong: text messages get far fewer attempts, over hours.\n\"A mobile push endpoint\" is wrong: mobile push gets far fewer attempts, over hours.",
+      "simpleExplanation": "Queues and functions are retried for weeks.\n\"An email address\" is wrong: email is tried for hours, not days.\n\"A phone number for text messages\" is wrong: texts are tried for hours.\n\"A mobile push endpoint\" is wrong: push is tried for hours.",
+      "simplePrompt": "Which TWO receivers does SNS keep trying for longest?",
+      "sources": [
+        "https://docs.aws.amazon.com/sns/latest/dg/sns-message-delivery-retries.html"
       ]
     }
   ]
