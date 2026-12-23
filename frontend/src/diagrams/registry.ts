@@ -328,7 +328,7 @@ export const diagramRegistry: Record<string, DiagramDef> = {
   'clf-migration-strategies': {
     title: 'The seven migration strategies',
     description:
-      'Retire switches an application off and retain leaves it for now. Rehost moves it unchanged, and relocate moves it to the same platform in a new place. Repurchase swaps it for another product. Replatform moves it with a little optimization, and refactor redesigns it.',
+      'Retire switches an application off and retain leaves it for now. Rehost moves it unchanged, and relocate moves it to the same platform in a new place. Repurchase swaps it for another product. Replatform moves it and optimizes it, and refactor redesigns it.',
     viewBox: '0 0 640 265',
     Body: ClfMigrationStrategiesBody,
   },

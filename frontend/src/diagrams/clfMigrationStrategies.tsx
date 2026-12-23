@@ -6,7 +6,7 @@ const rows = [
   ['Rehost', 'move it unchanged'],
   ['Relocate', 'same platform, new place'],
   ['Repurchase', 'swap for another product'],
-  ['Replatform', 'move and improve a little'],
+  ['Replatform', 'move and optimize'],
   ['Refactor', 'redesign it'],
 ]
 
