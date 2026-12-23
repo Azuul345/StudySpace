@@ -26,6 +26,8 @@ import { ClfGlobalTrafficBody } from './clfGlobalTraffic'
 import { ClfComputeOptionsBody } from './clfComputeOptions'
 import { ClfInstanceFamiliesBody } from './clfInstanceFamilies'
 import { ClfLambdaFlowBody } from './clfLambdaFlow'
+import { ClfDbChooseTypeBody } from './clfDbChooseType'
+import { ClfDbStandbyVsReplicaBody } from './clfDbStandbyVsReplica'
 import type { DiagramDef } from './types'
 
 /// Diagram ids that lessons may list. Unknown ids are ignored, so an older app never breaks on a newer pack.
@@ -225,5 +227,19 @@ export const diagramRegistry: Record<string, DiagramDef> = {
       'An event source such as Amazon S3 is connected to a function by a trigger; a file upload is one such event. The function receives the event data and runs your code in the chosen runtime. By default, Lambda charges by the number of requests and by how long the code runs.',
     viewBox: '0 0 640 180',
     Body: ClfLambdaFlowBody,
+  },
+  'clf-db-choose-type': {
+    title: 'Choosing a database type',
+    description:
+      'Related tables queried with SQL point to Amazon RDS or Amazon Aurora. Items found by key with no servers to manage point to Amazon DynamoDB. An existing MongoDB application points to Amazon DocumentDB. Highly connected data points to Amazon Neptune. Simplified: AWS offers further database services.',
+    viewBox: '0 0 640 260',
+    Body: ClfDbChooseTypeBody,
+  },
+  'clf-db-standby-vs-replica': {
+    title: 'Multi-AZ standby compared with a read replica',
+    description:
+      'In an RDS Multi-AZ DB instance deployment the primary copies data synchronously to one standby in another Availability Zone, which takes over on failure and serves no reads. A read replica is updated asynchronously, answers read queries and can lag. A Multi-AZ DB cluster deployment is different: its two standbys can serve reads.',
+    viewBox: '0 0 640 250',
+    Body: ClfDbStandbyVsReplicaBody,
   },
 }
