@@ -311,7 +311,7 @@
     },
     {
       "id": "mon-sc-partnerproof",
-      "text": "Before signing, a payment partner asks PhotoNest to show that the data centers it runs on have been examined by an independent auditor. Maya has no way to visit them."
+      "text": "Before signing, a payment partner asks PhotoNest for the independent auditor's SOC 2 report on the data centers it runs on. Maya has no way to inspect them herself."
     },
     {
       "id": "mon-sc-guardrail",
@@ -355,7 +355,7 @@
     },
     {
       "id": "mon-sc-costsplit",
-      "text": "Last month's PhotoNest bill was far higher than the month before. Maya wants to see which service drove the rise, and the bookkeeper wants the detailed line items delivered as files."
+      "text": "Last month's PhotoNest bill was far higher than the month before. Maya wants to see which service drove the rise, and the bookkeeper wants every detailed line item collected in storage for their own analysis."
     },
     {
       "id": "mon-sc-estimate",
@@ -363,7 +363,7 @@
     },
     {
       "id": "mon-sc-critical",
-      "text": "PhotoNest's checkout has become business-critical. The founders want a designated person at AWS who knows their setup, but see no need for designated specialist engineers or round-the-clock monitoring."
+      "text": "PhotoNest's checkout has become business-critical. The founders want a designated person at AWS who knows their setup, but would make no use of the extras that the top plan adds."
     },
     {
       "id": "mon-sc-idle",
@@ -560,7 +560,7 @@
         },
         {
           "id": "b",
-          "text": "A configuration aggregator",
+          "text": "A remediation action",
           "correct": false
         },
         {
@@ -574,14 +574,14 @@
           "correct": true
         }
       ],
-      "explanation": "A conformance pack bundles Config rules and remediation actions to deploy to an account and Region or across an organization.\n\"A custom Config rule\" is wrong: it is a single rule that you write yourself.\n\"A configuration aggregator\" is wrong: it gives a read-only view of data from several accounts and cannot deploy rules.\n\"A configuration item\" is wrong: it is a point-in-time view of one resource.",
+      "explanation": "A conformance pack bundles Config rules and remediation actions to deploy to an account and Region or across an organization.\n\"A custom Config rule\" is wrong: it is a single rule that you write yourself.\n\"A remediation action\" is wrong: it fixes a noncompliant resource through an automation document and is not the bundle.\n\"A configuration item\" is wrong: it is a point-in-time view of one resource.",
       "simplePrompt": "What lets you roll out many settings rules and their fixes together?",
-      "simpleExplanation": "A conformance pack is the bundle of rules and fixes.\n\"A custom Config rule\" is wrong: it is one rule you write, not a bundle.\n\"A configuration aggregator\" is wrong: it only collects results to look at; it installs nothing.\n\"A configuration item\" is wrong: it is a snapshot of one resource.",
+      "simpleExplanation": "A conformance pack is the bundle of rules and fixes.\n\"A custom Config rule\" is wrong: it is one rule you write, not a bundle.\n\"A remediation action\" is wrong: it repairs a broken resource; it is not the whole set.\n\"A configuration item\" is wrong: it is a snapshot of one resource.",
       "sources": [
         "https://docs.aws.amazon.com/config/latest/developerguide/conformance-packs.html",
-        "https://docs.aws.amazon.com/config/latest/developerguide/evaluate-config.html",
-        "https://docs.aws.amazon.com/config/latest/developerguide/aggregate-data.html",
-        "https://docs.aws.amazon.com/config/latest/developerguide/config-concepts.html"
+        "https://docs.aws.amazon.com/config/latest/developerguide/remediation.html",
+        "https://docs.aws.amazon.com/config/latest/developerguide/config-concepts.html",
+        "https://docs.aws.amazon.com/config/latest/developerguide/evaluate-config.html"
       ]
     },
     {
@@ -594,7 +594,7 @@
         "Multi-account governance"
       ],
       "compares": "cmp-governed-use",
-      "prompt": "Which AWS License Manager capability helps stop server use from exceeding a software agreement?",
+      "prompt": "Which AWS License Manager capability keeps servers within a software agreement?",
       "options": [
         {
           "id": "a",
@@ -618,13 +618,10 @@
         }
       ],
       "explanation": "License Manager can cap license use with hard or soft limits, which helps prevent noncompliant server use.\n\"Conversion to a license that you already own\" is wrong: it changes the license type of a workload and sets no limit on use.\n\"Inventory search that finds installed software\" is wrong: it discovers and tracks applications; finding them does not limit their use.\n\"Dashboards that show how licenses are used\" is wrong: they give visibility into license usage and help with audits, but do not cap it.",
-      "simplePrompt": "What in License Manager stops you using more software than you paid for?",
+      "simplePrompt": "What in License Manager stops servers using more software than was agreed?",
       "simpleExplanation": "License Manager lets you set a limit on how many licenses get used.\n\"Conversion to a license that you already own\" is wrong: it changes the kind of license, not how many are used.\n\"Inventory search that finds installed software\" is wrong: it finds software; it does not limit it.\n\"Dashboards that show how licenses are used\" is wrong: they only show usage; they do not limit it.",
       "sources": [
-        "https://docs.aws.amazon.com/license-manager/latest/userguide/license-manager.html",
-        "https://docs.aws.amazon.com/awssupport/latest/user/service-limits.html",
-        "https://docs.aws.amazon.com/config/latest/developerguide/WhatIsConfig.html",
-        "https://docs.aws.amazon.com/servicecatalog/latest/adminguide/introduction.html"
+        "https://docs.aws.amazon.com/license-manager/latest/userguide/license-manager.html"
       ]
     },
     {
@@ -650,7 +647,7 @@
         },
         {
           "id": "c",
-          "text": "Paying a lower rate at higher volume",
+          "text": "Paying by tiered rates",
           "correct": true
         },
         {
@@ -705,9 +702,8 @@
       "simpleExplanation": "The Trust & Safety team deals with abuse.\n\"AWS Shield Response Team\" is wrong: it helps paying customers under attack, not with spam reports.\n\"AWS Support\" is wrong: the support team does not handle abuse reports.\n\"AWS Professional Services\" is wrong: it helps with projects, not abuse.",
       "sources": [
         "https://repost.aws/knowledge-center/report-aws-abuse",
-        "https://repost.aws/",
-        "https://aws.amazon.com/professional-services/",
-        "https://docs.aws.amazon.com/waf/latest/developerguide/ddos-srt-support.html"
+        "https://docs.aws.amazon.com/waf/latest/developerguide/ddos-srt-support.html",
+        "https://aws.amazon.com/professional-services/"
       ]
     },
     {
@@ -789,7 +785,6 @@
       "sources": [
         "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/Working-with-log-groups-and-streams.html",
         "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/CloudWatch_Logs_Log_Classes.html",
-        "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/view-cloudtrail-events.html",
         "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/MonitoringLogData.html"
       ]
     },
@@ -931,7 +926,6 @@
       "sources": [
         "https://docs.aws.amazon.com/awssupport/latest/user/trusted-advisor.html",
         "https://docs.aws.amazon.com/awssupport/latest/user/trusted-advisor-check-reference.html",
-        "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch_Alarms.html",
         "https://docs.aws.amazon.com/health/latest/ug/what-is-aws-health.html",
         "https://docs.aws.amazon.com/health/latest/ug/getting-started-health-dashboard.html",
         "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-user-guide.html",
@@ -1076,8 +1070,7 @@
       "simplePrompt": "Pick TWO true things about AWS Marketplace.",
       "simpleExplanation": "You pay on your AWS bill, and some products accept a license you already have.\n\"AWS sets the price that each seller must charge\" is wrong: each seller chooses its own price.\n\"Its products are sold for a one-off fee, not by the hour\" is wrong: you can also pay by the hour, month or year.\n\"Its catalog holds software but no data products\" is wrong: it offers data products as well as software.",
       "sources": [
-        "https://docs.aws.amazon.com/marketplace/latest/buyerguide/what-is-marketplace.html",
-        "https://aws.amazon.com/professional-services/"
+        "https://docs.aws.amazon.com/marketplace/latest/buyerguide/what-is-marketplace.html"
       ]
     },
     {
@@ -1164,7 +1157,6 @@
       "sources": [
         "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/WhatIsCloudWatchLogs.html",
         "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/logging-insights-events-with-cloudtrail.html",
-        "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-log-file-validation-intro.html",
         "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/LogsAnomalyDetection.html",
         "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/MonitoringLogData.html"
       ]
@@ -1250,15 +1242,15 @@
           "correct": false
         }
       ],
-      "explanation": "AWS Artifact provides AWS compliance reports, such as ISO, PCI and SOC reports, on demand and free of charge.\n\"AWS Trusted Advisor\" is wrong: it inspects your environment against best practices; it would be right for finding gaps in your own setup.\n\"AWS compliance web pages\" is wrong: they group the programs AWS takes part in; they would be right for learning which standards AWS covers, while the reports are fetched elsewhere.\n\"AWS Config rules\" is wrong: they evaluate PhotoNest's own resources; they would be right for checking those resources.",
+      "explanation": "AWS Artifact provides AWS compliance reports, such as ISO, PCI and SOC reports, on demand and free of charge.\n\"AWS Trusted Advisor\" is wrong: it inspects your environment against best practices; it would be right for finding gaps in your own setup.\n\"AWS compliance web pages\" is wrong: the SOC 2 report is downloaded from AWS Artifact rather than from those pages; they would be right for learning which standards AWS covers.\n\"AWS Config rules\" is wrong: they evaluate PhotoNest's own resources; they would be right for checking those resources.",
       "simplePrompt": "Where can Maya download proof about AWS?",
-      "simpleExplanation": "Artifact is where you download AWS's audit reports.\n\"AWS Trusted Advisor\" is wrong: it looks at your setup; it would be right for finding weak spots.\n\"AWS compliance web pages\" is wrong: they list the standards; they fit learning which ones apply.\n\"AWS Config rules\" is wrong: they check your own resources; they would be right for checking your setup against rules.",
+      "simpleExplanation": "Artifact is where you download AWS's audit reports.\n\"AWS Trusted Advisor\" is wrong: it looks at your setup; it would be right for finding weak spots.\n\"AWS compliance web pages\" is wrong: the SOC 2 report is not on those pages; they would be right for learning which standards apply.\n\"AWS Config rules\" is wrong: they check your own resources; they would be right for checking your setup against rules.",
       "sources": [
         "https://docs.aws.amazon.com/artifact/latest/ug/what-is-aws-artifact.html",
+        "https://aws.amazon.com/compliance/soc-faqs/",
+        "https://docs.aws.amazon.com/config/latest/developerguide/WhatIsConfig.html",
         "https://docs.aws.amazon.com/awssupport/latest/user/trusted-advisor.html",
-        "https://aws.amazon.com/compliance/programs/",
-        "https://docs.aws.amazon.com/config/latest/developerguide/conformance-packs.html",
-        "https://docs.aws.amazon.com/config/latest/developerguide/WhatIsConfig.html"
+        "https://aws.amazon.com/compliance/programs/"
       ]
     },
     {
@@ -1300,7 +1292,6 @@
       "simpleExplanation": "This organization policy is a ceiling that account admins cannot raise.\n\"A service control policy on the management account that denies other Regions\" is wrong: it does not touch the development account; it would be right if attached to that account.\n\"An IAM policy on the contractor that allows work in Europe\" is wrong: an account admin can add more rights; it fits giving access.\n\"A Control Tower detective control that watches for other Regions\" is wrong: it only reports afterwards; it fits spotting breaks.",
       "sources": [
         "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html",
-        "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_getting-started_concepts.html",
         "https://docs.aws.amazon.com/controltower/latest/controlreference/control-behavior.html"
       ]
     },
@@ -1345,7 +1336,6 @@
         "https://docs.aws.amazon.com/servicecatalog/latest/adminguide/introduction.html",
         "https://docs.aws.amazon.com/license-manager/latest/userguide/license-manager.html",
         "https://docs.aws.amazon.com/marketplace/latest/buyerguide/what-is-marketplace.html",
-        "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html",
         "https://docs.aws.amazon.com/controltower/latest/userguide/what-is-control-tower.html"
       ]
     },
@@ -1521,10 +1511,9 @@
       "simpleExplanation": "Professional Services is AWS's own team of consultants.\n\"AWS Marketplace\" is wrong: it is a catalog; it fits buying a product.\n\"A Technical Account Manager\" is wrong: this person advises on a support plan; it would be right for ongoing guidance, not design work.\n\"A validated firm from the AWS Partner Network\" is wrong: partners are separate companies; it fits wanting an outside firm.",
       "sources": [
         "https://aws.amazon.com/professional-services/",
-        "https://docs.aws.amazon.com/marketplace/latest/buyerguide/what-is-marketplace.html",
-        "https://repost.aws/",
         "https://aws.amazon.com/partners/",
         "https://aws.amazon.com/partners/work-with-partners/",
+        "https://docs.aws.amazon.com/marketplace/latest/buyerguide/what-is-marketplace.html",
         "https://docs.aws.amazon.com/awssupport/latest/user/aws-support-plans.html"
       ]
     },
@@ -1620,7 +1609,7 @@
       "tags": [
         "Monitoring and audit trail"
       ],
-      "prompt": "Which CloudTrail feature shows whether a delivered log file was later altered?",
+      "prompt": "Which CloudTrail feature shows that a delivered log file is still as CloudTrail wrote it?",
       "options": [
         {
           "id": "a",
@@ -1644,7 +1633,7 @@
         }
       ],
       "explanation": "Log file integrity validation shows whether a delivered log file was changed or deleted.\n\"Multi-Region delivery of log files\" is wrong: it records activity from all enabled Regions.\n\"An organization trail for log files\" is wrong: it stops member accounts changing the trail itself, but does not check delivered files.\n\"Server-side encryption of log files\" is wrong: encryption protects the contents from being read, and is not the check for changes.",
-      "simplePrompt": "What tells you if someone changed a CloudTrail log file?",
+      "simplePrompt": "What shows that a CloudTrail log file is still the original?",
       "simpleExplanation": "Integrity validation shows if a log file was edited or removed.\n\"Multi-Region delivery of log files\" is wrong: it collects from all Regions.\n\"An organization trail for log files\" is wrong: it protects the trail settings, not the check of each file.\n\"Server-side encryption of log files\" is wrong: encryption keeps files private; it does not report changes.",
       "sources": [
         "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-log-file-validation-intro.html",
@@ -1665,17 +1654,17 @@
       "options": [
         {
           "id": "a",
-          "text": "AWS becomes responsible for the whole application once an agreement is signed",
+          "text": "Using HIPAA eligible services is enough to make an application compliant",
           "correct": false
         },
         {
           "id": "b",
-          "text": "AWS offers features and agreements that help customers comply",
+          "text": "Customers and AWS each carry part of the responsibility",
           "correct": true
         },
         {
           "id": "c",
-          "text": "AWS proves each customer's compliance through its own audit reports",
+          "text": "Every AWS service may hold health data once the agreement is accepted",
           "correct": false
         },
         {
@@ -1684,13 +1673,13 @@
           "correct": false
         }
       ],
-      "explanation": "For laws such as HIPAA there is no formal provider certification, and AWS offers security features and legal agreements to help.\n\"AWS becomes responsible for the whole application once an agreement is signed\" is wrong: customers stay responsible for security in the cloud and for their own compliance documents.\n\"AWS proves each customer's compliance through its own audit reports\" is wrong: customers have to produce the documents that show their own compliance.\n\"AWS holds a HIPAA certificate that passes to its customers\" is wrong: there is no formal HIPAA certification a cloud provider can hold.",
-      "simplePrompt": "What does AWS offer a company that must follow the HIPAA health data law?",
-      "simpleExplanation": "AWS gives tools and agreements, and the customer still does its part.\n\"AWS becomes responsible for the whole application once an agreement is signed\" is wrong: the customer still has its own duties.\n\"AWS proves each customer's compliance through its own audit reports\" is wrong: you must show your own compliance yourself.\n\"AWS holds a HIPAA certificate that passes to its customers\" is wrong: no such certificate exists for cloud providers.",
+      "explanation": "AWS secures the cloud and offers agreements, while the customer stays responsible for security in the cloud.\n\"Using HIPAA eligible services is enough to make an application compliant\" is wrong: eligible services may process health data, but the customer stays responsible for security in the cloud.\n\"Every AWS service may hold health data once the agreement is accepted\" is wrong: protected health information belongs only in the HIPAA eligible services named in the agreement.\n\"AWS holds a HIPAA certificate that passes to its customers\" is wrong: there is no formal HIPAA certification a cloud provider can hold.",
+      "simplePrompt": "How does HIPAA work for a company building on AWS?",
+      "simpleExplanation": "AWS does its part, and the customer must still do theirs.\n\"Using HIPAA eligible services is enough to make an application compliant\" is wrong: the right services help, but the customer must still set them up safely.\n\"Every AWS service may hold health data once the agreement is accepted\" is wrong: health data may only go into the services the agreement lists.\n\"AWS holds a HIPAA certificate that passes to its customers\" is wrong: no such certificate exists for cloud providers.",
       "sources": [
-        "https://aws.amazon.com/compliance/programs/",
         "https://aws.amazon.com/compliance/shared-responsibility-model/",
-        "https://docs.aws.amazon.com/artifact/latest/ug/what-is-aws-artifact.html"
+        "https://aws.amazon.com/compliance/programs/",
+        "https://aws.amazon.com/compliance/hipaa-compliance/"
       ]
     },
     {
@@ -1743,7 +1732,7 @@
       "tags": [
         "Multi-account governance"
       ],
-      "prompt": "Which organization policy limits what outside identities can do to your accounts' resources?",
+      "prompt": "Which organization policy can restrict even identities from outside your company?",
       "options": [
         {
           "id": "a",
@@ -1757,7 +1746,7 @@
         },
         {
           "id": "c",
-          "text": "An identity-based policy",
+          "text": "A tag policy",
           "correct": false
         },
         {
@@ -1766,12 +1755,13 @@
           "correct": false
         }
       ],
-      "explanation": "A resource control policy limits what can be done to resources, including by outside identities.\n\"A service control policy\" is wrong: it limits the organization's own identities in member accounts.\n\"An identity-based policy\" is wrong: it gives access to the identity it is attached to and is not an organization-wide limit.\n\"A resource-based policy\" is wrong: it gives access to the resource it is attached to and is not an organization-wide limit.",
-      "simplePrompt": "Which policy guards your resources even from people outside your company?",
-      "simpleExplanation": "A resource control policy puts a limit on the resources themselves.\n\"A service control policy\" is wrong: it limits your own users, not outsiders.\n\"An identity-based policy\" is wrong: it gives rights to one of your users.\n\"A resource-based policy\" is wrong: it gives access to one resource; it is not a company-wide limit.",
+      "explanation": "A resource control policy limits what can be done to resources, including by outside identities.\n\"A service control policy\" is wrong: it limits the organization's own identities in member accounts.\n\"A tag policy\" is wrong: tag policies standardize the tags on resources and do not limit what identities can do.\n\"A resource-based policy\" is wrong: it gives access to the resource it is attached to and is not an organization-wide limit.",
+      "simplePrompt": "Which company-wide policy can hold back outsiders too?",
+      "simpleExplanation": "A resource control policy puts a limit on the resources themselves.\n\"A service control policy\" is wrong: it limits your own users, not outsiders.\n\"A tag policy\" is wrong: it keeps labels consistent; it does not limit access.\n\"A resource-based policy\" is wrong: it gives access to one resource; it is not a company-wide limit.",
       "sources": [
         "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps.html",
-        "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html"
+        "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html",
+        "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_tag-policies.html"
       ]
     },
     {
@@ -1784,11 +1774,11 @@
         "Multi-account governance"
       ],
       "compares": "cmp-multi-account",
-      "prompt": "Which AWS Control Tower feature provisions new accounts with pre-approved settings?",
+      "prompt": "Which feature is a configurable template for provisioning accounts with pre-approved settings?",
       "options": [
         {
           "id": "a",
-          "text": "Landing zone dashboard",
+          "text": "Compliance dashboard",
           "correct": false
         },
         {
@@ -1807,56 +1797,12 @@
           "correct": true
         }
       ],
-      "explanation": "Account Factory is a configurable template for provisioning new accounts with pre-approved settings.\n\"Landing zone dashboard\" is wrong: the dashboard shows accounts, controls and noncompliant resources.\n\"Proactive controls\" is wrong: they check resources before they are provisioned and do not create accounts.\n\"Preventive controls\" is wrong: they disallow actions that break a rule.",
-      "simplePrompt": "What part of Control Tower makes new accounts from a template?",
-      "simpleExplanation": "Account Factory is the account template.\n\"Landing zone dashboard\" is wrong: the dashboard only shows information.\n\"Proactive controls\" is wrong: those controls check resources.\n\"Preventive controls\" is wrong: those controls block actions.",
+      "explanation": "Account Factory is a configurable template for provisioning new accounts with pre-approved settings.\n\"Compliance dashboard\" is wrong: a dashboard shows accounts, controls and noncompliant resources.\n\"Proactive controls\" is wrong: they check resources before they are provisioned and do not create accounts.\n\"Preventive controls\" is wrong: they disallow actions that break a rule.",
+      "simplePrompt": "What is the template that makes new accounts with approved settings?",
+      "simpleExplanation": "Account Factory is the account template.\n\"Compliance dashboard\" is wrong: it only shows information.\n\"Proactive controls\" is wrong: those controls check resources.\n\"Preventive controls\" is wrong: those controls block actions.",
       "sources": [
         "https://docs.aws.amazon.com/controltower/latest/userguide/what-is-control-tower.html",
         "https://docs.aws.amazon.com/controltower/latest/controlreference/control-behavior.html"
-      ]
-    },
-    {
-      "id": "monitoring-governance-036",
-      "type": "mcq",
-      "part": "single",
-      "checkPool": false,
-      "difficulty": 2,
-      "tags": [
-        "Multi-account governance"
-      ],
-      "compares": "cmp-multi-account",
-      "prompt": "Which option adds automated setup and governance on top of AWS Organizations?",
-      "options": [
-        {
-          "id": "a",
-          "text": "AWS Config aggregators",
-          "correct": false
-        },
-        {
-          "id": "b",
-          "text": "AWS Control Tower",
-          "correct": true
-        },
-        {
-          "id": "c",
-          "text": "Service control policies",
-          "correct": false
-        },
-        {
-          "id": "d",
-          "text": "AWS Service Catalog",
-          "correct": false
-        }
-      ],
-      "explanation": "Control Tower is the automation and governance layer on top of Organizations.\n\"AWS Config aggregators\" is wrong: they give a read-only view of data from several accounts.\n\"Service control policies\" is wrong: they are permission limits inside an organization, not a setup automation; they would be right for capping what accounts may do.\n\"AWS Service Catalog\" is wrong: it offers approved products for users to deploy.",
-      "simplePrompt": "What builds and governs many accounts for you on top of Organizations?",
-      "simpleExplanation": "Control Tower sets up and governs the accounts for you.\n\"AWS Config aggregators\" is wrong: they only collect data to look at.\n\"Service control policies\" is wrong: they only set limits; they fit capping permissions.\n\"AWS Service Catalog\" is wrong: it offers approved things to launch.",
-      "sources": [
-        "https://aws.amazon.com/controltower/faqs/",
-        "https://docs.aws.amazon.com/controltower/latest/userguide/what-is-control-tower.html",
-        "https://docs.aws.amazon.com/config/latest/developerguide/aggregate-data.html",
-        "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html",
-        "https://docs.aws.amazon.com/servicecatalog/latest/adminguide/introduction.html"
       ]
     },
     {
@@ -1878,7 +1824,7 @@
         },
         {
           "id": "b",
-          "text": "A license limit with a hard or soft cap",
+          "text": "An Amazon EBS snapshot of a configured server",
           "correct": false
         },
         {
@@ -1892,14 +1838,14 @@
           "correct": false
         }
       ],
-      "explanation": "A Service Catalog product is defined by infrastructure as code, such as CloudFormation templates or Terraform configurations.\n\"A bundle of rules and remediation actions\" is wrong: that describes an AWS Config conformance pack.\n\"A license limit with a hard or soft cap\" is wrong: such limits belong to AWS License Manager.\n\"A portfolio that lists the permitted users\" is wrong: a portfolio groups products and controls access; it does not define what a product builds.",
+      "explanation": "A Service Catalog product is defined by infrastructure as code, such as CloudFormation templates or Terraform configurations.\n\"A bundle of rules and remediation actions\" is wrong: that describes an AWS Config conformance pack.\n\"An Amazon EBS snapshot of a configured server\" is wrong: a snapshot is a point-in-time backup of a volume, not the definition of a product.\n\"A portfolio that lists the permitted users\" is wrong: a portfolio groups products and controls access; it does not define what a product builds.",
       "simplePrompt": "What is a Service Catalog product made from?",
-      "simpleExplanation": "A product is a code template that builds the setup.\n\"A bundle of rules and remediation actions\" is wrong: that is a Config conformance pack.\n\"A license limit with a hard or soft cap\" is wrong: that is how License Manager works.\n\"A portfolio that lists the permitted users\" is wrong: a portfolio is a group of products.",
+      "simpleExplanation": "A product is a code template that builds the setup.\n\"A bundle of rules and remediation actions\" is wrong: that is a Config conformance pack.\n\"An Amazon EBS snapshot of a configured server\" is wrong: it is a backup copy of a disk.\n\"A portfolio that lists the permitted users\" is wrong: a portfolio is a group of products.",
       "sources": [
         "https://aws.amazon.com/servicecatalog/faqs/",
+        "https://docs.aws.amazon.com/servicecatalog/latest/adminguide/introduction.html",
         "https://docs.aws.amazon.com/config/latest/developerguide/conformance-packs.html",
-        "https://docs.aws.amazon.com/license-manager/latest/userguide/license-manager.html",
-        "https://docs.aws.amazon.com/servicecatalog/latest/adminguide/introduction.html"
+        "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-snapshots.html"
       ]
     },
     {
@@ -2010,7 +1956,7 @@
         },
         {
           "id": "c",
-          "text": "AWS Budgets",
+          "text": "AWS Cost Anomaly Detection",
           "correct": false
         },
         {
@@ -2019,14 +1965,14 @@
           "correct": false
         }
       ],
-      "explanation": "Cost Explorer analyzes past cost and usage, forecasts and recommends Reserved Instances.\n\"The AWS Billing Bills page\" is wrong: it shows detailed monthly charges and invoices.\n\"AWS Budgets\" is wrong: it tracks cost and usage against targets and sends alerts.\n\"AWS Pricing Calculator\" is wrong: it estimates the cost of a design.",
+      "explanation": "Cost Explorer analyzes past cost and usage, forecasts and recommends Reserved Instances.\n\"The AWS Billing Bills page\" is wrong: it shows detailed monthly charges and invoices.\n\"AWS Cost Anomaly Detection\" is wrong: it detects and alerts on unusual spending patterns.\n\"AWS Pricing Calculator\" is wrong: it estimates the cost of a design.",
       "simplePrompt": "Which tool suggests buying Reserved Instances based on what you used?",
-      "simpleExplanation": "Cost Explorer studies your past use and suggests reservations.\n\"The AWS Billing Bills page\" is wrong: it shows your invoices.\n\"AWS Budgets\" is wrong: it sends warnings about targets.\n\"AWS Pricing Calculator\" is wrong: it guesses costs for a plan.",
+      "simpleExplanation": "Cost Explorer studies your past use and suggests reservations.\n\"The AWS Billing Bills page\" is wrong: it shows your invoices.\n\"AWS Cost Anomaly Detection\" is wrong: it warns about strange spending.\n\"AWS Pricing Calculator\" is wrong: it guesses costs for a plan.",
       "sources": [
         "https://docs.aws.amazon.com/cost-management/latest/userguide/ce-what-is.html",
-        "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/billing-getting-started.html",
-        "https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-managing-costs.html",
-        "https://docs.aws.amazon.com/pricing-calculator/latest/userguide/what-is-pricing-calculator.html"
+        "https://docs.aws.amazon.com/cost-management/latest/userguide/manage-ad.html",
+        "https://docs.aws.amazon.com/pricing-calculator/latest/userguide/what-is-pricing-calculator.html",
+        "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/billing-getting-started.html"
       ]
     },
     {
@@ -2057,13 +2003,13 @@
         },
         {
           "id": "d",
-          "text": "The account has no paid support plan that covers billing questions",
+          "text": "The IAM user is not covered by a support plan for billing",
           "correct": false
         }
       ],
-      "explanation": "By default IAM users and roles cannot open the Billing console until the root user activates IAM access.\n\"The account has not yet enabled AWS Cost Explorer for that user\" is wrong: the first gate is the root user activating IAM access; Cost Explorer is a separate tool.\n\"The account has not yet joined an organization with consolidated billing\" is wrong: a single account has a Billing console without any organization.\n\"The account has no paid support plan that covers billing questions\" is wrong: billing help is included for every customer and does not control console access.",
+      "explanation": "By default IAM users and roles cannot open the Billing console until the root user activates IAM access.\n\"The account has not yet enabled AWS Cost Explorer for that user\" is wrong: the first gate is the root user activating IAM access; Cost Explorer is a separate tool.\n\"The account has not yet joined an organization with consolidated billing\" is wrong: a single account has a Billing console without any organization.\n\"The IAM user is not covered by a support plan for billing\" is wrong: billing help is included for every customer and does not control console access.",
       "simplePrompt": "A powerful IAM user cannot open billing pages; why?",
-      "simpleExplanation": "The root user has to switch on billing access first.\n\"The account has not yet enabled AWS Cost Explorer for that user\" is wrong: Cost Explorer is a different tool and not the gate.\n\"The account has not yet joined an organization with consolidated billing\" is wrong: you do not need an organization to see billing.\n\"The account has no paid support plan that covers billing questions\" is wrong: support plans do not control who can open billing.",
+      "simpleExplanation": "The root user has to switch on billing access first.\n\"The account has not yet enabled AWS Cost Explorer for that user\" is wrong: Cost Explorer is a different tool and not the gate.\n\"The account has not yet joined an organization with consolidated billing\" is wrong: you do not need an organization to see billing.\n\"The IAM user is not covered by a support plan for billing\" is wrong: support plans do not control who can open billing.",
       "sources": [
         "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/billing-getting-started.html",
         "https://docs.aws.amazon.com/cost-management/latest/userguide/ce-what-is.html",
@@ -2133,12 +2079,12 @@
         },
         {
           "id": "b",
-          "text": "The AWS Professional Services team",
+          "text": "The AWS whitepapers collection",
           "correct": false
         },
         {
           "id": "c",
-          "text": "The AWS Partner Network",
+          "text": "The AWS Prescriptive Guidance library",
           "correct": false
         },
         {
@@ -2147,14 +2093,12 @@
           "correct": true
         }
       ],
-      "explanation": "The Knowledge Center inside re:Post holds official articles and videos on the most frequent customer questions.\n\"The AWS API and CLI references\" is wrong: they describe commands and calls rather than answering common questions.\n\"The AWS Professional Services team\" is wrong: it is a consulting team for projects, not a library of answers.\n\"The AWS Partner Network\" is wrong: it is a community of other organizations that build with AWS.",
+      "explanation": "The Knowledge Center inside re:Post holds official articles and videos on the most frequent customer questions.\n\"The AWS API and CLI references\" is wrong: they describe commands and calls rather than answering common questions.\n\"The AWS whitepapers collection\" is wrong: whitepapers are part of the documentation and are not the collection of frequent customer questions.\n\"The AWS Prescriptive Guidance library\" is wrong: it is part of the AWS documentation rather than the collection of answers to common customer questions.",
       "simplePrompt": "Where are AWS's answers to the most common questions?",
-      "simpleExplanation": "The Knowledge Center has official articles for common questions.\n\"The AWS API and CLI references\" is wrong: they list commands.\n\"The AWS Professional Services team\" is wrong: it is people you hire for projects.\n\"The AWS Partner Network\" is wrong: it is a group of partner companies.",
+      "simpleExplanation": "The Knowledge Center has official articles for common questions.\n\"The AWS API and CLI references\" is wrong: they list commands.\n\"The AWS whitepapers collection\" is wrong: they are longer papers, not answers to common questions.\n\"The AWS Prescriptive Guidance library\" is wrong: it is guidance material, not the common questions collection.",
       "sources": [
         "https://repost.aws/knowledge-center",
-        "https://docs.aws.amazon.com/index.html",
-        "https://aws.amazon.com/professional-services/",
-        "https://aws.amazon.com/partners/"
+        "https://docs.aws.amazon.com/index.html"
       ]
     },
     {
@@ -2175,25 +2119,6 @@
         "https://aws.amazon.com/controltower/faqs/"
       ],
       "compares": "cmp-multi-account"
-    },
-    {
-      "id": "monitoring-governance-045",
-      "type": "truefalse",
-      "part": "single",
-      "checkPool": false,
-      "difficulty": 1,
-      "tags": [
-        "Compliance and configuration"
-      ],
-      "compares": "cmp-compliance-evidence",
-      "statement": "An agreement with AWS that is accepted for a whole organization also covers member accounts added later.",
-      "answer": true,
-      "explanation": "This is true because acceptance for an organization covers current and future member accounts.",
-      "simplePrompt": "If the whole organization accepts an agreement, new accounts are covered too.",
-      "simpleExplanation": "This is true because it covers both today's accounts and later ones.",
-      "sources": [
-        "https://docs.aws.amazon.com/artifact/latest/ug/managing-agreements.html"
-      ]
     },
     {
       "id": "monitoring-governance-046",
@@ -2318,10 +2243,10 @@
         "Pricing and cost tools"
       ],
       "compares": "cmp-cost-tools",
-      "statement": "A budget alert reflects each charge at the instant the charge is incurred.",
+      "statement": "A budget alert reflects new charges as they are incurred.",
       "answer": false,
       "explanation": "This is false because budget data updates up to three times a day, so alerts can lag behind spending.",
-      "simplePrompt": "Budget warnings react the very second you spend money.",
+      "simplePrompt": "Budget warnings include new spending the moment it happens.",
       "simpleExplanation": "This is false because the data is only refreshed a few times a day.",
       "sources": [
         "https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-managing-costs.html"
@@ -2402,7 +2327,7 @@
         },
         {
           "id": "c",
-          "text": "Give a single user in one account access to a storage bucket",
+          "text": "Share one subnet with another existing account",
           "correct": false
         },
         {
@@ -2416,12 +2341,13 @@
           "correct": false
         }
       ],
-      "explanation": "Control Tower automates a landing zone and gives a dashboard of accounts, controls and noncompliant resources.\n\"Give a single user in one account access to a storage bucket\" is wrong: access comes from identity-based or resource-based policies.\n\"Cap what one existing account can do with a single deny\" is wrong: a service control policy attached to that account does this; it would be right as a reason to write a policy.\n\"Combine the bills of several accounts into one payment\" is wrong: consolidated billing in Organizations already does this.",
+      "explanation": "Control Tower automates a landing zone and gives a dashboard of accounts, controls and noncompliant resources.\n\"Share one subnet with another existing account\" is wrong: sharing a resource with another account is the work of AWS Resource Access Manager.\n\"Cap what one existing account can do with a single deny\" is wrong: a service control policy attached to that account does this; it would be right as a reason to write a policy.\n\"Combine the bills of several accounts into one payment\" is wrong: consolidated billing in Organizations already does this.",
       "simplePrompt": "Pick TWO jobs where Control Tower is better than writing your own policies.",
-      "simpleExplanation": "Control Tower builds the accounts for you and shows them on a dashboard.\n\"Give a single user in one account access to a storage bucket\" is wrong: that is normal access permission.\n\"Cap what one existing account can do with a single deny\" is wrong: one policy of your own is enough for this.\n\"Combine the bills of several accounts into one payment\" is wrong: Organizations already gives one bill.",
+      "simpleExplanation": "Control Tower builds the accounts for you and shows them on a dashboard.\n\"Share one subnet with another existing account\" is wrong: AWS Resource Access Manager does this.\n\"Cap what one existing account can do with a single deny\" is wrong: one policy of your own is enough for this.\n\"Combine the bills of several accounts into one payment\" is wrong: Organizations already gives one bill.",
       "sources": [
         "https://docs.aws.amazon.com/controltower/latest/userguide/what-is-control-tower.html",
         "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html",
+        "https://docs.aws.amazon.com/ram/latest/userguide/what-is.html",
         "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/consolidated-billing.html"
       ]
     },
@@ -2578,7 +2504,7 @@
       "options": [
         {
           "id": "a",
-          "text": "It can name several management accounts for safety",
+          "text": "A member account can belong to two organizations at once",
           "correct": false
         },
         {
@@ -2602,9 +2528,9 @@
           "correct": true
         }
       ],
-      "explanation": "An organization has one management account, and organizational units can be nested.\n\"It can name several management accounts for safety\" is wrong: an organization has one management account.\n\"It must use organizational units before it can hold accounts\" is wrong: organizational units are optional.\n\"It adds a charge for every member account\" is wrong: AWS Organizations costs nothing extra.",
+      "explanation": "An organization has one management account, and organizational units can be nested.\n\"A member account can belong to two organizations at once\" is wrong: a member account can belong to only one organization at a time.\n\"It must use organizational units before it can hold accounts\" is wrong: organizational units are optional.\n\"It adds a charge for every member account\" is wrong: AWS Organizations costs nothing extra.",
       "simplePrompt": "Pick TWO true things about an organization of accounts.",
-      "simpleExplanation": "There is one management account, and groups can sit inside groups.\n\"It can name several management accounts for safety\" is wrong: there is just one management account.\n\"It must use organizational units before it can hold accounts\" is wrong: units are optional.\n\"It adds a charge for every member account\" is wrong: the service itself is free.",
+      "simpleExplanation": "There is one management account, and groups can sit inside groups.\n\"A member account can belong to two organizations at once\" is wrong: an account joins just one organization.\n\"It must use organizational units before it can hold accounts\" is wrong: units are optional.\n\"It adds a charge for every member account\" is wrong: the service itself is free.",
       "sources": [
         "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_getting-started_concepts.html",
         "https://aws.amazon.com/organizations/faqs/"
@@ -2671,7 +2597,7 @@
       "options": [
         {
           "id": "a",
-          "text": "It requires a paid support plan to be switched on",
+          "text": "Each member account settles its own invoice with AWS",
           "correct": false
         },
         {
@@ -2686,7 +2612,7 @@
         },
         {
           "id": "d",
-          "text": "Each member account settles its own invoice with AWS",
+          "text": "It lets the management account block services in members",
           "correct": false
         },
         {
@@ -2695,13 +2621,13 @@
           "correct": true
         }
       ],
-      "explanation": "Consolidated billing shares volume tiers and discounts such as Savings Plans across accounts at no extra charge.\n\"It requires a paid support plan to be switched on\" is wrong: it is part of Organizations at no extra charge and not tied to a support plan.\n\"Member accounts can view the usage of the other members\" is wrong: member accounts can see only their own usage.\n\"Each member account settles its own invoice with AWS\" is wrong: the management account pays for all member accounts.",
+      "explanation": "Consolidated billing shares volume tiers and discounts such as Savings Plans across accounts at no extra charge.\n\"Each member account settles its own invoice with AWS\" is wrong: the management account pays for all member accounts.\n\"Member accounts can view the usage of the other members\" is wrong: member accounts can see only their own usage.\n\"It lets the management account block services in members\" is wrong: consolidated billing does not restrict accounts; that takes policies under the all features set.",
       "simplePrompt": "Pick TWO true things about one bill for many accounts.",
-      "simpleExplanation": "Accounts share discounts, and the feature costs nothing extra.\n\"It requires a paid support plan to be switched on\" is wrong: no support plan is needed.\n\"Member accounts can view the usage of the other members\" is wrong: each member sees only its own use.\n\"Each member account settles its own invoice with AWS\" is wrong: one account pays for everyone.",
+      "simpleExplanation": "Accounts share discounts, and the feature costs nothing extra.\n\"Each member account settles its own invoice with AWS\" is wrong: one account pays for everyone.\n\"Member accounts can view the usage of the other members\" is wrong: each member sees only its own use.\n\"It lets the management account block services in members\" is wrong: a shared bill cannot block anything.",
       "sources": [
         "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/consolidated-billing.html",
-        "https://aws.amazon.com/organizations/faqs/",
-        "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/useconsolidatedbilling-effective.html"
+        "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/useconsolidatedbilling-effective.html",
+        "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_getting-started_concepts.html"
       ]
     },
     {
@@ -2737,18 +2663,17 @@
         },
         {
           "id": "e",
-          "text": "Member accounts added to an organization",
+          "text": "The number of Regions switched on for the account",
           "correct": false
         }
       ],
-      "explanation": "Compute, storage and outbound data transfer are the three basic cost drivers.\n\"Data copied between S3 buckets in one Region\" is wrong: S3 charges no transfer fee between buckets in one Region.\n\"Data uploaded to AWS from the internet\" is wrong: inbound data from the internet is free.\n\"Member accounts added to an organization\" is wrong: AWS Organizations costs nothing extra.",
+      "explanation": "Compute, storage and outbound data transfer are the three basic cost drivers.\n\"Data copied between S3 buckets in one Region\" is wrong: S3 charges no transfer fee between buckets in one Region.\n\"Data uploaded to AWS from the internet\" is wrong: inbound data from the internet is free.\n\"The number of Regions switched on for the account\" is wrong: enabling a Region is free; charges come from the resources you create there.",
       "simplePrompt": "Pick TWO of the main things that drive an AWS bill.",
-      "simpleExplanation": "Running servers and sending data out are two of the three main costs.\n\"Data copied between S3 buckets in one Region\" is wrong: moving data between buckets in one Region has no transfer charge.\n\"Data uploaded to AWS from the internet\" is wrong: uploading from the internet costs nothing.\n\"Member accounts added to an organization\" is wrong: extra accounts cost nothing.",
+      "simpleExplanation": "Running servers and sending data out are two of the three main costs.\n\"Data copied between S3 buckets in one Region\" is wrong: moving data between buckets in one Region has no transfer charge.\n\"Data uploaded to AWS from the internet\" is wrong: uploading from the internet costs nothing.\n\"The number of Regions switched on for the account\" is wrong: turning a Region on costs nothing.",
       "sources": [
         "https://docs.aws.amazon.com/whitepapers/latest/how-aws-pricing-works/key-principles.html",
-        "https://docs.aws.amazon.com/artifact/latest/ug/what-is-aws-artifact.html",
         "https://aws.amazon.com/s3/pricing/",
-        "https://aws.amazon.com/organizations/faqs/"
+        "https://docs.aws.amazon.com/accounts/latest/reference/manage-acct-regions.html"
       ]
     },
     {
@@ -2765,7 +2690,7 @@
       "options": [
         {
           "id": "a",
-          "text": "It can be read without signing in to any account",
+          "text": "It offers a web feed for following its events",
           "correct": true
         },
         {
@@ -2789,9 +2714,9 @@
           "correct": false
         }
       ],
-      "explanation": "The public page needs no sign-in, and public events are not tied to any account.\n\"It names which of your resources an event affects\" is wrong: naming affected resources belongs to account-specific events after sign-in.\n\"It lists best-practice savings for your setup\" is wrong: recommendations of that kind come from AWS Trusted Advisor.\n\"It opens once you subscribe to Business Support+\" is wrong: it needs no sign-in or account, so no plan is involved.",
+      "explanation": "The page offers a web feed for health events, and its public events are not tied to any account.\n\"It names which of your resources an event affects\" is wrong: naming affected resources belongs to account-specific events after sign-in.\n\"It lists best-practice savings for your setup\" is wrong: recommendations of that kind come from AWS Trusted Advisor.\n\"It opens once you subscribe to Business Support+\" is wrong: it needs no sign-in or account, so no plan is involved.",
       "simplePrompt": "Pick TWO true things about AWS's page of service events.",
-      "simpleExplanation": "Anyone can read it, and it is not about your own account.\n\"It names which of your resources an event affects\" is wrong: that needs you to sign in.\n\"It lists best-practice savings for your setup\" is wrong: that is Trusted Advisor.\n\"It opens once you subscribe to Business Support+\" is wrong: no plan is needed.",
+      "simpleExplanation": "The page has a news feed, and it is not about your own account.\n\"It names which of your resources an event affects\" is wrong: that needs you to sign in.\n\"It lists best-practice savings for your setup\" is wrong: that is Trusted Advisor.\n\"It opens once you subscribe to Business Support+\" is wrong: no plan is needed.",
       "sources": [
         "https://docs.aws.amazon.com/health/latest/ug/aws-health-dashboard-status.html",
         "https://docs.aws.amazon.com/health/latest/ug/aws-health-concepts-and-terms.html",
@@ -2985,7 +2910,7 @@
       "options": [
         {
           "id": "a",
-          "text": "Products are priced for each license they use",
+          "text": "Users need their own permissions on every service in a product",
           "correct": false
         },
         {
@@ -3009,14 +2934,13 @@
           "correct": true
         }
       ],
-      "explanation": "Administrators group products into portfolios, add constraints and grant access.\n\"Products are priced for each license they use\" is wrong: Service Catalog manages approved services, while license tracking is License Manager's job.\n\"Products are limited to templates that AWS writes\" is wrong: your organization creates and manages its own catalogs, defined by its templates.\n\"Products are bought from outside software sellers\" is wrong: a store of third-party software is AWS Marketplace; these products are approved by your own organization.",
+      "explanation": "Administrators group products into portfolios, add constraints and grant access.\n\"Users need their own permissions on every service in a product\" is wrong: users can deploy approved products without direct access to the underlying services.\n\"Products are limited to templates that AWS writes\" is wrong: your organization creates and manages its own catalogs, defined by its templates.\n\"Products are bought from outside software sellers\" is wrong: a store of third-party software is AWS Marketplace; these products are approved by your own organization.",
       "simplePrompt": "Pick TWO true things about Service Catalog.",
-      "simpleExplanation": "Approved items are grouped, and rules limit how they are launched.\n\"Products are priced for each license they use\" is wrong: licenses are License Manager's job.\n\"Products are limited to templates that AWS writes\" is wrong: you make your own products.\n\"Products are bought from outside software sellers\" is wrong: that is AWS Marketplace.",
+      "simpleExplanation": "Approved items are grouped, and rules limit how they are launched.\n\"Users need their own permissions on every service in a product\" is wrong: they can launch products without those rights.\n\"Products are limited to templates that AWS writes\" is wrong: you make your own products.\n\"Products are bought from outside software sellers\" is wrong: that is AWS Marketplace.",
       "sources": [
         "https://docs.aws.amazon.com/servicecatalog/latest/adminguide/introduction.html",
-        "https://docs.aws.amazon.com/license-manager/latest/userguide/license-manager.html",
-        "https://aws.amazon.com/servicecatalog/faqs/",
-        "https://docs.aws.amazon.com/marketplace/latest/buyerguide/what-is-marketplace.html"
+        "https://docs.aws.amazon.com/marketplace/latest/buyerguide/what-is-marketplace.html",
+        "https://aws.amazon.com/servicecatalog/faqs/"
       ]
     },
     {
@@ -3038,7 +2962,7 @@
         },
         {
           "id": "b",
-          "text": "Funding programs such as marketing development funds",
+          "text": "Funding programs such as Market Development Funds",
           "correct": true
         },
         {
@@ -3053,22 +2977,22 @@
         },
         {
           "id": "e",
-          "text": "Compliance reports that cover the firm's own products",
+          "text": "Automatic listing of its software in AWS Marketplace",
           "correct": false
         }
       ],
-      "explanation": "Partners can get funding, training and certification readiness.\n\"Volume pricing pooled with other partner firms\" is wrong: volume tiers are shared among the accounts of one organization, not through partnership.\n\"A designated Technical Account Manager for the firm\" is wrong: a designated manager comes with Enterprise Support or Unified Operations, not with partnership.\n\"Compliance reports that cover the firm's own products\" is wrong: companies must produce the documents for their own compliance.",
+      "explanation": "Partners can get funding, training and certification readiness.\n\"Volume pricing pooled with other partner firms\" is wrong: volume tiers are shared among the accounts of one organization, not through partnership.\n\"A designated Technical Account Manager for the firm\" is wrong: a designated manager comes with Enterprise Support or Unified Operations, not with partnership.\n\"Automatic listing of its software in AWS Marketplace\" is wrong: partners can sell through Marketplace, but a seller still registers and submits each product.",
       "simplePrompt": "Pick TWO things AWS partners get.",
-      "simpleExplanation": "Partners get money for some activities and special training.\n\"Volume pricing pooled with other partner firms\" is wrong: bulk prices pool within one company's accounts, not between partners.\n\"A designated Technical Account Manager for the firm\" is wrong: that comes from a support plan.\n\"Compliance reports that cover the firm's own products\" is wrong: you make your own evidence.",
+      "simpleExplanation": "Partners get money for some activities and special training.\n\"Volume pricing pooled with other partner firms\" is wrong: bulk prices pool within one company's accounts, not between partners.\n\"A designated Technical Account Manager for the firm\" is wrong: that comes from a support plan.\n\"Automatic listing of its software in AWS Marketplace\" is wrong: selling there still needs the firm to sign up and send in its product.",
       "sources": [
         "https://aws.amazon.com/partners/funding/",
         "https://aws.amazon.com/partners/training/",
-        "https://repost.aws/knowledge-center/report-aws-abuse",
         "https://docs.aws.amazon.com/awssupport/latest/user/aws-support-plans.html",
         "https://aws.amazon.com/premiumsupport/plans/unified-operations/",
-        "https://docs.aws.amazon.com/artifact/latest/ug/what-is-aws-artifact.html",
         "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/consolidated-billing.html",
-        "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/useconsolidatedbilling-effective.html"
+        "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/useconsolidatedbilling-effective.html",
+        "https://docs.aws.amazon.com/marketplace/latest/buyerguide/what-is-marketplace.html",
+        "https://aws.amazon.com/partners/"
       ]
     },
     {
@@ -3086,7 +3010,7 @@
       "options": [
         {
           "id": "a",
-          "text": "A CloudWatch alarm on the bucket size metric",
+          "text": "An alarm on a request count metric for the bucket",
           "correct": false
         },
         {
@@ -3105,15 +3029,15 @@
           "correct": false
         }
       ],
-      "explanation": "Reading an object is a data event, which a trail records only when you turn data event logging on.\n\"A CloudWatch alarm on the bucket size metric\" is wrong: it watches a number against a threshold and names nobody; it would be right for noticing unusual growth.\n\"An AWS Config recorder for the bucket settings\" is wrong: it records how the bucket is configured; it would be right for seeing how its settings changed.\n\"A trail that logs management events for the account\" is wrong: management events cover operations on resources, not reads of the objects inside them; a trail like this would be right for tracking who changed the bucket itself.",
+      "explanation": "Reading an object is a data event, which a trail records only when you turn data event logging on.\n\"An alarm on a request count metric for the bucket\" is wrong: it watches how many requests arrive and names nobody; it would be right for noticing unusual traffic.\n\"An AWS Config recorder for the bucket settings\" is wrong: it records how the bucket is configured; it would be right for seeing how its settings changed.\n\"A trail that logs management events for the account\" is wrong: management events cover operations on resources, not reads of the objects inside them; a trail like this would be right for tracking who changed the bucket itself.",
       "simplePrompt": "What would give Maya this record?",
-      "simpleExplanation": "Object reads are data events, so you turn those on in a trail.\n\"A CloudWatch alarm on the bucket size metric\" is wrong: it only watches a number; it would be right for spotting growth.\n\"An AWS Config recorder for the bucket settings\" is wrong: it tracks settings; it would be right for checking setup changes.\n\"A trail that logs management events for the account\" is wrong: it records changes to resources, not file reads; it would be right for seeing who changed the bucket.",
+      "simpleExplanation": "Object reads are data events, so you turn those on in a trail.\n\"An alarm on a request count metric for the bucket\" is wrong: it only counts; it would be right for spotting a surge.\n\"An AWS Config recorder for the bucket settings\" is wrong: it tracks settings; it would be right for checking setup changes.\n\"A trail that logs management events for the account\" is wrong: it records changes to resources, not file reads; it would be right for seeing who changed the bucket.",
       "sources": [
         "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/logging-data-events-with-cloudtrail.html",
         "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/logging-management-events-with-cloudtrail.html",
-        "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch_Alarms.html",
         "https://docs.aws.amazon.com/config/latest/developerguide/config-concepts.html",
-        "https://docs.aws.amazon.com/config/latest/developerguide/WhatIsConfig.html"
+        "https://docs.aws.amazon.com/config/latest/developerguide/WhatIsConfig.html",
+        "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch_Alarms.html"
       ]
     },
     {
@@ -3127,7 +3051,7 @@
       ],
       "scenarioId": "mon-sc-settings",
       "compares": "cmp-watch-trail-config",
-      "prompt": "Where can Tomas see the settings as they were on that day?",
+      "prompt": "Where can Tomas look back at the rule as it stood then?",
       "options": [
         {
           "id": "a",
@@ -3141,7 +3065,7 @@
         },
         {
           "id": "c",
-          "text": "The configuration timeline in AWS Config",
+          "text": "The resource history kept by AWS Config",
           "correct": true
         },
         {
@@ -3151,7 +3075,7 @@
         }
       ],
       "explanation": "AWS Config shows how a resource was configured and how that changed over time.\n\"The security checks in AWS Trusted Advisor\" is wrong: they recommend fixes for gaps in your setup; they would be right for finding open ports today.\n\"The list of API calls in AWS CloudTrail\" is wrong: it shows who called what, rather than the resulting settings; it would be right for finding who changed the rule.\n\"The metric graphs in Amazon CloudWatch\" is wrong: they show performance numbers over time; they would be right for seeing how busy the server was.",
-      "simplePrompt": "Where does Tomas look for the old setup?",
+      "simplePrompt": "Where does Tomas look for the old rule?",
       "simpleExplanation": "Config keeps the history of how things were set up.\n\"The security checks in AWS Trusted Advisor\" is wrong: they look for current gaps; they would be right for that.\n\"The list of API calls in AWS CloudTrail\" is wrong: it shows who did what; it would be right for naming the person.\n\"The metric graphs in Amazon CloudWatch\" is wrong: they show performance; they would be right for load questions.",
       "sources": [
         "https://docs.aws.amazon.com/config/latest/developerguide/WhatIsConfig.html",
@@ -3178,7 +3102,7 @@
       "options": [
         {
           "id": "a",
-          "text": "A managed rule that evaluates the settings",
+          "text": "An AWS managed compliance rule",
           "correct": true
         },
         {
@@ -3188,7 +3112,7 @@
         },
         {
           "id": "c",
-          "text": "A scheduled change notice for the server",
+          "text": "A CloudTrail trail that records each rule edit",
           "correct": false
         },
         {
@@ -3197,16 +3121,15 @@
           "correct": false
         }
       ],
-      "explanation": "A Config rule flags a resource as noncompliant when it breaks the desired settings and sends a notification.\n\"A service control policy that denies edits to it\" is wrong: it limits who can change things and does not flag a loose rule; it would be right for blocking such changes.\n\"A scheduled change notice for the server\" is wrong: it announces planned AWS work and does not judge your settings; it would be right for AWS maintenance.\n\"A metric filter on the server's log files\" is wrong: it turns log text into a number and does not evaluate the rule's settings; it would be right for counting errors.",
+      "explanation": "A Config rule flags a resource as noncompliant when it breaks the desired settings and sends a notification.\n\"A service control policy that denies edits to it\" is wrong: it limits who can change things and does not flag a loose rule; it would be right for blocking such changes.\n\"A CloudTrail trail that records each rule edit\" is wrong: it records who changed the rule and does not judge it; it would be right for auditing changes.\n\"A metric filter on the server's log files\" is wrong: it turns log text into a number and does not evaluate the rule's settings; it would be right for counting errors.",
       "simplePrompt": "What will point out a loose rule next time?",
-      "simpleExplanation": "A Config rule marks the resource when its settings are wrong.\n\"A service control policy that denies edits to it\" is wrong: it blocks changes but flags nothing; it would be right for stopping edits.\n\"A scheduled change notice for the server\" is wrong: it tells you about AWS work; it would be right for maintenance.\n\"A metric filter on the server's log files\" is wrong: it counts text in logs; it would be right for errors.",
+      "simpleExplanation": "A Config rule marks the resource when its settings are wrong.\n\"A service control policy that denies edits to it\" is wrong: it blocks changes but flags nothing; it would be right for stopping edits.\n\"A CloudTrail trail that records each rule edit\" is wrong: it notes who edited; it would be right for checking who changed things.\n\"A metric filter on the server's log files\" is wrong: it counts text in logs; it would be right for errors.",
       "sources": [
         "https://docs.aws.amazon.com/config/latest/developerguide/WhatIsConfig.html",
-        "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html",
-        "https://docs.aws.amazon.com/health/latest/ug/what-is-aws-health.html",
+        "https://docs.aws.amazon.com/config/latest/developerguide/evaluate-config.html",
         "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/WhatIsCloudWatchLogs.html",
-        "https://docs.aws.amazon.com/health/latest/ug/getting-started-health-dashboard.html",
-        "https://docs.aws.amazon.com/config/latest/developerguide/evaluate-config.html"
+        "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html",
+        "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-user-guide.html"
       ]
     },
     {
@@ -3234,23 +3157,23 @@
         },
         {
           "id": "c",
-          "text": "Download the compliance reports for each account from AWS Artifact",
+          "text": "Download the compliance reports for each member account",
           "correct": false
         },
         {
           "id": "d",
-          "text": "Accept the agreement for the organization in AWS Artifact",
+          "text": "Accept the agreement once for the whole organization",
           "correct": true
         }
       ],
-      "explanation": "Accepting the Business Associate Addendum for an organization in AWS Artifact covers current and future member accounts.\n\"Attach a service control policy for HIPAA to the root\" is wrong: these policies limit permissions and sign nothing; one would be right for restricting which services accounts use.\n\"Accept the agreement separately in each member account\" is wrong: accounts opened later would not be covered; it would be right when only certain accounts need the agreement.\n\"Download the compliance reports for each account from AWS Artifact\" is wrong: reports are evidence about AWS and are not an agreement; they would be right for an auditor asking how AWS is assessed.",
+      "explanation": "Accepting the Business Associate Addendum for an organization in AWS Artifact covers current and future member accounts.\n\"Attach a service control policy for HIPAA to the root\" is wrong: these policies limit permissions and sign nothing; one would be right for restricting which services accounts use.\n\"Accept the agreement separately in each member account\" is wrong: accounts opened later would not be covered; it would be right when only certain accounts need the agreement.\n\"Download the compliance reports for each member account\" is wrong: reports are evidence about AWS and are not an agreement; they would be right for an auditor asking how AWS is assessed.",
       "simplePrompt": "What do the lawyers need to do?",
-      "simpleExplanation": "Accepting it once for the organization covers all accounts, also new ones.\n\"Attach a service control policy for HIPAA to the root\" is wrong: it only limits permissions; it would be right for restricting services.\n\"Accept the agreement separately in each member account\" is wrong: new accounts would be missed; it would be right if only some accounts needed it.\n\"Download the compliance reports for each account from AWS Artifact\" is wrong: reports are not a signed agreement; they would be right for an auditor.",
+      "simpleExplanation": "Accepting it once for the organization covers all accounts, also new ones.\n\"Attach a service control policy for HIPAA to the root\" is wrong: it only limits permissions; it would be right for restricting services.\n\"Accept the agreement separately in each member account\" is wrong: new accounts would be missed; it would be right if only some accounts needed it.\n\"Download the compliance reports for each member account\" is wrong: reports are not a signed agreement; they would be right for an auditor.",
       "sources": [
         "https://docs.aws.amazon.com/artifact/latest/ug/managing-agreements.html",
         "https://docs.aws.amazon.com/artifact/latest/ug/what-is-aws-artifact.html",
-        "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html",
-        "https://docs.aws.amazon.com/config/latest/developerguide/conformance-packs.html"
+        "https://docs.aws.amazon.com/config/latest/developerguide/conformance-packs.html",
+        "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html"
       ]
     },
     {
@@ -3264,11 +3187,11 @@
       ],
       "scenarioId": "mon-sc-agreement",
       "compares": "cmp-compliance-evidence",
-      "prompt": "Which would let Tomas meet his own task?",
+      "prompt": "Which would report the resources that fail?",
       "options": [
         {
           "id": "a",
-          "text": "A cross-account metrics dashboard",
+          "text": "An organization trail across the accounts",
           "correct": false
         },
         {
@@ -3278,23 +3201,24 @@
         },
         {
           "id": "c",
-          "text": "A log file integrity check",
+          "text": "A Resource Explorer search across the accounts",
           "correct": false
         },
         {
           "id": "d",
-          "text": "An organization view of health events",
+          "text": "A health events view across the accounts",
           "correct": false
         }
       ],
-      "explanation": "A conformance pack deploys a set of Config rules that report which resources are noncompliant.\n\"A cross-account metrics dashboard\" is wrong: it graphs data from source accounts; it would be right for watching performance.\n\"A log file integrity check\" is wrong: it shows whether log files were altered; it would be right for proving audit logs are intact.\n\"An organization view of health events\" is wrong: it shows AWS events across accounts; it would be right for tracking planned maintenance.",
-      "simplePrompt": "What helps Tomas test the resources?",
-      "simpleExplanation": "A conformance pack runs many rules and shows what fails.\n\"A cross-account metrics dashboard\" is wrong: it shows numbers; it would be right for watching speed and load.\n\"A log file integrity check\" is wrong: it checks log files only; it would be right for proving they are unchanged.\n\"An organization view of health events\" is wrong: it shows AWS events; it would be right for maintenance.",
+      "explanation": "A conformance pack deploys a set of Config rules that report which resources are noncompliant.\n\"An organization trail across the accounts\" is wrong: it records activity and tests no rules; it would be right for logging who did what.\n\"A Resource Explorer search across the accounts\" is wrong: it finds resources by names and tags and tests no rules; it would be right for locating them.\n\"A health events view across the accounts\" is wrong: it shows AWS events across accounts; it would be right for tracking planned maintenance.",
+      "simplePrompt": "What shows which resources fail the rules?",
+      "simpleExplanation": "A conformance pack runs many rules and shows what fails.\n\"An organization trail across the accounts\" is wrong: it records actions; it would be right for seeing who did what.\n\"A Resource Explorer search across the accounts\" is wrong: it only finds things; it would be right for locating resources.\n\"A health events view across the accounts\" is wrong: it shows AWS events; it would be right for maintenance.",
       "sources": [
         "https://docs.aws.amazon.com/config/latest/developerguide/conformance-packs.html",
         "https://docs.aws.amazon.com/config/latest/developerguide/WhatIsConfig.html",
-        "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch_Dashboards.html",
-        "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-log-file-validation-intro.html",
+        "https://docs.aws.amazon.com/resource-explorer/latest/userguide/welcome.html",
+        "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-trails.html",
+        "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-user-guide.html",
         "https://docs.aws.amazon.com/health/latest/ug/getting-started-health-dashboard.html"
       ]
     },
@@ -3359,28 +3283,28 @@
       "options": [
         {
           "id": "a",
-          "text": "Cost and usage charts in AWS Cost Explorer",
+          "text": "AWS Cost Explorer",
           "correct": true
         },
         {
           "id": "b",
-          "text": "Alert thresholds in AWS Budgets",
+          "text": "AWS Budgets",
           "correct": false
         },
         {
           "id": "c",
-          "text": "A billing alarm in Amazon CloudWatch",
+          "text": "A CloudWatch billing alarm",
           "correct": false
         },
         {
           "id": "d",
-          "text": "A new estimate in AWS Pricing Calculator",
+          "text": "AWS Pricing Calculator",
           "correct": false
         }
       ],
-      "explanation": "Cost Explorer groups and filters past cost and usage, so the service that grew stands out.\n\"Alert thresholds in AWS Budgets\" is wrong: they warn when spending passes a figure; they would be right for hearing about the next overrun early.\n\"A billing alarm in Amazon CloudWatch\" is wrong: it watches the total estimated charges; it would be right for being told when charges pass an amount.\n\"A new estimate in AWS Pricing Calculator\" is wrong: it prices a design before it is built and does not read last month's use; it would be right for planning a feature.",
+      "explanation": "Cost Explorer groups and filters past cost and usage, so the service that grew stands out.\n\"AWS Budgets\" is wrong: it warns when spending passes a figure; it would be right for hearing about the next overrun early.\n\"A CloudWatch billing alarm\" is wrong: it warns when estimated charges pass an amount and does not compare last month's services; it would be right for being told when charges pass a figure.\n\"AWS Pricing Calculator\" is wrong: it prices a design before it is built and does not read last month's use; it would be right for planning a feature.",
       "simplePrompt": "Where does Maya look for what grew?",
-      "simpleExplanation": "Cost Explorer shows spending by service over time.\n\"Alert thresholds in AWS Budgets\" is wrong: they send warnings; they would be right for an early heads-up.\n\"A billing alarm in Amazon CloudWatch\" is wrong: it watches the total; it would be right for a warning at an amount.\n\"A new estimate in AWS Pricing Calculator\" is wrong: it guesses planned costs; it would be right for a new feature.",
+      "simpleExplanation": "Cost Explorer shows spending by service over time.\n\"AWS Budgets\" is wrong: it sends warnings; it would be right for an early heads-up.\n\"A CloudWatch billing alarm\" is wrong: it only warns at an amount; it would be right for that.\n\"AWS Pricing Calculator\" is wrong: it guesses planned costs; it would be right for a new feature.",
       "sources": [
         "https://docs.aws.amazon.com/cost-management/latest/userguide/ce-what-is.html",
         "https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-managing-costs.html",
@@ -3417,19 +3341,18 @@
         },
         {
           "id": "d",
-          "text": "Data Exports delivering to an S3 bucket",
+          "text": "Data Exports to an S3 bucket",
           "correct": true
         }
       ],
       "explanation": "Data Exports delivers detailed cost and usage data to S3.\n\"Budget reports sent on a schedule\" is wrong: they report on budgets rather than the detailed line items; they would be right for showing progress against targets.\n\"Saved estimates from the Pricing Calculator\" is wrong: they hold projected costs, not actual line items; they would be right for comparing designs.\n\"The Bills page of the billing console\" is wrong: it shows monthly charges and invoices on screen or for download; it would be right for getting an invoice.",
-      "simplePrompt": "What sends the detailed data as files?",
+      "simplePrompt": "What puts the detailed data into storage?",
       "simpleExplanation": "Data Exports puts the detailed cost data into storage as files.\n\"Budget reports sent on a schedule\" is wrong: they show targets, not every line; they would be right for tracking goals.\n\"Saved estimates from the Pricing Calculator\" is wrong: they are guesses, not real charges; they would be right for planning.\n\"The Bills page of the billing console\" is wrong: it shows invoices; it would be right for getting one.",
       "sources": [
         "https://docs.aws.amazon.com/cur/latest/userguide/what-is-data-exports.html",
-        "https://aws.amazon.com/aws-cost-management/aws-budgets/pricing/",
-        "https://docs.aws.amazon.com/pricing-calculator/latest/userguide/what-is-pricing-calculator.html",
+        "https://docs.aws.amazon.com/cost-management/latest/userguide/reporting-cost-budget.html",
         "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/billing-getting-started.html",
-        "https://docs.aws.amazon.com/cost-management/latest/userguide/reporting-cost-budget.html"
+        "https://docs.aws.amazon.com/pricing-calculator/latest/userguide/what-is-pricing-calculator.html"
       ],
       "compares": "cmp-cost-tools"
     },
@@ -3596,12 +3519,12 @@
         },
         {
           "id": "d",
-          "text": "The public AWS service health page",
+          "text": "The AWS service health status page",
           "correct": true
         }
       ],
       "explanation": "The public service health page shows service events across Regions and needs no sign-in.\n\"The account events view of the Health Dashboard\" is wrong: it needs a sign-in; it would be right for seeing which of their own resources are affected.\n\"The check results in AWS Trusted Advisor\" is wrong: they are recommendations about your own setup and need the account; they would be right for finding weak spots.\n\"The alarm list in the Amazon CloudWatch console\" is wrong: it shows alarms you set up and needs the account; it would be right for watching your own metrics.",
-      "simplePrompt": "Where can Tomas look without logging in?",
+      "simplePrompt": "Where can Tomas look right now?",
       "simpleExplanation": "The public page can be read without any account.\n\"The account events view of the Health Dashboard\" is wrong: you must sign in; it would be right for checking their own things.\n\"The check results in AWS Trusted Advisor\" is wrong: they are advice for your account; they would be right for weak spots.\n\"The alarm list in the Amazon CloudWatch console\" is wrong: it needs sign-in; it would be right for your own numbers.",
       "sources": [
         "https://docs.aws.amazon.com/health/latest/ug/aws-health-dashboard-status.html",
@@ -3635,7 +3558,7 @@
         },
         {
           "id": "c",
-          "text": "The community experts answering on AWS re:Post",
+          "text": "AWS Managed Services, operated by AWS staff",
           "correct": false
         },
         {
@@ -3644,14 +3567,15 @@
           "correct": false
         }
       ],
-      "explanation": "Customers can find validated partners, such as managed service providers.\n\"The Technical Account Manager from AWS Support\" is wrong: this is a designated guide on the higher plans, not a firm that operates your environment; a manager would be right for advice.\n\"The community experts answering on AWS re:Post\" is wrong: that is a question-and-answer site; it would be right for quick technical questions.\n\"The consultants of AWS Professional Services\" is wrong: they are AWS's own team, not an outside company; they would be right for design and migration work with AWS itself.",
+      "explanation": "Customers can find validated partners, such as managed service providers.\n\"The Technical Account Manager from AWS Support\" is wrong: this is a designated guide on the higher plans, not a firm that operates your environment; a manager would be right for advice.\n\"AWS Managed Services, operated by AWS staff\" is wrong: AWS itself runs it, so it is not an outside company; it would be right if AWS were wanted to help operate the environment.\n\"The consultants of AWS Professional Services\" is wrong: they are AWS's own team, not an outside company; they would be right for design and migration work with AWS itself.",
       "simplePrompt": "Who should look after their setup?",
-      "simpleExplanation": "AWS lists approved partner firms that can run your setup.\n\"The Technical Account Manager from AWS Support\" is wrong: this person advises; it would be right for guidance.\n\"The community experts answering on AWS re:Post\" is wrong: it is a forum; it would be right for questions.\n\"The consultants of AWS Professional Services\" is wrong: they work for AWS; they would be right if AWS staff were wanted.",
+      "simpleExplanation": "AWS lists approved partner firms that can run your setup.\n\"The Technical Account Manager from AWS Support\" is wrong: this person advises; it would be right for guidance.\n\"AWS Managed Services, operated by AWS staff\" is wrong: that is AWS's own service; it would be right if AWS staff were wanted.\n\"The consultants of AWS Professional Services\" is wrong: they work for AWS; they would be right if AWS staff were wanted.",
       "sources": [
         "https://aws.amazon.com/partners/work-with-partners/",
-        "https://docs.aws.amazon.com/awssupport/latest/user/aws-support-plans.html",
         "https://aws.amazon.com/professional-services/",
-        "https://repost.aws/"
+        "https://aws.amazon.com/managed-services/",
+        "https://docs.aws.amazon.com/managedservices/latest/userguide/SunsetPlan.html",
+        "https://docs.aws.amazon.com/awssupport/latest/user/aws-support-plans.html"
       ]
     },
     {
@@ -3669,7 +3593,7 @@
       "options": [
         {
           "id": "a",
-          "text": "AWS re:Post",
+          "text": "AWS License Manager",
           "correct": false
         },
         {
@@ -3688,14 +3612,13 @@
           "correct": false
         }
       ],
-      "explanation": "AWS Marketplace is where third-party software is found and bought, and the charges appear on the AWS bill.\n\"AWS re:Post\" is wrong: it is a community site, not a store; it would be right for asking which tools others use.\n\"A directory of validated consulting partners\" is wrong: it helps you find firms, not buy a software product; it would be right for choosing who manages the environment.\n\"AWS Service Catalog\" is wrong: it holds products your own organization has approved; it would be right for offering such a tool to staff afterwards.",
+      "explanation": "AWS Marketplace is where third-party software is found and bought, and the charges appear on the AWS bill.\n\"AWS License Manager\" is wrong: it tracks license use and is not where products are bought; it would be right for limiting the tool's licenses afterwards.\n\"A directory of validated consulting partners\" is wrong: it helps you find firms, not buy a software product; it would be right for choosing who manages the environment.\n\"AWS Service Catalog\" is wrong: it holds products your own organization has approved; it would be right for offering such a tool to staff afterwards.",
       "simplePrompt": "Where do they buy the tool?",
-      "simpleExplanation": "Marketplace sells outside software and bills it through AWS.\n\"AWS re:Post\" is wrong: it is a forum; it would be right for asking advice.\n\"A directory of validated consulting partners\" is wrong: it lists companies, not products; it would be right for finding a firm.\n\"AWS Service Catalog\" is wrong: it lists your own approved items; it would be right for sharing with staff.",
+      "simpleExplanation": "Marketplace sells outside software and bills it through AWS.\n\"AWS License Manager\" is wrong: it counts licenses; it would be right for managing them after buying.\n\"A directory of validated consulting partners\" is wrong: it lists companies, not products; it would be right for finding a firm.\n\"AWS Service Catalog\" is wrong: it lists your own approved items; it would be right for sharing with staff.",
       "sources": [
         "https://docs.aws.amazon.com/marketplace/latest/buyerguide/what-is-marketplace.html",
-        "https://repost.aws/",
+        "https://docs.aws.amazon.com/license-manager/latest/userguide/license-manager.html",
         "https://aws.amazon.com/partners/work-with-partners/",
-        "https://repost.aws/knowledge-center",
         "https://docs.aws.amazon.com/servicecatalog/latest/adminguide/introduction.html"
       ]
     },
@@ -3786,6 +3709,66 @@
       "sources": [
         "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/cloudwatch_concepts.html",
         "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/publishingMetrics.html"
+      ]
+    },
+    {
+      "id": "monitoring-governance-086",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Multi-account governance"
+      ],
+      "compares": "cmp-multi-account",
+      "prompt": "What do AWS Control Tower preventive controls use to disallow actions?",
+      "options": [
+        {
+          "id": "a",
+          "text": "AWS Config rules",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "CloudFormation hooks",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Service control policies",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "IAM permissions boundaries",
+          "correct": false
+        }
+      ],
+      "explanation": "Preventive controls are implemented with organization policies, including service control policies.\n\"AWS Config rules\" is wrong: they build the detective controls, which report violations after the fact.\n\"CloudFormation hooks\" is wrong: they implement the proactive controls, which check resources before provisioning.\n\"IAM permissions boundaries\" is wrong: a boundary caps one IAM user or role and is not how these controls are built.",
+      "simplePrompt": "What do the blocking controls in Control Tower rely on?",
+      "simpleExplanation": "The blocking controls are built from organization policies.\n\"AWS Config rules\" is wrong: those are used for the controls that only report.\n\"CloudFormation hooks\" is wrong: those are used for the controls that check before building.\n\"IAM permissions boundaries\" is wrong: it limits a single user or role.",
+      "sources": [
+        "https://docs.aws.amazon.com/controltower/latest/controlreference/control-behavior.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html"
+      ]
+    },
+    {
+      "id": "monitoring-governance-087",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Compliance and configuration"
+      ],
+      "compares": "cmp-compliance-evidence",
+      "statement": "Compliance reports and agreements from AWS carry no extra charge.",
+      "answer": true,
+      "explanation": "This is true because the documents and agreements in AWS Artifact are free of charge.",
+      "simplePrompt": "AWS does not charge for its compliance reports and agreements.",
+      "simpleExplanation": "This is true because they are free.",
+      "sources": [
+        "https://docs.aws.amazon.com/artifact/latest/ug/what-is-aws-artifact.html"
       ]
     }
   ]
