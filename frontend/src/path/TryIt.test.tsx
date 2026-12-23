@@ -29,7 +29,7 @@ beforeEach(() => vi.resetAllMocks())
 describe('TryIt', () => {
   it('shows title, minutes and unticked steps as plain text', async () => {
     setup()
-    expect(await screen.findByRole('heading', { name: 'Look around AWS' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Look around AWS (Amazon Web Services)' })).toBeInTheDocument()
     expect(screen.getByText(/10 min/)).toBeInTheDocument()
     expect(screen.getByLabelText('Run <code>aws --version</code>')).not.toBeChecked()
   })

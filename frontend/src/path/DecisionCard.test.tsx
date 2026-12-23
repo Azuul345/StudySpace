@@ -29,9 +29,9 @@ beforeEach(() => vi.resetAllMocks())
 describe('DecisionCard', () => {
   it('lists each choose-when line under its card title as plain text', async () => {
     setup([{ title: 'Region vs AZ', chooseWhen: ['Choose a Region when X.', '<b>Choose</b> an AZ when Y.'] }])
-    expect(await screen.findByRole('heading', { name: 'Region vs AZ' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Region vs AZ (Availability Zone)' })).toBeInTheDocument()
     expect(screen.getByText('Choose a Region when X.')).toBeInTheDocument()
-    expect(screen.getByText('<b>Choose</b> an AZ when Y.')).toBeInTheDocument()
+    expect(screen.getByText('<b>Choose</b> an AZ (Availability Zone) when Y.')).toBeInTheDocument()
     expect(screen.getAllByRole('listitem')).toHaveLength(2)
   })
 
@@ -43,7 +43,7 @@ describe('DecisionCard', () => {
         { name: 'Availability Zone', what: 'Data centers.', chooseWhen: 'Redundancy.', dontChooseWhen: 'A Region fails.' },
       ],
     }])
-    const table = await screen.findByRole('table', { name: 'Region vs AZ' })
+    const table = await screen.findByRole('table', { name: 'Region vs AZ (Availability Zone)' })
     expect(screen.getByText('What each piece is for.')).toBeInTheDocument()
     expect(within(table).getAllByRole('columnheader').map((c) => c.textContent)).toEqual(['Name', 'What it is', 'Choose it when', "Don't choose it when"])
     expect(within(table).getByRole('rowheader', { name: 'Availability Zone' })).toBeInTheDocument()

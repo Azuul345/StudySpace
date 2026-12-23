@@ -103,7 +103,7 @@ describe('practice session', () => {
     await userEvent.click(await screen.findByRole('button', { name: /finish/i }))
     expect(client.finishAttempt).toHaveBeenCalledWith(10)
     expect(await screen.findByText(/1 of 2 correct/i)).toBeInTheDocument()
-    expect(screen.getByText('Because S3.')).toBeInTheDocument()
+    expect(screen.getByText('Because S3 (Simple Storage Service).')).toBeInTheDocument()
   })
 
   it('shows an error when the answer cannot be saved and allows retry', async () => {

@@ -1,3 +1,4 @@
+import { expandAcronyms as x } from '../glossary/expand'
 import { useState } from 'react'
 import type { Flashcard as Card } from '../api/client'
 
@@ -13,10 +14,10 @@ export function Flashcard({ card, onRate }: { card: Card; onRate: (quality: numb
   const [revealed, setRevealed] = useState(false)
   return (
     <article className="flashcard">
-      <h2>{card.term}</h2>
+      <h2>{x(card.term)}</h2>
       {revealed ? (
         <>
-          <p>{card.definition}</p>
+          <p>{x(card.definition)}</p>
           <div className="ratings">
             {RATINGS.map(([label, quality]) => (
               <button key={label} type="button" onClick={() => onRate(quality)}>

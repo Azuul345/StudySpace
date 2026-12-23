@@ -1,3 +1,4 @@
+import { expandAcronyms } from '../glossary/expand'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -106,7 +107,7 @@ describe('NameIt', () => {
     expect(client.reviewFlashcard).toHaveBeenCalledTimes(2)
     await userEvent.click(screen.getByRole('button', { name: 'Next' }))
 
-    await screen.findByRole('heading', { name: 'AWS CLI' })
+    await screen.findByRole('heading', { name: 'AWS (Amazon Web Services) CLI (Command Line Interface)' })
     expect(onComplete).not.toHaveBeenCalled()
     await userEvent.click(screen.getByRole('button', { name: cards[2].definition }))
     await userEvent.click(screen.getByRole('button', { name: 'Finish' }))
@@ -116,7 +117,7 @@ describe('NameIt', () => {
   it('shows an alert when completing fails', async () => {
     setup(vi.fn().mockRejectedValue(new client.ApiError(500, 'Boom.')))
     for (const c of cards.slice(0, 3)) {
-      await screen.findByRole('heading', { name: c.term })
+      await screen.findByRole('heading', { name: expandAcronyms(c.term) })
       await userEvent.click(screen.getByRole('button', { name: c.definition }))
       await userEvent.click(screen.getByRole('button', { name: c.id === 3 ? 'Finish' : 'Next' }))
     }
@@ -172,7 +173,7 @@ describe('Services part', () => {
 
   it('the services part shows only the service cards, under its own heading', async () => {
     setup(undefined, mixed, 'services')
-    expect(await screen.findByRole('heading', { name: 'Amazon EC2' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Amazon EC2 (Elastic Compute Cloud)' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Services' })).toBeInTheDocument()
     expect(screen.getByText('Card 1 of 1')).toBeInTheDocument()
   })

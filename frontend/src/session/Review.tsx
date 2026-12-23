@@ -1,3 +1,4 @@
+import { expandAcronyms as x } from '../glossary/expand'
 import type { ReactNode } from 'react'
 import type { AttemptSummary, Question } from '../api/client'
 import { Feedback, isMarked } from '../components/Feedback'
@@ -32,7 +33,7 @@ export function Review({ summary, questions, timedOut, after }: { summary: Attem
               {marked ? (
                 <QuestionView question={{ ...question, prompt }} onSubmit={() => {}} disabled result={{ given: r.given, correct: r.correct }} />
               ) : (
-                <p className="review-prompt">{prompt}</p>
+                <p className="review-prompt">{x(prompt)}</p>
               )}
               {question ? (
                 <Feedback
@@ -44,7 +45,7 @@ export function Review({ summary, questions, timedOut, after }: { summary: Attem
                   caveat={r.caveat}
                 />
               ) : (
-                <p>{r.explanation}</p>
+                <p>{x(r.explanation)}</p>
               )}
             </li>
           )

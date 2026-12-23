@@ -74,10 +74,10 @@ describe('Exam page', () => {
     renderAt('/exams/SAA-C03')
     expect(await screen.findByRole('heading', { name: /Design Secure Architectures/ })).toBeInTheDocument()
     expect(screen.getByText(/30%/)).toBeInTheDocument()
-    const lesson = screen.getByRole('link', { name: /^S3 security and access/ })
+    const lesson = screen.getByRole('link', { name: /^S3 \(Simple Storage Service\) security and access/ })
     expect(lesson).toHaveAttribute('href', '/topics/7')
     expect(lesson).toHaveTextContent('Read the lesson')
-    const practice = screen.getByRole('link', { name: /^Practice S3 security and access/ })
+    const practice = screen.getByRole('link', { name: /^Practice S3 \(Simple Storage Service\) security and access/ })
     expect(practice).toHaveAttribute('href', expect.stringContaining('form=drill'))
     expect(practice).toHaveAttribute('href', expect.stringContaining('topicId=7'))
     expect(practice).toHaveTextContent('12 questions')
@@ -93,15 +93,15 @@ describe('Exam page', () => {
 describe('Topic page', () => {
   it('renders the lesson as sanitized markdown', async () => {
     const { container } = renderAt('/topics/7')
-    expect(await screen.findByRole('heading', { name: 'S3 security and access' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'S3 (Simple Storage Service) security and access' })).toBeInTheDocument()
     expect(screen.getByText('bucket policies').tagName).toBe('STRONG')
     expect(container.querySelector('script')).toBeNull()
-    expect(screen.getByText(/Bucket policies vs IAM policies/)).toBeInTheDocument()
+    expect(screen.getByText(/Bucket policies vs IAM \(Identity and Access Management\) policies/)).toBeInTheDocument()
   })
 
   it('only links https documentation URLs', async () => {
     renderAt('/topics/7')
-    await screen.findByRole('heading', { name: 'S3 security and access' })
+    await screen.findByRole('heading', { name: 'S3 (Simple Storage Service) security and access' })
     const links = screen.getAllByRole('link', { name: /docs\.aws\.amazon\.com/ })
     expect(links).toHaveLength(1)
     expect(links[0]).toHaveAttribute('rel', 'noopener noreferrer')
@@ -116,7 +116,7 @@ describe('Topic page', () => {
 
   it('offers navigation back to the dashboard', async () => {
     renderAt('/topics/7')
-    await screen.findByRole('heading', { name: 'S3 security and access' })
+    await screen.findByRole('heading', { name: 'S3 (Simple Storage Service) security and access' })
     expect(screen.getByRole('link', { name: /dashboard/i })).toHaveAttribute('href', '/')
   })
 })

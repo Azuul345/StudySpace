@@ -1,3 +1,4 @@
+import { expandAcronyms as x } from '../glossary/expand'
 import { useState } from 'react'
 import { Mark, markClass, markOf } from './Mark'
 import { Submit } from './Submit'
@@ -19,7 +20,7 @@ export function OptionList({ question, onSubmit, disabled, result, many }: ModeP
 
   return (
     <>
-      {scenario && <blockquote className="scenario">{scenario.text}</blockquote>}
+      {scenario && <blockquote className="scenario">{x(scenario.text)}</blockquote>}
       <form
       onSubmit={(e) => {
         e.preventDefault()
@@ -27,7 +28,7 @@ export function OptionList({ question, onSubmit, disabled, result, many }: ModeP
       }}
     >
       <fieldset disabled={disabled}>
-        <legend>{prompt}</legend>
+        <legend>{x(prompt)}</legend>
         {many && <p className="hint">Select all that apply.</p>}
         {question.options!.map((o) => {
           const mark = result ? markOf(picked.includes(o.id), right.includes(o.id)) : null
@@ -39,7 +40,7 @@ export function OptionList({ question, onSubmit, disabled, result, many }: ModeP
                 checked={picked.includes(o.id)}
                 onChange={() => toggle(o.id)}
               />
-              <span>{o.text}</span>
+              <span>{x(o.text)}</span>
               <Mark kind={mark} />
             </label>
           )

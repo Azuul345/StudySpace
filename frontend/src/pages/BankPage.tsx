@@ -1,3 +1,4 @@
+import { expandAcronyms as x } from '../glossary/expand'
 import { useCallback } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { getBank } from '../api/client'
@@ -28,13 +29,13 @@ export function BankPage() {
               <Link to={`/practice?form=bank&examCode=${encodeURIComponent(code)}`}>Review these</Link>
               {b.categories.map((c) => (
                 <article key={c.domainId}>
-                  <h2>{c.domainName}</h2>
+                  <h2>{x(c.domainName)}</h2>
                   <ul>
                     {c.items.map((i) => (
                       <li key={i.questionId}>
-                        <p>{i.prompt}</p>
+                        <p>{x(i.prompt)}</p>
                         <small>
-                          {i.topicName} · {i.consecutiveCorrect} of {STREAK_TO_MASTER} correct in a row
+                          {x(i.topicName)} · {i.consecutiveCorrect} of {STREAK_TO_MASTER} correct in a row
                           {i.countedToday && ' · today already counted'}
                         </small>
                       </li>

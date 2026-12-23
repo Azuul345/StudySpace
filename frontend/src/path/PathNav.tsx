@@ -1,3 +1,4 @@
+import { expandAcronyms as x } from '../glossary/expand'
 import { useCallback } from 'react'
 import { Link } from 'react-router-dom'
 import { getPath, type PathData } from '../api/client'
@@ -38,8 +39,8 @@ export function NextLinks({ examCode, stepId, part, data }: { examCode: string; 
   if (next) {
     label =
       stepId && next.stepId !== stepId
-        ? `Next step${nextStep ? `: ${nextStep.title}` : ''}`
-        : `Next: ${PART_LABELS[next.part] ?? next.part}${!stepId && nextStep ? ` (${nextStep.title})` : ''}`
+        ? `Next step${nextStep ? `: ${x(nextStep.title)}` : ''}`
+        : `Next: ${PART_LABELS[next.part] ?? next.part}${!stepId && nextStep ? ` (${x(nextStep.title)})` : ''}`
   }
   const showPath = !!data || hasSteps(path)
 

@@ -1,3 +1,4 @@
+import { expandAcronyms as x } from '../glossary/expand'
 import { useId } from 'react'
 import type { DecisionCardData } from '../api/client'
 
@@ -11,8 +12,8 @@ function CardView({ card, heading: Heading }: { card: DecisionCardData; heading:
   const titleId = useId()
   return (
     <section className="decision-card">
-      <Heading id={titleId}>{card.title}</Heading>
-      {card.purpose && <p className="muted">{card.purpose}</p>}
+      <Heading id={titleId}>{x(card.title)}</Heading>
+      {card.purpose && <p className="muted">{x(card.purpose)}</p>}
       {card.options?.length ? (
         <table aria-labelledby={titleId}>
           <thead>
@@ -25,9 +26,9 @@ function CardView({ card, heading: Heading }: { card: DecisionCardData; heading:
           <tbody>
             {card.options.map((o, i) => (
               <tr key={i}>
-                <th scope="row">{wholeWords(o.name)}</th>
+                <th scope="row">{wholeWords(x(o.name))}</th>
                 {[o.what, o.chooseWhen, o.dontChooseWhen].map((text, j) => (
-                  <td key={j} data-label={COLUMNS[j + 1]}>{text}</td>
+                  <td key={j} data-label={COLUMNS[j + 1]}>{x(text)}</td>
                 ))}
               </tr>
             ))}
@@ -36,7 +37,7 @@ function CardView({ card, heading: Heading }: { card: DecisionCardData; heading:
       ) : (
         <ul>
           {card.chooseWhen.map((line, i) => (
-            <li key={i}>{line}</li>
+            <li key={i}>{x(line)}</li>
           ))}
         </ul>
       )}

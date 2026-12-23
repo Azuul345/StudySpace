@@ -153,7 +153,7 @@ describe('Services score', () => {
     await userEvent.click(screen.getByRole('button', { name: 'A2.' }))
     await userEvent.click(screen.getByRole('button', { name: 'Finish' }))
     expect(await screen.findByText('1 of 2 right (50%)')).toBeInTheDocument()
-    expect(screen.getAllByRole('term').map((t) => t.textContent)).toEqual(['Amazon S3'])
+    expect(screen.getAllByRole('term').map((t) => t.textContent)).toEqual(['Amazon S3 (Simple Storage Service)'])
     expect(screen.getByRole('definition')).toHaveTextContent('Object storage.')
 
     await userEvent.click(screen.getByRole('button', { name: 'Practice the 1 you missed' }))
