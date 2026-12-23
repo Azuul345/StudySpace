@@ -1,3 +1,4 @@
+import { expandAcronyms as x } from '../glossary/expand'
 import { useRef, useState, type ReactNode } from 'react'
 import { ApiError, finishAttempt, overrideTyped, submitAnswer } from '../api/client'
 import type { Answer, AnswerResult, Attempt, AttemptSummary } from '../api/client'
@@ -121,7 +122,7 @@ export function Session({ attempt, onFinished, after }: { attempt: Attempt; onFi
           {result.needsConfirmation && confirmedCorrect === null ? (
             <>
               <p>
-                Expected keywords: {formatCorrect(question, result.correct)}. Does your answer cover them?
+                Expected keywords: {x(formatCorrect(question, result.correct))}. Does your answer cover them?
               </p>
               <button type="button" disabled={busy} onClick={() => void confirm(true)}>
                 I got it right

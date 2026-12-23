@@ -1,3 +1,4 @@
+import { expandAcronyms as x } from '../glossary/expand'
 import { useState } from 'react'
 import { Async } from '../components/Async'
 import type { PartProps } from '../pages/PathPage'
@@ -14,13 +15,13 @@ function Checklist({ data }: { data: TryItData }) {
     })
   return (
     <>
-      <h3>{data.title}</h3>
+      <h3>{x(data.title)}</h3>
       <p className="muted">About {data.minutes} min</p>
       <ul className="checklist">
         {data.steps.map((step, i) => (
           <li key={i}>
             <label>
-              <input type="checkbox" checked={ticked.has(i)} onChange={() => toggle(i)} /> {step}
+              <input type="checkbox" checked={ticked.has(i)} onChange={() => toggle(i)} /> {x(step)}
             </label>
           </li>
         ))}

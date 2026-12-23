@@ -1,3 +1,4 @@
+import { expandAcronyms as x } from '../glossary/expand'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { NameIt, type Card } from '../modes/NameIt'
@@ -26,8 +27,8 @@ export function ServicesPage() {
               <dl className="study-list">
                 {result.missed.map((c) => (
                   <div key={c.id}>
-                    <dt>{c.term}</dt>
-                    <dd>{c.definition}</dd>
+                    <dt>{x(c.term)}</dt>
+                    <dd>{x(c.definition)}</dd>
                   </div>
                 ))}
               </dl>

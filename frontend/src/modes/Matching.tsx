@@ -1,3 +1,4 @@
+import { expandAcronyms as x } from '../glossary/expand'
 import { useState } from 'react'
 import { Mark, markClass, type MarkKind } from './Mark'
 import { Submit } from './Submit'
@@ -22,17 +23,17 @@ export function Matching({ question, onSubmit, disabled, result }: ModeProps) {
       }}
     >
       <fieldset disabled={disabled}>
-        <legend>{question.prompt}</legend>
+        <legend>{x(question.prompt)}</legend>
         {lefts.map((left) => {
           const pick = given.get(left)
           const mark: MarkKind | null = !result ? null : pick === undefined ? 'unanswered' : pick === right.get(left) ? 'right' : 'wrong'
           return (
             <div key={left} className={`option match-row${markClass(mark)}`}>
               <label>
-                <span className="match-left">{left}</span>
+                <span className="match-left">{x(left)}</span>
                 {result ? (
                   // Plain text once graded: a closed select would cut long answers off.
-                  <span className="match-pick">{pick}</span>
+                  <span className="match-pick">{pick && x(pick)}</span>
                 ) : (
                   <select value={choice[left] ?? ''} onChange={(e) => setChoice({ ...choice, [left]: e.target.value })}>
                     <option value="" disabled>
@@ -40,14 +41,14 @@ export function Matching({ question, onSubmit, disabled, result }: ModeProps) {
                     </option>
                     {rights.map((r) => (
                       <option key={r} value={r}>
-                        {r}
+                        {x(r)}
                       </option>
                     ))}
                   </select>
                 )}
               </label>
               <Mark kind={mark} />
-              {mark && mark !== 'right' && <p className="match-answer">Right match: {right.get(left)}</p>}
+              {mark && mark !== 'right' && <p className="match-answer">Right match: {x(right.get(left) ?? '')}</p>}
             </div>
           )
         })}

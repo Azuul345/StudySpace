@@ -1,3 +1,4 @@
+import { expandAcronyms as x } from '../glossary/expand'
 import { useCallback, useState } from 'react'
 import { ApiError, getPath, getTopic, type Lesson, type TopicDetail } from '../api/client'
 import { Async } from '../components/Async'
@@ -39,7 +40,7 @@ function TopicSummary({ topic }: { topic: TopicDetail }) {
   const triggers = lesson.triggerWords ?? []
   return (
     <div className="lesson">
-      <h2>{topic.name}</h2>
+      <h2>{x(topic.name)}</h2>
       {text.simple && <ModeSwitch mode={mode} onChange={setMode} />}
       <Markdown source={mode === 'simple' && text.simple ? text.simple : text.professional} />
       <Mnemonic text={text.mnemonic} />
@@ -57,7 +58,7 @@ function TopicSummary({ topic }: { topic: TopicDetail }) {
           <h3>Trigger words</h3>
           <ul className="trigger-words">
             {triggers.map((w) => (
-              <li key={w} className="pill">{w}</li>
+              <li key={w} className="pill">{x(w)}</li>
             ))}
           </ul>
         </>

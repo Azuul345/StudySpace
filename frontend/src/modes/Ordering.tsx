@@ -1,3 +1,4 @@
+import { expandAcronyms as x } from '../glossary/expand'
 import { useState } from 'react'
 import { Submit } from './Submit'
 import type { ModeProps } from './types'
@@ -25,17 +26,17 @@ export function Ordering({ question, onSubmit, disabled }: ModeProps) {
       }}
     >
       <fieldset disabled={disabled}>
-        <legend>{question.prompt}</legend>
+        <legend>{x(question.prompt)}</legend>
         <ol>
           {order.map((stepIndex, position) => (
             <li key={stepIndex}>
-              {steps[stepIndex]}{' '}
-              <button type="button" aria-label={`Move ${steps[stepIndex]} up`} disabled={position === 0} onClick={() => move(position, -1)}>
+              {x(steps[stepIndex])}{' '}
+              <button type="button" aria-label={`Move ${x(steps[stepIndex])} up`} disabled={position === 0} onClick={() => move(position, -1)}>
                 ↑
               </button>
               <button
                 type="button"
-                aria-label={`Move ${steps[stepIndex]} down`}
+                aria-label={`Move ${x(steps[stepIndex])} down`}
                 disabled={position === order.length - 1}
                 onClick={() => move(position, 1)}
               >

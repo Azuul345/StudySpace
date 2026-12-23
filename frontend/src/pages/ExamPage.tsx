@@ -1,3 +1,4 @@
+import { expandAcronyms as x } from '../glossary/expand'
 import { useCallback } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { getExam, type PathStep } from '../api/client'
@@ -34,7 +35,7 @@ export function ExamPage() {
           const lessons = e.domains.map((d) => (
             <article className="card domain" key={d.id}>
               <div className="domain-head">
-                <h2>{d.name}</h2>
+                <h2>{x(d.name)}</h2>
                 <span className="pill">{d.weightPercent}% of exam</span>
               </div>
               <div className="weight" aria-hidden="true">
@@ -44,13 +45,13 @@ export function ExamPage() {
                 {d.topics.map((t) => (
                   <li className="topic" key={t.id}>
                     <Link className="topic-main" to={`/topics/${t.id}`}>
-                      <span className="topic-name">{t.name}</span>
+                      <span className="topic-name">{x(t.name)}</span>
                       <span className="topic-hint">Read the lesson</span>
                     </Link>
                     {t.questionCount > 0 ? (
                       <Link
                         className="btn btn-sm"
-                        aria-label={`Practice ${t.name} (${plural(t.questionCount)})`}
+                        aria-label={`Practice ${x(t.name)} (${plural(t.questionCount)})`}
                         to={`/practice?form=drill&examCode=${c}&topicId=${t.id}`}
                       >
                         Practice · {plural(t.questionCount)}
@@ -62,7 +63,7 @@ export function ExamPage() {
                 ))}
               </ul>
               <div>
-                <Link className="btn btn-sm btn-ghost" to={`/practice?form=drill&examCode=${c}&domainId=${d.id}`}>Drill {d.name}</Link>
+                <Link className="btn btn-sm btn-ghost" to={`/practice?form=drill&examCode=${c}&domainId=${d.id}`}>Drill {x(d.name)}</Link>
               </div>
             </article>
           ))
@@ -71,7 +72,7 @@ export function ExamPage() {
               <>
                 <header className="page-head">
                   <h1>{e.code}</h1>
-                  <p className="lede">{e.name}</p>
+                  <p className="lede">{x(e.name)}</p>
                 </header>
                 <div className="card cta">
                   <p><strong>{facts.stepsDone} of {facts.stepsExpected} steps done</strong></p>
@@ -86,7 +87,7 @@ export function ExamPage() {
                 <ol className="path-steps">
                   {path.steps.map((s) => (
                     <li key={s.id}>
-                      <Link to={pathUrl(e.code)}>{s.title}</Link> <span className="pill">{s.percent}%</span>
+                      <Link to={pathUrl(e.code)}>{x(s.title)}</Link> <span className="pill">{s.percent}%</span>
                     </li>
                   ))}
                 </ol>
@@ -103,7 +104,7 @@ export function ExamPage() {
                       <nav aria-label="Services by module" className="actions">
                         {path.steps.map((s, i) =>
                           hasServices(s) ? (
-                            <Link className="btn" key={s.id} to={`/exams/${c}/services/${encodeURIComponent(s.id)}`}>{`${i + 1}. ${s.title}`}</Link>
+                            <Link className="btn" key={s.id} to={`/exams/${c}/services/${encodeURIComponent(s.id)}`}>{`${i + 1}. ${x(s.title)}`}</Link>
                           ) : null,
                         )}
                       </nav>
@@ -118,7 +119,7 @@ export function ExamPage() {
             <>
               <header className="page-head">
                 <h1>{e.code}</h1>
-                <p className="lede">{e.name}</p>
+                <p className="lede">{x(e.name)}</p>
               </header>
               {generic}
               <div className="section-head">

@@ -1,3 +1,4 @@
+import { expandAcronyms as x } from '../glossary/expand'
 import { Link } from 'react-router-dom'
 import { getExams } from '../api/client'
 import { Async } from '../components/Async'
@@ -14,7 +15,7 @@ function ExamCard({ code, name, version }: { code: string; name: string; version
         <h2>
           {code} <span className="pill">v{version}</span>
         </h2>
-        <span className="muted">{name}</span>
+        <span className="muted">{x(name)}</span>
       </Link>
     )
   }
@@ -24,7 +25,7 @@ function ExamCard({ code, name, version }: { code: string; name: string; version
       <h2>
         {code} <span className="pill">v{version}</span>
       </h2>
-      <span className="muted">{name}</span>
+      <span className="muted">{x(name)}</span>
       <p>{facts.stepsDone} of {facts.stepsExpected} steps done</p>
       <p className="actions">
         <Link className="btn btn-primary" to={facts.continueUrl}>Continue your path</Link>

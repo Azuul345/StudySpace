@@ -1,3 +1,4 @@
+import { expandAcronyms as x } from '../glossary/expand'
 import { useCallback, useState, type ComponentType } from 'react'
 import { QuestionPart } from './QuestionPart'
 import { Link, useParams } from 'react-router-dom'
@@ -180,7 +181,7 @@ export function PathPage() {
                   <div className="step-head">
                     <h2>
                       <button type="button" className="step-toggle" aria-expanded={!folded.includes(step.id)} onClick={() => toggle(step.id)}>
-                        {step.title}
+                        {x(step.title)}
                       </button>
                     </h2>
                     {step.questions && (

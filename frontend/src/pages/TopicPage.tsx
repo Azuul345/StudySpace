@@ -1,3 +1,4 @@
+import { expandAcronyms as x } from '../glossary/expand'
 import { useCallback } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { getTopic } from '../api/client'
@@ -35,10 +36,10 @@ export function TopicPage() {
             <>
               <header className="page-head">
                 <p className="crumb">
-                  <Link to={`/exams/${encodeURIComponent(t.examCode)}`}>{t.examCode}</Link> / {t.domain.name}
+                  <Link to={`/exams/${encodeURIComponent(t.examCode)}`}>{t.examCode}</Link> / {x(t.domain.name)}
                 </p>
                 <div className="title-row">
-                  <h1>{t.name}</h1>
+                  <h1>{x(t.name)}</h1>
                   <span className="pill">Lesson</span>
                 </div>
               </header>

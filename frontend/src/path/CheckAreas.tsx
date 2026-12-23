@@ -1,3 +1,4 @@
+import { expandAcronyms as x } from '../glossary/expand'
 import { Link } from 'react-router-dom'
 import type { AttemptSummary, Question } from '../api/client'
 
@@ -27,7 +28,7 @@ export function CheckAreas({ examCode, stepId, passMark, questions, summary }: {
             const weak = (100 * a.right) / a.total < passMark
             return (
               <tr key={name} className={weak ? 'weak' : undefined}>
-                <td>{name}</td>
+                <td>{x(name)}</td>
                 <td>{a.right} of {a.total}</td>
                 <td>{weak ? 'Study more' : 'Good'}</td>
               </tr>

@@ -1,3 +1,4 @@
+import { expandAcronyms as x } from '../glossary/expand'
 import type { Question } from '../api/client'
 import { formatCorrect } from '../session/formatCorrect'
 import { Caveat } from './Caveat'
@@ -47,25 +48,25 @@ export function Feedback({ question, state, given, correct, explanation, caveat 
       {yours && (
         <section className="feedback-row answer-given">
           <h4>Your answer</h4>
-          <p>{yours}</p>
+          <p>{x(yours)}</p>
         </section>
       )}
       {split && wrong.length > 0 && (
         <section className="feedback-row answer-given">
           <h4>Why your pick is wrong</h4>
-          {wrong.map((id) => <p key={id}>{split.remarks[id]}</p>)}
+          {wrong.map((id) => <p key={id}>{x(split.remarks[id])}</p>)}
         </section>
       )}
       {state !== 'ok' && question.type !== 'matching' && (
         <section className="feedback-row answer-right">
           <h4>Correct answer</h4>
-          <p>{formatCorrect(question, correct)}</p>
+          <p>{x(formatCorrect(question, correct))}</p>
         </section>
       )}
       {reason && (
         <section className="feedback-row">
           <h4>Why</h4>
-          <p className="explanation">{reason}</p>
+          <p className="explanation">{x(reason)}</p>
         </section>
       )}
       <Caveat text={caveat} />
