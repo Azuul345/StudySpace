@@ -27,6 +27,9 @@ import { ClfComputeOptionsBody } from './clfComputeOptions'
 import { ClfInstanceFamiliesBody } from './clfInstanceFamilies'
 import { ClfLambdaFlowBody } from './clfLambdaFlow'
 import { ClfEbsInstanceStoreBody } from './clfEbsInstanceStore'
+import { ClfMigrationStrategiesBody } from './clfMigrationStrategies'
+import { ClfMigrationToolsBody } from './clfMigrationTools'
+import { ClfDatabaseMigrationBody } from './clfDatabaseMigration'
 import { ClfStorageGatewayBody } from './clfStorageGateway'
 import { ClfStorageTypesBody } from './clfStorageTypes'
 import { ClfS3LifecycleBody } from './clfS3Lifecycle'
@@ -321,5 +324,26 @@ export const diagramRegistry: Record<string, DiagramDef> = {
       'Consumers pull messages from an SQS queue, which keeps each one until it is processed or its retention period ends. An SNS topic pushes each published message to the subscribers whose filter policies allow it, and a subscribed queue can hold a copy. On the EventBridge default or Classic event bus, rules match incoming events and route them to targets.',
     viewBox: '0 0 640 270',
     Body: ClfQueueTopicBusBody,
+  },
+  'clf-migration-strategies': {
+    title: 'The seven migration strategies',
+    description:
+      'Retire switches an application off and retain leaves it for now. Rehost moves it unchanged, and relocate moves it to the same platform in a new place. Repurchase swaps it for another product. Replatform moves it with a little optimization, and refactor redesigns it.',
+    viewBox: '0 0 640 265',
+    Body: ClfMigrationStrategiesBody,
+  },
+  'clf-migration-tools': {
+    title: 'Which tool moves what',
+    description:
+      'AWS Transform MGN moves servers to Amazon EC2. AWS DMS moves database data into a database in AWS. AWS DataSync copies files and objects into AWS storage. Transfer Family lets partner clients upload to S3 or EFS. AWS Data Transfer Terminal, for Enterprise Support customers, takes uploads from your own devices.',
+    viewBox: '0 0 640 275',
+    Body: ClfMigrationToolsBody,
+  },
+  'clf-database-migration': {
+    title: 'Moving a database while it stays in use',
+    description:
+      'If the target uses a different engine, the schema and code are converted first. A full load copies existing data from the source database, which stays in use, to the target in AWS, and change data capture (CDC) replicates later changes until you switch over.',
+    viewBox: '0 0 640 180',
+    Body: ClfDatabaseMigrationBody,
   },
 }

@@ -1,0 +1,1374 @@
+{
+  "schemaVersion": 1,
+  "topicId": "migration-and-data-transfer",
+  "domainId": "foundations",
+  "name": "Migration and data transfer",
+  "lesson": {
+    "summary": "Moving to AWS starts with reasons and a plan. AWS CAF offers guidance in six perspectives, and seven strategies, the 7 Rs, say what happens to each application. Migration Evaluator estimates cost, AWS Transform helps discover and plan, AWS Transform MGN moves servers, AWS DMS moves data between databases, DataSync and Transfer Family move files online, and AWS Data Transfer Terminal takes physical uploads. The decision cards compare the easily mixed up choices.",
+    "simpleSummary": "First decide why you are moving and what to do with each app: switch it off, keep it, move it as it is, or improve it. Then pick a tool. One estimates the cost, one moves servers, one moves database data, and others copy files. If the internet line is too slow, some customers can bring their drives to AWS.",
+    "mnemonic": "Count the cost, sort the apps, then move: servers with MGN, databases with DMS, files with DataSync.",
+    "keyPoints": [
+      "AWS CAF has six perspectives: Business, People, Governance, Platform, Security and Operations. Its phases are Envision, Align, Launch and Scale.",
+      "The 7 Rs are retire, retain, rehost, relocate, repurchase, replatform and refactor.",
+      "AWS Transform MGN, formerly AWS Application Migration Service, rehosts servers by replicating them block by block.",
+      "AWS DMS keeps the source running and can follow changes with CDC; a change of engine needs schema conversion first.",
+      "DataSync copies datasets; Transfer Family serves SFTP, FTPS, FTP, AS2 and browser clients.",
+      "Migration Hub and Application Discovery Service are closed to new customers; AWS points to AWS Transform.",
+      "Snowball Edge is closed to new customers and being retired; AWS Data Transfer Terminal is for Enterprise Support customers."
+    ],
+    "diagrams": [
+      "clf-migration-strategies",
+      "clf-migration-tools",
+      "clf-database-migration"
+    ],
+    "docLinks": [
+      "https://aws.amazon.com/cloud-adoption-framework/",
+      "https://docs.aws.amazon.com/whitepapers/latest/overview-aws-cloud-adoption-framework/foundational-capabilities.html",
+      "https://docs.aws.amazon.com/prescriptive-guidance/latest/large-migration-guide/migration-strategies.html",
+      "https://docs.aws.amazon.com/mgn/latest/ug/what-is-mgn.html",
+      "https://docs.aws.amazon.com/dms/latest/userguide/Welcome.html",
+      "https://aws.amazon.com/dms/features/",
+      "https://docs.aws.amazon.com/datasync/latest/userguide/what-is-datasync.html",
+      "https://docs.aws.amazon.com/transfer/latest/userguide/what-is-aws-transfer-family.html",
+      "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/choosing-aws-storage-service.html",
+      "https://docs.aws.amazon.com/migrationhub/latest/ug/migrationhub-availability-change.html"
+    ]
+  },
+  "story": "Chapter 9: PhotoNest takes on other people's computers. Word has spread, and Maya and Tomas buy a small print studio, sign up a print lab and take in an old picture archive. Each one arrives with machines in a back room.\n\nBefore touching anything, they ask why they are moving and who needs to be involved, from the person who watches the money to the people who keep things running. Then they walk through the list. A server that nobody has used for months is switched off. A home-grown payroll tool gives way to an online product. The order software, facing the end of a lease, moves just as it is, and can be improved once it is safe.\n\nThe estimate comes before the move, so Maya knows roughly what the new home will cost. The studio's servers are copied across while they keep working, and tried out before the switch. A partner's order records change to a different database engine, which means translating the structure first and then carrying the records over while orders keep coming in.\n\nThe files are another matter. The lab's pictures are copied night after night until the old server goes quiet. Suppliers carry on sending their price lists exactly as before. And the huge archive, stuck behind a slow internet line, is loaded onto drives and taken to AWS in person.\n\nWhen the last room is empty, Tomas hands back the keys.",
+  "triggerWords": [
+    "lift and shift = rehost",
+    "lift, tinker and shift = replatform",
+    "drop and shop, to SaaS = repurchase",
+    "cloud-native redesign = refactor",
+    "no longer needed = retire",
+    "not ready to move = retain",
+    "projected AWS cost = Migration Evaluator",
+    "move servers unchanged = Transform MGN",
+    "keep source database up = DMS",
+    "different database engines = convert first",
+    "only new changes = CDC",
+    "scheduled file copy = DataSync",
+    "partners use SFTP = Transfer Family",
+    "slow line, static data = physical",
+    "Envision, Align, Launch, Scale = CAF"
+  ],
+  "decisionCards": [
+    {
+      "id": "cmp-strategy-modernize",
+      "title": "How much to change while moving",
+      "purpose": "Picking between moving as is, tidying up and redesigning.",
+      "chooseWhen": [
+        "Choose Rehost: You need a large, low-disruption move and can optimize later.",
+        "Choose Replatform: A small change pays off, such as moving SQL Server to Amazon RDS for SQL Server.",
+        "Choose Refactor: You must scale or ship much faster, or a monolith or unmaintainable code holds you back."
+      ],
+      "options": [
+        {
+          "name": "Rehost",
+          "what": "Lift and shift: machines move with no changes.",
+          "chooseWhen": "You need a large, low-disruption move and can optimize later.",
+          "dontChooseWhen": "You want managed-service or cloud-native gains during the move."
+        },
+        {
+          "name": "Replatform",
+          "what": "Lift, tinker and shift: move and add some optimization without redesigning.",
+          "chooseWhen": "A small change pays off, such as moving SQL Server to Amazon RDS for SQL Server.",
+          "dontChooseWhen": "Nothing may change, or the architecture itself has to be redesigned."
+        },
+        {
+          "name": "Refactor",
+          "what": "Change the architecture to use cloud-native features.",
+          "chooseWhen": "You must scale or ship much faster, or a monolith or unmaintainable code holds you back.",
+          "dontChooseWhen": "Another strategy is acceptable; this is the most complex and costly one."
+        }
+      ]
+    },
+    {
+      "id": "cmp-strategy-other",
+      "title": "Replace, drop, keep or shift",
+      "purpose": "The four strategies that are not about improving the code.",
+      "chooseWhen": [
+        "Choose Repurchase: A product can take over from a traditional license or a custom application.",
+        "Choose Retire: It has no business value, or you want to stop paying to run it.",
+        "Choose Retain: Data residency, compliance, unmet dependencies or a recent upgrade hold it back.",
+        "Choose Relocate: You want the fastest move with no new hardware, rewrites or change to operations."
+      ],
+      "options": [
+        {
+          "name": "Repurchase",
+          "what": "Replace the application with another version or product, often SaaS.",
+          "chooseWhen": "A product can take over from a traditional license or a custom application.",
+          "dontChooseWhen": "You need to keep the current application as it is."
+        },
+        {
+          "name": "Retire",
+          "what": "Decommission or archive and shut servers down.",
+          "chooseWhen": "It has no business value, or you want to stop paying to run it.",
+          "dontChooseWhen": "The application must keep running where it is."
+        },
+        {
+          "name": "Retain",
+          "what": "Leave it in the source environment, perhaps to move later.",
+          "chooseWhen": "Data residency, compliance, unmet dependencies or a recent upgrade hold it back.",
+          "dontChooseWhen": "It has no business value at all; retire it."
+        },
+        {
+          "name": "Relocate",
+          "what": "Move many servers, or resources, to the same platform in the cloud or elsewhere in AWS.",
+          "chooseWhen": "You want the fastest move with no new hardware, rewrites or change to operations.",
+          "dontChooseWhen": "You want to redesign or optimize the workload on the way."
+        }
+      ]
+    },
+    {
+      "id": "cmp-data-transfer",
+      "title": "Getting files into AWS",
+      "purpose": "Copy datasets, serve protocol clients, or keep using cloud storage from your site.",
+      "chooseWhen": [
+        "Choose AWS DataSync: You move or sync whole datasets from your storage systems, once or on a schedule.",
+        "Choose AWS Transfer Family: Partners or applications must keep using file transfer protocols.",
+        "Choose AWS Storage Gateway: Applications on your site need ongoing access to data kept in AWS."
+      ],
+      "options": [
+        {
+          "name": "AWS DataSync",
+          "what": "Online service that copies file or object data to, from and between storage.",
+          "chooseWhen": "You move or sync whole datasets from your storage systems, once or on a schedule.",
+          "dontChooseWhen": "The data is in a database; use AWS DMS."
+        },
+        {
+          "name": "AWS Transfer Family",
+          "what": "Managed SFTP, FTPS, FTP, AS2 and browser transfers into Amazon S3 or EFS.",
+          "chooseWhen": "Partners or applications must keep using file transfer protocols.",
+          "dontChooseWhen": "You are copying a whole dataset from your own file server."
+        },
+        {
+          "name": "AWS Storage Gateway",
+          "what": "Hybrid storage, such as S3 File Gateway, with local caching.",
+          "chooseWhen": "Applications on your site need ongoing access to data kept in AWS.",
+          "dontChooseWhen": "You want a one-off bulk copy."
+        }
+      ]
+    },
+    {
+      "id": "cmp-online-offline",
+      "title": "Over the network or carried in",
+      "purpose": "Whether the data goes over your connection or is taken to AWS.",
+      "chooseWhen": [
+        "Choose AWS DataSync: Speed matters or the data changes often, and the link can carry it.",
+        "Choose AWS Data Transfer Terminal: A one-time move of static data is held back by the network and you have Enterprise Support."
+      ],
+      "options": [
+        {
+          "name": "AWS DataSync",
+          "what": "Online copying over the internet or Direct Connect.",
+          "chooseWhen": "Speed matters or the data changes often, and the link can carry it.",
+          "dontChooseWhen": "The network cannot move the data in the time you have."
+        },
+        {
+          "name": "AWS Data Transfer Terminal",
+          "what": "A booked slot at an AWS facility where you upload from your own devices. Enterprise Support customers only.",
+          "chooseWhen": "A one-time move of static data is held back by the network and you have Enterprise Support.",
+          "dontChooseWhen": "You lack Enterprise Support, or the data keeps changing."
+        }
+      ]
+    },
+    {
+      "id": "cmp-db-engine-change",
+      "title": "Same engine or a different one",
+      "purpose": "Decides whether schema conversion comes before the data.",
+      "chooseWhen": [
+        "Choose Homogeneous migration: Schema and code already fit the target, such as MySQL to Aurora MySQL.",
+        "Choose Heterogeneous migration: You change engine, such as Oracle to Aurora PostgreSQL, and convert schema and code first."
+      ],
+      "options": [
+        {
+          "name": "Homogeneous migration",
+          "what": "Source and target engines are the same or compatible.",
+          "chooseWhen": "Schema and code already fit the target, such as MySQL to Aurora MySQL.",
+          "dontChooseWhen": "The engines differ."
+        },
+        {
+          "name": "Heterogeneous migration",
+          "what": "Source and target engines are different.",
+          "chooseWhen": "You change engine, such as Oracle to Aurora PostgreSQL, and convert schema and code first.",
+          "dontChooseWhen": "The engines are compatible, so no conversion is needed."
+        }
+      ]
+    },
+    {
+      "id": "cmp-db-load",
+      "title": "What a DMS task copies",
+      "purpose": "How much downtime you can accept sets the task type.",
+      "chooseWhen": [
+        "Choose Full load only: The source can stop changing during the copy.",
+        "Choose Full load plus CDC: The source stays in use and you switch over later.",
+        "Choose CDC only: The existing data is already in the target."
+      ],
+      "options": [
+        {
+          "name": "Full load only",
+          "what": "Copies the existing data.",
+          "chooseWhen": "The source can stop changing during the copy.",
+          "dontChooseWhen": "New changes must reach the target too."
+        },
+        {
+          "name": "Full load plus CDC",
+          "what": "Copies existing data, then replicates ongoing changes.",
+          "chooseWhen": "The source stays in use and you switch over later.",
+          "dontChooseWhen": "The target already holds the existing data."
+        },
+        {
+          "name": "CDC only",
+          "what": "Replicates ongoing changes read from the source's transaction logs.",
+          "chooseWhen": "The existing data is already in the target.",
+          "dontChooseWhen": "The target does not yet have the existing data."
+        }
+      ]
+    },
+    {
+      "id": "cmp-server-vs-db",
+      "title": "Whole server or just the data",
+      "purpose": "Moving a machine differs from moving what a database holds.",
+      "chooseWhen": [
+        "Choose AWS Transform MGN: You want servers, and what runs on them, moved unchanged.",
+        "Choose AWS DMS: You move data into a database or data store, possibly on another engine."
+      ],
+      "options": [
+        {
+          "name": "AWS Transform MGN",
+          "what": "Replicates whole servers block by block and launches them on Amazon EC2.",
+          "chooseWhen": "You want servers, and what runs on them, moved unchanged.",
+          "dontChooseWhen": "You want to change database engine."
+        },
+        {
+          "name": "AWS DMS",
+          "what": "Moves data from databases and other data stores, with optional ongoing replication.",
+          "chooseWhen": "You move data into a database or data store, possibly on another engine.",
+          "dontChooseWhen": "You need the whole server with its software."
+        }
+      ]
+    },
+    {
+      "id": "cmp-planning",
+      "title": "Before anything moves",
+      "purpose": "Cost case first, then what you have and how to move it.",
+      "chooseWhen": [
+        "Choose Migration Evaluator: You need to know what AWS would cost.",
+        "Choose AWS Transform: You need to find what you have, plan waves and carry out the move."
+      ],
+      "options": [
+        {
+          "name": "Migration Evaluator",
+          "what": "Builds a directional business case from measured use of on-premises servers.",
+          "chooseWhen": "You need to know what AWS would cost.",
+          "dontChooseWhen": "You want servers moved; it moves nothing."
+        },
+        {
+          "name": "AWS Transform",
+          "what": "Agentic artificial intelligence service for migrating and modernizing, with discovery and wave planning.",
+          "chooseWhen": "You need to find what you have, plan waves and carry out the move.",
+          "dontChooseWhen": "You only want a projected AWS cost, which is what Migration Evaluator builds."
+        }
+      ]
+    }
+  ],
+  "tryIt": {
+    "title": "Estimate an upload on paper",
+    "minutes": 10,
+    "steps": [
+      "This activity is optional and creates nothing in AWS.",
+      "Read the formula for network transfer time: https://aws.amazon.com/cloud-data-migration/",
+      "Make up a data size in bytes and a line speed in Mbps. Assume your line is used at 80 percent.",
+      "Work out days = bytes / (Mbps x 125 x 1000 x 0.8 x 86400).",
+      "Decide whether you could wait that long. Then try the same data on a line ten times faster.",
+      "Compare your answer with the online and offline choices described here: https://docs.aws.amazon.com/decision-guides/latest/decision-guides/choosing-aws-storage-service.html"
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "migr-sc-studio",
+      "text": "PhotoNest has bought a small print studio. The studio's order software runs on physical servers in a rented room whose lease ends in two months. The software must keep working as it does today, and there is no time to change it."
+    },
+    {
+      "id": "migr-sc-orders",
+      "text": "A partner of PhotoNest keeps its order records in an Oracle database on premises. The two companies agree to run it on Amazon Aurora PostgreSQL instead. Orders must keep arriving while the records are copied, until a switch on a quiet Sunday."
+    },
+    {
+      "id": "migr-sc-labfiles",
+      "text": "A print lab joining PhotoNest holds 40 terabytes of pictures on an NFS file server. They need to reach Amazon S3, with new pictures picked up every night until the old server is switched off, and proof that the copies match."
+    },
+    {
+      "id": "migr-sc-suppliers",
+      "text": "Paper suppliers send PhotoNest price lists every week with the SFTP programs they already use. Maya wants the lists to land in Amazon S3 without the suppliers changing their programs and without looking after a server."
+    },
+    {
+      "id": "migr-sc-archive",
+      "text": "PhotoNest takes over a studio's archive of 200 terabytes of old pictures that no longer change. The studio's internet line is slow, no new or faster network link will be added, and the pictures are wanted in AWS within a few weeks. The team has Enterprise Support and owns storage devices large enough to hold everything."
+    },
+    {
+      "id": "migr-sc-leftovers",
+      "text": "Sorting the servers of a company it bought, PhotoNest finds two oddities. One runs a home-grown payroll tool that the team wants to swap for a subscription product online. Another has had no incoming connection for over 90 days, and its former users confirm that nobody needs it."
+    }
+  ],
+  "questions": [
+    {
+      "id": "migration-001",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Cloud adoption framework"
+      ],
+      "statement": "The AWS Cloud Adoption Framework is a service that moves your applications and data into AWS.",
+      "answer": false,
+      "simplePrompt": "The framework is a tool that does the moving for you.",
+      "explanation": "This is false because the framework is AWS guidance for finding opportunities, improving cloud readiness and evolving a roadmap, not a tool that moves anything.",
+      "simpleExplanation": "This is false: it is advice for planning, and it moves nothing.",
+      "sources": [
+        "https://aws.amazon.com/cloud-adoption-framework/"
+      ]
+    },
+    {
+      "id": "migration-002",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Cloud adoption framework"
+      ],
+      "prompt": "Site reliability engineers and IT service managers are stakeholders of which AWS CAF perspective?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Platform",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Governance",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Operations",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "People",
+          "correct": false
+        }
+      ],
+      "explanation": "The Operations perspective is about delivering cloud services at the level the business needs, and these roles are among its stakeholders.\n\"Platform\" is wrong: its stakeholders are technology leaders, architects and engineers, and it is about building the cloud platform.\n\"Governance\" is wrong: it coordinates initiatives and limits transformation risk, with stakeholders such as the chief financial officer.\n\"People\" is wrong: it covers culture, organization, leadership and workforce.",
+      "simplePrompt": "Which view in the framework belongs to the people who keep services running?",
+      "simpleExplanation": "Operations looks after running services at the level the business needs.\n\"Platform\" is wrong: that view is about building the cloud platform.\n\"Governance\" is wrong: that view steers the programme and its risks.\n\"People\" is wrong: that view is about staff and culture.",
+      "sources": [
+        "https://aws.amazon.com/cloud-adoption-framework/",
+        "https://docs.aws.amazon.com/whitepapers/latest/overview-aws-cloud-adoption-framework/foundational-capabilities.html",
+        "https://docs.aws.amazon.com/whitepapers/latest/overview-aws-cloud-adoption-framework/people-perspective.html",
+        "https://docs.aws.amazon.com/whitepapers/latest/overview-aws-cloud-adoption-framework/platform-perspective.html",
+        "https://docs.aws.amazon.com/whitepapers/latest/overview-aws-cloud-adoption-framework/governance-perspective.html"
+      ]
+    },
+    {
+      "id": "migration-003",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Cloud adoption framework"
+      ],
+      "prompt": "In which AWS CAF phase does a team deliver pilot initiatives in production?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Envision",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Align",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Scale",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Launch",
+          "correct": true
+        }
+      ],
+      "explanation": "The Launch phase is where pilots are delivered in production.\n\"Envision\" is wrong: that phase identifies and prioritizes opportunities.\n\"Align\" is wrong: that phase finds capability gaps and dependencies across the six perspectives.\n\"Scale\" is wrong: that phase expands the pilots that have already run.",
+      "simplePrompt": "At which stage does the team try things out for real with small pilots?",
+      "simpleExplanation": "Pilots in production happen in Launch.\n\"Envision\" is wrong: that stage picks the opportunities.\n\"Align\" is wrong: that stage looks for gaps before building.\n\"Scale\" is wrong: that stage grows the pilots afterwards.",
+      "sources": [
+        "https://docs.aws.amazon.com/whitepapers/latest/overview-aws-cloud-adoption-framework/your-cloud-transformation-journey.html"
+      ]
+    },
+    {
+      "id": "migration-004",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Migration strategies"
+      ],
+      "compares": "cmp-strategy-modernize",
+      "statement": "For a large migration, AWS advises against refactoring during the move and suggests modernizing afterwards.",
+      "answer": true,
+      "simplePrompt": "In a big move, AWS says to redesign apps later rather than while moving.",
+      "explanation": "This is true because refactoring is the most complex and costly strategy, so large migrations mostly use rehost, replatform, relocate and retire.",
+      "simpleExplanation": "This is true: redesigning is hard and costly, so it usually waits until after the move.",
+      "sources": [
+        "https://docs.aws.amazon.com/prescriptive-guidance/latest/large-migration-guide/migration-strategies.html"
+      ]
+    },
+    {
+      "id": "migration-005",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Migration strategies"
+      ],
+      "compares": "cmp-strategy-other",
+      "prompt": "Which migration strategy covers moving an Amazon RDS instance to another AWS account, with no rewrite and no change to operations?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Relocate",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Rehost",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Repurchase",
+          "correct": false
+        }
+      ],
+      "explanation": "Relocate covers moving resources between VPCs, Regions or accounts without new hardware, rewrites or operational change.\n\"Rehost\" is wrong: it is lift and shift of physical, virtual or other-cloud machines into AWS.\n\"Repurchase\" is wrong: it replaces the application with a different version or product.",
+      "simplePrompt": "A managed database is shifted to another account as it is. Which strategy is that?",
+      "simpleExplanation": "Relocate moves things between places in the cloud without changing them.\n\"Rehost\" is wrong: that moves machines into AWS unchanged.\n\"Repurchase\" is wrong: that swaps the app for another product.",
+      "sources": [
+        "https://docs.aws.amazon.com/prescriptive-guidance/latest/large-migration-guide/migration-strategies.html"
+      ]
+    },
+    {
+      "id": "migration-006",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Planning and discovery"
+      ],
+      "compares": "cmp-planning",
+      "prompt": "Maya wants a projected AWS cost, based on how the current servers are really used, before anything moves. What should she use?",
+      "options": [
+        {
+          "id": "a",
+          "text": "AWS Transform",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Migration Evaluator",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "AWS Transform MGN",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "AWS DMS Schema Conversion",
+          "correct": false
+        }
+      ],
+      "explanation": "Migration Evaluator baselines what runs on premises and projects AWS costs from measured provisioning and utilization.\n\"AWS Transform\" is wrong: its server work is discovery, wave planning, network setup and rehosting, which plans and carries out a move.\n\"AWS Transform MGN\" is wrong: it replicates and launches servers in AWS, so it does the moving.\n\"AWS DMS Schema Conversion\" is wrong: it assesses and converts database schema objects.",
+      "simplePrompt": "Which tool estimates the AWS bill from how today's servers are used?",
+      "simpleExplanation": "Migration Evaluator measures what you run now and estimates the cost in AWS.\n\"AWS Transform\" is wrong: that one plans and carries out the move.\n\"AWS Transform MGN\" is wrong: that one moves servers.\n\"AWS DMS Schema Conversion\" is wrong: that one rewrites database structure.",
+      "sources": [
+        "https://aws.amazon.com/migration-evaluator/features/",
+        "https://docs.aws.amazon.com/transform/latest/userguide/what-is-service.html",
+        "https://docs.aws.amazon.com/mgn/latest/ug/what-is-mgn.html",
+        "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_SchemaConversion.html"
+      ]
+    },
+    {
+      "id": "migration-007",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Moving servers"
+      ],
+      "prompt": "What happens when a server is finalized after its cutover in AWS Transform MGN?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Replication turns round to feed the old source",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Replication stops and its resources are removed",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "The source machine is erased by the service",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "The test instance takes over as the live one",
+          "correct": false
+        }
+      ],
+      "explanation": "Finalizing stops replication, discards the replicated data and removes the replication resources and agent.\n\"Replication turns round to feed the old source\" is wrong: finalizing ends replication instead of reversing it.\n\"The source machine is erased by the service\" is wrong: archiving the old source is a step you take yourself.\n\"The test instance takes over as the live one\" is wrong: test instances are for acceptance tests, and a separate cutover instance is launched.",
+      "simplePrompt": "The new server is live and you press finalize. What happens?",
+      "simpleExplanation": "Finalizing ends the copying and cleans up.\n\"Replication turns round to feed the old source\" is wrong: the copying ends and does not go backwards.\n\"The source machine is erased by the service\" is wrong: you decide what to do with the old machine.\n\"The test instance takes over as the live one\" is wrong: the live server is a separate cutover copy.",
+      "sources": [
+        "https://docs.aws.amazon.com/mgn/latest/ug/migration-workflow-gs.html",
+        "https://docs.aws.amazon.com/mgn/latest/ug/what-is-mgn.html"
+      ]
+    },
+    {
+      "id": "migration-008",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Moving databases"
+      ],
+      "statement": "AWS DMS can move data from one on-premises database straight into another on-premises database.",
+      "answer": false,
+      "simplePrompt": "DMS can copy between two databases that are both in your own building.",
+      "explanation": "This is false because at least one DMS endpoint must be on an AWS service.",
+      "simpleExplanation": "This is false: one end has to be in AWS.",
+      "sources": [
+        "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Introduction.html"
+      ]
+    },
+    {
+      "id": "migration-009",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Moving databases"
+      ],
+      "prompt": "Which items does DMS Schema Conversion convert?",
+      "options": [
+        {
+          "id": "a",
+          "text": "The rows held in the source tables",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "SQL written inside Java application code",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "ETL scripts that feed a data warehouse",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Tables, views and stored procedures",
+          "correct": true
+        }
+      ],
+      "explanation": "DMS Schema Conversion assesses and converts schema objects such as tables, views, stored procedures and functions, not the data.\n\"The rows held in the source tables\" is wrong: it converts schema, and the data is moved separately.\n\"SQL written inside Java application code\" is wrong: converting SQL in application code is listed for the downloadable AWS SCT.\n\"ETL scripts that feed a data warehouse\" is wrong: converting ETL scripts is listed for the downloadable AWS SCT.",
+      "simplePrompt": "What does DMS Schema Conversion rewrite?",
+      "simpleExplanation": "It rewrites the structure and database code, not the stored rows.\n\"The rows held in the source tables\" is wrong: the rows are moved in another step.\n\"SQL written inside Java application code\" is wrong: the downloadable tool handles SQL inside programs.\n\"ETL scripts that feed a data warehouse\" is wrong: the downloadable tool handles those scripts.",
+      "sources": [
+        "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_SchemaConversion.html",
+        "https://docs.aws.amazon.com/SchemaConversionTool/latest/userguide/CHAP_Welcome.html",
+        "https://aws.amazon.com/dms/features/"
+      ]
+    },
+    {
+      "id": "migration-010",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 1,
+      "tags": [
+        "Planning and discovery"
+      ],
+      "statement": "AWS Migration Hub is closed to new customers.",
+      "answer": true,
+      "simplePrompt": "New customers can no longer start using Migration Hub.",
+      "explanation": "This is true because AWS closed Migration Hub to new customers on November 7, 2025 and points them to AWS Transform.",
+      "simpleExplanation": "This is true: AWS now points new users to AWS Transform.",
+      "sources": [
+        "https://docs.aws.amazon.com/migrationhub/latest/ug/migrationhub-availability-change.html"
+      ]
+    },
+    {
+      "id": "migration-011",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Online data transfer"
+      ],
+      "statement": "AWS DataSync needs an agent to copy data between two AWS storage services in the same account.",
+      "answer": false,
+      "simplePrompt": "An agent is required even when both ends are AWS storage in one account.",
+      "explanation": "This is false because an agent is needed for on-premises storage, but not between AWS storage services in the same account.",
+      "simpleExplanation": "This is false: the agent is for storage in your own building.",
+      "sources": [
+        "https://docs.aws.amazon.com/datasync/latest/userguide/do-i-need-datasync-agent.html"
+      ]
+    },
+    {
+      "id": "migration-012",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Offline data transfer"
+      ],
+      "compares": "cmp-online-offline",
+      "statement": "With AWS Data Transfer Terminal, offered to Enterprise Support customers, you bring your own storage devices to an AWS facility.",
+      "answer": true,
+      "simplePrompt": "Enterprise Support customers can carry their own drives to an AWS site and upload there.",
+      "explanation": "This is true because you book a slot at a physical AWS facility, bring your own devices and upload over a high-throughput link while keeping control of them.",
+      "simpleExplanation": "This is true: you book a time, bring your drives and upload on a fast link.",
+      "sources": [
+        "https://docs.aws.amazon.com/datatransferterminal/latest/userguide/what-is-dtt.html",
+        "https://aws.amazon.com/data-transfer-terminal/"
+      ]
+    },
+    {
+      "id": "migration-013",
+      "type": "matching",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Cloud adoption framework"
+      ],
+      "prompt": "Match each AWS CAF perspective with its focus.",
+      "pairs": [
+        {
+          "left": "Business",
+          "right": "Tying cloud spending to the results the company wants"
+        },
+        {
+          "left": "People",
+          "right": "Culture, leadership and how staff are organized"
+        },
+        {
+          "left": "Governance",
+          "right": "Coordinating initiatives while limiting the risk of change"
+        },
+        {
+          "left": "Platform",
+          "right": "Architecture patterns and guardrails for the cloud environment"
+        }
+      ],
+      "explanation": "Business links cloud investment to outcomes, People covers culture and workforce, Governance orchestrates initiatives and limits risk, and Platform builds the cloud environment with its patterns and guardrails.",
+      "simplePrompt": "Match each view to what it looks after.",
+      "simpleExplanation": "Business is about results, People about staff, Governance about steering and risk, Platform about how the cloud is built.",
+      "sources": [
+        "https://aws.amazon.com/cloud-adoption-framework/",
+        "https://docs.aws.amazon.com/whitepapers/latest/overview-aws-cloud-adoption-framework/people-perspective.html",
+        "https://docs.aws.amazon.com/whitepapers/latest/overview-aws-cloud-adoption-framework/governance-perspective.html",
+        "https://docs.aws.amazon.com/whitepapers/latest/overview-aws-cloud-adoption-framework/platform-perspective.html",
+        "https://docs.aws.amazon.com/whitepapers/latest/overview-aws-cloud-adoption-framework/foundational-capabilities.html"
+      ]
+    },
+    {
+      "id": "migration-014",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Migration strategies"
+      ],
+      "compares": "cmp-strategy-other",
+      "prompt": "Which TWO reasons support leaving an application in its current environment for now?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A regulation limits where its data may reside",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Its servers have averaged under 5 percent CPU for months",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A SaaS product could take over from its old license",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "It was upgraded only a short while ago",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "Its code can no longer be maintained by anyone",
+          "correct": false
+        }
+      ],
+      "explanation": "Data residency rules and a recent upgrade are both listed reasons to retain an application and perhaps move it later.\n\"Its servers have averaged under 5 percent CPU for months\" is wrong: very low use marks a zombie application, a signal to retire it.\n\"A SaaS product could take over from its old license\" is wrong: moving from a traditional license to SaaS is repurchasing.\n\"Its code can no longer be maintained by anyone\" is wrong: that is a reason to refactor.",
+      "simplePrompt": "Which TWO are good reasons to keep an app where it is for now?",
+      "simpleExplanation": "Legal limits on where data lives and a fresh upgrade are reasons to wait.\n\"Its servers have averaged under 5 percent CPU for months\" is wrong: a barely used app is a sign to switch it off.\n\"A SaaS product could take over from its old license\" is wrong: swapping to an online product is a different strategy.\n\"Its code can no longer be maintained by anyone\" is wrong: that points to redesigning it.",
+      "sources": [
+        "https://docs.aws.amazon.com/prescriptive-guidance/latest/large-migration-guide/migration-strategies.html"
+      ]
+    },
+    {
+      "id": "migration-015",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Moving databases"
+      ],
+      "prompt": "Which TWO statements about AWS DMS are correct?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Ongoing change capture comes with a latency guarantee",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "The source stays in use while data is copied",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "A Serverless option sizes the capacity for you",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Views keep being replicated during change capture",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "The replication instance runs on the source server",
+          "correct": false
+        }
+      ],
+      "explanation": "DMS keeps the source fully operational during a migration, and DMS Serverless provisions and scales capacity automatically.\n\"Ongoing change capture comes with a latency guarantee\" is wrong: change data capture is not real time and has no latency guarantee.\n\"Views keep being replicated during change capture\" is wrong: views migrate only with full-load-only tasks.\n\"The replication instance runs on the source server\" is wrong: it is a managed EC2 instance in your VPC.",
+      "simplePrompt": "Pick TWO true facts about DMS.",
+      "simpleExplanation": "The old database keeps working, and the Serverless option picks the size itself.\n\"Ongoing change capture comes with a latency guarantee\" is wrong: there is no promise about how far behind it runs.\n\"Views keep being replicated during change capture\" is wrong: views are copied only by a one-time load.\n\"The replication instance runs on the source server\" is wrong: it is a separate server in your AWS network.",
+      "sources": [
+        "https://aws.amazon.com/dms/features/",
+        "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Serverless.html",
+        "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Task.CDC.html",
+        "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_ReplicationInstance.html"
+      ]
+    },
+    {
+      "id": "migration-016",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Moving servers"
+      ],
+      "prompt": "Which TWO statements describe how AWS Transform MGN works?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Source servers stay powered off during the first sync",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Servers are turned into containers as they arrive",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "An agent syncs the disks first and then sends changes",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Free replication hours also cover the test instances",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Test instances are launched before the cutover",
+          "correct": true
+        }
+      ],
+      "explanation": "The replication agent does an initial block-level sync and then ships changes, and you launch test instances for acceptance tests before cutting over.\n\"Source servers stay powered off during the first sync\" is wrong: the source keeps running while it replicates.\n\"Servers are turned into containers as they arrive\" is wrong: it automates rehosting to Amazon EC2, and containerizing is an example of replatforming.\n\"Free replication hours also cover the test instances\" is wrong: infrastructure it provisions, including test and cutover instances, is billed even in the free period.",
+      "simplePrompt": "Pick TWO true facts about AWS Transform MGN.",
+      "simpleExplanation": "It copies the disks, keeps sending changes, and lets you test before switching.\n\"Source servers stay powered off during the first sync\" is wrong: the old servers keep working during copying.\n\"Servers are turned into containers as they arrive\" is wrong: it moves servers as they are and does not make containers.\n\"Free replication hours also cover the test instances\" is wrong: test machines are charged from the start.",
+      "sources": [
+        "https://docs.aws.amazon.com/mgn/latest/ug/what-is-mgn.html",
+        "https://docs.aws.amazon.com/mgn/latest/ug/migration-workflow-gs.html",
+        "https://aws.amazon.com/application-migration-service/pricing/",
+        "https://aws.amazon.com/application-migration-service/faqs/",
+        "https://docs.aws.amazon.com/prescriptive-guidance/latest/large-migration-guide/migration-strategies.html"
+      ]
+    },
+    {
+      "id": "migration-017",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Online data transfer"
+      ],
+      "compares": "cmp-data-transfer",
+      "prompt": "Which TWO things does AWS DataSync offer while it copies data?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Checking that the destination matches the source",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Replicating changes read from transaction logs",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Accepting uploads from partners' FTPS clients",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Caching objects on site for applications to open",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Capping how much bandwidth a task uses",
+          "correct": true
+        }
+      ],
+      "explanation": "DataSync verifies integrity in transit and at rest, and lets you throttle bandwidth per task.\n\"Replicating changes read from transaction logs\" is wrong: reading transaction logs is change data capture in AWS DMS.\n\"Accepting uploads from partners' FTPS clients\" is wrong: protocol endpoints for clients are what AWS Transfer Family provides.\n\"Caching objects on site for applications to open\" is wrong: ongoing local access with a cache is what S3 File Gateway provides.",
+      "simplePrompt": "Pick TWO things DataSync can do during a copy.",
+      "simpleExplanation": "It checks the copies and can limit how much of your link it takes.\n\"Replicating changes read from transaction logs\" is wrong: that is how database copying tools follow changes.\n\"Accepting uploads from partners' FTPS clients\" is wrong: that is the job of Transfer Family.\n\"Caching objects on site for applications to open\" is wrong: that is the job of a file gateway.",
+      "sources": [
+        "https://aws.amazon.com/datasync/features/",
+        "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Task.CDC.html",
+        "https://docs.aws.amazon.com/transfer/latest/userguide/what-is-aws-transfer-family.html",
+        "https://docs.aws.amazon.com/filegateway/latest/files3/what-is-file-s3.html"
+      ]
+    },
+    {
+      "id": "migration-018",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Planning and discovery"
+      ],
+      "compares": "cmp-planning",
+      "prompt": "Which TWO statements about Migration Evaluator are accurate?",
+      "options": [
+        {
+          "id": "a",
+          "text": "It launches the assessed servers on Amazon EC2",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "It accepts exports from other inventory tools",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "It also sizes mainframes and network devices",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "It converts the schema of each SQL Server it finds",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Its collector needs no software on each server",
+          "correct": true
+        }
+      ],
+      "explanation": "Migration Evaluator can use uploaded exports from other tools, and its collector runs on one Windows Server VM without agents on your servers.\n\"It launches the assessed servers on Amazon EC2\" is wrong: it builds a business case and does not move anything.\n\"It also sizes mainframes and network devices\" is wrong: it covers x86 servers and their block storage only.\n\"It converts the schema of each SQL Server it finds\" is wrong: it exports cost data per SQL server, while schema conversion is a DMS feature.",
+      "simplePrompt": "Pick TWO true facts about Migration Evaluator.",
+      "simpleExplanation": "It can read lists from other tools, and its own collector sits on one machine.\n\"It launches the assessed servers on Amazon EC2\" is wrong: it only estimates.\n\"It also sizes mainframes and network devices\" is wrong: it looks at ordinary servers and their disks.\n\"It converts the schema of each SQL Server it finds\" is wrong: rewriting databases is another tool's job.",
+      "sources": [
+        "https://aws.amazon.com/migration-evaluator/features/",
+        "https://aws.amazon.com/migration-evaluator/faqs/",
+        "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_SchemaConversion.html"
+      ]
+    },
+    {
+      "id": "migration-019",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Offline data transfer"
+      ],
+      "compares": "cmp-online-offline",
+      "prompt": "Which TWO conditions point toward a physical move rather than copying over the network?",
+      "options": [
+        {
+          "id": "a",
+          "text": "It is a one-time move and the data will not change",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "New records arrive in the data set all day long",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "The network link cannot carry it in reasonable time",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "The first copy has to be finished within minutes",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Partners add small files every hour over SFTP",
+          "correct": false
+        }
+      ],
+      "explanation": "Offline or physical methods suit a one-time, not time-critical move of static data under network constraints.\n\"New records arrive in the data set all day long\" is wrong: data that changes often favours online copying.\n\"The first copy has to be finished within minutes\" is wrong: offline methods take days, while online copying can take minutes or hours.\n\"Partners add small files every hour over SFTP\" is wrong: that is an ongoing protocol exchange, which Transfer Family serves.",
+      "simplePrompt": "Pick TWO reasons to carry data rather than send it over the line.",
+      "simpleExplanation": "Data that sits still and a weak link favour carrying it.\n\"New records arrive in the data set all day long\" is wrong: changing data is better sent online.\n\"The first copy has to be finished within minutes\" is wrong: carrying data takes days.\n\"Partners add small files every hour over SFTP\" is wrong: regular partner uploads need a server endpoint.",
+      "sources": [
+        "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/choosing-aws-storage-service.html",
+        "https://docs.aws.amazon.com/transfer/latest/userguide/what-is-aws-transfer-family.html"
+      ]
+    },
+    {
+      "id": "migration-020",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Migration strategies"
+      ],
+      "scenarioId": "migr-sc-studio",
+      "compares": "cmp-strategy-modernize",
+      "prompt": "Which migration strategy suits the studio's software?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Replatform",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Refactor",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Rehost",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Retain",
+          "correct": false
+        }
+      ],
+      "explanation": "Rehost moves machines with no changes, at scale and with little disruption.\n\"Replatform\" is wrong: it adds some optimization while moving, which means changes there is no time for; it would be right if the team wanted a managed service such as Amazon RDS during the move.\n\"Refactor\" is wrong: it changes the architecture and is the most complex and costly strategy; it would be right if the software had to scale or ship features much faster.\n\"Retain\" is wrong: it leaves the software in the source environment, and the room will be gone; it would be right if the software could stay where it is for now.",
+      "simplePrompt": "Which strategy should the studio use?",
+      "simpleExplanation": "Rehost means moving it as it is.\n\"Replatform\" is wrong: it changes things on the way; it fits when some improvement is wanted while moving.\n\"Refactor\" is wrong: it means redesigning; it fits when a redesign is worth it.\n\"Retain\" is wrong: it leaves it where it is; it fits when a move should wait.",
+      "sources": [
+        "https://docs.aws.amazon.com/prescriptive-guidance/latest/large-migration-guide/migration-strategies.html"
+      ]
+    },
+    {
+      "id": "migration-021",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Moving servers"
+      ],
+      "scenarioId": "migr-sc-studio",
+      "compares": "cmp-server-vs-db",
+      "prompt": "Which AWS service should bring the servers into AWS?",
+      "options": [
+        {
+          "id": "a",
+          "text": "AWS Transform MGN",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "AWS DMS",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Migration Evaluator",
+          "correct": false
+        }
+      ],
+      "explanation": "AWS Transform MGN automates rehosting physical, virtual and cloud servers, replicating them while they keep running.\n\"AWS DMS\" is wrong: it moves data between data stores, not whole servers; it would be right for moving a database to AWS.\n\"Migration Evaluator\" is wrong: it projects costs and does not move anything; it would be right for building a business case before the move.",
+      "simplePrompt": "Which service should move these servers?",
+      "simpleExplanation": "AWS Transform MGN copies running servers into AWS.\n\"AWS DMS\" is wrong: it moves data, not whole machines; it fits moving a database.\n\"Migration Evaluator\" is wrong: it only estimates costs; it fits estimating the cost first.",
+      "sources": [
+        "https://docs.aws.amazon.com/mgn/latest/ug/what-is-mgn.html",
+        "https://docs.aws.amazon.com/mgn/latest/ug/migration-workflow-gs.html",
+        "https://docs.aws.amazon.com/dms/latest/userguide/Welcome.html",
+        "https://aws.amazon.com/migration-evaluator/features/"
+      ]
+    },
+    {
+      "id": "migration-022",
+      "type": "scenario",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Moving databases"
+      ],
+      "scenarioId": "migr-sc-orders",
+      "compares": "cmp-db-engine-change",
+      "prompt": "Which TWO steps should the team take? Choose TWO.",
+      "options": [
+        {
+          "id": "a",
+          "text": "Rebuild the database server with AWS Transform MGN",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Convert the schema and code with DMS Schema Conversion",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Copy the database files with AWS DataSync",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Move the data with AWS DMS",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "Move the data with DMS homogeneous data migrations",
+          "correct": false
+        }
+      ],
+      "explanation": "The engines differ, so the schema and code are converted first and then the data is migrated with AWS DMS.\n\"Rebuild the database server with AWS Transform MGN\" is wrong: rehosting the server keeps the Oracle engine; it would be right if the Oracle server only had to run unchanged on Amazon EC2.\n\"Copy the database files with AWS DataSync\" is wrong: it transfers file and object data and is not the service for databases; it would be right for copying file shares or object storage.\n\"Move the data with DMS homogeneous data migrations\" is wrong: those use native tooling between the same or compatible engines; it would be right if the source engine matched the target, such as PostgreSQL to Aurora PostgreSQL.",
+      "simplePrompt": "Pick the TWO steps the team needs.",
+      "simpleExplanation": "Different database engines need two steps: rewrite the structure, then move the data.\n\"Rebuild the database server with AWS Transform MGN\" is wrong: it would still be Oracle; it fits moving the server unchanged.\n\"Copy the database files with AWS DataSync\" is wrong: it is for files, not databases; it fits copying files.\n\"Move the data with DMS homogeneous data migrations\" is wrong: that route is for matching engines; it fits a move between matching engines.",
+      "sources": [
+        "https://aws.amazon.com/dms/features/",
+        "https://docs.aws.amazon.com/dms/latest/userguide/data-migrations.html",
+        "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_SchemaConversion.html",
+        "https://docs.aws.amazon.com/mgn/latest/ug/what-is-mgn.html",
+        "https://docs.aws.amazon.com/datasync/latest/userguide/what-is-datasync.html",
+        "https://docs.aws.amazon.com/dms/latest/userguide/Welcome.html"
+      ]
+    },
+    {
+      "id": "migration-023",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Moving databases"
+      ],
+      "scenarioId": "migr-sc-orders",
+      "compares": "cmp-db-load",
+      "prompt": "Which AWS DMS task type fits this plan?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Full load only",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "CDC only",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Full load plus CDC",
+          "correct": true
+        }
+      ],
+      "explanation": "A full load copies the existing data and change data capture keeps applying new changes until the switch.\n\"Full load only\" is wrong: it copies existing data and does not go on replicating changes; it would be right if the source could stop taking changes during the copy.\n\"CDC only\" is wrong: it replicates ongoing changes and does not copy the existing data; it would be right if the existing data were already in the target.",
+      "simplePrompt": "Which kind of DMS task should be used?",
+      "simpleExplanation": "Copy what is there, then keep sending the changes.\n\"Full load only\" is wrong: later orders would be missed; it fits when the database can stand still.\n\"CDC only\" is wrong: the old records would be missing; it fits when the old data is already there.",
+      "sources": [
+        "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Task.CDC.html",
+        "https://aws.amazon.com/dms/features/"
+      ]
+    },
+    {
+      "id": "migration-024",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Online data transfer"
+      ],
+      "scenarioId": "migr-sc-labfiles",
+      "compares": "cmp-data-transfer",
+      "prompt": "Which AWS option should do this copying?",
+      "options": [
+        {
+          "id": "a",
+          "text": "AWS Transfer Family",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "AWS DataSync",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "AWS Storage Gateway",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "AWS Direct Connect",
+          "correct": false
+        }
+      ],
+      "explanation": "DataSync copies from NFS to Amazon S3, schedules incremental runs and verifies the data.\n\"AWS Transfer Family\" is wrong: it gives clients protocol endpoints into storage, not scheduled copies from your file server; it would be right if partners had to keep uploading with their own protocol clients.\n\"AWS Storage Gateway\" is wrong: it gives on-premises applications ongoing access to cloud storage and is not the bulk copy tool; it would be right if applications on site had to keep using the files stored in AWS.\n\"AWS Direct Connect\" is wrong: it is a network link, not a copy tool; it would be right if the lab needed a private link for the copy to run over.",
+      "simplePrompt": "Which tool should copy the pictures?",
+      "simpleExplanation": "DataSync copies, repeats on a schedule and checks the result.\n\"AWS Transfer Family\" is wrong: it waits for clients to upload; it fits clients that upload by themselves.\n\"AWS Storage Gateway\" is wrong: it is for daily use of cloud storage; it fits ongoing access from your building.\n\"AWS Direct Connect\" is wrong: it is only the connection; it fits providing a private line.",
+      "sources": [
+        "https://docs.aws.amazon.com/datasync/latest/userguide/what-is-datasync.html",
+        "https://aws.amazon.com/datasync/features/",
+        "https://aws.amazon.com/datasync/faqs/",
+        "https://docs.aws.amazon.com/transfer/latest/userguide/what-is-aws-transfer-family.html",
+        "https://docs.aws.amazon.com/filegateway/latest/files3/what-is-file-s3.html",
+        "https://aws.amazon.com/cloud-data-migration/"
+      ]
+    },
+    {
+      "id": "migration-025",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Online data transfer"
+      ],
+      "scenarioId": "migr-sc-suppliers",
+      "compares": "cmp-data-transfer",
+      "prompt": "Which AWS option meets Maya's wishes?",
+      "options": [
+        {
+          "id": "a",
+          "text": "AWS DataSync",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "AWS Storage Gateway",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Amazon S3 Transfer Acceleration",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "AWS Transfer Family",
+          "correct": true
+        }
+      ],
+      "explanation": "Transfer Family is a managed service for SFTP into Amazon S3, so clients keep their setup and you run no servers.\n\"AWS DataSync\" is wrong: it copies datasets from storage systems and does not offer an SFTP endpoint to suppliers; it would be right for moving or syncing whole datasets from your own storage.\n\"AWS Storage Gateway\" is wrong: it connects your on-premises applications to cloud storage over hybrid access; it would be right if your own on-site applications needed ongoing access to cloud storage.\n\"Amazon S3 Transfer Acceleration\" is wrong: it is a bucket setting that speeds long-distance uploads and adds no SFTP endpoint; it would be right if users far away uploaded straight to a bucket and needed more speed.",
+      "simplePrompt": "Which option does what Maya wants?",
+      "simpleExplanation": "Transfer Family gives suppliers the same kind of endpoint, with no server to look after.\n\"AWS DataSync\" is wrong: suppliers cannot connect their programs to it; it fits copying your own storage.\n\"AWS Storage Gateway\" is wrong: it serves your own site, not suppliers; it fits your own apps on site.\n\"Amazon S3 Transfer Acceleration\" is wrong: it only speeds uploads up; it fits faster uploads from far away.",
+      "sources": [
+        "https://docs.aws.amazon.com/transfer/latest/userguide/what-is-aws-transfer-family.html",
+        "https://aws.amazon.com/cloud-data-migration/",
+        "https://docs.aws.amazon.com/filegateway/latest/files3/what-is-file-s3.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/transfer-acceleration.html"
+      ]
+    },
+    {
+      "id": "migration-026",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Offline data transfer"
+      ],
+      "scenarioId": "migr-sc-archive",
+      "compares": "cmp-online-offline",
+      "prompt": "Which AWS option should the team choose?",
+      "options": [
+        {
+          "id": "a",
+          "text": "AWS Data Transfer Terminal",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "AWS DataSync",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "AWS Direct Connect",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Amazon S3 Transfer Acceleration",
+          "correct": false
+        }
+      ],
+      "explanation": "The data is static, the line is weak and the team has Enterprise Support, so it can use this option, which is limited to Enterprise Support customers, to upload its own devices at an AWS facility.\n\"AWS DataSync\" is wrong: it copies over the network, which here is too slow; it would be right if the link were fast enough for the time available.\n\"AWS Direct Connect\" is wrong: it is a new network link, which is ruled out here, and setting one up can take days or longer; it would be right if the studio could add a lasting private connection to AWS.\n\"Amazon S3 Transfer Acceleration\" is wrong: it speeds long-distance uploads but still sends everything over the internet line; it would be right if distant users had good lines but long routes to a bucket.",
+      "simplePrompt": "What should the team use?",
+      "simpleExplanation": "Because they have Enterprise Support, which this option requires, they can carry their drives to an AWS site and upload over a fast link.\n\"AWS DataSync\" is wrong: it would use the slow line; it fits a good enough connection.\n\"AWS Direct Connect\" is wrong: it means a new line, and none will be added; it fits when a new private line is allowed.\n\"Amazon S3 Transfer Acceleration\" is wrong: it still depends on the slow line; it fits speeding up far-away uploads.",
+      "sources": [
+        "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/choosing-aws-storage-service.html",
+        "https://docs.aws.amazon.com/datatransferterminal/latest/userguide/what-is-dtt.html",
+        "https://aws.amazon.com/data-transfer-terminal/",
+        "https://aws.amazon.com/cloud-data-migration/",
+        "https://docs.aws.amazon.com/prescriptive-guidance/latest/saas-network-access-options/options-onprem.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/transfer-acceleration.html"
+      ]
+    },
+    {
+      "id": "migration-027",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Migration strategies"
+      ],
+      "scenarioId": "migr-sc-leftovers",
+      "compares": "cmp-strategy-other",
+      "prompt": "Which strategy applies to the payroll tool?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Refactor",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Replatform",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Relocate",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Repurchase",
+          "correct": true
+        }
+      ],
+      "explanation": "Repurchase replaces an application with a different product, such as moving to SaaS.\n\"Refactor\" is wrong: it re-architects the application you already own; it would be right if the team kept the tool and redesigned it to be cloud-native.\n\"Replatform\" is wrong: it keeps the application and adds some optimization while moving it; it would be right if the same tool moved with small improvements.\n\"Relocate\" is wrong: it moves servers or resources to a cloud version of their platform as they are, so the home-grown tool would remain; it would be right for moving many servers quickly without changing them.",
+      "simplePrompt": "Which strategy is this for the payroll tool?",
+      "simpleExplanation": "Repurchase means swapping to another product.\n\"Refactor\" is wrong: it rebuilds your own app; it fits redesigning your own app.\n\"Replatform\" is wrong: it keeps the same app; it fits small improvements on the way.\n\"Relocate\" is wrong: the same tool would still be there; it fits a fast move with no changes.",
+      "sources": [
+        "https://docs.aws.amazon.com/prescriptive-guidance/latest/large-migration-guide/migration-strategies.html"
+      ]
+    },
+    {
+      "id": "migration-028",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 1,
+      "tags": [
+        "Migration strategies"
+      ],
+      "scenarioId": "migr-sc-leftovers",
+      "compares": "cmp-strategy-other",
+      "prompt": "Which strategy applies to the unused server?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Retain",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Retire",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Rehost",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Relocate",
+          "correct": false
+        }
+      ],
+      "explanation": "Retire means shutting down or archiving what has no business value, and no inbound connection for 90 days is a signal for it.\n\"Retain\" is wrong: it is for something still needed that should stay for now; it would be right if the server had to stay because of compliance or unmet dependencies.\n\"Rehost\" is wrong: it would move a server nobody needs and keep paying for it; it would be right if people still used it and it had to move unchanged.\n\"Relocate\" is wrong: it moves servers or resources to a cloud version of their platform, keeping them running; it would be right for moving many needed servers to a cloud version of the same platform.",
+      "simplePrompt": "Which strategy is this for the silent server?",
+      "simpleExplanation": "Retire means switching it off.\n\"Retain\" is wrong: nobody needs this one; it fits something that must stay for a reason.\n\"Rehost\" is wrong: it moves something useless; it fits moving a needed server as it is.\n\"Relocate\" is wrong: it keeps the thing running somewhere else; it fits shifting many needed servers together.",
+      "sources": [
+        "https://docs.aws.amazon.com/prescriptive-guidance/latest/large-migration-guide/migration-strategies.html"
+      ]
+    }
+  ]
+}
