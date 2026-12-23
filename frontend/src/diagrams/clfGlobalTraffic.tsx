@@ -14,7 +14,7 @@ export function ClfGlobalTrafficBody() {
       <Arrow from={[360, 122]} to={[460, 122]} />
       <Arrow from={[360, 200]} to={[460, 140]} />
       <Note x={375} y={45}>name to address</Note>
-      <Note x={10} y={260}>Route 53 only answers the name lookup; traffic does not pass through it</Note>
+      <Note x={10} y={260}>Route 53 answers the name lookup; the user then connects to that address</Note>
     </>
   )
 }

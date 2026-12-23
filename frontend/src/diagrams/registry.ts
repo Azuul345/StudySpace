@@ -175,23 +175,23 @@ export const diagramRegistry: Record<string, DiagramDef> = {
     Body: ClfDetectRespondBody,
   },
   'clf-vpc-filters': {
-    title: 'Two layers of traffic filtering in a VPC',
+    title: 'Inside a VPC: subnets, gateways and traffic filters',
     description:
-      'Traffic entering a subnet is checked by the network ACL, then by the security group of the resource. A network ACL works at the subnet level, is stateless, has allow and deny rules, and applies them in rule number order. A security group works at the resource level, is stateful and has allow rules only.',
-    viewBox: '0 0 640 250',
+      'A public subnet has a route to an internet gateway and a private subnet does not. A NAT gateway in the public subnet lets private instances start connections to the internet, while the internet cannot start connections to them. A network ACL filters at the subnet level and is stateless, with allow and deny rules. A security group filters at the resource level and is stateful, with allow rules only.',
+    viewBox: '0 0 640 315',
     Body: ClfVpcFiltersBody,
   },
   'clf-hybrid-connectivity': {
     title: 'Ways to reach a VPC from outside AWS',
     description:
-      'Site-to-Site VPN joins a data center or office network to a VPC with encrypted tunnels, usually over the internet. Direct Connect is a dedicated private link from your network to AWS. Client VPN lets individual remote users connect from their own devices. Simplified: Direct Connect runs through a Direct Connect location, and its traffic is not encrypted by default.',
+      'Site-to-Site VPN joins a data center or office network to a VPC with encrypted tunnels, usually over the internet. Direct Connect is a dedicated private link from your network to AWS. Client VPN lets individual remote users connect from any location with a VPN client. Simplified: Direct Connect runs through a Direct Connect location, and its traffic is not encrypted by default.',
     viewBox: '0 0 640 265',
     Body: ClfHybridConnectivityBody,
   },
   'clf-vpc-links': {
     title: 'Peering, Transit Gateway and PrivateLink',
     description:
-      'VPC peering connects two VPCs directly and is not transitive. A transit gateway is a central hub that connects many VPCs and on-premises networks. PrivateLink gives a VPC private access to one service through an endpoint with private IP addresses, without opening the two whole networks to each other.',
+      'VPC peering connects two VPCs directly and is not transitive. A transit gateway is a central hub that connects many VPCs and on-premises networks. PrivateLink gives a VPC private access to a service through an endpoint with private IP addresses in your subnets.',
     viewBox: '0 0 640 280',
     Body: ClfVpcLinksBody,
   },
