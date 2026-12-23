@@ -21,6 +21,9 @@ export const HIDDEN_UNTIL_ANSWERED = new Set([
   'cloud-basics-global-infra-074', 'identity-and-security-021', 'networking-011', 'networking-020',
   'fc-011', 'svc-iam', 'fc-s02-07', 'fc-s02-12',
   'fc-s03-08',
+  'storage-020', 'storage-022', 'storage-024', 'storage-028',
+  'storage-079', 'storage-080', 'storage-082',
+  'storage-085', 'svc-efs',
 ])
 
 /// A string is the full words (plural: add s). A pair gives [singular, plural].
@@ -65,11 +68,13 @@ export const GLOSSARY: Record<string, string | [string, string]> = {
   HTTP: 'Hypertext Transfer Protocol',
   HTTPS: ['Hypertext Transfer Protocol Secure', 'Hypertext Transfer Protocol Secure'],
   'I/O': ['Input/Output', 'Inputs/Outputs'],
+  IA: ['Infrequent Access', 'Infrequent Access'],
   IAM: ['Identity and Access Management', 'Identity and Access Management'],
   IP: ['Internet Protocol', 'Internet Protocol Addresses'],
   IPsec: ['Internet Protocol Security', 'Internet Protocol Security'],
   IPv4: ['Internet Protocol Version 4', 'Internet Protocol Version 4'],
   IPv6: ['Internet Protocol Version 6', 'Internet Protocol Version 6'],
+  iSCSI: 'Internet Small Computer System Interface',
   IT: ['Information Technology', 'Information Technologies'],
   JCE: 'Java Cryptography Extension',
   JSON: ['JavaScript Object Notation', 'JavaScript Object Notation'],
@@ -77,6 +82,7 @@ export const GLOSSARY: Record<string, string | [string, string]> = {
   MACsec: ['Media Access Control Security', 'Media Access Control Security'],
   MFA: ['Multi-Factor Authentication', 'Multi-Factor Authentication'],
   NAT: 'Network Address Translation',
+  NFS: 'Network File System',
   NoSQL: ['Not Only SQL', 'Not Only SQL'],
   NS: 'Name Server',
   OAC: 'Origin Access Control',
@@ -94,6 +100,7 @@ export const GLOSSARY: Record<string, string | [string, string]> = {
   SAA: 'Solutions Architect Associate',
   SAML: 'Security Assertion Markup Language',
   SDK: 'Software Development Kit',
+  SMB: 'Server Message Block',
   SQL: 'Structured Query Language',
   SSE: ['Server-Side Encryption', 'Server-Side Encryption'],
   'SSE-KMS': ['Server-Side Encryption with AWS KMS Keys', 'Server-Side Encryption with AWS KMS Keys'],
@@ -117,5 +124,5 @@ export const GLOSSARY: Record<string, string | [string, string]> = {
 /// Capitals that are not acronyms: emphasis, product names, identifiers. Add a word here only if it stands for nothing a learner needs.
 export const NOT_ACRONYMS = new Set([
   'NOT', 'TWO', 'THREE', 'IN', 'OF', 'OR', 'AND', 'ID', 'IDs', 'ARM', 'POST',
-  'MySQL', 'Db2', 'JOIN', 'JOINs', 'OpenID', 'OpenVPN', 'CloudHSM', 'AWSEC2',
+  'MySQL', 'Db2', 'JOIN', 'JOINs', 'OpenID', 'OpenVPN', 'CloudHSM', 'AWSEC2', 'FSx', 'NetApp', 'ONTAP', 'OpenZFS', 'ZFS',
 ])

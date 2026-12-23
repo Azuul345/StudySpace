@@ -26,6 +26,10 @@ import { ClfGlobalTrafficBody } from './clfGlobalTraffic'
 import { ClfComputeOptionsBody } from './clfComputeOptions'
 import { ClfInstanceFamiliesBody } from './clfInstanceFamilies'
 import { ClfLambdaFlowBody } from './clfLambdaFlow'
+import { ClfEbsInstanceStoreBody } from './clfEbsInstanceStore'
+import { ClfStorageGatewayBody } from './clfStorageGateway'
+import { ClfStorageTypesBody } from './clfStorageTypes'
+import { ClfS3LifecycleBody } from './clfS3Lifecycle'
 import { ClfDbChooseTypeBody } from './clfDbChooseType'
 import { ClfDbStandbyVsReplicaBody } from './clfDbStandbyVsReplica'
 import type { DiagramDef } from './types'
@@ -227,6 +231,34 @@ export const diagramRegistry: Record<string, DiagramDef> = {
       'An event source such as Amazon S3 is connected to a function by a trigger; a file upload is one such event. The function receives the event data and runs your code in the chosen runtime. By default, Lambda charges by the number of requests and by how long the code runs.',
     viewBox: '0 0 640 180',
     Body: ClfLambdaFlowBody,
+  },
+  'clf-ebs-instance-store': {
+    title: 'Instance store, EBS volumes and snapshots',
+    description:
+      'An instance store is temporary block storage on the host computer of an EC2 instance, and its data is lost when the instance is stopped or terminated. An EBS volume is block storage in one Availability Zone that persists independently of the instance. A snapshot is a point-in-time backup of a volume, stored in Amazon S3, and can create a new volume in another Availability Zone of the Region.',
+    viewBox: '0 0 640 265',
+    Body: ClfEbsInstanceStoreBody,
+  },
+  'clf-storage-gateway': {
+    title: 'AWS Storage Gateway types',
+    description:
+      'S3 File Gateway offers NFS and SMB file shares and stores the files as objects in Amazon S3. Volume Gateway offers iSCSI block volumes that can be backed up as EBS snapshots. Tape Gateway offers virtual tapes to backup software and keeps them in Amazon S3, with archive tiers for long-term storage. Simplified: FSx File Gateway is not shown.',
+    viewBox: '0 0 640 265',
+    Body: ClfStorageGatewayBody,
+  },
+  'clf-storage-types': {
+    title: 'Block, file and object storage compared',
+    description:
+      'Block storage (EBS) is a volume attached to an instance; a standard volume lives in one Availability Zone. File storage (EFS) is a shared file system that many instances across zones mount. Object storage (S3) is reached through an API and needs no capacity planning. EBS Multi-Attach is the exception for sharing a volume: io1, io2 or io2a volumes (not io1 on Windows), up to 16 Nitro instances, one zone. Regional EFS file systems span zones.',
+    viewBox: '0 0 640 220',
+    Body: ClfStorageTypesBody,
+  },
+  'clf-s3-lifecycle': {
+    title: 'S3 storage classes and lifecycle transitions',
+    description:
+      'A lifecycle rule can move objects from S3 Standard to S3 Standard-IA and then to the Glacier archive classes as they age. Each step down lowers the storage price per GB but usually makes retrieval slower and adds per-GB retrieval fees, though Glacier Flexible Retrieval Bulk retrievals are free. A lifecycle rule cannot move objects back up the chain. This is simplified: S3 has more classes, such as Intelligent-Tiering and Glacier Instant Retrieval.',
+    viewBox: '0 0 640 215',
+    Body: ClfS3LifecycleBody,
   },
   'clf-db-choose-type': {
     title: 'Choosing a database type',
