@@ -30,6 +30,8 @@ import { ClfEbsInstanceStoreBody } from './clfEbsInstanceStore'
 import { ClfStorageGatewayBody } from './clfStorageGateway'
 import { ClfStorageTypesBody } from './clfStorageTypes'
 import { ClfS3LifecycleBody } from './clfS3Lifecycle'
+import { ClfDbChooseTypeBody } from './clfDbChooseType'
+import { ClfDbStandbyVsReplicaBody } from './clfDbStandbyVsReplica'
 import type { DiagramDef } from './types'
 
 /// Diagram ids that lessons may list. Unknown ids are ignored, so an older app never breaks on a newer pack.
@@ -257,5 +259,19 @@ export const diagramRegistry: Record<string, DiagramDef> = {
       'A lifecycle rule can move objects from S3 Standard to S3 Standard-IA and then to the Glacier archive classes as they age. Each step down lowers the storage price per GB but usually makes retrieval slower and adds per-GB retrieval fees, though Glacier Flexible Retrieval Bulk retrievals are free. A lifecycle rule cannot move objects back up the chain. This is simplified: S3 has more classes, such as Intelligent-Tiering and Glacier Instant Retrieval.',
     viewBox: '0 0 640 215',
     Body: ClfS3LifecycleBody,
+  },
+  'clf-db-choose-type': {
+    title: 'Choosing a database type',
+    description:
+      'Related tables queried with SQL point to Amazon RDS or Amazon Aurora. Items found by key with no servers to manage point to Amazon DynamoDB. An existing MongoDB application points to Amazon DocumentDB. Highly connected data points to Amazon Neptune. Simplified: AWS offers further database services.',
+    viewBox: '0 0 640 260',
+    Body: ClfDbChooseTypeBody,
+  },
+  'clf-db-standby-vs-replica': {
+    title: 'Multi-AZ standby compared with a read replica',
+    description:
+      'In an RDS Multi-AZ DB instance deployment the primary copies data synchronously to one standby in another Availability Zone, which takes over on failure and serves no reads. A read replica is updated asynchronously, answers read queries and can lag. A Multi-AZ DB cluster deployment is different: its two standbys can serve reads.',
+    viewBox: '0 0 640 250',
+    Body: ClfDbStandbyVsReplicaBody,
   },
 }

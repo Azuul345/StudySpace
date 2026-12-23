@@ -1,0 +1,3160 @@
+{
+  "schemaVersion": 1,
+  "topicId": "databases",
+  "domainId": "foundations",
+  "name": "Databases",
+  "lesson": {
+    "summary": "A database can run on a server you manage, or as a managed service where AWS takes over jobs such as patching and backups. Relational databases (Amazon RDS, Amazon Aurora) keep linked tables and are queried with SQL. NoSQL databases use other models: DynamoDB for key-value and document data, DocumentDB for MongoDB applications, Neptune for connected data. Multi-AZ deployments help a database survive failures, read replicas and ElastiCache take load off it, and AWS Backup manages copies centrally.",
+    "simpleSummary": "A database keeps your app's information. You can run it yourself, or let AWS do the routine care. Some databases use linked tables; others use keys, documents or connections. A standby helps if something breaks. Copies and caches help when many people read. Backups let you get data back.",
+    "mnemonic": "Tables: RDS or Aurora. Keys: DynamoDB. MongoDB: DocumentDB. Connections: Neptune. Hot answers: ElastiCache. Standby survives, replica reads.",
+    "keyPoints": [
+      "With a managed database AWS handles patching and backups; you still design the data, tune queries and control access.",
+      "RDS runs Db2, MariaDB, SQL Server, MySQL, Oracle and PostgreSQL; Aurora is compatible with MySQL and PostgreSQL.",
+      "A Multi-AZ DB instance deployment has one standby that serves no reads; a Multi-AZ DB cluster has two standbys that can.",
+      "Read replicas are read-only and updated asynchronously, so they can lag.",
+      "DynamoDB is serverless, has flexible items, supports transactions and has no JOIN operator.",
+      "On-demand is DynamoDB's default capacity mode; provisioned suits steady, forecastable traffic.",
+      "ElastiCache answers repeated reads from memory; a time to live limits stale data.",
+      "DocumentDB works with MongoDB code and tools; Neptune is a graph database.",
+      "AWS Backup applies backup plans across services and shows activity in one place."
+    ],
+    "diagrams": [
+      "clf-db-choose-type",
+      "clf-db-standby-vs-replica",
+      "cache-and-read-replicas",
+      "dynamodb-capacity-modes"
+    ],
+    "docLinks": [
+      "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Welcome.html",
+      "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/CHAP_AuroraOverview.html",
+      "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZ.html",
+      "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html",
+      "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html",
+      "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/capacity-mode.html",
+      "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/WhatIs.html",
+      "https://docs.aws.amazon.com/documentdb/latest/developerguide/what-is.html",
+      "https://docs.aws.amazon.com/neptune/latest/userguide/intro.html",
+      "https://docs.aws.amazon.com/aws-backup/latest/devguide/whatisbackup.html"
+    ]
+  },
+  "story": "Chapter 6: PhotoNest learns to remember. Every photo has an owner, a caption, albums, likes and followers, and all of it has to live somewhere. Tomas installed a database on a server of their own last year. Since then he has patched it on weekends and discovered, one bad morning, that the backup script had quietly stopped.\n\nMaya asks what they are really paying him to do. Designing the data and making queries fast is work only they can do. Patching and copying files is work a managed service can take off his desk.\n\nThen the questions multiply. The members' table and the orders table belong together, but the stream of taps on photos looks nothing like them. The front page asks for the same popular albums again and again. A supplier's software insists on touching the operating system. Maya dreams of suggesting friends of friends. And an auditor wants to see one schedule for every copy.\n\nBy the end of the month they have stopped looking for one database to do everything. They ask what shape the data has, how it is read, what must survive a failure and who should look after the machine.",
+  "triggerWords": [
+    "AWS patches and backs it up = managed database",
+    "needs OS access on managed SQL Server = RDS Custom",
+    "MySQL or PostgreSQL compatible = Aurora",
+    "complex joins across tables = relational",
+    "failover to a standby = Multi-AZ",
+    "offload read queries = read replica",
+    "serverless key-value = DynamoDB",
+    "unpredictable traffic = on-demand",
+    "repeated reads, answers from memory = in-memory cache",
+    "existing MongoDB app = DocumentDB",
+    "highly connected data = Neptune",
+    "one backup policy = AWS Backup"
+  ],
+  "decisionCards": [
+    {
+      "id": "cmp-db-managed",
+      "title": "Who runs the database",
+      "purpose": "Deciding how much of the database work you keep.",
+      "chooseWhen": [
+        "Choose Amazon RDS when you want AWS to patch and back up the database.",
+        "Choose RDS Custom when a SQL Server application needs operating system access.",
+        "Choose EC2 when you want full management responsibility."
+      ],
+      "options": [
+        {
+          "name": "Amazon RDS",
+          "what": "Managed relational database service.",
+          "chooseWhen": "You want patching, backups and failure recovery handled.",
+          "dontChooseWhen": "You need access to the underlying host."
+        },
+        {
+          "name": "Amazon RDS Custom",
+          "what": "Managed service that also opens the database environment and operating system.",
+          "chooseWhen": "A legacy or packaged SQL Server application needs customisation.",
+          "dontChooseWhen": "Your engine is not SQL Server or Oracle, or you need no host access."
+        },
+        {
+          "name": "Database on Amazon EC2",
+          "what": "You install and run the database on a virtual server.",
+          "chooseWhen": "You want full control and accept the upkeep.",
+          "dontChooseWhen": "You want AWS to handle patching and backups."
+        }
+      ]
+    },
+    {
+      "id": "cmp-db-engine",
+      "title": "Aurora or another RDS engine",
+      "purpose": "Picking the relational engine.",
+      "chooseWhen": [
+        "Choose Aurora for MySQL or PostgreSQL applications that want its distributed storage.",
+        "Choose another RDS engine when the application needs Oracle, SQL Server, Db2 or MariaDB."
+      ],
+      "options": [
+        {
+          "name": "Amazon Aurora",
+          "what": "AWS engine compatible with MySQL and PostgreSQL, part of RDS.",
+          "chooseWhen": "A MySQL or PostgreSQL application needs storage that spans three zones and grows by itself.",
+          "dontChooseWhen": "The application depends on Oracle, SQL Server, Db2 or MariaDB."
+        },
+        {
+          "name": "Other Amazon RDS engines",
+          "what": "Db2, MariaDB, SQL Server, MySQL, Oracle and PostgreSQL run as managed instances.",
+          "chooseWhen": "You want the engine you already know.",
+          "dontChooseWhen": "You want Aurora's shared cluster storage."
+        }
+      ]
+    },
+    {
+      "id": "cmp-db-model",
+      "title": "Relational or NoSQL",
+      "purpose": "Matching the data model to the data and the queries.",
+      "chooseWhen": [
+        "Choose relational for linked tables and complex queries.",
+        "Choose NoSQL for flexible records and scaling out."
+      ],
+      "options": [
+        {
+          "name": "Relational database",
+          "what": "Tables with rows and columns linked by keys, queried with SQL.",
+          "chooseWhen": "Data is related and needs complex queries and transactions.",
+          "dontChooseWhen": "Each record has a different shape and you mainly look it up by key."
+        },
+        {
+          "name": "NoSQL database",
+          "what": "Purpose-built models such as key-value, document and graph, with flexible schemas.",
+          "chooseWhen": "The shape of records varies or you need to scale out.",
+          "dontChooseWhen": "Your work depends on joining many tables."
+        }
+      ]
+    },
+    {
+      "id": "cmp-db-ha",
+      "title": "Standby or read replica",
+      "purpose": "Staying available is a different job from serving more reads.",
+      "chooseWhen": [
+        "Choose a Multi-AZ deployment for failover.",
+        "Choose read replicas to spread read-heavy work."
+      ],
+      "options": [
+        {
+          "name": "Multi-AZ DB instance deployment",
+          "what": "One synchronous standby in another zone.",
+          "chooseWhen": "The database must fail over if its zone or instance fails.",
+          "dontChooseWhen": "You need more read capacity: this standby serves no reads."
+        },
+        {
+          "name": "Multi-AZ DB cluster deployment",
+          "what": "A writer and two standbys in three zones; the standbys can serve reads.",
+          "chooseWhen": "You want failover and some read capacity from the standbys.",
+          "dontChooseWhen": "One standby for failover is all you need."
+        },
+        {
+          "name": "Read replica",
+          "what": "A read-only copy updated asynchronously.",
+          "chooseWhen": "Read traffic is heavy, or you want reports away from the primary.",
+          "dontChooseWhen": "Readers must always see the latest write."
+        }
+      ]
+    },
+    {
+      "id": "cmp-db-nosql",
+      "title": "DynamoDB, DocumentDB or Neptune",
+      "purpose": "Picking the NoSQL service.",
+      "chooseWhen": [
+        "Choose DynamoDB for serverless key-value or document data.",
+        "Choose DocumentDB for MongoDB applications.",
+        "Choose Neptune for connected data."
+      ],
+      "options": [
+        {
+          "name": "Amazon DynamoDB",
+          "what": "Serverless key-value and document database.",
+          "chooseWhen": "You want no servers and consistent performance at any scale.",
+          "dontChooseWhen": "You need JOINs or graph traversal."
+        },
+        {
+          "name": "Amazon DocumentDB",
+          "what": "Managed MongoDB-compatible database.",
+          "chooseWhen": "You want to keep your MongoDB code, drivers and tools.",
+          "dontChooseWhen": "You do not use MongoDB and only look records up by key."
+        },
+        {
+          "name": "Amazon Neptune",
+          "what": "Managed graph database.",
+          "chooseWhen": "Questions follow relationships, such as recommendations or fraud detection.",
+          "dontChooseWhen": "Your data has few connections and is looked up by key."
+        }
+      ]
+    },
+    {
+      "id": "cmp-db-reads",
+      "title": "Cache or read replica",
+      "purpose": "Two ways to take reading off the primary database.",
+      "chooseWhen": [
+        "Choose a cache when the same results are asked for repeatedly.",
+        "Choose a read replica for heavy read queries that need the database itself."
+      ],
+      "options": [
+        {
+          "name": "Amazon ElastiCache",
+          "what": "Managed in-memory data store or cache.",
+          "chooseWhen": "Popular results repeat and slightly old data is acceptable.",
+          "dontChooseWhen": "Every read must reflect the latest change."
+        },
+        {
+          "name": "Read replica",
+          "what": "Read-only copy of the database.",
+          "chooseWhen": "You run varied queries or reports away from the primary.",
+          "dontChooseWhen": "The same result is computed over and over and could be held in memory."
+        }
+      ]
+    },
+    {
+      "id": "cmp-db-capacity",
+      "title": "DynamoDB capacity mode",
+      "purpose": "Paying per request or setting capacity in advance.",
+      "chooseWhen": [
+        "Choose on-demand for unknown or spiky traffic; it is the default.",
+        "Choose provisioned for steady, forecastable traffic."
+      ],
+      "options": [
+        {
+          "name": "On-demand",
+          "what": "Pay for each read and write request.",
+          "chooseWhen": "You cannot forecast traffic or do not want to plan capacity.",
+          "dontChooseWhen": "Load is steady enough that provisioned capacity would be cheaper for you."
+        },
+        {
+          "name": "Provisioned",
+          "what": "You set reads and writes per second and pay for that amount.",
+          "chooseWhen": "Traffic is steady and you can forecast it.",
+          "dontChooseWhen": "Traffic swings widely and you cannot predict it."
+        }
+      ]
+    },
+    {
+      "id": "cmp-db-backup",
+      "title": "AWS Backup or a service's own backups",
+      "purpose": "Managing protective copies centrally or service by service.",
+      "chooseWhen": [
+        "Choose AWS Backup to set plans across several services in one place.",
+        "Use a service's own backups when one database's built-in settings are enough."
+      ],
+      "options": [
+        {
+          "name": "AWS Backup",
+          "what": "Central service for backup plans and monitoring.",
+          "chooseWhen": "Several services need one policy and one view, for example for audits.",
+          "dontChooseWhen": "One database is already covered by its own settings."
+        },
+        {
+          "name": "Service's own backups",
+          "what": "Built-in features such as RDS automated backups or DynamoDB point-in-time recovery.",
+          "chooseWhen": "One database needs restore to an earlier moment and its built-in settings are enough.",
+          "dontChooseWhen": "You need one schedule and view across many services."
+        }
+      ]
+    }
+  ],
+  "tryIt": {
+    "title": "Make a flexible table, then delete it",
+    "minutes": 10,
+    "steps": [
+      "This activity is optional. It creates a resource, so finish the last step the same day and check current pricing first. Details: https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html",
+      "Sign in with an administrative identity, open the DynamoDB console and start creating a table with one partition key, for example PhotoId.",
+      "Choose customised settings and provisioned capacity with small values, to keep cost low; check what your account's free tier covers. Details: https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html",
+      "Add an item with a caption attribute, then add a second item with a different attribute. Only the key is required in both. Details: https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.CoreComponents.html",
+      "Delete the table and check that no alarms remain. Details: https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/getting-started-step-6.html and https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/provisioned-capacity-mode.html"
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "db-sc-feed",
+      "text": "PhotoNest's front page asks its PostgreSQL database for the same list of popular albums thousands of times a minute. The list changes a few times a day, and Tomas accepts that visitors may see a slightly old copy. The database is struggling."
+    },
+    {
+      "id": "db-sc-report",
+      "text": "Every night Maya's sales report runs for an hour against PhotoNest's order database, and checkout crawls while it does. Figures that are a few seconds old are fine."
+    },
+    {
+      "id": "db-sc-stale",
+      "text": "PhotoNest's app keeps copies of member profiles in a cache, adding one when a request finds none. Members keep seeing old display names for days."
+    },
+    {
+      "id": "db-sc-custom",
+      "text": "A separate SQL Server billing system has moved to a managed database option that gives the team access to its host. Tomas is updating the list of jobs that are his, compared with a standard Amazon RDS database."
+    },
+    {
+      "id": "db-sc-steady",
+      "text": "A PhotoNest table of member settings has run in DynamoDB on-demand mode for months. Its traffic is calm and much the same every hour of every day, and Maya wants a smaller bill."
+    },
+    {
+      "id": "db-sc-vendor",
+      "text": "Maya buys a print-ordering package that stores its records in SQL Server. The supplier says the database host's operating system needs their own patch installed. Tomas still wants AWS to automate as much of the database upkeep as it can."
+    },
+    {
+      "id": "db-sc-follows",
+      "text": "PhotoNest members follow each other, join circles and like photos. Maya wants to suggest new people to follow by walking through who is connected to whom, several steps deep."
+    },
+    {
+      "id": "db-sc-events",
+      "text": "PhotoNest records every tap on a photo. Nobody can predict the traffic: a shared album can go viral at any hour and then fall silent for days. Each record is looked up by its key."
+    },
+    {
+      "id": "db-sc-keep",
+      "text": "PhotoNest now keeps data in several AWS database services. An auditor asks Tomas to show one schedule and one place where every protective copy can be checked."
+    },
+    {
+      "id": "db-sc-ownbox",
+      "text": "Tomas wants to choose the operating system for an internal tool's database and to install and tune everything by hand. He accepts the upkeep."
+    },
+    {
+      "id": "db-sc-maria",
+      "text": "A new PhotoNest orders app is written for MariaDB and needs nothing unusual from its server. Tomas wants patching and backups off his list."
+    },
+    {
+      "id": "db-sc-growth",
+      "text": "PhotoNest's MySQL application is growing fast. Tomas wants few code changes, data copied across three zones by design, and storage that grows without resizing work."
+    },
+    {
+      "id": "db-sc-orders",
+      "text": "PhotoNest starts selling prints. Each order links a member, several items and a payment, and Maya keeps asking new questions that combine them."
+    },
+    {
+      "id": "db-sc-settings",
+      "text": "Each camera model sends PhotoNest different settings with every upload. The app saves each set and reads it back by photo ID, and Tomas wants no servers to run."
+    },
+    {
+      "id": "db-sc-mongo",
+      "text": "PhotoNest takes over a small app whose code talks to MongoDB. Maya wants it on a managed AWS database without rewriting the data layer."
+    },
+    {
+      "id": "db-sc-readers",
+      "text": "PhotoNest's PostgreSQL payments database needs automatic failover, and Maya wants the waiting copies to share the reading. Separately, its member database, a single Amazon RDS DB instance, is read slowly by staff on another continent. Their reports accept figures a few seconds old, and they need a copy there that could be promoted in a disaster."
+    },
+    {
+      "id": "db-sc-counters",
+      "text": "PhotoNest's photo-counter table in DynamoDB uses provisioned mode. The same popular items are read again and again. Traffic rises and falls gently each day, and Tomas pays for the busiest hour's capacity all night."
+    },
+    {
+      "id": "db-sc-oops",
+      "text": "Tomas looks after a test RDS database with automated backups on. This afternoon a bad script deleted rows. Next month he will remove the whole database, but a copy of its data must be kept for a year."
+    },
+    {
+      "id": "db-sc-secondregion",
+      "text": "A customer contract says copies of two of PhotoNest's databases must also be kept in a second Region, under one shared schedule."
+    },
+    {
+      "id": "db-sc-balance",
+      "text": "PhotoNest keeps gift balances in one DynamoDB table. A screen read right after a purchase must reflect that purchase. Tomas also wants to rewind the table if a script corrupts it, with little setup."
+    }
+  ],
+  "questions": [
+    {
+      "id": "databases-001",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "DynamoDB and NoSQL"
+      ],
+      "compares": "cmp-db-model",
+      "prompt": "Which need points to a relational database rather than a NoSQL one?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Records whose fields differ from one to the next",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Lookups by a single key across many partitions",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Queries that combine several linked tables",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Following relationships many steps deep",
+          "correct": false
+        }
+      ],
+      "explanation": "Relational databases hold related tables and suit complex queries across them.\n\"Records whose fields differ from one to the next\" is wrong: A flexible schema is a mark of NoSQL databases.\n\"Lookups by a single key across many partitions\" is wrong: Key-value NoSQL stores are built to partition and scale out for this.\n\"Following relationships many steps deep\" is wrong: Highly connected data is what graph databases are for, and SQL queries over it are hard to tune.",
+      "simplePrompt": "Which need suits a database with linked tables?",
+      "simpleExplanation": "Linked tables and joined questions are relational work.\n\"Records whose fields differ from one to the next\" is wrong: Varying fields suit NoSQL.\n\"Lookups by a single key across many partitions\" is wrong: Key lookups at scale suit NoSQL.\n\"Following relationships many steps deep\" is wrong: That suits a graph database.",
+      "sources": [
+        "https://aws.amazon.com/relational-database/",
+        "https://aws.amazon.com/nosql/",
+        "https://docs.aws.amazon.com/neptune/latest/userguide/intro.html"
+      ]
+    },
+    {
+      "id": "databases-002",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Relational: RDS and Aurora"
+      ],
+      "compares": "cmp-db-engine",
+      "prompt": "Which database engine is built by AWS to be compatible with MySQL and PostgreSQL?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Amazon Aurora",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Amazon RDS for MariaDB",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Amazon DocumentDB",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Amazon RDS for PostgreSQL",
+          "correct": false
+        }
+      ],
+      "explanation": "Aurora is a fully managed relational engine compatible with MySQL and PostgreSQL.\n\"Amazon RDS for MariaDB\" is wrong: MariaDB is its own engine that RDS offers, not an AWS engine compatible with both.\n\"Amazon DocumentDB\" is wrong: It is compatible with MongoDB, not with MySQL or PostgreSQL.\n\"Amazon RDS for PostgreSQL\" is wrong: That runs the PostgreSQL engine itself, not an AWS-built engine that also works with MySQL.",
+      "simplePrompt": "Which AWS engine works like MySQL and PostgreSQL?",
+      "simpleExplanation": "Aurora works with MySQL and PostgreSQL tools.\n\"Amazon RDS for MariaDB\" is wrong: MariaDB is a separate engine.\n\"Amazon DocumentDB\" is wrong: It works like MongoDB.\n\"Amazon RDS for PostgreSQL\" is wrong: That is PostgreSQL itself, not the engine AWS built.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/CHAP_AuroraOverview.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Welcome.html",
+        "https://docs.aws.amazon.com/documentdb/latest/developerguide/what-is.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-custom.html"
+      ]
+    },
+    {
+      "id": "databases-003",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Availability and read scaling"
+      ],
+      "compares": "cmp-db-ha",
+      "statement": "The standby in an Amazon RDS Multi-AZ DB instance deployment can serve read traffic.",
+      "answer": false,
+      "explanation": "This is false because the single standby only provides failover support; standbys in a Multi-AZ DB cluster deployment are the ones that can serve reads.",
+      "simplePrompt": "The one standby can answer read requests.",
+      "simpleExplanation": "False. The single standby just waits to take over; a Multi-AZ cluster's standbys can serve reads.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZ.html"
+      ]
+    },
+    {
+      "id": "databases-004",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "DynamoDB and NoSQL"
+      ],
+      "compares": "cmp-db-model",
+      "statement": "Amazon DynamoDB supports ACID transactions that span more than one table.",
+      "answer": true,
+      "explanation": "This is true because DynamoDB transactions provide atomicity, consistency, isolation and durability across one or more tables.",
+      "simplePrompt": "DynamoDB can change items in several tables as one all-or-nothing step.",
+      "simpleExplanation": "True. The changes happen together or not at all.",
+      "sources": [
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html"
+      ]
+    },
+    {
+      "id": "databases-005",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "DynamoDB and NoSQL"
+      ],
+      "prompt": "Which read behaviour does Amazon DynamoDB use unless you ask for another?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Strongly consistent reads",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Transactional reads",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Reads served by an in-memory cache",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Eventually consistent reads",
+          "correct": true
+        }
+      ],
+      "explanation": "Eventually consistent is the default for DynamoDB reads.\n\"Strongly consistent reads\" is wrong: This is optional: you have to request it.\n\"Transactional reads\" is wrong: Transactions are used on purpose for coordinated, all-or-nothing work, not as the default read.\n\"Reads served by an in-memory cache\" is wrong: DynamoDB Accelerator is a separate caching service that you add.",
+      "simplePrompt": "How does DynamoDB read data by default?",
+      "simpleExplanation": "By default a read may briefly show older data.\n\"Strongly consistent reads\" is wrong: You must ask for it.\n\"Transactional reads\" is wrong: You choose transactions when you need them.\n\"Reads served by an in-memory cache\" is wrong: A cache is something you add.",
+      "sources": [
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.ReadConsistency.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html"
+      ]
+    },
+    {
+      "id": "databases-006",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Relational: RDS and Aurora"
+      ],
+      "prompt": "The writer instance of an Amazon Aurora cluster with replicas fails; what happens?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A new writer is built from the shared storage while replicas stay read-only",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A replica is promoted to take over writing",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "The data is first restored from a snapshot",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "You detach a replica and make it a separate database",
+          "correct": false
+        }
+      ],
+      "explanation": "Aurora automatically promotes one of the reader instances to be the new writer.\n\"A new writer is built from the shared storage while replicas stay read-only\" is wrong: An existing replica is promoted, so there is no need to build a new writer first.\n\"The data is first restored from a snapshot\" is wrong: The data lives in the shared cluster volume, independent of the instances.\n\"You detach a replica and make it a separate database\" is wrong: Promotion to a standalone database describes RDS read replicas used for recovery; Aurora promotes a replica by itself.",
+      "simplePrompt": "The main Aurora instance fails and there are replicas. What happens?",
+      "simpleExplanation": "A reader becomes the new main instance by itself.\n\"A new writer is built from the shared storage while replicas stay read-only\" is wrong: A replica takes over instead.\n\"The data is first restored from a snapshot\" is wrong: The data is still there.\n\"You detach a replica and make it a separate database\" is wrong: Aurora does the switch for you.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Replication.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Overview.StorageReliability.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html"
+      ]
+    },
+    {
+      "id": "databases-007",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "In-memory caching"
+      ],
+      "prompt": "What happens on a cache miss when an application loads data lazily?",
+      "options": [
+        {
+          "id": "a",
+          "text": "The cache reads the database and replies to the application",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "The database pushes the new value into the cache on its own",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "The application reads the database, then fills the cache",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "The write that changed the data has already placed it in the cache",
+          "correct": false
+        }
+      ],
+      "explanation": "With lazy loading the application gets the data from the data store and then writes it to the cache.\n\"The cache reads the database and replies to the application\" is wrong: In lazy loading the application itself queries the database and writes the result to the cache.\n\"The database pushes the new value into the cache on its own\" is wrong: The cache is not updated by the database; the application writes to it.\n\"The write that changed the data has already placed it in the cache\" is wrong: That describes write-through, not what a miss does in lazy loading.",
+      "simplePrompt": "The data is not in the cache. What happens next?",
+      "simpleExplanation": "The app asks the database and saves a copy in the cache.\n\"The cache reads the database and replies to the application\" is wrong: The app does the fetching, not the cache.\n\"The database pushes the new value into the cache on its own\" is wrong: The database does not fill the cache.\n\"The write that changed the data has already placed it in the cache\" is wrong: That is another strategy.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html"
+      ]
+    },
+    {
+      "id": "databases-008",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 1,
+      "tags": [
+        "In-memory caching"
+      ],
+      "compares": "cmp-db-reads",
+      "statement": "With lazy loading alone, data in the cache can become out of date.",
+      "answer": true,
+      "explanation": "This is true because the cache is not updated when the data changes in the database.",
+      "simplePrompt": "A cache filled only on misses can hold old data.",
+      "simpleExplanation": "True. The cache does not hear about changes.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html"
+      ]
+    },
+    {
+      "id": "databases-009",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Backups"
+      ],
+      "compares": "cmp-db-backup",
+      "prompt": "What can you use to restore an Amazon RDS database to any moment within the retention period?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Automated backups",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "A manual DB snapshot",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A read replica",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A Multi-AZ standby",
+          "correct": false
+        }
+      ],
+      "explanation": "Automated backups let RDS recover the instance to any point in time during the retention period.\n\"A manual DB snapshot\" is wrong: A snapshot is a copy you create at one point; point-in-time restore comes from automated backups.\n\"A read replica\" is wrong: It follows the primary's changes, so it is not a history you can rewind.\n\"A Multi-AZ standby\" is wrong: The standby is there for failover, not for returning to an earlier time.",
+      "simplePrompt": "What lets you go back to any moment in RDS?",
+      "simpleExplanation": "Automated backups allow going back in time.\n\"A manual DB snapshot\" is wrong: A snapshot is one moment only.\n\"A read replica\" is wrong: A replica only keeps up with now.\n\"A Multi-AZ standby\" is wrong: A standby is for failures.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_WorkingWithAutomatedBackups.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZ.html"
+      ]
+    },
+    {
+      "id": "databases-010",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "DynamoDB and NoSQL"
+      ],
+      "compares": "cmp-db-capacity",
+      "statement": "Provisioned mode is the default capacity mode that AWS recommends for most DynamoDB workloads.",
+      "answer": false,
+      "explanation": "This is false because on-demand is the default and recommended throughput option for most workloads; provisioned suits steady, forecastable load.",
+      "simplePrompt": "Provisioned mode is the normal choice in DynamoDB.",
+      "simpleExplanation": "False. On-demand is the normal choice.",
+      "sources": [
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/capacity-mode.html"
+      ]
+    },
+    {
+      "id": "databases-011",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Managed and self-managed"
+      ],
+      "compares": "cmp-db-managed",
+      "prompt": "Which TWO tasks does Amazon RDS take over compared with running a database on Amazon EC2?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Adding read replicas as traffic grows",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Patching the database software",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Backing up the database",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Tuning the application's queries",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Choosing the instance class for the workload",
+          "correct": false
+        }
+      ],
+      "explanation": "RDS manages database software patching and backups, which you do yourself on EC2.\n\"Adding read replicas as traffic grows\" is wrong: RDS does not add read replicas by itself; you create them.\n\"Tuning the application's queries\" is wrong: Query tuning remains the customer's job.\n\"Choosing the instance class for the workload\" is wrong: You still pick the instance class that runs the database.",
+      "simplePrompt": "Pick TWO jobs RDS does that you would do yourself on EC2.",
+      "simpleExplanation": "RDS patches and backs up for you.\n\"Adding read replicas as traffic grows\" is wrong: You add replicas yourself.\n\"Tuning the application's queries\" is wrong: You tune your own queries.\n\"Choosing the instance class for the workload\" is wrong: You still pick the server size.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Welcome.html",
+        "https://aws.amazon.com/compliance/shared-responsibility-model/",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html"
+      ]
+    },
+    {
+      "id": "databases-012",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Availability and read scaling"
+      ],
+      "compares": "cmp-db-ha",
+      "prompt": "Which TWO statements describe an Amazon RDS read replica?",
+      "options": [
+        {
+          "id": "a",
+          "text": "It takes over automatically when the primary fails",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "It accepts writes and copies them back to the primary",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "It receives changes from the primary asynchronously",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "RDS adds more of them by itself when reads grow",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "It can be promoted to a standalone instance",
+          "correct": true
+        }
+      ],
+      "explanation": "A read replica is updated asynchronously and can be promoted when needed.\n\"It takes over automatically when the primary fails\" is wrong: Automatic failover is the job of a Multi-AZ standby; a read replica is promoted when you choose to.\n\"It accepts writes and copies them back to the primary\" is wrong: Applications get read-only access to a replica.\n\"RDS adds more of them by itself when reads grow\" is wrong: RDS does not auto scale read replicas; you create them.",
+      "simplePrompt": "Pick TWO true facts about a read replica.",
+      "simpleExplanation": "A replica copies with a delay and can become its own database.\n\"It takes over automatically when the primary fails\" is wrong: Automatic takeover is the standby's job.\n\"It accepts writes and copies them back to the primary\" is wrong: A replica is read only.\n\"RDS adds more of them by itself when reads grow\" is wrong: You add replicas yourself.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Welcome.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZ.html"
+      ]
+    },
+    {
+      "id": "databases-013",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "DynamoDB and NoSQL"
+      ],
+      "compares": "cmp-db-model",
+      "prompt": "Which TWO points are true of the items in a DynamoDB table?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Each one is identified by the primary key",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "A global secondary index on them can serve a strongly consistent read",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Non-key attributes can differ between items",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "They are combined with other tables using JOIN",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Each one is stored in a single Availability Zone by default",
+          "correct": false
+        }
+      ],
+      "explanation": "Every item has a unique primary key, and beyond it items can carry their own attributes.\n\"A global secondary index on them can serve a strongly consistent read\" is wrong: Global secondary indexes serve eventually consistent reads.\n\"They are combined with other tables using JOIN\" is wrong: DynamoDB does not support a JOIN operator.\n\"Each one is stored in a single Availability Zone by default\" is wrong: DynamoDB replicates data across three Availability Zones by default.",
+      "simplePrompt": "Pick TWO true facts about DynamoDB items.",
+      "simpleExplanation": "A key names each item; the rest can vary.\n\"A global secondary index on them can serve a strongly consistent read\" is wrong: That kind of index can lag behind.\n\"They are combined with other tables using JOIN\" is wrong: DynamoDB has no JOIN.\n\"Each one is stored in a single Availability Zone by default\" is wrong: The data is kept in three zones.",
+      "sources": [
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.CoreComponents.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html",
+        "https://aws.amazon.com/relational-database/",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.ReadConsistency.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html"
+      ]
+    },
+    {
+      "id": "databases-014",
+      "type": "matching",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Access and encryption"
+      ],
+      "prompt": "Match each protection for an Amazon RDS database with what it does.",
+      "pairs": [
+        {
+          "left": "Security group",
+          "right": "Limits which sources may connect"
+        },
+        {
+          "left": "AWS KMS key",
+          "right": "Encrypts stored data and copies"
+        },
+        {
+          "left": "SSL/TLS",
+          "right": "Protects data on the way to the application"
+        },
+        {
+          "left": "IAM policy",
+          "right": "Controls who may manage RDS resources"
+        }
+      ],
+      "explanation": "Security group: network access.\nAWS KMS key: encryption at rest.\nSSL/TLS: encryption in transit.\nIAM policy: actions on RDS resources.",
+      "simplePrompt": "Match each safety feature with its job.",
+      "simpleExplanation": "A security group decides who can reach it.\nA KMS key locks stored data.\nSSL/TLS locks data on the move.\nIAM decides who can manage it.",
+      "sources": [
+        "https://aws.amazon.com/rds/features/security/"
+      ]
+    },
+    {
+      "id": "databases-015",
+      "type": "matching",
+      "part": "multi",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Document and graph"
+      ],
+      "compares": "cmp-db-nosql",
+      "prompt": "Match each AWS database service with its data model.",
+      "pairs": [
+        {
+          "left": "Amazon Neptune",
+          "right": "Nodes joined by edges"
+        },
+        {
+          "left": "Amazon DocumentDB",
+          "right": "MongoDB-style records"
+        },
+        {
+          "left": "Amazon Aurora",
+          "right": "Tables of rows and columns"
+        },
+        {
+          "left": "Amazon DynamoDB",
+          "right": "Serverless key-value items"
+        }
+      ],
+      "explanation": "Neptune: graph.\nDocumentDB: MongoDB-compatible documents.\nAurora: relational tables.\nDynamoDB: items with a primary key.",
+      "simplePrompt": "Match each database with the kind of data it keeps.",
+      "simpleExplanation": "Neptune keeps connections.\nDocumentDB works like MongoDB.\nAurora keeps tables.\nDynamoDB finds items by key.",
+      "sources": [
+        "https://docs.aws.amazon.com/neptune/latest/userguide/intro.html",
+        "https://aws.amazon.com/nosql/",
+        "https://docs.aws.amazon.com/documentdb/latest/developerguide/what-is.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/CHAP_AuroraOverview.html",
+        "https://aws.amazon.com/relational-database/",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.CoreComponents.html"
+      ]
+    },
+    {
+      "id": "databases-016",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Relational: RDS and Aurora"
+      ],
+      "compares": "cmp-db-engine",
+      "prompt": "Which TWO things are true of the storage used by Amazon Aurora?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Each reader keeps its own separate copy of the tables",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "It copies data across three Availability Zones",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "It sits on volumes attached to the writer instance",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "More instances are needed to get more data copies",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "It grows automatically as data increases",
+          "correct": true
+        }
+      ],
+      "explanation": "The Aurora cluster volume spans three Availability Zones and grows as needed.\n\"Each reader keeps its own separate copy of the tables\" is wrong: Aurora instances share one cluster volume.\n\"It sits on volumes attached to the writer instance\" is wrong: Aurora uses a distributed cluster volume that is separate from the instances.\n\"More instances are needed to get more data copies\" is wrong: The amount of replication is independent of the number of instances.",
+      "simplePrompt": "Pick TWO facts about Aurora's storage.",
+      "simpleExplanation": "Aurora keeps copies in three places and grows by itself.\n\"Each reader keeps its own separate copy of the tables\" is wrong: All instances use the same storage.\n\"It sits on volumes attached to the writer instance\" is wrong: The storage is separate from the servers.\n\"More instances are needed to get more data copies\" is wrong: Copies do not depend on instance count.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/CHAP_AuroraOverview.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Overview.StorageReliability.html"
+      ]
+    },
+    {
+      "id": "databases-018",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "In-memory caching"
+      ],
+      "scenarioId": "db-sc-feed",
+      "compares": "cmp-db-reads",
+      "prompt": "What would relieve the database best?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A read replica of the database",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "An Amazon ElastiCache cache",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "A Multi-AZ DB instance deployment",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A larger database instance class",
+          "correct": false
+        }
+      ],
+      "explanation": "An in-memory cache returns the repeated result without asking the database again.\n\"A read replica of the database\" is wrong: Every repeated request would still run as a database query; a replica would be right for varied read-heavy queries such as reporting.\n\"A Multi-AZ DB instance deployment\" is wrong: Its standby serves no reads; it would be right for surviving the loss of an Availability Zone.\n\"A larger database instance class\" is wrong: The same query would still be worked out each time; it fits a database short of capacity for work that cannot be reused.",
+      "simplePrompt": "What would help the database most?",
+      "simpleExplanation": "A cache keeps the answer ready in memory.\n\"A read replica of the database\" is wrong: The replica still runs each query; it would be right for many different reads.\n\"A Multi-AZ DB instance deployment\" is wrong: The standby answers nothing; it would be right for surviving a zone failure.\n\"A larger database instance class\" is wrong: It still repeats the work; it fits work that cannot be reused.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html",
+        "https://aws.amazon.com/caching/aws-caching/",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZ.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Welcome.html"
+      ]
+    },
+    {
+      "id": "databases-019",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "In-memory caching"
+      ],
+      "scenarioId": "db-sc-stale",
+      "compares": "cmp-db-reads",
+      "prompt": "How can the team limit how old the stored entries get?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Move the entries to a serverless cache",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Add more nodes to the cluster",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Give each entry a time to live",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Fill the cache from a read replica",
+          "correct": false
+        }
+      ],
+      "explanation": "A time to live expires the entry so the next request fetches a fresh value from the database.\n\"Move the entries to a serverless cache\" is wrong: A serverless cache removes capacity planning but does not limit how old an entry is; it would be right for avoiding sizing cache nodes.\n\"Add more nodes to the cluster\" is wrong: More nodes add capacity without expiring anything; it would be right for a cache that has run short of memory or throughput.\n\"Fill the cache from a read replica\" is wrong: A replica can lag behind, and the copied entry would still stay indefinitely; a replica would be right for taking varied read queries off the primary.",
+      "simplePrompt": "How do they stop saved entries getting too old?",
+      "simpleExplanation": "The entry runs out and is fetched again.\n\"Move the entries to a serverless cache\" is wrong: That saves you sizing servers but does not expire entries; it would be right for skipping node planning.\n\"Add more nodes to the cluster\" is wrong: More room does not remove old entries; it would be right if the cache were too small.\n\"Fill the cache from a read replica\" is wrong: The old entry would still stay; a replica would be right for many different reads.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html",
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/WhatIs.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_WorkingWithAutomatedBackups.html"
+      ]
+    },
+    {
+      "id": "databases-020",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Managed and self-managed"
+      ],
+      "scenarioId": "db-sc-vendor",
+      "compares": "cmp-db-managed",
+      "prompt": "Where should the package's database run?",
+      "options": [
+        {
+          "id": "a",
+          "text": "On Amazon RDS Custom for SQL Server",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "On Amazon RDS for SQL Server",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "On SQL Server installed on Amazon EC2",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "On Amazon Aurora",
+          "correct": false
+        }
+      ],
+      "explanation": "RDS Custom grants operating system access while still automating database tasks.\n\"On Amazon RDS for SQL Server\" is wrong: RDS gives no access to the underlying host; it would be right if no operating system changes were needed.\n\"On SQL Server installed on Amazon EC2\" is wrong: You would carry the database upkeep yourself; it fits a team that wants full management responsibility.\n\"On Amazon Aurora\" is wrong: Aurora works as MySQL or PostgreSQL, not as SQL Server itself; it would be right for a MySQL or PostgreSQL application.",
+      "simplePrompt": "Where should this database run?",
+      "simpleExplanation": "RDS Custom lets you reach the operating system and still helps run the database.\n\"On Amazon RDS for SQL Server\" is wrong: No host access; it would be right without the patch.\n\"On SQL Server installed on Amazon EC2\" is wrong: You do all the upkeep; it fits wanting full control.\n\"On Amazon Aurora\" is wrong: Aurora works as MySQL or PostgreSQL, not as SQL Server itself; it would be right for a MySQL or PostgreSQL application.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-custom.html",
+        "https://docs.aws.amazon.com/prescriptive-guidance/latest/migration-sql-server/comparison.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/CHAP_AuroraOverview.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Welcome.html"
+      ]
+    },
+    {
+      "id": "databases-021",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Managed and self-managed"
+      ],
+      "scenarioId": "db-sc-custom",
+      "compares": "cmp-db-managed",
+      "prompt": "Which duty is newly his?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Installing the server's operating system",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Taking the routine database backups",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Replacing failed server hardware",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Maintaining changes made to the server",
+          "correct": true
+        }
+      ],
+      "explanation": "With host access you take on looking after whatever you change on that host.\n\"Installing the server's operating system\" is wrong: AWS still does this in both options; it would be right for a database you run on Amazon EC2.\n\"Taking the routine database backups\" is wrong: AWS automates them in both options; it would be right for a self-managed database.\n\"Replacing failed server hardware\" is wrong: AWS looks after hardware in every option; it would be right for servers in his own building.",
+      "simplePrompt": "What new job does Tomas have?",
+      "simpleExplanation": "If you change the server, you look after those changes.\n\"Installing the server's operating system\" is wrong: AWS still does it; it would be right on Amazon EC2.\n\"Taking the routine database backups\" is wrong: AWS still does it; it would be right if he ran the database himself.\n\"Replacing failed server hardware\" is wrong: AWS does it; it would be right for his own machines.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-custom.html",
+        "https://aws.amazon.com/compliance/shared-responsibility-model/"
+      ]
+    },
+    {
+      "id": "databases-022",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Document and graph"
+      ],
+      "scenarioId": "db-sc-follows",
+      "compares": "cmp-db-nosql",
+      "prompt": "Which database service suits these suggestions best?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Amazon DynamoDB",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Amazon Neptune",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Amazon Aurora",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Amazon DocumentDB",
+          "correct": false
+        }
+      ],
+      "explanation": "Neptune is built to navigate highly connected data.\n\"Amazon DynamoDB\" is wrong: It finds items by key and has no graph model; it would be right for simple lookups at any scale.\n\"Amazon Aurora\" is wrong: SQL queries for highly connected data are complex and hard to tune; it fits related records in tables with transactions.\n\"Amazon DocumentDB\" is wrong: It is built around MongoDB-style documents; it would be right for an application that already uses MongoDB.",
+      "simplePrompt": "Which database fits this?",
+      "simpleExplanation": "Neptune follows connections well.\n\"Amazon DynamoDB\" is wrong: No graph model; it would be right for key lookups.\n\"Amazon Aurora\" is wrong: Hard queries here; it fits ordinary tables.\n\"Amazon DocumentDB\" is wrong: It stores documents; it would be right for MongoDB apps.",
+      "sources": [
+        "https://docs.aws.amazon.com/neptune/latest/userguide/intro.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/CHAP_AuroraOverview.html",
+        "https://docs.aws.amazon.com/documentdb/latest/developerguide/what-is.html",
+        "https://aws.amazon.com/relational-database/"
+      ]
+    },
+    {
+      "id": "databases-023",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "DynamoDB and NoSQL"
+      ],
+      "scenarioId": "db-sc-events",
+      "compares": "cmp-db-capacity",
+      "prompt": "Which setup should hold these records?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A DynamoDB table in provisioned mode",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "An Amazon Aurora table with several replicas",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A DynamoDB table in on-demand mode",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "An Amazon DocumentDB cluster",
+          "correct": false
+        }
+      ],
+      "explanation": "On-demand mode needs no capacity planning and charges per request.\n\"A DynamoDB table in provisioned mode\" is wrong: You must state capacity in advance and pay for it; it would be right for steady, forecastable traffic.\n\"An Amazon Aurora table with several replicas\" is wrong: It is a relational database, made for linked tables rather than simple key lookups that scale out; it fits related data needing SQL queries.\n\"An Amazon DocumentDB cluster\" is wrong: It is built for MongoDB-style documents; it fits an application that already uses MongoDB.",
+      "simplePrompt": "Where should the tap records go?",
+      "simpleExplanation": "It adjusts by itself and you pay per use.\n\"A DynamoDB table in provisioned mode\" is wrong: You must guess; it would be right for steady traffic.\n\"An Amazon Aurora table with several replicas\" is wrong: It is relational; it fits SQL work.\n\"An Amazon DocumentDB cluster\" is wrong: It is for documents; it fits MongoDB apps.",
+      "sources": [
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/capacity-mode.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/provisioned-capacity-mode.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Replication.html",
+        "https://aws.amazon.com/relational-database/",
+        "https://docs.aws.amazon.com/documentdb/latest/developerguide/what-is.html",
+        "https://aws.amazon.com/nosql/"
+      ]
+    },
+    {
+      "id": "databases-024",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "DynamoDB and NoSQL"
+      ],
+      "scenarioId": "db-sc-steady",
+      "compares": "cmp-db-capacity",
+      "prompt": "Which change could lower the cost?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Switch the table to provisioned capacity",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Add a global secondary index to the table",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Request strongly consistent reads",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Put a DynamoDB Accelerator cluster in front of it",
+          "correct": false
+        }
+      ],
+      "explanation": "Provisioned capacity suits steady, forecastable load and gives cost predictability.\n\"Add a global secondary index to the table\" is wrong: An index lets you query by another key; it would be right for looking records up by a different attribute.\n\"Request strongly consistent reads\" is wrong: These cost more than eventually consistent reads; they fit reads that must show the latest write.\n\"Put a DynamoDB Accelerator cluster in front of it\" is wrong: That adds an in-memory cache cluster to pay for, which does not match capacity to steady traffic; it would be right for very fast repeated reads.",
+      "simplePrompt": "What might save money?",
+      "simpleExplanation": "Setting a fixed capacity suits steady traffic.\n\"Add a global secondary index to the table\" is wrong: It adds another way to search; it would be right for new kinds of lookup.\n\"Request strongly consistent reads\" is wrong: They cost more; they fit must-be-current reads.\n\"Put a DynamoDB Accelerator cluster in front of it\" is wrong: An extra cache costs money; it would be right for faster repeated reads.",
+      "sources": [
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/capacity-mode.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/CostOptimization_TableCapacityMode.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/provisioned-capacity-mode.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.ReadConsistency.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.CoreComponents.html"
+      ]
+    },
+    {
+      "id": "databases-025",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Backups"
+      ],
+      "scenarioId": "db-sc-keep",
+      "compares": "cmp-db-backup",
+      "prompt": "What should Tomas use?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Amazon RDS automated backups",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "DynamoDB point-in-time recovery",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Amazon RDS manual snapshots",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "AWS Backup",
+          "correct": true
+        }
+      ],
+      "explanation": "AWS Backup manages backup plans and shows activity for these services in one place.\n\"Amazon RDS automated backups\" is wrong: They cover RDS databases and give no single view of other services; they would be right for restoring one RDS database to an earlier time.\n\"DynamoDB point-in-time recovery\" is wrong: It protects DynamoDB tables and is not a shared schedule; it would be right for rewinding a single table.\n\"Amazon RDS manual snapshots\" is wrong: They are copies of RDS databases taken on request and give no shared schedule; they would be right for keeping a copy after a database is deleted.",
+      "simplePrompt": "What should Tomas use?",
+      "simpleExplanation": "One schedule and one screen for all.\n\"Amazon RDS automated backups\" is wrong: They cover one service; they would be right for rewinding one RDS database.\n\"DynamoDB point-in-time recovery\" is wrong: It covers tables alone; it would be right for rewinding one table.\n\"Amazon RDS manual snapshots\" is wrong: They cover RDS and are made by hand; they would be right for keeping a copy before deleting.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_WorkingWithAutomatedBackups.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html",
+        "https://docs.aws.amazon.com/aws-backup/latest/devguide/whatisbackup.html"
+      ]
+    },
+    {
+      "id": "databases-026",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Availability and read scaling"
+      ],
+      "scenarioId": "db-sc-report",
+      "compares": "cmp-db-reads",
+      "prompt": "How can Tomas take this load off the primary database?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Turn on a Multi-AZ DB instance deployment",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Send those queries to a read replica",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Hold the result rows in an ElastiCache cache",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Rebuild a copy from a snapshot each time",
+          "correct": false
+        }
+      ],
+      "explanation": "A read replica takes read traffic such as reporting away from the primary and may lag slightly.\n\"Turn on a Multi-AZ DB instance deployment\" is wrong: Its standby serves no reads; it would be right for failover if an Availability Zone is lost.\n\"Hold the result rows in an ElastiCache cache\" is wrong: A cache pays off when the same results are requested again and again; it fits popular pages read thousands of times.\n\"Rebuild a copy from a snapshot each time\" is wrong: A restore creates another database to manage and it does not follow later changes; it would be right for recovering data as it was earlier.",
+      "simplePrompt": "How can Tomas ease the main database?",
+      "simpleExplanation": "A read-only copy does the report work.\n\"Turn on a Multi-AZ DB instance deployment\" is wrong: The standby answers nothing; it would be right for failures.\n\"Hold the result rows in an ElastiCache cache\" is wrong: A nightly run is not repeated reading; it fits popular pages.\n\"Rebuild a copy from a snapshot each time\" is wrong: Much extra work; it would be right for getting old data back.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZ.html",
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_WorkingWithAutomatedBackups.html"
+      ]
+    },
+    {
+      "id": "databases-027",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Relational: RDS and Aurora"
+      ],
+      "compares": "cmp-db-model",
+      "sources": [
+        "https://aws.amazon.com/relational-database/"
+      ],
+      "statement": "A foreign key in one relational table refers to the primary key of another table.",
+      "answer": true,
+      "explanation": "This is how a relational database links the rows of different tables.",
+      "simplePrompt": "One table can point to a row in another.",
+      "simpleExplanation": "True. That pointer is called a foreign key."
+    },
+    {
+      "id": "databases-028",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Document and graph"
+      ],
+      "compares": "cmp-db-nosql",
+      "sources": [
+        "https://aws.amazon.com/nosql/",
+        "https://aws.amazon.com/relational-database/",
+        "https://aws.amazon.com/nosql/graph/"
+      ],
+      "prompt": "In a graph data model, what stands for a relationship between two things?",
+      "options": [
+        {
+          "id": "a",
+          "text": "An edge",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "A node",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A foreign key",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A property",
+          "correct": false
+        }
+      ],
+      "explanation": "Graphs use nodes for things and edges for the relationships between them.\n\"A node\" is wrong: Nodes stand for the things themselves.\n\"A foreign key\" is wrong: Foreign keys link tables in a relational database.\n\"A property\" is wrong: A property is a detail stored on a node or an edge, not the link itself.",
+      "simplePrompt": "In a graph, what shows that two things are linked?",
+      "simpleExplanation": "Edges are the links.\n\"A node\" is wrong: Nodes are the things.\n\"A foreign key\" is wrong: That links tables.\n\"A property\" is wrong: A property describes a node or a link."
+    },
+    {
+      "id": "databases-029",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Document and graph"
+      ],
+      "compares": "cmp-db-nosql",
+      "sources": [
+        "https://docs.aws.amazon.com/neptune/latest/userguide/intro.html",
+        "https://aws.amazon.com/nosql/",
+        "https://aws.amazon.com/relational-database/",
+        "https://docs.aws.amazon.com/documentdb/latest/developerguide/what-is.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html"
+      ],
+      "prompt": "Which workload is a graph database built for?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Adding up monthly sales from order tables",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Spotting fraud rings among linked accounts",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Fetching a shopping cart by its session ID",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Storing product entries with nested fields",
+          "correct": false
+        }
+      ],
+      "explanation": "Fraud detection follows many connections, which is a listed use of Amazon Neptune.\n\"Adding up monthly sales from order tables\" is wrong: Totals over linked tables are relational work.\n\"Fetching a shopping cart by its session ID\" is wrong: A lookup by key suits a key-value store.\n\"Storing product entries with nested fields\" is wrong: Nested, varying records suit a document database.",
+      "simplePrompt": "What is a graph database good at?",
+      "simpleExplanation": "It follows links between things.\n\"Adding up monthly sales from order tables\" is wrong: That is table work.\n\"Fetching a shopping cart by its session ID\" is wrong: That is a key lookup.\n\"Storing product entries with nested fields\" is wrong: That is document work."
+    },
+    {
+      "id": "databases-030",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Document and graph"
+      ],
+      "compares": "cmp-db-nosql",
+      "sources": [
+        "https://aws.amazon.com/nosql/",
+        "https://docs.aws.amazon.com/documentdb/latest/developerguide/what-is.html"
+      ],
+      "prompt": "Which data is a natural fit for a document database?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Ledger rows joined across several linked tables",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Friend links followed through several steps",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Nested catalogue entries in a JSON style",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Popular results held briefly in server memory",
+          "correct": false
+        }
+      ],
+      "explanation": "Document databases hold hierarchical JSON-style records such as catalogues and profiles.\n\"Ledger rows joined across several linked tables\" is wrong: Joined ledger tables are relational work.\n\"Friend links followed through several steps\" is wrong: Walking relationships suits a graph database.\n\"Popular results held briefly in server memory\" is wrong: Short-lived results in memory describe a cache.",
+      "simplePrompt": "What kind of data suits a document database?",
+      "simpleExplanation": "It holds nested records.\n\"Ledger rows joined across several linked tables\" is wrong: That is table work.\n\"Friend links followed through several steps\" is wrong: That is graph work.\n\"Popular results held briefly in server memory\" is wrong: That is a cache."
+    },
+    {
+      "id": "databases-031",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "In-memory caching"
+      ],
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/WhatIs.html",
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html"
+      ],
+      "prompt": "Which job does Amazon ElastiCache do for you?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Replacing failed cache nodes",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Updating entries when the database changes",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Loading missing entries from the database",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Choosing how long each entry stays valid",
+          "correct": false
+        }
+      ],
+      "explanation": "ElastiCache handles provisioning, monitoring, node replacement and patching.\n\"Updating entries when the database changes\" is wrong: Keeping entries in step with the database is work for your application.\n\"Loading missing entries from the database\" is wrong: Your application reads the database and fills the cache.\n\"Choosing how long each entry stays valid\" is wrong: You set the time to live for your entries.",
+      "simplePrompt": "What does ElastiCache look after?",
+      "simpleExplanation": "AWS fixes broken nodes.\n\"Updating entries when the database changes\" is wrong: Your app keeps them up to date.\n\"Loading missing entries from the database\" is wrong: Your app does the loading.\n\"Choosing how long each entry stays valid\" is wrong: You set the time."
+    },
+    {
+      "id": "databases-032",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "In-memory caching"
+      ],
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html"
+      ],
+      "prompt": "What does a write-through caching strategy do?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Fills the cache after a read finds nothing there",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Updates the cache on each database write",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Removes an entry once its set lifetime has passed",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Sends read queries to a copy of the database",
+          "correct": false
+        }
+      ],
+      "explanation": "Write-through writes to the cache each time the database is written.\n\"Fills the cache after a read finds nothing there\" is wrong: That describes lazy loading.\n\"Removes an entry once its set lifetime has passed\" is wrong: That is what a time to live does.\n\"Sends read queries to a copy of the database\" is wrong: That is how a read replica is used.",
+      "simplePrompt": "What happens with write-through?",
+      "simpleExplanation": "The cache is updated with every write.\n\"Fills the cache after a read finds nothing there\" is wrong: That is lazy loading.\n\"Removes an entry once its set lifetime has passed\" is wrong: That is a time to live.\n\"Sends read queries to a copy of the database\" is wrong: That is a read replica."
+    },
+    {
+      "id": "databases-033",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "In-memory caching"
+      ],
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/WhatIs.html"
+      ],
+      "statement": "Amazon ElastiCache offers a serverless cache as well as node-based clusters.",
+      "answer": true,
+      "explanation": "Both ways of running a cache are offered.",
+      "simplePrompt": "You can run a cache without picking servers.",
+      "simpleExplanation": "True. ElastiCache has a serverless option."
+    },
+    {
+      "id": "databases-034",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "DynamoDB and NoSQL"
+      ],
+      "sources": [
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html",
+        "https://aws.amazon.com/caching/aws-caching/"
+      ],
+      "prompt": "Which DynamoDB feature lets applications write to a table in more than one Region?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Point-in-time recovery",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Global secondary indexes",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Global tables",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "DynamoDB Accelerator",
+          "correct": false
+        }
+      ],
+      "explanation": "Global tables are multi-Region and multi-active.\n\"Point-in-time recovery\" is wrong: It restores a table to an earlier moment.\n\"Global secondary indexes\" is wrong: They add another way to query a table.\n\"DynamoDB Accelerator\" is wrong: It is an in-memory cache for faster reads.",
+      "simplePrompt": "What lets a table take writes in several Regions?",
+      "simpleExplanation": "Global tables accept writes in several Regions.\n\"Point-in-time recovery\" is wrong: That rewinds a table.\n\"Global secondary indexes\" is wrong: That is for other queries.\n\"DynamoDB Accelerator\" is wrong: That is a cache."
+    },
+    {
+      "id": "databases-035",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Access and encryption"
+      ],
+      "sources": [
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html"
+      ],
+      "statement": "Amazon DynamoDB encrypts data at rest after you switch that option on.",
+      "answer": false,
+      "explanation": "This is false because DynamoDB encrypts data at rest by default.",
+      "simplePrompt": "You must turn on encryption for stored DynamoDB data.",
+      "simpleExplanation": "False. It is already encrypted by default."
+    },
+    {
+      "id": "databases-036",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Access and encryption"
+      ],
+      "sources": [
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html",
+        "https://aws.amazon.com/rds/features/security/"
+      ],
+      "prompt": "How do you control who can use an Amazon DynamoDB table?",
+      "options": [
+        {
+          "id": "a",
+          "text": "With database user names and passwords",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "With a security group on each table",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "With grants written as SQL statements",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "With IAM permissions",
+          "correct": true
+        }
+      ],
+      "explanation": "DynamoDB access is controlled with IAM and has no database user names or passwords.\n\"With database user names and passwords\" is wrong: DynamoDB does not use them.\n\"With a security group on each table\" is wrong: Security groups filter network traffic to resources in a VPC, such as an RDS database.\n\"With grants written as SQL statements\" is wrong: DynamoDB permissions are not SQL grants.",
+      "simplePrompt": "How is access to DynamoDB controlled?",
+      "simpleExplanation": "IAM decides who can use it.\n\"With database user names and passwords\" is wrong: It has no database logins.\n\"With a security group on each table\" is wrong: Those are for network traffic.\n\"With grants written as SQL statements\" is wrong: It does not use SQL grants."
+    },
+    {
+      "id": "databases-037",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Managed and self-managed"
+      ],
+      "compares": "cmp-db-managed",
+      "sources": [
+        "https://aws.amazon.com/compliance/shared-responsibility-model/",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Welcome.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZ.html"
+      ],
+      "prompt": "Under the shared responsibility model, which task stays with the customer of a managed database?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Managing their data and who may access it",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Patching the operating system of the server",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Replacing a failed standby instance",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Installing updates to the database software",
+          "correct": false
+        }
+      ],
+      "explanation": "With managed services the customer still manages data, encryption options and permissions.\n\"Patching the operating system of the server\" is wrong: AWS patches it for a managed database.\n\"Replacing a failed standby instance\" is wrong: A managed database service detects failures and recovers from them.\n\"Installing updates to the database software\" is wrong: A managed database service handles software patching.",
+      "simplePrompt": "With a managed database, what is still your job?",
+      "simpleExplanation": "Your data and permissions stay yours.\n\"Patching the operating system of the server\" is wrong: AWS does that.\n\"Replacing a failed standby instance\" is wrong: AWS repairs that.\n\"Installing updates to the database software\" is wrong: AWS does that."
+    },
+    {
+      "id": "databases-038",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Managed and self-managed"
+      ],
+      "compares": "cmp-db-managed",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Welcome.html"
+      ],
+      "statement": "AWS recommends running most relational databases yourself on Amazon EC2 rather than on Amazon RDS.",
+      "answer": false,
+      "explanation": "This is false because AWS recommends RDS as the default choice for most relational deployments.",
+      "simplePrompt": "AWS says most should run their own database server.",
+      "simpleExplanation": "False. RDS is the usual first choice."
+    },
+    {
+      "id": "databases-039",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Managed and self-managed"
+      ],
+      "sources": [
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html"
+      ],
+      "statement": "Amazon DynamoDB has no maintenance windows for you to schedule.",
+      "answer": true,
+      "explanation": "DynamoDB is serverless, so there are no maintenance windows.",
+      "simplePrompt": "DynamoDB needs no planned update times from you.",
+      "simpleExplanation": "True. There are none to plan."
+    },
+    {
+      "id": "databases-040",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Availability and read scaling"
+      ],
+      "compares": "cmp-db-ha",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZ.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/CHAP_AuroraOverview.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Replication.html"
+      ],
+      "prompt": "How is an Amazon RDS Multi-AZ DB cluster deployment laid out?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A primary and one standby in two zones",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Up to fifteen replicas on a shared volume",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A writer and two standbys in three zones",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "A primary with read copies in other Regions",
+          "correct": false
+        }
+      ],
+      "explanation": "A Multi-AZ DB cluster has one writer and two readable standbys in three Availability Zones.\n\"A primary and one standby in two zones\" is wrong: That is a Multi-AZ DB instance deployment.\n\"Up to fifteen replicas on a shared volume\" is wrong: That describes replicas in an Aurora cluster.\n\"A primary with read copies in other Regions\" is wrong: That describes cross-Region read replicas.",
+      "simplePrompt": "What is inside a Multi-AZ DB cluster?",
+      "simpleExplanation": "One writer, two standbys, three zones.\n\"A primary and one standby in two zones\" is wrong: That is the instance type of Multi-AZ.\n\"Up to fifteen replicas on a shared volume\" is wrong: That is Aurora.\n\"A primary with read copies in other Regions\" is wrong: Those are read replicas."
+    },
+    {
+      "id": "databases-041",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "DynamoDB and NoSQL"
+      ],
+      "compares": "cmp-db-model",
+      "sources": [
+        "https://aws.amazon.com/nosql/",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html",
+        "https://aws.amazon.com/caching/aws-caching/"
+      ],
+      "prompt": "How is a NoSQL database typically built to grow?",
+      "options": [
+        {
+          "id": "a",
+          "text": "By moving the database to one larger server",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "By adding read copies of a single primary",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "By moving older records into a cache",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "By partitioning data across more servers",
+          "correct": true
+        }
+      ],
+      "explanation": "NoSQL databases are built to partition data and scale out.\n\"By moving the database to one larger server\" is wrong: Growing one server is scaling up, typical of relational databases.\n\"By adding read copies of a single primary\" is wrong: That is how relational reads are often scaled.\n\"By moving older records into a cache\" is wrong: A cache holds copies to speed up reads and is not how a database adds capacity.",
+      "simplePrompt": "How does NoSQL usually get bigger?",
+      "simpleExplanation": "It spreads data over more servers.\n\"By moving the database to one larger server\" is wrong: That is scaling up.\n\"By adding read copies of a single primary\" is wrong: That is for read copies.\n\"By moving older records into a cache\" is wrong: A cache is for faster reads."
+    },
+    {
+      "id": "databases-042",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "DynamoDB and NoSQL"
+      ],
+      "compares": "cmp-db-model",
+      "sources": [
+        "https://aws.amazon.com/nosql/"
+      ],
+      "statement": "NoSQL databases require every record to share one fixed set of fields.",
+      "answer": false,
+      "explanation": "This is false because NoSQL databases are designed with flexible schemas.",
+      "simplePrompt": "Every NoSQL record must look the same.",
+      "simpleExplanation": "False. Records can differ."
+    },
+    {
+      "id": "databases-043",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "DynamoDB and NoSQL"
+      ],
+      "compares": "cmp-db-capacity",
+      "sources": [
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/provisioned-capacity-mode.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/capacity-mode.html"
+      ],
+      "prompt": "What are you charged for in DynamoDB provisioned capacity mode?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Each request that your application sends",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "The capacity you set, used or not",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "The highest traffic peak of the month",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "The capacity your requests actually consume",
+          "correct": false
+        }
+      ],
+      "explanation": "Provisioned mode charges for what you provision rather than what you use.\n\"Each request that your application sends\" is wrong: Paying per request is on-demand mode.\n\"The highest traffic peak of the month\" is wrong: The charge follows the capacity set, not the peak observed.\n\"The capacity your requests actually consume\" is wrong: Provisioned mode bills the capacity you set rather than what is used.",
+      "simplePrompt": "In provisioned mode, what do you pay for?",
+      "simpleExplanation": "You pay for what you reserve.\n\"Each request that your application sends\" is wrong: That is on-demand.\n\"The highest traffic peak of the month\" is wrong: The peak does not set the bill.\n\"The capacity your requests actually consume\" is wrong: The bill follows what you reserve."
+    },
+    {
+      "id": "databases-044",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Backups"
+      ],
+      "compares": "cmp-db-backup",
+      "sources": [
+        "https://docs.aws.amazon.com/aws-backup/latest/devguide/whatisbackup.html"
+      ],
+      "statement": "Once AWS Backup is in use, the services' own backup features are switched off.",
+      "answer": false,
+      "explanation": "This is false because services keep their own backup features, and AWS Backup does not govern backups taken outside it.",
+      "simplePrompt": "AWS Backup turns off other backups.",
+      "simpleExplanation": "False. The services' own backups stay."
+    },
+    {
+      "id": "databases-045",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Backups"
+      ],
+      "sources": [
+        "https://docs.aws.amazon.com/aws-backup/latest/devguide/whatisbackup.html"
+      ],
+      "prompt": "Which AWS Backup feature can stop backups from being deleted?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Backup plan",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Lifecycle to cold storage",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Encryption with a KMS key",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Vault Lock",
+          "correct": true
+        }
+      ],
+      "explanation": "Vault Lock can prevent backups from being deleted.\n\"Backup plan\" is wrong: A plan defines when and how backups are made.\n\"Lifecycle to cold storage\" is wrong: It moves backups to cheaper storage.\n\"Encryption with a KMS key\" is wrong: Encryption protects what a backup contains and does not stop it being deleted.",
+      "simplePrompt": "What protects backups from deletion?",
+      "simpleExplanation": "Vault Lock stops deletion.\n\"Backup plan\" is wrong: A plan sets the schedule.\n\"Lifecycle to cold storage\" is wrong: It saves money.\n\"Encryption with a KMS key\" is wrong: It hides the contents but does not block deletion."
+    },
+    {
+      "id": "databases-046",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Backups"
+      ],
+      "compares": "cmp-db-backup",
+      "sources": [
+        "https://docs.aws.amazon.com/aws-backup/latest/devguide/whatisbackup.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZ.html"
+      ],
+      "prompt": "Which TWO tasks can AWS Backup handle for a team?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Assigning resources to a plan by tag",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Failing a database over to a standby",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Serving read queries from a backup copy",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Governing backups taken outside the service",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Copying backups to another account",
+          "correct": true
+        }
+      ],
+      "explanation": "AWS Backup plans can select resources by tag, and backups can be copied across accounts.\n\"Failing a database over to a standby\" is wrong: Failover is a feature of Multi-AZ deployments.\n\"Serving read queries from a backup copy\" is wrong: A backup is for restoring, not for answering queries.\n\"Governing backups taken outside the service\" is wrong: It does not govern backups made outside it.",
+      "simplePrompt": "Pick TWO jobs AWS Backup can do.",
+      "simpleExplanation": "It picks resources by tag and copies across accounts.\n\"Failing a database over to a standby\" is wrong: That is Multi-AZ.\n\"Serving read queries from a backup copy\" is wrong: Backups do not answer queries.\n\"Governing backups taken outside the service\" is wrong: It does not manage those."
+    },
+    {
+      "id": "databases-047",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Backups"
+      ],
+      "compares": "cmp-db-backup",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_WorkingWithAutomatedBackups.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZ.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html"
+      ],
+      "prompt": "Which TWO statements describe the scheduled backups that Amazon RDS takes for you?",
+      "options": [
+        {
+          "id": "a",
+          "text": "They answer read queries between runs",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "They are kept for a set retention period",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "They take over when the primary fails",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "They stay until you delete each by hand",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "They are taken during a backup window",
+          "correct": true
+        }
+      ],
+      "explanation": "Automated backups run in a backup window and are kept for the retention period.\n\"They answer read queries between runs\" is wrong: Reading is offloaded with read replicas.\n\"They take over when the primary fails\" is wrong: A standby provides failover.\n\"They stay until you delete each by hand\" is wrong: RDS keeps them for the retention period; a manual snapshot is what stays until you remove it.",
+      "simplePrompt": "Pick TWO facts about RDS automatic backups.",
+      "simpleExplanation": "They run at a set time and are kept for a while.\n\"They answer read queries between runs\" is wrong: They do not answer queries.\n\"They take over when the primary fails\" is wrong: That is a standby.\n\"They stay until you delete each by hand\" is wrong: That is true of manual snapshots."
+    },
+    {
+      "id": "databases-048",
+      "type": "matching",
+      "part": "multi",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "DynamoDB and NoSQL"
+      ],
+      "sources": [
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html",
+        "https://aws.amazon.com/caching/aws-caching/",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/provisioned-capacity-mode.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.ReadConsistency.html"
+      ],
+      "prompt": "Match each DynamoDB feature with what it does.",
+      "pairs": [
+        {
+          "left": "Global secondary index",
+          "right": "Offers another way to query"
+        },
+        {
+          "left": "Point-in-time recovery",
+          "right": "Rewinds to an earlier moment"
+        },
+        {
+          "left": "DynamoDB Accelerator",
+          "right": "Answers reads from memory"
+        },
+        {
+          "left": "Auto scaling",
+          "right": "Adjusts provisioned throughput"
+        }
+      ],
+      "explanation": "Global secondary index: another way to query.\nPoint-in-time recovery: restore to an earlier time.\nDynamoDB Accelerator: in-memory cache.\nAuto scaling: changes provisioned capacity.",
+      "simplePrompt": "Match each feature to its job.",
+      "simpleExplanation": "An index lets you search differently.\nRecovery goes back in time.\nThe accelerator is a cache.\nAuto scaling changes capacity."
+    },
+    {
+      "id": "databases-049",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "In-memory caching"
+      ],
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/WhatIs.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Welcome.html",
+        "https://docs.aws.amazon.com/documentdb/latest/developerguide/what-is.html"
+      ],
+      "prompt": "Which TWO engines does Amazon ElastiCache offer?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Valkey",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "MongoDB",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "MariaDB",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "PostgreSQL",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Memcached",
+          "correct": true
+        }
+      ],
+      "explanation": "Valkey and Memcached are among the ElastiCache engines.\n\"MongoDB\" is wrong: MongoDB compatibility is offered by Amazon DocumentDB.\n\"MariaDB\" is wrong: MariaDB is a relational engine on Amazon RDS.\n\"PostgreSQL\" is wrong: PostgreSQL is a relational engine on RDS and Aurora.",
+      "simplePrompt": "Pick TWO ElastiCache engines.",
+      "simpleExplanation": "Valkey and Memcached are cache engines.\n\"MongoDB\" is wrong: That relates to DocumentDB.\n\"MariaDB\" is wrong: That is an RDS engine.\n\"PostgreSQL\" is wrong: That is a relational engine."
+    },
+    {
+      "id": "databases-050",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Document and graph"
+      ],
+      "compares": "cmp-db-nosql",
+      "sources": [
+        "https://docs.aws.amazon.com/documentdb/latest/developerguide/what-is.html",
+        "https://docs.aws.amazon.com/neptune/latest/userguide/intro.html"
+      ],
+      "prompt": "Which TWO statements are true of Amazon DocumentDB?",
+      "options": [
+        {
+          "id": "a",
+          "text": "It is queried with Gremlin",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "It links tables with foreign keys",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "It runs outside your VPC",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "It works with MongoDB drivers",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "Its storage grows automatically",
+          "correct": true
+        }
+      ],
+      "explanation": "DocumentDB is MongoDB compatible and grows its storage for you.\n\"It is queried with Gremlin\" is wrong: Gremlin is used with Amazon Neptune.\n\"It links tables with foreign keys\" is wrong: Foreign keys belong to relational databases.\n\"It runs outside your VPC\" is wrong: DocumentDB clusters run inside a VPC.",
+      "simplePrompt": "Pick TWO facts about DocumentDB.",
+      "simpleExplanation": "It speaks MongoDB and grows by itself.\n\"It is queried with Gremlin\" is wrong: That is for Neptune.\n\"It links tables with foreign keys\" is wrong: That is relational.\n\"It runs outside your VPC\" is wrong: It lives in your VPC."
+    },
+    {
+      "id": "databases-051",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Managed and self-managed"
+      ],
+      "compares": "cmp-db-managed",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Welcome.html",
+        "https://aws.amazon.com/compliance/shared-responsibility-model/"
+      ],
+      "prompt": "Which TWO jobs does AWS still do when you run a database on Amazon EC2?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Looking after the physical hardware",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Providing power and networking",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Patching the guest operating system",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Taking database backups",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Setting up high availability",
+          "correct": false
+        }
+      ],
+      "explanation": "On EC2, AWS looks after the hardware, power and network.\n\"Patching the guest operating system\" is wrong: On EC2 you patch it.\n\"Taking database backups\" is wrong: On EC2 backups are yours.\n\"Setting up high availability\" is wrong: On EC2 you design it.",
+      "simplePrompt": "On EC2, pick TWO jobs that AWS keeps.",
+      "simpleExplanation": "AWS runs the building and machines.\n\"Patching the guest operating system\" is wrong: You patch it.\n\"Taking database backups\" is wrong: You back it up.\n\"Setting up high availability\" is wrong: You set it up."
+    },
+    {
+      "id": "databases-052",
+      "type": "matching",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Managed and self-managed"
+      ],
+      "compares": "cmp-db-managed",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Welcome.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-custom.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html"
+      ],
+      "prompt": "Match each way of running a database with the statement that fits it.",
+      "pairs": [
+        {
+          "left": "Database on Amazon EC2",
+          "right": "You install and patch the operating system"
+        },
+        {
+          "left": "Amazon RDS Custom",
+          "right": "Automation plus access to the host"
+        },
+        {
+          "left": "Amazon RDS",
+          "right": "Automation with the host kept closed"
+        },
+        {
+          "left": "Amazon DynamoDB",
+          "right": "No database servers to look after"
+        }
+      ],
+      "explanation": "EC2: you run the server.\nRDS Custom: automated, with host access.\nRDS: automated, without host access.\nDynamoDB: serverless.",
+      "simplePrompt": "Match each setup to what is true of it.",
+      "simpleExplanation": "EC2 is your server.\nRDS Custom lets you in.\nRDS keeps the server closed.\nDynamoDB has no servers for you."
+    },
+    {
+      "id": "databases-053",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Relational: RDS and Aurora"
+      ],
+      "compares": "cmp-db-engine",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Welcome.html",
+        "https://docs.aws.amazon.com/documentdb/latest/developerguide/what-is.html",
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/WhatIs.html",
+        "https://docs.aws.amazon.com/neptune/latest/userguide/intro.html"
+      ],
+      "prompt": "Which TWO are database engines that Amazon RDS offers?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Db2",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "MongoDB",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Valkey",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Cassandra",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Oracle",
+          "correct": true
+        }
+      ],
+      "explanation": "Db2 and Oracle are among the RDS engines.\n\"MongoDB\" is wrong: MongoDB compatibility comes from Amazon DocumentDB.\n\"Valkey\" is wrong: Valkey is an ElastiCache engine.\n\"Cassandra\" is wrong: Cassandra is not one of the Amazon RDS engines.",
+      "simplePrompt": "Pick TWO engines RDS offers.",
+      "simpleExplanation": "RDS can run both.\n\"MongoDB\" is wrong: That relates to DocumentDB.\n\"Valkey\" is wrong: That is a cache engine.\n\"Cassandra\" is wrong: RDS does not offer it."
+    },
+    {
+      "id": "databases-054",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Relational: RDS and Aurora"
+      ],
+      "compares": "cmp-db-engine",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Replication.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/CHAP_AuroraOverview.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Overview.StorageReliability.html"
+      ],
+      "prompt": "Which TWO statements are true of Aurora Replicas?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Each keeps a separate copy of the data",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "They share the cluster storage volume",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "One can be promoted during failover",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "They accept writes alongside the writer",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "They must share the writer's zone",
+          "correct": false
+        }
+      ],
+      "explanation": "Aurora Replicas read from the shared cluster volume and can take over as writer.\n\"Each keeps a separate copy of the data\" is wrong: They use the same cluster volume.\n\"They accept writes alongside the writer\" is wrong: Replicas serve reads.\n\"They must share the writer's zone\" is wrong: Replicas can be in other Availability Zones.",
+      "simplePrompt": "Pick TWO facts about Aurora Replicas.",
+      "simpleExplanation": "They share storage and can take over.\n\"Each keeps a separate copy of the data\" is wrong: The storage is shared.\n\"They accept writes alongside the writer\" is wrong: They are for reading.\n\"They must share the writer's zone\" is wrong: They can be elsewhere."
+    },
+    {
+      "id": "databases-055",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "DynamoDB and NoSQL"
+      ],
+      "compares": "cmp-db-capacity",
+      "sources": [
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/capacity-mode.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/provisioned-capacity-mode.html"
+      ],
+      "prompt": "Which TWO statements are true of DynamoDB on-demand mode?",
+      "options": [
+        {
+          "id": "a",
+          "text": "You set reads and writes per second",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "You pay for capacity that sits idle",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "It is meant for steady, forecast traffic",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "You pay for the requests you make",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "There is no throughput for you to plan",
+          "correct": true
+        }
+      ],
+      "explanation": "On-demand charges per request and needs no capacity planning.\n\"You set reads and writes per second\" is wrong: That is provisioned mode.\n\"You pay for capacity that sits idle\" is wrong: Paying for unused capacity is a feature of provisioned mode.\n\"It is meant for steady, forecast traffic\" is wrong: That is where provisioned mode fits.",
+      "simplePrompt": "Pick TWO facts about on-demand mode.",
+      "simpleExplanation": "You pay per use and plan nothing.\n\"You set reads and writes per second\" is wrong: That is provisioned.\n\"You pay for capacity that sits idle\" is wrong: That is provisioned.\n\"It is meant for steady, forecast traffic\" is wrong: That suits provisioned."
+    },
+    {
+      "id": "databases-056",
+      "type": "matching",
+      "part": "multi",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Relational: RDS and Aurora"
+      ],
+      "compares": "cmp-db-model",
+      "sources": [
+        "https://aws.amazon.com/relational-database/"
+      ],
+      "prompt": "Match each relational database term with its meaning.",
+      "pairs": [
+        {
+          "left": "Primary key",
+          "right": "Identifies one row"
+        },
+        {
+          "left": "Foreign key",
+          "right": "Refers to a row in another table"
+        },
+        {
+          "left": "Table",
+          "right": "Holds rows and columns"
+        },
+        {
+          "left": "Transaction",
+          "right": "Changes that succeed or fail together"
+        }
+      ],
+      "explanation": "Primary key: identifies a row.\nForeign key: links to another table.\nTable: rows and columns.\nTransaction: all or nothing.",
+      "simplePrompt": "Match each word to its meaning.",
+      "simpleExplanation": "A primary key names a row.\nA foreign key points to another table.\nA table has rows and columns.\nA transaction is all or nothing."
+    },
+    {
+      "id": "databases-057",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Backups"
+      ],
+      "compares": "cmp-db-backup",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_WorkingWithAutomatedBackups.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html",
+        "https://docs.aws.amazon.com/aws-backup/latest/devguide/whatisbackup.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZ.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html"
+      ],
+      "prompt": "Which TWO features of a database service itself can take data back to an earlier time?",
+      "options": [
+        {
+          "id": "a",
+          "text": "RDS automated backups",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "DynamoDB point-in-time recovery",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "AWS Backup plans",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "RDS Multi-AZ standbys",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "RDS read replicas",
+          "correct": false
+        }
+      ],
+      "explanation": "Both are provided by the database service to restore data to an earlier time.\n\"AWS Backup plans\" is wrong: AWS Backup is a separate central service.\n\"RDS Multi-AZ standbys\" is wrong: A standby is for failover, not for going back in time.\n\"RDS read replicas\" is wrong: A replica copies changes, including mistakes.",
+      "simplePrompt": "Pick TWO ways a database service can itself rewind data.",
+      "simpleExplanation": "Each service has its own way back in time.\n\"AWS Backup plans\" is wrong: That is a separate service.\n\"RDS Multi-AZ standbys\" is wrong: That is for failover.\n\"RDS read replicas\" is wrong: Mistakes get copied too."
+    },
+    {
+      "id": "databases-058",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Managed and self-managed"
+      ],
+      "compares": "cmp-db-managed",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Welcome.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-custom.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/CHAP_AuroraOverview.html"
+      ],
+      "scenarioId": "db-sc-ownbox",
+      "prompt": "Which way of running it matches?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Amazon RDS Custom",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Amazon RDS",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Database on Amazon EC2",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Amazon Aurora",
+          "correct": false
+        }
+      ],
+      "explanation": "On EC2 you take full management responsibility for the operating system and database.\n\"Amazon RDS Custom\" is wrong: It opens the host but still automates tasks; it would be right for a supported application needing customisation with less upkeep.\n\"Amazon RDS\" is wrong: It keeps the host closed; it would be right for handing routine upkeep to AWS.\n\"Amazon Aurora\" is wrong: AWS manages the servers and operating system; it would be right for a MySQL or PostgreSQL application wanting a managed database.",
+      "simplePrompt": "Where should it run?",
+      "simpleExplanation": "EC2 gives you the whole server to run.\n\"Amazon RDS Custom\" is wrong: AWS still runs parts of it; it fits when you want some help.\n\"Amazon RDS\" is wrong: You cannot manage the server; it fits when you want AWS to do the upkeep.\n\"Amazon Aurora\" is wrong: AWS runs the server; it fits MySQL or PostgreSQL apps."
+    },
+    {
+      "id": "databases-059",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Relational: RDS and Aurora"
+      ],
+      "compares": "cmp-db-engine",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Welcome.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-custom.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/CHAP_AuroraOverview.html"
+      ],
+      "scenarioId": "db-sc-maria",
+      "prompt": "Which choice fits best?",
+      "options": [
+        {
+          "id": "a",
+          "text": "MariaDB installed on Amazon EC2",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Amazon RDS for MySQL",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Amazon Aurora",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Amazon RDS for MariaDB",
+          "correct": true
+        }
+      ],
+      "explanation": "RDS runs MariaDB and handles patching and backups.\n\"MariaDB installed on Amazon EC2\" is wrong: Patching and backups would stay with him; it would be right for full control of the server.\n\"Amazon RDS for MySQL\" is wrong: MySQL is a separate engine from MariaDB, so the application might need changes; it would be right for an application written for MySQL.\n\"Amazon Aurora\" is wrong: Aurora is compatible with MySQL and PostgreSQL, not offered as MariaDB; it would be right for a MySQL or PostgreSQL application.",
+      "simplePrompt": "What should Tomas pick?",
+      "simpleExplanation": "RDS looks after MariaDB for you.\n\"MariaDB installed on Amazon EC2\" is wrong: He would still do the chores; it fits wanting full control.\n\"Amazon RDS for MySQL\" is wrong: It is a different engine; it fits a MySQL app.\n\"Amazon Aurora\" is wrong: It is not MariaDB; it fits MySQL or PostgreSQL."
+    },
+    {
+      "id": "databases-060",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Relational: RDS and Aurora"
+      ],
+      "compares": "cmp-db-engine",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/CHAP_AuroraOverview.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Overview.StorageReliability.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Welcome.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html",
+        "https://docs.aws.amazon.com/documentdb/latest/developerguide/what-is.html"
+      ],
+      "scenarioId": "db-sc-growth",
+      "prompt": "Which database should he move to?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Amazon Aurora",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "A MySQL server on Amazon EC2",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Amazon DynamoDB",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Amazon DocumentDB",
+          "correct": false
+        }
+      ],
+      "explanation": "Aurora is MySQL compatible, copies data across three zones and grows its storage automatically.\n\"A MySQL server on Amazon EC2\" is wrong: He would have to build the copies and grow the disks; it would be right for full control of the server.\n\"Amazon DynamoDB\" is wrong: It is NoSQL, so a MySQL application would need rework; it would be right for a new key-value workload.\n\"Amazon DocumentDB\" is wrong: It works with MongoDB applications, not MySQL; it would be right for existing MongoDB code.",
+      "simplePrompt": "Which database suits this?",
+      "simpleExplanation": "Aurora works with MySQL and grows by itself.\n\"A MySQL server on Amazon EC2\" is wrong: That is manual work; it fits wanting full control.\n\"Amazon DynamoDB\" is wrong: The app would need rewriting; it fits key-value data.\n\"Amazon DocumentDB\" is wrong: It is for MongoDB; it fits MongoDB apps."
+    },
+    {
+      "id": "databases-061",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Relational: RDS and Aurora"
+      ],
+      "compares": "cmp-db-model",
+      "sources": [
+        "https://aws.amazon.com/relational-database/",
+        "https://aws.amazon.com/nosql/"
+      ],
+      "scenarioId": "db-sc-orders",
+      "prompt": "Which kind of database should hold the orders?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Key-value",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Relational",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Document",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Graph",
+          "correct": false
+        }
+      ],
+      "explanation": "Linked data with complex queries and transactions is relational work.\n\"Key-value\" is wrong: It is built for lookups by key rather than combining records; it would be right for fetching a session by its ID.\n\"Document\" is wrong: It keeps nested records and is weaker at combining many linked sets; it would be right for catalogue entries with varying fields.\n\"Graph\" is wrong: It is built for walking connections, not order reporting; it would be right for friend suggestions.",
+      "simplePrompt": "What type of database fits orders?",
+      "simpleExplanation": "Tables that link together fit orders.\n\"Key-value\" is wrong: It looks things up by key; it fits simple lookups.\n\"Document\" is wrong: It keeps whole records; it fits varied catalogue items.\n\"Graph\" is wrong: It follows links; it fits friend suggestions."
+    },
+    {
+      "id": "databases-062",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "DynamoDB and NoSQL"
+      ],
+      "compares": "cmp-db-model",
+      "sources": [
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/CHAP_AuroraOverview.html",
+        "https://docs.aws.amazon.com/neptune/latest/userguide/intro.html",
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/WhatIs.html",
+        "https://aws.amazon.com/nosql/"
+      ],
+      "scenarioId": "db-sc-settings",
+      "prompt": "Which service fits these records?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Amazon Aurora",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Amazon Neptune",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Amazon DynamoDB",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Amazon ElastiCache",
+          "correct": false
+        }
+      ],
+      "explanation": "DynamoDB is serverless, finds items by key and lets their other fields differ.\n\"Amazon Aurora\" is wrong: Its tables follow a defined schema; it would be right for related data queried with SQL.\n\"Amazon Neptune\" is wrong: It is for highly connected data; it would be right for walking relationships.\n\"Amazon ElastiCache\" is wrong: It serves as a cache in memory in front of a database; it would be right for repeated reads of popular results.",
+      "simplePrompt": "Where should the settings go?",
+      "simpleExplanation": "It stores varied items by key with no servers.\n\"Amazon Aurora\" is wrong: It expects set columns; it fits linked tables.\n\"Amazon Neptune\" is wrong: It is for links; it fits connected data.\n\"Amazon ElastiCache\" is wrong: It is a cache; it fits popular results."
+    },
+    {
+      "id": "databases-063",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Document and graph"
+      ],
+      "compares": "cmp-db-nosql",
+      "sources": [
+        "https://docs.aws.amazon.com/documentdb/latest/developerguide/what-is.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html",
+        "https://docs.aws.amazon.com/neptune/latest/userguide/intro.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/CHAP_AuroraOverview.html",
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/WhatIs.html"
+      ],
+      "scenarioId": "db-sc-mongo",
+      "prompt": "Which service should the app use?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Amazon DynamoDB",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Amazon Neptune",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Amazon ElastiCache",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Amazon DocumentDB",
+          "correct": true
+        }
+      ],
+      "explanation": "DocumentDB works with MongoDB application code, drivers and tools.\n\"Amazon DynamoDB\" is wrong: It stores documents but has its own API, so code would change; it would be right for a new serverless key-value design.\n\"Amazon Neptune\" is wrong: It is a graph database with graph query languages; it would be right for relationship questions.\n\"Amazon ElastiCache\" is wrong: It is a cache and in-memory store with its own engines, not a MongoDB database; it would be right for repeated reads.",
+      "simplePrompt": "Which service fits this app?",
+      "simpleExplanation": "DocumentDB speaks MongoDB.\n\"Amazon DynamoDB\" is wrong: The code would change; it fits a new serverless design.\n\"Amazon Neptune\" is wrong: It is for graphs; it fits connected data.\n\"Amazon ElastiCache\" is wrong: It is a cache; it fits repeated reads."
+    },
+    {
+      "id": "databases-064",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Availability and read scaling"
+      ],
+      "compares": "cmp-db-ha",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZ.html",
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html"
+      ],
+      "scenarioId": "db-sc-readers",
+      "prompt": "Which deployment should the payments database use?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A Multi-AZ DB cluster deployment",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "A Multi-AZ DB instance deployment",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A single instance of a larger class",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A cache placed in front of the database",
+          "correct": false
+        }
+      ],
+      "explanation": "Its two standbys give failover and can serve reads.\n\"A Multi-AZ DB instance deployment\" is wrong: Its standby serves no reads; it would be right when failover is the whole need.\n\"A single instance of a larger class\" is wrong: It adds capacity but leaves no standby; it would be right for a database short of power.\n\"A cache placed in front of the database\" is wrong: It takes repeated reads but gives the database no failover; it would be right for popular results.",
+      "simplePrompt": "Which setup suits the payments database?",
+      "simpleExplanation": "Its standbys can take over and also read.\n\"A Multi-AZ DB instance deployment\" is wrong: The standby cannot read; it fits failover alone.\n\"A single instance of a larger class\" is wrong: There is no spare; it fits needing more power.\n\"A cache placed in front of the database\" is wrong: It does not take over; it fits popular results."
+    },
+    {
+      "id": "databases-065",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Availability and read scaling"
+      ],
+      "compares": "cmp-db-ha",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZ.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_WorkingWithAutomatedBackups.html",
+        "https://docs.aws.amazon.com/aws-backup/latest/devguide/whatisbackup.html",
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html",
+        "https://aws.amazon.com/rds/features/multi-az/"
+      ],
+      "scenarioId": "db-sc-readers",
+      "prompt": "What should Tomas create for the staff abroad?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Backup copies kept in that Region",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A read replica in that Region",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "A cache placed in that Region",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A Multi-AZ standby in that Region",
+          "correct": false
+        }
+      ],
+      "explanation": "A cross-Region read replica serves nearby reads and can be promoted.\n\"Backup copies kept in that Region\" is wrong: Copies are for restoring and answer no reports; they would be right for recovering data there after a loss.\n\"A cache placed in that Region\" is wrong: A cache holds selected results and cannot be promoted to a database; it would be right for popular results asked for repeatedly.\n\"A Multi-AZ standby in that Region\" is wrong: A Multi-AZ standby stays in the same Region as its database; it would be right for surviving the loss of an Availability Zone.",
+      "simplePrompt": "What should he set up for them?",
+      "simpleExplanation": "A far-away read copy does both jobs.\n\"Backup copies kept in that Region\" is wrong: Copies answer no reports; they fit getting data back.\n\"A cache placed in that Region\" is wrong: A cache cannot take over; it fits popular results.\n\"A Multi-AZ standby in that Region\" is wrong: A standby stays in the home Region; it fits a zone failure."
+    },
+    {
+      "id": "databases-066",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "In-memory caching"
+      ],
+      "compares": "cmp-db-reads",
+      "sources": [
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html",
+        "https://aws.amazon.com/caching/aws-caching/",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.CoreComponents.html"
+      ],
+      "scenarioId": "db-sc-counters",
+      "prompt": "What would make those lookups faster?",
+      "options": [
+        {
+          "id": "a",
+          "text": "An extra index on the table",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Higher provisioned capacity",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A DynamoDB Accelerator cluster",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "A global table in a second Region",
+          "correct": false
+        }
+      ],
+      "explanation": "It is an in-memory cache built for DynamoDB, so repeated reads are answered from memory.\n\"An extra index on the table\" is wrong: An index offers another way to query and is not a cache; it would be right for searching by a different attribute.\n\"Higher provisioned capacity\" is wrong: It adds throughput without caching anything; it would be right for requests exceeding the set capacity.\n\"A global table in a second Region\" is wrong: It copies data to another Region; it would be right for users writing from far away.",
+      "simplePrompt": "What would speed up the reads?",
+      "simpleExplanation": "A cache made for DynamoDB answers quickly.\n\"An extra index on the table\" is wrong: It is not a cache; it fits new kinds of queries.\n\"Higher provisioned capacity\" is wrong: It does not cache; it fits a shortage of capacity.\n\"A global table in a second Region\" is wrong: It adds a Region; it fits far-away users."
+    },
+    {
+      "id": "databases-067",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "DynamoDB and NoSQL"
+      ],
+      "compares": "cmp-db-capacity",
+      "sources": [
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/provisioned-capacity-mode.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/capacity-mode.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html",
+        "https://aws.amazon.com/caching/aws-caching/",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/reserved-capacity.html"
+      ],
+      "scenarioId": "db-sc-counters",
+      "prompt": "What would match spend to the daily pattern?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Set the values to the night-time level",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Set the values to the daily average",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Reserve capacity for the busiest hour",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Turn on auto scaling with limits",
+          "correct": true
+        }
+      ],
+      "explanation": "Auto scaling adjusts provisioned capacity between limits as use changes.\n\"Set the values to the night-time level\" is wrong: The daytime rise would exceed the capacity; it would be right for traffic that stays at that low level.\n\"Set the values to the daily average\" is wrong: The busier part of the day would exceed it; it would be right for traffic that stays close to level.\n\"Reserve capacity for the busiest hour\" is wrong: Reserved capacity is a commitment paid for whether used or not, so quiet hours are still paid for; it would be right for a level needed around the clock for a year or more.",
+      "simplePrompt": "How can cost follow the daily wave?",
+      "simpleExplanation": "Capacity goes up and down for you.\n\"Set the values to the night-time level\" is wrong: Daytime traffic would not fit; it fits traffic that stays low.\n\"Set the values to the daily average\" is wrong: Busy hours would not fit; it fits level traffic.\n\"Reserve capacity for the busiest hour\" is wrong: You pay for it even when quiet; it fits steady use for a long time."
+    },
+    {
+      "id": "databases-068",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Backups"
+      ],
+      "compares": "cmp-db-backup",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_WorkingWithAutomatedBackups.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZ.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html"
+      ],
+      "scenarioId": "db-sc-oops",
+      "prompt": "Which step gets the rows back?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Run a point-in-time restore",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Fail over to the Multi-AZ standby",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Promote a read replica of the database",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Restore a copy saved last month",
+          "correct": false
+        }
+      ],
+      "explanation": "Automated backups allow a restore to a chosen moment within the retention period.\n\"Fail over to the Multi-AZ standby\" is wrong: The standby receives the deletion too; it would be right for a failed instance or zone.\n\"Promote a read replica of the database\" is wrong: The replica copies the deletion; it would be right for making a standalone copy in a disaster.\n\"Restore a copy saved last month\" is wrong: It would lose the weeks since then; it would be right for returning to that saved state.",
+      "simplePrompt": "How can the rows be recovered?",
+      "simpleExplanation": "Go back to just before the mistake.\n\"Fail over to the Multi-AZ standby\" is wrong: It has the same loss; it fits a broken server.\n\"Promote a read replica of the database\" is wrong: It copied the loss; it fits a disaster copy.\n\"Restore a copy saved last month\" is wrong: Recent work would be lost; it fits wanting that old state."
+    },
+    {
+      "id": "databases-069",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Backups"
+      ],
+      "compares": "cmp-db-backup",
+      "sources": [
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html",
+        "https://docs.aws.amazon.com/aws-backup/latest/devguide/whatisbackup.html",
+        "https://aws.amazon.com/caching/aws-caching/"
+      ],
+      "scenarioId": "db-sc-balance",
+      "prompt": "Which protection is enough?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Plans in AWS Backup for several services",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Point-in-time recovery on the table",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "A global table in another Region",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "The table's copies in three Availability Zones",
+          "correct": false
+        }
+      ],
+      "explanation": "The table's own recovery feature restores it to an earlier moment.\n\"Plans in AWS Backup for several services\" is wrong: Central plans are more than one table needs; it would be right for one policy across many services.\n\"A global table in another Region\" is wrong: The bad writes would be copied there; it would be right for serving writes in several Regions.\n\"The table's copies in three Availability Zones\" is wrong: Those copies receive the bad writes too; they would be right for surviving the loss of a zone.",
+      "simplePrompt": "What simple protection works?",
+      "simpleExplanation": "The table can rewind itself.\n\"Plans in AWS Backup for several services\" is wrong: It is more than needed; it fits many services.\n\"A global table in another Region\" is wrong: Mistakes copy over; it fits many Regions.\n\"The table's copies in three Availability Zones\" is wrong: They copy the mistake too; they fit a zone failure."
+    },
+    {
+      "id": "databases-070",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Backups"
+      ],
+      "compares": "cmp-db-backup",
+      "sources": [
+        "https://docs.aws.amazon.com/aws-backup/latest/devguide/whatisbackup.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_WorkingWithAutomatedBackups.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/CHAP_AuroraOverview.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html"
+      ],
+      "scenarioId": "db-sc-secondregion",
+      "prompt": "What should Tomas set up?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Cross-Region read replicas of each database",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Each service's automated backup settings",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "AWS Backup with cross-Region copies",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "A manual snapshot taken by hand each week",
+          "correct": false
+        }
+      ],
+      "explanation": "AWS Backup runs a shared plan and can copy backups to another Region.\n\"Cross-Region read replicas of each database\" is wrong: Replicas are live copies for reads and not a backup schedule; they would be right for serving reads near far-away users.\n\"Each service's automated backup settings\" is wrong: They do not give one shared schedule; they would be right for rewinding a single database.\n\"A manual snapshot taken by hand each week\" is wrong: It is not a shared schedule and stays where made unless copied; it would be right for a one-off saved copy.",
+      "simplePrompt": "What meets the contract?",
+      "simpleExplanation": "One plan that copies to another Region.\n\"Cross-Region read replicas of each database\" is wrong: They are not backups; they fit reading from far away.\n\"Each service's automated backup settings\" is wrong: They are separate; they fit one database.\n\"A manual snapshot taken by hand each week\" is wrong: It is manual; it fits a one-off copy."
+    },
+    {
+      "id": "databases-071",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Backups"
+      ],
+      "compares": "cmp-db-backup",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_WorkingWithAutomatedBackups.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZ.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_WorkingWithAutomatedBackups.BackupRetention.html"
+      ],
+      "scenarioId": "db-sc-oops",
+      "prompt": "What should he do before removing the database?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Lengthen the automated backup retention",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Create a read replica of it",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Turn on a Multi-AZ deployment",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Take a manual DB snapshot",
+          "correct": true
+        }
+      ],
+      "explanation": "A manual snapshot is not removed when the instance is deleted.\n\"Lengthen the automated backup retention\" is wrong: The retention period has a maximum of 35 days, far short of a year; it would be right for restoring to recent moments.\n\"Create a read replica of it\" is wrong: A replica is a running instance rather than a saved copy; it would be right for offloading reads.\n\"Turn on a Multi-AZ deployment\" is wrong: The standby disappears with the deployment; it would be right for failover.",
+      "simplePrompt": "What should he do before deleting?",
+      "simpleExplanation": "A manual snapshot stays after deletion.\n\"Lengthen the automated backup retention\" is wrong: It lasts 35 days at most; it fits recent restores.\n\"Create a read replica of it\" is wrong: It keeps running; it fits extra reading.\n\"Turn on a Multi-AZ deployment\" is wrong: It goes too; it fits failover."
+    },
+    {
+      "id": "databases-072",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "DynamoDB and NoSQL"
+      ],
+      "compares": "cmp-db-reads",
+      "sources": [
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.ReadConsistency.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html",
+        "https://aws.amazon.com/caching/aws-caching/",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html",
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html"
+      ],
+      "scenarioId": "db-sc-balance",
+      "prompt": "How should the app read the balance?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Ask for a strongly consistent read",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Use the default read setting",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Query through a global secondary index",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Read through an accelerator cache",
+          "correct": false
+        }
+      ],
+      "explanation": "A strongly consistent read returns the latest written data.\n\"Use the default read setting\" is wrong: Default reads are eventually consistent and may lag; it would be right where slightly old data is fine.\n\"Query through a global secondary index\" is wrong: Those indexes serve eventually consistent reads; it would be right for searching by another attribute.\n\"Read through an accelerator cache\" is wrong: A cache may return an earlier value; it would be right for popular data that tolerates some age.",
+      "simplePrompt": "How should it read to see the newest value?",
+      "simpleExplanation": "It gives the newest value.\n\"Use the default read setting\" is wrong: It may be old; it fits when that is fine.\n\"Query through a global secondary index\" is wrong: It can lag; it fits other searches.\n\"Read through an accelerator cache\" is wrong: It may be old; it fits popular data."
+    }
+  ]
+}

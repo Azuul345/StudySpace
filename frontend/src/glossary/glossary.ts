@@ -10,20 +10,25 @@ export const EXCLUDE: string[] = []
 /// their meanings are shown only once the item is answered.
 export const HIDDEN_UNTIL_ANSWERED = new Set([
   'cloud-basics-global-infra-010', 'cloud-basics-global-infra-073', 'compute-018', 'compute-026',
-  'compute-037', 'compute-065', 'compute-071', 'compute-076',
-  'compute-079', 'fc-010', 'fc-s03-05', 'fc-s03-11',
-  'fc-s04-01', 'identity-and-security-024', 'identity-and-security-053', 'identity-and-security-075',
+  'compute-037', 'compute-065', 'compute-076',
+  'compute-079', 'databases-014', 'databases-036', 'fc-010', 'fc-s03-05', 'fc-s03-11',
+  'fc-s04-01', 'fc-s06-02', 'identity-and-security-024', 'identity-and-security-053', 'identity-and-security-075',
   'networking-042', 'networking-049', 'svc-ebs', 'svc-ec2',
   'svc-ecr', 'svc-ecs', 'svc-eks', 'svc-kms',
   'svc-private-ca', 'svc-rds', 'svc-s3', 'svc-security-hub-cspm',
   'svc-sts', 'svc-vpc', 'svc-waf',
+  'cloud-basics-global-infra-033', 'cloud-basics-global-infra-054', 'cloud-basics-global-infra-062', 'cloud-basics-global-infra-072',
+  'cloud-basics-global-infra-074', 'identity-and-security-021', 'networking-011', 'networking-020',
+  'fc-011', 'svc-iam', 'fc-s02-07', 'fc-s02-12',
+  'fc-s03-08',
   'storage-020', 'storage-022', 'storage-024', 'storage-028',
   'storage-079', 'storage-080', 'storage-082',
-  'storage-085',
+  'storage-085', 'svc-efs',
 ])
 
 /// A string is the full words (plural: add s). A pair gives [singular, plural].
 export const GLOSSARY: Record<string, string | [string, string]> = {
+  ACID: 'Atomicity, Consistency, Isolation, Durability',
   ACL: 'Access Control List',
   ACM: 'AWS Certificate Manager',
   ALB: 'Application Load Balancer',
@@ -41,7 +46,9 @@ export const GLOSSARY: Record<string, string | [string, string]> = {
   CPU: 'Central Processing Unit',
   CSPM: ['Cloud Security Posture Management', 'Cloud Security Posture Management'],
   CVE: ['Common Vulnerabilities and Exposures', 'Common Vulnerabilities and Exposures'],
+  DB: 'Database',
   DDoS: ['Distributed Denial of Service', 'Distributed Denials of Service'],
+  DMS: 'Database Migration Service',
   DNS: 'Domain Name System',
   DoS: ['Denial of Service', 'Denials of Service'],
   DSS: 'Data Security Standard',
@@ -117,5 +124,5 @@ export const GLOSSARY: Record<string, string | [string, string]> = {
 /// Capitals that are not acronyms: emphasis, product names, identifiers. Add a word here only if it stands for nothing a learner needs.
 export const NOT_ACRONYMS = new Set([
   'NOT', 'TWO', 'THREE', 'IN', 'OF', 'OR', 'AND', 'ID', 'IDs', 'ARM', 'POST',
-  'MySQL', 'OpenID', 'OpenVPN', 'CloudHSM', 'AWSEC2', 'FSx', 'NetApp', 'ONTAP', 'OpenZFS', 'ZFS',
+  'MySQL', 'Db2', 'JOIN', 'JOINs', 'OpenID', 'OpenVPN', 'CloudHSM', 'AWSEC2', 'FSx', 'NetApp', 'ONTAP', 'OpenZFS', 'ZFS',
 ])
