@@ -24,6 +24,8 @@ export const HIDDEN_UNTIL_ANSWERED = new Set([
   'storage-020', 'storage-022', 'storage-024', 'storage-028',
   'storage-079', 'storage-080', 'storage-082',
   'storage-085', 'svc-efs', 'monitoring-governance-077',
+  'svc-sqs', 'svc-sns',
+  'scaling-012', 'scaling-019', 'scaling-020', 'scaling-021', 'scaling-023', 'scaling-075', 'scaling-080', 'scaling-059', 'scaling-054',
 ])
 
 /// A string is the full words (plural: add s). A pair gives [singular, plural].
@@ -60,6 +62,7 @@ export const GLOSSARY: Record<string, string | [string, string]> = {
   ECS: 'Elastic Container Service',
   EFS: 'Elastic File System',
   EKS: 'Elastic Kubernetes Service',
+  FIFO: ['First-In-First-Out', 'First-In-First-Out'],
   GB: 'Gigabyte',
   Gbps: ['Gigabits per Second', 'Gigabits per Second'],
   GPU: 'Graphics Processing Unit',
@@ -100,13 +103,16 @@ export const GLOSSARY: Record<string, string | [string, string]> = {
   REST: ['Representational State Transfer', 'Representational State Transfer'],
   RFC: ['Request for Comments', 'Requests for Comments'],
   S3: 'Simple Storage Service',
+  SaaS: ['Software as a Service', 'Software as a Service'],
   SAA: 'Solutions Architect Associate',
   SAML: 'Security Assertion Markup Language',
   SCP: ['Service Control Policy', 'Service Control Policies'],
   SDK: 'Software Development Kit',
   SMB: 'Server Message Block',
+  SNS: 'Simple Notification Service',
   SOC: ['System and Organization Controls', 'System and Organization Controls'],
   SQL: 'Structured Query Language',
+  SQS: 'Simple Queue Service',
   SSE: ['Server-Side Encryption', 'Server-Side Encryption'],
   'SSE-KMS': ['Server-Side Encryption with AWS KMS Keys', 'Server-Side Encryption with AWS KMS Keys'],
   SSH: 'Secure Shell',
