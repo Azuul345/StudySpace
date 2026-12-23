@@ -26,7 +26,7 @@ export const HIDDEN_UNTIL_ANSWERED = new Set([
   'storage-085', 'svc-efs', 'monitoring-governance-077',
   'svc-sqs', 'svc-sns',
   'scaling-012', 'scaling-019', 'scaling-020', 'scaling-021', 'scaling-023', 'scaling-075', 'scaling-080', 'scaling-059', 'scaling-054',
-  'migration-009', 'migration-021', 'migration-022', 'migration-023', 'migration-024', 'migration-025', 'migration-040', 'migration-074', 'migration-076', 'migration-077', 'migration-078', 'migration-068', 'migration-073',
+  'migration-009', 'migration-021', 'migration-022', 'migration-023', 'migration-024', 'migration-025', 'migration-040', 'migration-074', 'migration-076', 'migration-077', 'migration-078', 'migration-068', 'migration-073', 'migration-038', 'migration-043', 'migration-055', 'migration-062', 'migration-063', 'migration-065', 'migration-066',
 ])
 
 /// A string is the full words (plural: add s). A pair gives [singular, plural].
@@ -147,5 +147,5 @@ export const GLOSSARY: Record<string, string | [string, string]> = {
 /// Capitals that are not acronyms: emphasis, product names, identifiers. Add a word here only if it stands for nothing a learner needs.
 export const NOT_ACRONYMS = new Set([
   'NOT', 'TWO', 'THREE', 'IN', 'OF', 'OR', 'AND', 'ID', 'IDs', 'ARM', 'POST',
-  'MySQL', 'Db2', 'JOIN', 'JOINs', 'OpenID', 'OpenVPN', 'CloudHSM', 'AWSEC2', 'FSx', 'NetApp', 'ONTAP', 'OpenZFS', 'ZFS', 'MGN', 'NET',
+  'MySQL', 'Db2', 'JOIN', 'JOINs', 'OpenID', 'OpenVPN', 'CloudHSM', 'AWSEC2', 'FSx', 'NetApp', 'ONTAP', 'OpenZFS', 'ZFS', 'MGN', 'NET', 'MQ',
 ])
