@@ -23,7 +23,7 @@ export const HIDDEN_UNTIL_ANSWERED = new Set([
   'fc-s03-08',
   'storage-020', 'storage-022', 'storage-024', 'storage-028',
   'storage-079', 'storage-080', 'storage-082',
-  'storage-085', 'svc-efs',
+  'storage-085', 'svc-efs', 'monitoring-governance-077',
 ])
 
 /// A string is the full words (plural: add s). A pair gives [singular, plural].
