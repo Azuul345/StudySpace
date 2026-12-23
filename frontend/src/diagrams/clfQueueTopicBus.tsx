@@ -2,7 +2,7 @@ import { Box, Note } from './parts'
 
 const rows = [
   { y: 15, label: 'SQS queue', sub: 'consumers pull', notes: ['Keeps each message until it is', 'processed or retention runs out'] },
-  { y: 90, label: 'SNS topic', sub: 'pushes to subscribers', notes: ['One published message goes to', 'every subscriber of the topic'] },
+  { y: 90, label: 'SNS topic', sub: 'pushes to subscribers', notes: ['One published message goes to', 'subscribers whose filter allows it'] },
   { y: 165, label: 'EventBridge event bus', sub: 'default or Classic bus', notes: ['Rules match incoming events', 'and route them to targets'] },
 ]
 

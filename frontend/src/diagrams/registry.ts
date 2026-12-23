@@ -286,7 +286,7 @@ export const diagramRegistry: Record<string, DiagramDef> = {
   'clf-queue-topic-bus': {
     title: 'Queue, topic and event bus',
     description:
-      'Consumers pull messages from an SQS queue, which keeps each one until it is processed or its retention period ends. An SNS topic pushes each published message to its subscribers, and a subscribed queue can hold a copy. On the EventBridge default or Classic event bus, rules match incoming events and route them to targets.',
+      'Consumers pull messages from an SQS queue, which keeps each one until it is processed or its retention period ends. An SNS topic pushes each published message to the subscribers whose filter policies allow it, and a subscribed queue can hold a copy. On the EventBridge default or Classic event bus, rules match incoming events and route them to targets.',
     viewBox: '0 0 640 270',
     Body: ClfQueueTopicBusBody,
   },
