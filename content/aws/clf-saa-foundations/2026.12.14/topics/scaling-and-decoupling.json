@@ -1872,7 +1872,7 @@
         },
         {
           "id": "c",
-          "text": "At the listener on the load balancer",
+          "text": "On the load balancer itself",
           "correct": true
         },
         {
@@ -3409,7 +3409,7 @@
         },
         {
           "id": "b",
-          "text": "Delete each one as soon as a worker receives it",
+          "text": "Delete each one after its first failed try",
           "correct": false
         },
         {
@@ -3418,9 +3418,9 @@
           "correct": true
         }
       ],
-      "explanation": "A dead-letter queue collects messages that keep failing so that they can be inspected.\n\"Allow more receives before they are moved away\" is wrong: more tries do not repair a damaged file; it would be right for failures that pass after a retry.\n\"Delete each one as soon as a worker receives it\" is wrong: failed work would be lost without a trace; it would be right for messages that are safe to lose.",
+      "explanation": "A dead-letter queue collects messages that keep failing so that they can be inspected.\n\"Allow more receives before they are moved away\" is wrong: more tries do not repair a damaged file; it would be right for failures that pass after a retry.\n\"Delete each one after its first failed try\" is wrong: failed work would be lost without a trace; it would be right for messages that are safe to lose.",
       "simplePrompt": "What should be done with files that always fail?",
-      "simpleExplanation": "Park the bad files for a look.\n\"Allow more receives before they are moved away\" is wrong: a broken file stays broken; it fits passing errors.\n\"Delete each one as soon as a worker receives it\" is wrong: you would lose them; it fits data you do not need.",
+      "simpleExplanation": "Park the bad files for a look.\n\"Allow more receives before they are moved away\" is wrong: a broken file stays broken; it fits passing errors.\n\"Delete each one after its first failed try\" is wrong: you would lose them; it fits data you do not need.",
       "sources": [
         "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html",
         "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html",
