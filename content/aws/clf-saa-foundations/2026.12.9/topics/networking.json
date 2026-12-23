@@ -2643,7 +2643,7 @@
       "options": [
         {
           "id": "a",
-          "text": "The geoproximity bias set on the record",
+          "text": "The protocol chosen for each listener",
           "correct": false
         },
         {
@@ -2653,7 +2653,7 @@
         },
         {
           "id": "c",
-          "text": "The weight on a Route 53 record",
+          "text": "The static anycast addresses of the accelerator",
           "correct": false
         },
         {
@@ -2667,14 +2667,12 @@
           "correct": true
         }
       ],
-      "explanation": "A traffic dial sets the share an endpoint group accepts, and weights divide traffic within the group.\n\"The geoproximity bias set on the record\" is wrong: bias belongs to Route 53 geoproximity routing. It would be right when you were steering with Route 53 geoproximity records.\n\"The Region that each endpoint group is tied to\" is wrong: it says where a group is, not how much it accepts.\n\"The weight on a Route 53 record\" is wrong: that weight belongs to Route 53 weighted routing. It would be right when you were splitting traffic with Route 53 weighted records.",
+      "explanation": "A traffic dial sets the share an endpoint group accepts, and weights divide traffic within the group.\n\"The protocol chosen for each listener\" is wrong: a listener handles TCP, UDP or both, which does not set a share.\n\"The Region that each endpoint group is tied to\" is wrong: it says where a group is, not how much it accepts.\n\"The static anycast addresses of the accelerator\" is wrong: they are fixed entry points and do not set a share.",
       "simplePrompt": "Pick TWO Global Accelerator settings that set each destination's share.",
-      "simpleExplanation": "The dial sets a group's share and weights split it inside.\n\"The geoproximity bias set on the record\" is wrong: that is a Route 53 setting. It would be right when you used Route 53.\n\"The Region that each endpoint group is tied to\" is wrong: it says where, not how much.\n\"The weight on a Route 53 record\" is wrong: that is a Route 53 weight. It would be right when you used Route 53 weights.",
+      "simpleExplanation": "The dial sets a group's share and weights split it inside.\n\"The protocol chosen for each listener\" is wrong: it picks the kind of traffic, not the share.\n\"The Region that each endpoint group is tied to\" is wrong: it says where, not how much.\n\"The static anycast addresses of the accelerator\" is wrong: they are front doors, not dials.",
       "sources": [
         "https://docs.aws.amazon.com/global-accelerator/latest/dg/introduction-how-it-works.html",
-        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy-geoproximity.html",
-        "https://docs.aws.amazon.com/global-accelerator/latest/dg/introduction-components.html",
-        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy-weighted.html"
+        "https://docs.aws.amazon.com/global-accelerator/latest/dg/introduction-components.html"
       ]
     },
     {
@@ -3295,7 +3293,7 @@
       ],
       "explanation": "Client VPN is a managed VPN that lets individual users connect from any location.\n\"Site-to-Site VPN\" is wrong: it connects a network or site, not individual roaming users. It would be right when one office network had to be joined to the VPC.\n\"Transit Gateway\" is wrong: it is a hub that interconnects networks, not the way individual users connect. It would be right when many VPCs and on-premises networks had to be interconnected.\n\"PrivateLink\" is wrong: it privately connects a VPC to services, not people's laptops to a VPC. It would be right when another VPC needed private access to a service.",
       "simplePrompt": "What should Maya set up?",
-      "simpleExplanation": "It lets each person connect from anywhere.\n\"Site-to-Site VPN\" is wrong: it links whole sites. It would be right when you linked an office.\n\"Transit Gateway\" is wrong: it is a hub for networks, not for people. It would be right when many networks had to be joined.\n\"PrivateLink\" is wrong: it serves VPCs, not laptops. It would be right when another VPC needed one service.",
+      "simpleExplanation": "It lets each person connect from anywhere.\n\"Site-to-Site VPN\" is wrong: it links whole sites. It would be right when you linked an office.\n\"Transit Gateway\" is wrong: it is a hub for networks, not for people. It would be right when many networks had to be joined.\n\"PrivateLink\" is wrong: it shares services, it is not a way for people to connect from home. It would be right when another VPC needed one service.",
       "sources": [
         "https://docs.aws.amazon.com/vpn/latest/clientvpn-admin/what-is.html",
         "https://aws.amazon.com/vpn/client-vpn/",
@@ -3342,6 +3340,7 @@
       "simplePrompt": "What gives the board what it wants?",
       "simpleExplanation": "It is a private line that stays off the internet and runs steadily.\n\"Site-to-Site VPN\" is wrong: it still uses the internet. It would be right when the internet were fine.\n\"S3 gateway endpoint\" is wrong: your data center cannot use it. It would be right when the copies came from inside the VPC.\n\"Transit Gateway\" is wrong: it is a hub, not the private line. It would be right when many networks had to be joined.",
       "sources": [
+        "https://docs.aws.amazon.com/directconnect/latest/UserGuide/encryption-in-transit.html",
         "https://docs.aws.amazon.com/directconnect/latest/UserGuide/Welcome.html",
         "https://aws.amazon.com/directconnect/",
         "https://docs.aws.amazon.com/whitepapers/latest/aws-vpc-connectivity-options/aws-site-to-site-vpn.html",
