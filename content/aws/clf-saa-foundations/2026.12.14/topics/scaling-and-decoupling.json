@@ -367,7 +367,7 @@
           "correct": true
         }
       ],
-      "explanation": "A stateless web tier keeps session data in a store outside the servers, so any instance can serve any request.\n\"Turn on sticky sessions at the load balancer\" is wrong: they use cookies to support a session's tie to a target, so requests do not move freely between servers.\n\"Store each session on the web server's own EBS volume\" is wrong: the session then stays with a volume attached to that server, so other servers do not have it.\n\"Lengthen the target group's deregistration delay\" is wrong: it only gives requests already in progress more time while a server is removed, and moves no session data.",
+      "explanation": "A stateless web tier keeps session data in a store outside the servers, so any instance can serve any request.\n\"Turn on sticky sessions at the load balancer\" is wrong: they use cookies to support a session's tie to a target, so requests do not move freely between servers.\n\"Store each session on the web server's own EBS volume\" is wrong: the session then stays on the volume attached to that server.\n\"Lengthen the target group's deregistration delay\" is wrong: it only gives requests already in progress more time while a server is removed, and moves no session data.",
       "simplePrompt": "How can any web server handle any member's next click, even after servers are swapped?",
       "simpleExplanation": "Store sign-in session data outside the servers, so every server can read it.\n\"Turn on sticky sessions at the load balancer\" is wrong: they keep a member tied to one server.\n\"Store each session on the web server's own EBS volume\" is wrong: the session stays on that one server's disk.\n\"Lengthen the target group's deregistration delay\" is wrong: it only helps requests that are already running.",
       "sources": [
@@ -1214,9 +1214,9 @@
           "correct": true
         }
       ],
-      "explanation": "Scheduled scaling changes capacity at a time you already know.\n\"Step scaling\" is wrong: it waits for an alarm to be breached before adjusting; it would be right for adjustments that grow with the size of a breach.\n\"Predictive scaling\" is wrong: it forecasts from recurring patterns in past data, and this event has none; it would be right for load that repeats daily or weekly.\n\"Target tracking scaling\" is wrong: it reacts once the metric moves, so capacity follows the rush; it would be right for keeping a metric near a target as load changes.",
+      "explanation": "Scheduled scaling changes capacity at a time you already know.\n\"Step scaling\" is wrong: it waits for an alarm to be breached before adjusting; it would be right for adjustments that grow with the size of a breach.\n\"Predictive scaling\" is wrong: it forecasts from recurring patterns in past data, and this event has none; it would be right for load that repeats daily or weekly.\n\"Target tracking scaling\" is wrong: it reacts once the metric moves, so capacity follows the rush; it would be right for scaling on a measure such as load balancer requests per target.",
       "simplePrompt": "How can extra servers be ready when entries open?",
-      "simpleExplanation": "The time is known, so set it on a schedule.\n\"Step scaling\" is wrong: it acts after an alarm; it fits bigger changes for bigger problems.\n\"Predictive scaling\" is wrong: there is no past pattern to learn; it fits load that repeats.\n\"Target tracking scaling\" is wrong: it reacts after load rises; it fits holding a measure near a set level.",
+      "simpleExplanation": "The time is known, so set it on a schedule.\n\"Step scaling\" is wrong: it acts after an alarm; it fits bigger changes for bigger problems.\n\"Predictive scaling\" is wrong: there is no past pattern to learn; it fits load that repeats.\n\"Target tracking scaling\" is wrong: it reacts after load rises; it fits scaling on requests per server.",
       "sources": [
         "https://docs.aws.amazon.com/autoscaling/ec2/userguide/scaling-overview.html",
         "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-scheduled-scaling.html",
@@ -2634,9 +2634,9 @@
           "correct": false
         }
       ],
-      "explanation": "The group balances instances across zones and, with best effort balancing, launches elsewhere if a zone cannot.\n\"Raise its maximum when one zone fails\" is wrong: the maximum is a limit that you set.\n\"Copy each server's data between zones\" is wrong: zone balancing is about how many instances run in each zone.\n\"Switch to a larger instance type if a zone fails\" is wrong: when launches fail in a zone, the group tries another healthy zone.",
+      "explanation": "The group balances instances across zones and, with best effort balancing, launches elsewhere if a zone cannot.\n\"Raise its maximum when one zone fails\" is wrong: the maximum is a limit that you set.\n\"Copy each server's data between zones\" is wrong: zone balancing is about how many instances run in each zone.\n\"Switch to a larger instance type if a zone fails\" is wrong: with best effort balancing, the group tries another healthy zone.",
       "simplePrompt": "Pick TWO things a group does across zones.",
-      "simpleExplanation": "It spreads servers out and uses another zone if needed.\n\"Raise its maximum when one zone fails\" is wrong: you set that limit.\n\"Copy each server's data between zones\" is wrong: it only spreads servers.\n\"Switch to a larger instance type if a zone fails\" is wrong: the group tries another zone instead.",
+      "simpleExplanation": "It spreads servers out and uses another zone if needed.\n\"Raise its maximum when one zone fails\" is wrong: you set that limit.\n\"Copy each server's data between zones\" is wrong: zone balancing only spreads servers out.\n\"Switch to a larger instance type if a zone fails\" is wrong: with best effort balancing, the group tries another zone instead.",
       "sources": [
         "https://docs.aws.amazon.com/autoscaling/ec2/userguide/what-is-amazon-ec2-auto-scaling.html",
         "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-availability-zone-balanced.html",
