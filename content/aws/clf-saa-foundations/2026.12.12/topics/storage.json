@@ -15,12 +15,13 @@
       "S3 classes trade storage price against retrieval fees, minimum durations and restore time.",
       "S3 Lifecycle acts on object age; Intelligent-Tiering moves objects by how they are accessed.",
       "EFS is elastic NFS storage for Linux; FSx offers Windows File Server, NetApp ONTAP, OpenZFS and Lustre.",
-      "Storage Gateway offers file, volume and tape gateways for on-premises applications; Elastic Disaster Recovery replicates servers continuously."
+      "Storage Gateway offers file, volume and tape gateways for on-premises applications; Elastic Disaster Recovery replicates servers continuously.",
+      "A recovery point objective is how much data loss you accept; a recovery time objective is how long restoring service may take."
     ],
     "diagrams": [
-      "storage-types",
+      "clf-storage-types",
       "clf-ebs-instance-store",
-      "s3-storage-lifecycle",
+      "clf-s3-lifecycle",
       "clf-storage-gateway"
     ],
     "docLinks": [
@@ -356,7 +357,7 @@
     },
     {
       "id": "stor-sc-studio",
-      "text": "A partner print studio runs an on-site server that uses iSCSI disks. Its local capacity is nearly full. Staff work mostly on the latest orders, and the older work may live in AWS as long as the server still sees disks."
+      "text": "A partner print studio runs an on-site server that uses iSCSI disks. Its local capacity is nearly full. Staff work mostly on the latest orders, and the older work may live in AWS as long as the server keeps its current iSCSI disk setup."
     },
     {
       "id": "stor-sc-recovery",
@@ -368,15 +369,15 @@
     },
     {
       "id": "stor-sc-library",
-      "text": "Members of PhotoNest send millions of photos and clips from the mobile app. The app's own code stores and fetches each item, attaches details such as the album and camera, and the founders expect the collection to keep growing with no ceiling."
+      "text": "Members of PhotoNest send millions of photos and clips from the mobile app. The app's own code stores and fetches each item, records the album and camera for each one, and the founders expect the collection to keep growing."
     },
     {
       "id": "stor-sc-monthly",
-      "text": "PhotoNest has two needs for its application servers. A monthly copy of one server's EBS volume must be held for a year so an old file can be fetched back, with no hurry to restart anything. Separately, a vendor's clustered software runs on two instances in the same Availability Zone, and both must write to the same block device at once."
+      "text": "PhotoNest has two needs for its application servers. A monthly copy of one server's EBS volume must be held for a year so an old file can be fetched back, with no hurry to restart anything. Separately, a vendor's software runs on two instances side by side, coordinates its own writes, and both must write to the same block device at once."
     },
     {
       "id": "stor-sc-scanner",
-      "text": "The studio has two chores to fix. Its scanners save image files to a network share over SMB, and each scan should turn up in AWS as its own object while recent ones stay quick to open. Its backup software also writes nightly to physical tapes that someone drives to a vault, and the studio wants to keep that routine without the tapes."
+      "text": "The studio has two chores to fix. Its scanners save image files to a network share over SMB, and other services in AWS should be able to use each scan directly, without slowing the staff who reopen it. Its backup software also writes nightly to cartridges that someone drives to a vault, and the studio is tired of handling them but not of its backup jobs."
     },
     {
       "id": "stor-sc-onsite",
@@ -384,7 +385,7 @@
     },
     {
       "id": "stor-sc-snapchores",
-      "text": "PhotoNest now has dozens of EBS volumes. Tomas takes snapshots by hand, forgets some, and never gets round to deleting the old ones."
+      "text": "PhotoNest now has dozens of EBS volumes. Tomas takes snapshots by hand and often forgets; from now on they should be taken, and later deleted, without him."
     },
     {
       "id": "stor-sc-press",
@@ -396,7 +397,7 @@
     },
     {
       "id": "stor-sc-gallery",
-      "text": "Some albums in PhotoNest's public gallery go quiet for months and then become popular overnight. Nobody can predict which, the pictures must always open at once, and Tomas does not want retrieval fees."
+      "text": "Some albums in PhotoNest's public gallery sleep for months and then get shared and viewed thousands of times overnight, with no pattern the founders can spot. The pictures must always open at once, and Tomas does not want the bill to jump because old ones were viewed."
     },
     {
       "id": "stor-sc-office",
@@ -703,35 +704,36 @@
         "Hybrid and recovery"
       ],
       "compares": "cmp-storage-gateway",
-      "prompt": "Where is the complete dataset kept when a Volume Gateway uses stored volumes?",
+      "prompt": "How do a stored volume's backups reach AWS?",
       "options": [
         {
           "id": "a",
-          "text": "On premises, with snapshots sent to AWS",
+          "text": "As point-in-time snapshots sent asynchronously",
           "correct": true
         },
         {
           "id": "b",
-          "text": "In S3, with the busiest parts cached on site",
+          "text": "As writes confirmed in AWS before each one completes",
           "correct": false
         },
         {
           "id": "c",
-          "text": "On an EBS volume attached to the gateway in AWS",
+          "text": "As one S3 object for every saved file",
           "correct": false
         },
         {
           "id": "d",
-          "text": "On site and in AWS, with each write saved to both before it completes",
+          "text": "As virtual tapes moved to an archive",
           "correct": false
         }
       ],
-      "explanation": "Stored volumes keep the whole dataset local and back up point-in-time snapshots to AWS asynchronously.\n\"In S3, with the busiest parts cached on site\" is wrong: that is how cached volumes work.\n\"On an EBS volume attached to the gateway in AWS\" is wrong: gateway snapshots can be restored to an EBS volume, but stored volumes keep the primary data local.\n\"On site and in AWS, with each write saved to both before it completes\" is wrong: snapshots are sent to AWS asynchronously.",
-      "simplePrompt": "With stored volumes, where is the full set of data?",
-      "simpleExplanation": "All the data stays at your site, and backups go to AWS.\n\"In S3, with the busiest parts cached on site\" is wrong: that is cached volumes.\n\"On an EBS volume attached to the gateway in AWS\" is wrong: the main copy stays on site; EBS comes in only if you restore.\n\"On site and in AWS, with each write saved to both before it completes\" is wrong: the copy to AWS happens later.",
+      "explanation": "A stored volume keeps the data local and backs up point-in-time snapshots to AWS asynchronously.\n\"As writes confirmed in AWS before each one completes\" is wrong: the copy to AWS is asynchronous.\n\"As one S3 object for every saved file\" is wrong: one object per file is how S3 File Gateway works.\n\"As virtual tapes moved to an archive\" is wrong: virtual tapes belong to Tape Gateway.",
+      "simplePrompt": "How do backups of a stored volume get to AWS?",
+      "simpleExplanation": "Backups are snapshots that are sent to AWS later, in the background.\n\"As writes confirmed in AWS before each one completes\" is wrong: the work does not wait for AWS.\n\"As one S3 object for every saved file\" is wrong: that is S3 File Gateway.\n\"As virtual tapes moved to an archive\" is wrong: that is Tape Gateway.",
       "sources": [
         "https://docs.aws.amazon.com/storagegateway/latest/vgw/WhatIsStorageGateway.html",
-        "https://aws.amazon.com/storagegateway/faqs/"
+        "https://aws.amazon.com/storagegateway/faqs/",
+        "https://docs.aws.amazon.com/storagegateway/latest/tgw/WhatIsStorageGateway.html"
       ]
     },
     {
@@ -907,14 +909,14 @@
       "checkPool": false,
       "difficulty": 2,
       "tags": [
-        "S3 storage classes and lifecycle"
+        "EBS and instance store"
       ],
       "compares": "cmp-s3-automation",
       "prompt": "Which TWO statements about Amazon Data Lifecycle Manager are correct?",
       "options": [
         {
           "id": "a",
-          "text": "It automates the creation and deletion of EBS snapshots",
+          "text": "It can also manage EBS-backed AMIs",
           "correct": true
         },
         {
@@ -938,9 +940,9 @@
           "correct": false
         }
       ],
-      "explanation": "Data Lifecycle Manager automates creating, retaining and deleting EBS snapshots at no additional cost.\n\"It takes over managing snapshots that you made by hand\" is wrong: it cannot manage snapshots or AMIs created by other means.\n\"It moves objects into colder S3 classes as they grow older\" is wrong: moving S3 objects by age is the job of S3 Lifecycle.\n\"It replicates the disks of running servers continuously\" is wrong: continuous block replication is what Elastic Disaster Recovery does.",
+      "explanation": "Data Lifecycle Manager can manage EBS-backed AMIs as well as snapshots, at no additional cost.\n\"It takes over managing snapshots that you made by hand\" is wrong: it cannot manage snapshots or AMIs created by other means.\n\"It moves objects into colder S3 classes as they grow older\" is wrong: moving S3 objects by age is the job of S3 Lifecycle.\n\"It replicates the disks of running servers continuously\" is wrong: continuous block replication is what Elastic Disaster Recovery does.",
       "simplePrompt": "Pick TWO true things about Data Lifecycle Manager.",
-      "simpleExplanation": "It handles disk backups for you at no extra charge of its own; you still pay to store the snapshots.\n\"It takes over managing snapshots that you made by hand\" is wrong: it only looks after what it made.\n\"It moves objects into colder S3 classes as they grow older\" is wrong: that is S3 Lifecycle.\n\"It replicates the disks of running servers continuously\" is wrong: that is Elastic Disaster Recovery.",
+      "simpleExplanation": "It also handles server images, at no extra charge of its own; you still pay for what is stored.\n\"It takes over managing snapshots that you made by hand\" is wrong: it only looks after what it made.\n\"It moves objects into colder S3 classes as they grow older\" is wrong: that is S3 Lifecycle.\n\"It replicates the disks of running servers continuously\" is wrong: that is Elastic Disaster Recovery.",
       "sources": [
         "https://docs.aws.amazon.com/ebs/latest/userguide/snapshot-lifecycle.html",
         "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lifecycle-mgmt.html",
@@ -1333,7 +1335,7 @@
           "correct": false
         }
       ],
-      "explanation": "EFS is elastic shared NFS storage that Linux instances in several Availability Zones can use at once, with no capacity to provision.\n\"FSx for Windows File Server\" is wrong: it serves SMB shares designed around Windows, while EFS gives Linux servers elastic storage with no capacity to provision; it would be right for Windows applications that rely on Active Directory.\n\"An EBS volume with Multi-Attach\" is wrong: all instances must be in one Availability Zone and need a clustered file system; it would be right for clustered software within a zone.\n\"An S3 bucket used through its API\" is wrong: the servers' file code would need rewriting; it would be right for an application written to store whole objects.",
+      "explanation": "EFS is elastic shared NFS storage that Linux instances in several Availability Zones can use at once, with no capacity to provision.\n\"FSx for Windows File Server\" is wrong: it serves SMB shares designed around Windows, while EFS gives Linux servers elastic storage with no capacity to provision; it would be right for Windows applications that rely on Active Directory.\n\"An EBS volume with Multi-Attach\" is wrong: all instances must be in one Availability Zone and should use a clustered file system; it would be right for clustered software within a zone.\n\"An S3 bucket used through its API\" is wrong: the servers' file code would need rewriting; it would be right for an application written to store whole objects.",
       "simplePrompt": "Where should the shared template folder live?",
       "simpleExplanation": "EFS is a shared folder for Linux servers that grows on its own.\n\"FSx for Windows File Server\" is wrong: it is made for Windows; it fits Windows apps.\n\"An EBS volume with Multi-Attach\" is wrong: it stays in one zone; it fits cluster software in that zone.\n\"An S3 bucket used through its API\" is wrong: the app would need new code; it fits apps built to save objects.",
       "sources": [
@@ -1545,7 +1547,7 @@
       "options": [
         {
           "id": "a",
-          "text": "A growing media archive that is described by rich metadata",
+          "text": "Static website images fetched by address over the internet",
           "correct": false
         },
         {
@@ -1559,12 +1561,13 @@
           "correct": false
         }
       ],
-      "explanation": "Block storage suits transactional, I/O-intensive work.\n\"A growing media archive that is described by rich metadata\" is wrong: large unstructured collections with metadata point to object storage.\n\"A shared drive that several people edit under permissions\" is wrong: shared access to files with permissions is what file storage is for.",
+      "explanation": "Block storage suits transactional, I/O-intensive work.\n\"Static website images fetched by address over the internet\" is wrong: serving static website content is something object storage in S3 does.\n\"A shared drive that several people edit under permissions\" is wrong: shared access to files with permissions is what file storage is for.",
       "simplePrompt": "Which job is block storage usually used for?",
-      "simpleExplanation": "Block storage is good for busy work with lots of small changes.\n\"A growing media archive that is described by rich metadata\" is wrong: that is a job for object storage.\n\"A shared drive that several people edit under permissions\" is wrong: that is a job for file storage.",
+      "simpleExplanation": "Block storage is good for busy work with lots of small changes.\n\"Static website images fetched by address over the internet\" is wrong: that is a job for object storage.\n\"A shared drive that several people edit under permissions\" is wrong: that is a job for file storage.",
       "sources": [
         "https://aws.amazon.com/what-is/block-storage/",
-        "https://aws.amazon.com/compare/the-difference-between-block-file-object-storage/"
+        "https://aws.amazon.com/compare/the-difference-between-block-file-object-storage/",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/WebsiteHosting.html"
       ]
     },
     {
@@ -1581,17 +1584,17 @@
       "options": [
         {
           "id": "a",
-          "text": "A flat namespace in place of any folders you had before",
+          "text": "Access by object identifier in place of folders and paths",
           "correct": false
         },
         {
           "id": "b",
-          "text": "Losing the ability to change a single block on its own",
+          "text": "A limit of one server ever being able to reach the files",
           "correct": false
         },
         {
           "id": "c",
-          "text": "No added work, as block storage shares files by itself",
+          "text": "AWS running the file server and its protocols for you",
           "correct": false
         },
         {
@@ -1600,9 +1603,9 @@
           "correct": true
         }
       ],
-      "explanation": "Block storage can be made into a shared file service, but it takes additional budget and management.\n\"A flat namespace in place of any folders you had before\" is wrong: a flat namespace is how object storage arranges items.\n\"Losing the ability to change a single block on its own\" is wrong: block storage can still change one block without rewriting a whole file.\n\"No added work, as block storage shares files by itself\" is wrong: only file storage natively supports file-level protocols and permissions.",
+      "explanation": "Block storage can be made into a shared file service, but it takes additional budget and management.\n\"Access by object identifier in place of folders and paths\" is wrong: a shared file service still presents files and folders; identifiers in a flat namespace describe object storage.\n\"A limit of one server ever being able to reach the files\" is wrong: block storage can be built into a shared file service, at extra cost in budget and management.\n\"AWS running the file server and its protocols for you\" is wrong: building it on block storage takes additional management resources of your own.",
       "simplePrompt": "What happens if you make your own shared folder system from block disks?",
-      "simpleExplanation": "It can be done, but it costs more money and work.\n\"A flat namespace in place of any folders you had before\" is wrong: that is how object storage works.\n\"Losing the ability to change a single block on its own\" is wrong: block disks can still change one piece.\n\"No added work, as block storage shares files by itself\" is wrong: block disks do not share files on their own.",
+      "simpleExplanation": "It can be done, but it costs more money and work.\n\"Access by object identifier in place of folders and paths\" is wrong: that is how object storage works.\n\"A limit of one server ever being able to reach the files\" is wrong: you can share it, with extra work.\n\"AWS running the file server and its protocols for you\" is wrong: you run it yourself.",
       "sources": [
         "https://aws.amazon.com/compare/the-difference-between-block-file-object-storage/",
         "https://aws.amazon.com/what-is/block-storage/"
@@ -1665,7 +1668,7 @@
         },
         {
           "id": "b",
-          "text": "By turning on a persist setting when the instance is launched",
+          "text": "By turning on termination protection for the instance",
           "correct": false
         },
         {
@@ -1679,13 +1682,14 @@
           "correct": false
         }
       ],
-      "explanation": "Instance store data must be copied by you to more persistent storage such as EBS, S3 or EFS.\n\"By turning on a persist setting when the instance is launched\" is wrong: an instance store volume cannot be configured to persist.\n\"By hibernating the instance instead of terminating it\" is wrong: hibernating also loses instance store data.\n\"By taking a snapshot of the instance's EBS root volume\" is wrong: a snapshot backs up an EBS volume, not the disks in the host.",
+      "explanation": "Instance store data must be copied by you to more persistent storage such as EBS, S3 or EFS.\n\"By turning on termination protection for the instance\" is wrong: it guards against accidental termination, and a stop or hibernation still loses the data.\n\"By hibernating the instance instead of terminating it\" is wrong: hibernating also loses instance store data.\n\"By taking a snapshot of the instance's EBS root volume\" is wrong: a snapshot backs up an EBS volume, not the disks in the host.",
       "simplePrompt": "How do you save instance store data for good?",
-      "simpleExplanation": "You have to copy it somewhere lasting yourself.\n\"By turning on a persist setting when the instance is launched\" is wrong: there is no such setting.\n\"By hibernating the instance instead of terminating it\" is wrong: hibernating loses it too.\n\"By taking a snapshot of the instance's EBS root volume\" is wrong: that only backs up the EBS disk.",
+      "simpleExplanation": "You have to copy it somewhere lasting yourself.\n\"By turning on termination protection for the instance\" is wrong: it stops accidental deletion of the server, not loss on a stop.\n\"By hibernating the instance instead of terminating it\" is wrong: hibernating loses it too.\n\"By taking a snapshot of the instance's EBS root volume\" is wrong: that only backs up the EBS disk.",
       "sources": [
         "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instance-store-lifetime.html",
         "https://docs.aws.amazon.com/ebs/latest/userguide/what-is-ebs.html",
-        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/InstanceStorage.html"
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/InstanceStorage.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/Using_ChangingDisableAPITermination.html"
       ]
     },
     {
@@ -1835,21 +1839,17 @@
           "id": "c",
           "text": "An access control list",
           "correct": false
-        },
-        {
-          "id": "d",
-          "text": "S3 Object Lock",
-          "correct": false
         }
       ],
-      "explanation": "A presigned URL gives time-limited access to a specific object without changing the bucket policy.\n\"A website endpoint\" is wrong: it serves content that has been made publicly readable.\n\"An access control list\" is wrong: ACLs are disabled by default and access is managed with policies.\n\"S3 Object Lock\" is wrong: it stops objects being deleted or overwritten and gives nobody access.",
+      "explanation": "A presigned URL gives time-limited access to a specific object without changing the bucket policy.\n\"A website endpoint\" is wrong: it serves content that has been made publicly readable.\n\"An access control list\" is wrong: ACLs are disabled by default and access is managed with policies.",
       "simplePrompt": "How can you let someone fetch one private file for a short time?",
-      "simpleExplanation": "A presigned link works for a limited time on one file.\n\"A website endpoint\" is wrong: it needs the files to be public.\n\"An access control list\" is wrong: these are switched off by default.\n\"S3 Object Lock\" is wrong: it protects files and does not share them.",
+      "simpleExplanation": "A presigned link works for a limited time on one file.\n\"A website endpoint\" is wrong: it needs the files to be public.\n\"An access control list\" is wrong: these are switched off by default.",
       "sources": [
         "https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html",
         "https://docs.aws.amazon.com/AmazonS3/latest/userguide/WebsiteEndpoints.html",
         "https://docs.aws.amazon.com/AmazonS3/latest/userguide/bucket-policies.html",
-        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html"
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication.html"
       ]
     },
     {
@@ -1940,33 +1940,30 @@
       "options": [
         {
           "id": "a",
-          "text": "Each visitor has been sent a presigned URL",
+          "text": "Block Public Access stays on for the bucket",
           "correct": false
         },
         {
           "id": "b",
-          "text": "The bucket has had versioning turned on",
+          "text": "Default encryption has been switched off",
           "correct": false
         },
         {
           "id": "c",
-          "text": "The pages are stored in S3 Standard-IA",
-          "correct": false
-        },
-        {
-          "id": "d",
           "text": "The content has been made publicly readable",
           "correct": true
         }
       ],
-      "explanation": "For a public website endpoint the content must be made publicly readable.\n\"Each visitor has been sent a presigned URL\" is wrong: a presigned URL is for temporary access to a specific object, not for serving a public site.\n\"The bucket has had versioning turned on\" is wrong: versioning protects object copies and has nothing to do with who may read them.\n\"The pages are stored in S3 Standard-IA\" is wrong: the storage class does not grant anyone access.",
+      "explanation": "For a public website endpoint the content must be made publicly readable.\n\"Block Public Access stays on for the bucket\" is wrong: it overrides permissions that would grant public access, so visitors could not read the pages.\n\"Default encryption has been switched off\" is wrong: encryption of new uploads cannot be turned off, and it does not decide who may read.",
       "simplePrompt": "What is needed for people to see a site hosted straight from S3?",
-      "simpleExplanation": "The files have to be public.\n\"Each visitor has been sent a presigned URL\" is wrong: that is for single files for a short time.\n\"The bucket has had versioning turned on\" is wrong: versioning is only about keeping copies.\n\"The pages are stored in S3 Standard-IA\" is wrong: the class does not decide who can read.",
+      "simpleExplanation": "The files have to be public.\n\"Block Public Access stays on for the bucket\" is wrong: it keeps the files private.\n\"Default encryption has been switched off\" is wrong: it cannot be switched off, and it is not about who can read.",
       "sources": [
         "https://docs.aws.amazon.com/AmazonS3/latest/userguide/WebsiteEndpoints.html",
         "https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html",
         "https://docs.aws.amazon.com/AmazonS3/latest/userguide/Versioning.html",
-        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-class-intro.html"
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-class-intro.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-control-block-public-access.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/default-encryption-faq.html"
       ]
     },
     {
@@ -1996,31 +1993,32 @@
       "tags": [
         "S3 storage classes and lifecycle"
       ],
-      "compares": "cmp-s3-archive",
-      "prompt": "Which archive class lets you read an object with no restore step first?",
+      "compares": "cmp-s3-automation",
+      "prompt": "What happens by default when a Lifecycle rule would transition an object smaller than 128 kilobytes?",
       "options": [
         {
           "id": "a",
-          "text": "S3 Glacier Flexible Retrieval",
+          "text": "It is moved at once and billed as a larger object",
           "correct": false
         },
         {
           "id": "b",
-          "text": "S3 Glacier Instant Retrieval",
+          "text": "It stays put and is not transitioned",
           "correct": true
         },
         {
           "id": "c",
-          "text": "S3 Glacier Deep Archive",
+          "text": "It is moved only when the target is a Glacier archive class",
           "correct": false
         }
       ],
-      "explanation": "Glacier Instant Retrieval gives millisecond access with no restore step.\n\"S3 Glacier Flexible Retrieval\" is wrong: its objects must be restored before they can be read.\n\"S3 Glacier Deep Archive\" is wrong: its objects must be restored, which takes hours.",
-      "simplePrompt": "Which archive class can be read straight away?",
-      "simpleExplanation": "Instant Retrieval opens at once.\n\"S3 Glacier Flexible Retrieval\" is wrong: you must restore them first.\n\"S3 Glacier Deep Archive\" is wrong: you must restore them and wait hours.",
+      "explanation": "By default S3 Lifecycle does not transition objects smaller than 128 kilobytes.\n\"It is moved at once and billed as a larger object\" is wrong: a minimum billable size is a rule of some classes, and by default the object is not moved.\n\"It is moved only when the target is a Glacier archive class\" is wrong: by default it is not transitioned to any storage class.",
+      "simplePrompt": "A Lifecycle rule meets a very small file. What happens by default?",
+      "simpleExplanation": "Very small files are left where they are unless you change that.\n\"It is moved at once and billed as a larger object\" is wrong: by default it is not moved.\n\"It is moved only when the target is a Glacier archive class\" is wrong: by default it does not move to any class.",
       "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/lifecycle-transition-general-considerations.html",
         "https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-class-intro.html",
-        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/restoring-objects-retrieval-options.html"
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lifecycle-mgmt.html"
       ]
     },
     {
@@ -2115,11 +2113,11 @@
         "S3 storage classes and lifecycle"
       ],
       "compares": "cmp-s3-automation",
-      "prompt": "What removes old noncurrent versions when a Lifecycle rule already expires the current ones?",
+      "prompt": "Current objects already expire by a rule; what else is needed to clear older versions?",
       "options": [
         {
           "id": "a",
-          "text": "The same expiration action, on a later pass",
+          "text": "The same Lifecycle expiration, on a later pass",
           "correct": false
         },
         {
@@ -2134,13 +2132,13 @@
         },
         {
           "id": "d",
-          "text": "A separate Lifecycle action for noncurrent versions",
+          "text": "Another Lifecycle action aimed at them",
           "correct": true
         }
       ],
-      "explanation": "Noncurrent versions need their own Lifecycle action.\n\"The same expiration action, on a later pass\" is wrong: expiration applies to the current version and has no effect on noncurrent ones.\n\"Suspending versioning on the whole bucket\" is wrong: suspending versioning changes what happens next; it is not a removal rule.\n\"Intelligent-Tiering, once the copies go unread\" is wrong: Intelligent-Tiering moves objects between access tiers and does not expire them.",
-      "simplePrompt": "Current versions expire by a rule. What gets rid of the old copies?",
-      "simpleExplanation": "You need another rule just for the old copies.\n\"The same expiration action, on a later pass\" is wrong: that action only handles the newest copy.\n\"Suspending versioning on the whole bucket\" is wrong: pausing versioning is not a clean-up rule.\n\"Intelligent-Tiering, once the copies go unread\" is wrong: it moves files and does not delete them.",
+      "explanation": "Noncurrent versions need their own Lifecycle action.\n\"The same Lifecycle expiration, on a later pass\" is wrong: expiration applies to the current version and has no effect on noncurrent ones.\n\"Suspending versioning on the whole bucket\" is wrong: suspending versioning changes what happens next; it is not a removal rule.\n\"Intelligent-Tiering, once the copies go unread\" is wrong: Intelligent-Tiering moves objects between access tiers and does not expire them.",
+      "simplePrompt": "Current files expire by a rule. What clears the old copies?",
+      "simpleExplanation": "You need another rule just for the old copies.\n\"The same Lifecycle expiration, on a later pass\" is wrong: that action only handles the newest copy.\n\"Suspending versioning on the whole bucket\" is wrong: pausing versioning is not a clean-up rule.\n\"Intelligent-Tiering, once the copies go unread\" is wrong: it moves files and does not delete them.",
       "sources": [
         "https://docs.aws.amazon.com/AmazonS3/latest/userguide/lifecycle-expire-general-considerations.html",
         "https://docs.aws.amazon.com/AmazonS3/latest/userguide/Versioning.html",
@@ -2157,13 +2155,13 @@
       "tags": [
         "Shared file systems"
       ],
-      "statement": "With Amazon EFS you have to provision the storage capacity before adding files.",
-      "answer": false,
-      "explanation": "This is false because EFS is fully elastic and grows and shrinks as files are added and removed.",
-      "simplePrompt": "You must pick a size for EFS before using it.",
-      "simpleExplanation": "This is false because EFS grows and shrinks by itself.",
+      "statement": "A Linux server in your own building can mount an Amazon EFS file system over AWS Direct Connect or a VPN.",
+      "answer": true,
+      "explanation": "This is true because on-premises Linux servers can mount EFS once they have a Direct Connect or VPN connection.",
+      "simplePrompt": "A Linux server at your site can use EFS over a private link or VPN.",
+      "simpleExplanation": "This is true: with Direct Connect or a VPN, your own Linux servers can mount EFS.",
       "sources": [
-        "https://docs.aws.amazon.com/efs/latest/ug/whatisefs.html"
+        "https://aws.amazon.com/efs/faq/"
       ]
     },
     {
@@ -2337,7 +2335,7 @@
       "options": [
         {
           "id": "a",
-          "text": "Several people working in the same set of files at once",
+          "text": "Several people editing the same documents at once",
           "correct": true
         },
         {
@@ -2347,7 +2345,7 @@
         },
         {
           "id": "c",
-          "text": "Permissions and protocols that work file by file",
+          "text": "Permissions set on shared folders and documents",
           "correct": true
         },
         {
@@ -2393,7 +2391,7 @@
         },
         {
           "id": "c",
-          "text": "The instances are spread over two Regions",
+          "text": "The volume is the boot disk of each instance",
           "correct": false
         },
         {
@@ -2407,9 +2405,9 @@
           "correct": false
         }
       ],
-      "explanation": "Multi-Attach connects an io1 or io2 volume to instances in one zone, and they need a clustered file system.\n\"The volume is of a general purpose type\" is wrong: Multi-Attach is not available on general purpose volumes.\n\"The instances are spread over two Regions\" is wrong: all the instances must be in the same zone.\n\"The volume has been created as Multi-AZ\" is wrong: Multi-AZ volumes do not support Multi-Attach.",
+      "explanation": "Multi-Attach connects an io1, io2 or io2a volume to instances in one zone, and they should use a clustered file system.\n\"The volume is of a general purpose type\" is wrong: Multi-Attach is not available on general purpose volumes.\n\"The volume is the boot disk of each instance\" is wrong: Multi-Attach volumes cannot be created as boot volumes.\n\"The volume has been created as Multi-AZ\" is wrong: Multi-AZ volumes do not support Multi-Attach.",
       "simplePrompt": "Pick TWO rules of Multi-Attach.",
-      "simpleExplanation": "Same zone, and a file system made for sharing.\n\"The volume is of a general purpose type\" is wrong: general purpose disks cannot do this.\n\"The instances are spread over two Regions\" is wrong: they cannot be in different Regions.\n\"The volume has been created as Multi-AZ\" is wrong: Multi-AZ disks cannot do this.",
+      "simpleExplanation": "Same zone, and a file system that is meant to be shared.\n\"The volume is of a general purpose type\" is wrong: general purpose disks cannot do this.\n\"The volume is the boot disk of each instance\" is wrong: a shared disk cannot be a start-up disk.\n\"The volume has been created as Multi-AZ\" is wrong: Multi-AZ disks cannot do this.",
       "sources": [
         "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volumes-multi.html",
         "https://aws.amazon.com/ebs/faqs/"
@@ -2438,7 +2436,7 @@
         },
         {
           "id": "c",
-          "text": "They restore only into the zone they came from",
+          "text": "Each one can be attached to an instance directly as a disk",
           "correct": false
         },
         {
@@ -2452,9 +2450,9 @@
           "correct": false
         }
       ],
-      "explanation": "A snapshot persists independently of its volume and its data is replicated across the Region's zones.\n\"Each one saves the whole volume again in full\" is wrong: snapshots are incremental.\n\"They restore only into the zone they came from\" is wrong: a volume can be restored in any zone of the Region.\n\"AWS takes them for you unless you opt out\" is wrong: AWS does not back up EBS volumes automatically.",
+      "explanation": "A snapshot persists independently of its volume and its data is replicated across the Region's zones.\n\"Each one saves the whole volume again in full\" is wrong: snapshots are incremental.\n\"Each one can be attached to an instance directly as a disk\" is wrong: a volume has to be created from the snapshot first.\n\"AWS takes them for you unless you opt out\" is wrong: AWS does not back up EBS volumes automatically.",
       "simplePrompt": "Pick TWO true things about EBS backups.",
-      "simpleExplanation": "Backups outlive the disk and are kept across the whole Region.\n\"Each one saves the whole volume again in full\" is wrong: only changes are saved.\n\"They restore only into the zone they came from\" is wrong: you can restore in any zone.\n\"AWS takes them for you unless you opt out\" is wrong: you have to create them.",
+      "simpleExplanation": "Backups outlive the disk and are kept across the whole Region.\n\"Each one saves the whole volume again in full\" is wrong: only changes are saved.\n\"Each one can be attached to an instance directly as a disk\" is wrong: you make a new disk from it first.\n\"AWS takes them for you unless you opt out\" is wrong: you have to create them.",
       "sources": [
         "https://docs.aws.amazon.com/ebs/latest/userguide/what-is-ebs.html",
         "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-snapshots.html"
@@ -2488,13 +2486,13 @@
         },
         {
           "id": "d",
-          "text": "It is on by itself for each new volume, like S3 uploads",
+          "text": "Snapshots of an encrypted volume are stored unencrypted",
           "correct": false
         }
       ],
-      "explanation": "EBS encryption uses AWS KMS keys and protects data at rest and in transit between instance and volume.\n\"One setting turns it on for every Region at once\" is wrong: the default setting is made per Region.\n\"It is on by itself for each new volume, like S3 uploads\" is wrong: encryption by default for EBS is a setting that you turn on.",
+      "explanation": "EBS encryption uses AWS KMS keys and protects data at rest and in transit between instance and volume.\n\"One setting turns it on for every Region at once\" is wrong: the default setting is made per Region.\n\"Snapshots of an encrypted volume are stored unencrypted\" is wrong: by default the key that encrypts the volume also encrypts the snapshots made from it.",
       "simplePrompt": "Pick TWO true things about disk encryption.",
-      "simpleExplanation": "It uses KMS keys and guards both stored and moving data.\n\"One setting turns it on for every Region at once\" is wrong: you set it in each Region.\n\"It is on by itself for each new volume, like S3 uploads\" is wrong: you have to switch it on.",
+      "simpleExplanation": "It uses KMS keys and guards both stored and moving data.\n\"One setting turns it on for every Region at once\" is wrong: you set it in each Region.\n\"Snapshots of an encrypted volume are stored unencrypted\" is wrong: the backups are encrypted too.",
       "sources": [
         "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-encryption.html",
         "https://aws.amazon.com/ebs/faqs/",
@@ -2560,7 +2558,7 @@
         },
         {
           "id": "c",
-          "text": "Archive old records cheaply for many years of retention",
+          "text": "Replicate only your data files, leaving the operating system behind",
           "correct": false
         },
         {
@@ -2574,9 +2572,9 @@
           "correct": false
         }
       ],
-      "explanation": "Elastic Disaster Recovery converts servers to boot on AWS and can fail them back to the original infrastructure.\n\"Archive old records cheaply for many years of retention\" is wrong: long-term retention is what backups are for.\n\"Delete old EBS snapshots on a schedule you define\" is wrong: removing old snapshots is what Data Lifecycle Manager automates.\n\"Present cloud-backed block disks to local servers\" is wrong: that is what Volume Gateway does.",
+      "explanation": "Elastic Disaster Recovery converts servers to boot on AWS and can fail them back to the original infrastructure.\n\"Replicate only your data files, leaving the operating system behind\" is wrong: it replicates disk blocks and converts servers so that they boot on AWS.\n\"Delete old EBS snapshots on a schedule you define\" is wrong: removing old snapshots is what Data Lifecycle Manager automates.\n\"Present cloud-backed block disks to local servers\" is wrong: that is what Volume Gateway does.",
       "simplePrompt": "Pick TWO things Elastic Disaster Recovery does.",
-      "simpleExplanation": "It can make your servers run on AWS and later send them home.\n\"Archive old records cheaply for many years of retention\" is wrong: keeping old records is a backup job.\n\"Delete old EBS snapshots on a schedule you define\" is wrong: that is Data Lifecycle Manager.\n\"Present cloud-backed block disks to local servers\" is wrong: that is Volume Gateway.",
+      "simpleExplanation": "It can make your servers run on AWS and later send them home.\n\"Replicate only your data files, leaving the operating system behind\" is wrong: it copies whole disks so the server can start.\n\"Delete old EBS snapshots on a schedule you define\" is wrong: that is Data Lifecycle Manager.\n\"Present cloud-backed block disks to local servers\" is wrong: that is Volume Gateway.",
       "sources": [
         "https://docs.aws.amazon.com/drs/latest/userguide/failback.html",
         "https://docs.aws.amazon.com/drs/latest/userguide/what-is-drs.html",
@@ -2757,18 +2755,19 @@
         },
         {
           "id": "e",
-          "text": "A bucket holds a limited number of objects before it is full",
+          "text": "Deleting a bucket leaves its objects stored in the account",
           "correct": false
         }
       ],
-      "explanation": "Data stays in the chosen Region, and shared-namespace bucket names are unique within a partition.\n\"A general purpose bucket can be renamed after creation\" is wrong: its name cannot be changed.\n\"A new bucket keeps every version of objects from the start\" is wrong: versioning is off by default.\n\"A bucket holds a limited number of objects before it is full\" is wrong: there is no limit on the number of objects.",
+      "explanation": "Data stays in the chosen Region, and shared-namespace bucket names are unique within a partition.\n\"A general purpose bucket can be renamed after creation\" is wrong: its name cannot be changed.\n\"A new bucket keeps every version of objects from the start\" is wrong: versioning is off by default.\n\"Deleting a bucket leaves its objects stored in the account\" is wrong: a bucket has to be emptied before it can be deleted.",
       "simplePrompt": "Pick TWO true things about buckets.",
-      "simpleExplanation": "Files stay in their Region, and the shared names are one of a kind.\n\"A general purpose bucket can be renamed after creation\" is wrong: you cannot rename it.\n\"A new bucket keeps every version of objects from the start\" is wrong: versioning starts off.\n\"A bucket holds a limited number of objects before it is full\" is wrong: there is no object limit.",
+      "simpleExplanation": "Files stay in their Region, and the shared names are one of a kind.\n\"A general purpose bucket can be renamed after creation\" is wrong: you cannot rename it.\n\"A new bucket keeps every version of objects from the start\" is wrong: versioning starts off.\n\"Deleting a bucket leaves its objects stored in the account\" is wrong: you must empty a bucket before deleting it.",
       "sources": [
         "https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingBucket.html",
         "https://docs.aws.amazon.com/AmazonS3/latest/userguide/bucketnamingrules.html",
         "https://docs.aws.amazon.com/AmazonS3/latest/userguide/Versioning.html",
-        "https://aws.amazon.com/s3/faqs/"
+        "https://aws.amazon.com/s3/faqs/",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/delete-bucket.html"
       ]
     },
     {
@@ -2785,17 +2784,17 @@
       "options": [
         {
           "id": "a",
-          "text": "It is designed to be just as durable",
+          "text": "Its durability design is the same",
           "correct": true
         },
         {
           "id": "b",
-          "text": "It is better protected if a zone is destroyed",
+          "text": "It has no minimum storage duration",
           "correct": false
         },
         {
           "id": "c",
-          "text": "It is designed to be less available",
+          "text": "Its availability design is lower",
           "correct": true
         },
         {
@@ -2809,9 +2808,9 @@
           "correct": false
         }
       ],
-      "explanation": "One Zone-IA is as durable by design as Standard-IA but less available and less resilient.\n\"It is better protected if a zone is destroyed\" is wrong: its data is not resilient to the loss of its single zone.\n\"It does away with the fee for retrieving data\" is wrong: it also charges per gigabyte retrieved.\n\"It needs a restore request before each read\" is wrong: it gives millisecond access.",
+      "explanation": "One Zone-IA is as durable by design as Standard-IA but less available and less resilient.\n\"It has no minimum storage duration\" is wrong: it has a 30-day minimum storage duration.\n\"It does away with the fee for retrieving data\" is wrong: it also charges per gigabyte retrieved.\n\"It needs a restore request before each read\" is wrong: it gives millisecond access.",
       "simplePrompt": "Pick TWO true things about One Zone-IA next to Standard-IA.",
-      "simpleExplanation": "Just as safe from errors, but less available.\n\"It is better protected if a zone is destroyed\" is wrong: it is less protected.\n\"It does away with the fee for retrieving data\" is wrong: you still pay to read.\n\"It needs a restore request before each read\" is wrong: it opens at once.",
+      "simpleExplanation": "Just as safe from errors, but less available.\n\"It has no minimum storage duration\" is wrong: you pay for at least 30 days.\n\"It does away with the fee for retrieving data\" is wrong: you still pay to read.\n\"It needs a restore request before each read\" is wrong: it opens at once.",
       "sources": [
         "https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-class-intro.html"
       ]
@@ -2830,7 +2829,7 @@
       "options": [
         {
           "id": "a",
-          "text": "Standard retrievals finish within milliseconds",
+          "text": "Standard retrievals typically take under five minutes",
           "correct": false
         },
         {
@@ -2854,9 +2853,9 @@
           "correct": false
         }
       ],
-      "explanation": "Bulk retrievals are free and expedited ones typically take 1 to 5 minutes.\n\"Standard retrievals finish within milliseconds\" is wrong: standard restores typically take 3 to 5 hours.\n\"Bulk retrievals typically need two full days\" is wrong: bulk restores typically finish within 5 to 12 hours.\n\"Objects can be read while still archived\" is wrong: they must be restored before they can be read.",
+      "explanation": "Bulk retrievals are free and expedited ones typically take 1 to 5 minutes.\n\"Standard retrievals typically take under five minutes\" is wrong: standard restores typically take 3 to 5 hours.\n\"Bulk retrievals typically need two full days\" is wrong: bulk restores typically finish within 5 to 12 hours.\n\"Objects can be read while still archived\" is wrong: they must be restored before they can be read.",
       "simplePrompt": "Pick TWO true things about restoring from Flexible Retrieval.",
-      "simpleExplanation": "The slow bulk way is free, and the fast way takes minutes.\n\"Standard retrievals finish within milliseconds\" is wrong: they take hours.\n\"Bulk retrievals typically need two full days\" is wrong: they finish within half a day.\n\"Objects can be read while still archived\" is wrong: restore them first.",
+      "simpleExplanation": "The slow bulk way is free, and the fast way takes minutes.\n\"Standard retrievals typically take under five minutes\" is wrong: they take hours.\n\"Bulk retrievals typically need two full days\" is wrong: they finish within half a day.\n\"Objects can be read while still archived\" is wrong: restore them first.",
       "sources": [
         "https://aws.amazon.com/s3/faqs/",
         "https://docs.aws.amazon.com/AmazonS3/latest/userguide/restoring-objects-retrieval-options.html",
@@ -2938,18 +2937,18 @@
         },
         {
           "id": "d",
-          "text": "Applications that connect only over SMB",
+          "text": "Applications that connect over SMB",
           "correct": false
         },
         {
           "id": "e",
-          "text": "Clients that speak only iSCSI",
+          "text": "Clients that speak iSCSI",
           "correct": false
         }
       ],
-      "explanation": "EFS can be used from several compute services, including Lambda and Fargate.\n\"Windows-based EC2 instances\" is wrong: EFS is not supported on Windows instances.\n\"Applications that connect only over SMB\" is wrong: EFS is accessed with the NFS protocol.\n\"Clients that speak only iSCSI\" is wrong: iSCSI is a block protocol, and EFS is a file system.",
+      "explanation": "EFS can be used from several compute services, including Lambda and Fargate.\n\"Windows-based EC2 instances\" is wrong: EFS is not supported on Windows instances.\n\"Applications that connect over SMB\" is wrong: EFS is accessed with the NFS protocol.\n\"Clients that speak iSCSI\" is wrong: iSCSI is a block protocol, and EFS is a file system.",
       "simplePrompt": "Pick TWO that can use EFS.",
-      "simpleExplanation": "Lambda can use it, and so can Fargate containers.\n\"Windows-based EC2 instances\" is wrong: Windows servers are not supported.\n\"Applications that connect only over SMB\" is wrong: EFS speaks NFS, not SMB.\n\"Clients that speak only iSCSI\" is wrong: iSCSI is for disks, not shared folders.",
+      "simpleExplanation": "Lambda can use it, and so can Fargate containers.\n\"Windows-based EC2 instances\" is wrong: Windows servers are not supported.\n\"Applications that connect over SMB\" is wrong: EFS speaks NFS, not SMB.\n\"Clients that speak iSCSI\" is wrong: iSCSI is for disks, not shared folders.",
       "sources": [
         "https://docs.aws.amazon.com/efs/latest/ug/whatisefs.html",
         "https://aws.amazon.com/fsx/netapp-ontap/"
@@ -2978,12 +2977,12 @@
         },
         {
           "id": "c",
-          "text": "A One Zone type keeps data safe if its zone is destroyed",
+          "text": "A One Zone type is the recommended choice for new data",
           "correct": false
         },
         {
           "id": "d",
-          "text": "A Regional one can be mounted by a single instance at a time",
+          "text": "A Regional one can be mounted from only one of its zones",
           "correct": false
         },
         {
@@ -2992,13 +2991,14 @@
           "correct": true
         }
       ],
-      "explanation": "Regional file systems span several zones, and both types are designed for 11 nines of durability.\n\"A One Zone type is the one that offers the Archive class\" is wrong: Archive is supported on Regional file systems only.\n\"A One Zone type keeps data safe if its zone is destroyed\" is wrong: its data might be lost if that zone is damaged.\n\"A Regional one can be mounted by a single instance at a time\" is wrong: thousands of instances can access a file system together.",
+      "explanation": "Regional file systems span several zones, and both types are designed for 11 nines of durability.\n\"A One Zone type is the one that offers the Archive class\" is wrong: Archive is supported on Regional file systems only.\n\"A One Zone type is the recommended choice for new data\" is wrong: Regional file systems are the recommended type.\n\"A Regional one can be mounted from only one of its zones\" is wrong: you can create a mount target in each Availability Zone.",
       "simplePrompt": "Pick TWO true things about the two kinds of EFS.",
-      "simpleExplanation": "The Regional kind uses several zones, and both are very durable.\n\"A One Zone type is the one that offers the Archive class\" is wrong: Archive is on the Regional kind.\n\"A One Zone type keeps data safe if its zone is destroyed\" is wrong: one zone can be lost.\n\"A Regional one can be mounted by a single instance at a time\" is wrong: very many servers can share it.",
+      "simpleExplanation": "The Regional kind uses several zones, and both are very durable.\n\"A One Zone type is the one that offers the Archive class\" is wrong: Archive is on the Regional kind.\n\"A One Zone type is the recommended choice for new data\" is wrong: AWS recommends the Regional kind.\n\"A Regional one can be mounted from only one of its zones\" is wrong: each zone can have its own way in.",
       "sources": [
         "https://docs.aws.amazon.com/efs/latest/ug/features.html",
         "https://aws.amazon.com/efs/faq/",
-        "https://aws.amazon.com/efs/storage-classes/"
+        "https://aws.amazon.com/efs/storage-classes/",
+        "https://docs.aws.amazon.com/efs/latest/ug/how-it-works.html"
       ]
     },
     {
@@ -3085,7 +3085,7 @@
         }
       ],
       "explanation": "ONTAP offers cloning and replication and tiers data to lower-cost storage automatically.\n\"You need a scratch file system for a short run\" is wrong: scratch file systems are an FSx for Lustre choice.\n\"You are moving a ZFS server over unchanged\" is wrong: moving ZFS file servers points to FSx for OpenZFS.\n\"You want storage with no capacity to set up at all\" is wrong: serverless elastic capacity is how Amazon EFS is described.",
-      "simplePrompt": "Pick TWO reasons to choose this option.",
+      "simplePrompt": "Pick TWO reasons to choose FSx for NetApp ONTAP.",
       "simpleExplanation": "It can copy volumes itself and moves quiet data to cheaper storage.\n\"You need a scratch file system for a short run\" is wrong: that is Lustre.\n\"You are moving a ZFS server over unchanged\" is wrong: that is the OpenZFS option.\n\"You want storage with no capacity to set up at all\" is wrong: that is EFS.",
       "sources": [
         "https://docs.aws.amazon.com/fsx/latest/ONTAPGuide/what-is-fsx-ontap.html",
@@ -3161,19 +3161,20 @@
         },
         {
           "id": "d",
-          "text": "Multi-AZ replication of the volume",
+          "text": "Turning off DeleteOnTermination for the volume",
           "correct": false
         }
       ],
-      "explanation": "Snapshots are point-in-time backups that persist on their own and suit retention.\n\"AWS Elastic Disaster Recovery\" is wrong: it is for getting servers running again quickly; it would be right if the server had to be back in minutes.\n\"S3 Versioning\" is wrong: it keeps variants of S3 objects, not copies of volumes; it would be right for recovering overwritten files in a bucket.\n\"Multi-AZ replication of the volume\" is wrong: the standby mirrors current writes; it would be right for riding out the loss of a zone.",
+      "explanation": "Snapshots are point-in-time backups that persist on their own and suit retention.\n\"AWS Elastic Disaster Recovery\" is wrong: it is for getting servers running again quickly; it would be right if the server had to be back in minutes.\n\"S3 Versioning\" is wrong: it keeps variants of S3 objects, not copies of volumes; it would be right for recovering overwritten files in a bucket.\n\"Turning off DeleteOnTermination for the volume\" is wrong: it keeps the volume after the instance ends but holds only its current data; it would be right for keeping a disk after its server is terminated.",
       "simplePrompt": "What should hold the monthly copies?",
-      "simpleExplanation": "Snapshots keep a picture of the disk as it was.\n\"AWS Elastic Disaster Recovery\" is wrong: it is for fast server recovery; it fits needing the server back quickly.\n\"S3 Versioning\" is wrong: it is for files in buckets; it fits undoing changes there.\n\"Multi-AZ replication of the volume\" is wrong: it only keeps today's data; it fits surviving a zone problem.",
+      "simpleExplanation": "Snapshots keep a picture of the disk as it was.\n\"AWS Elastic Disaster Recovery\" is wrong: it is for fast server recovery; it fits needing the server back quickly.\n\"S3 Versioning\" is wrong: it is for files in buckets; it fits undoing changes there.\n\"Turning off DeleteOnTermination for the volume\" is wrong: it keeps the disk, not older copies of it; it fits keeping a disk after the server is gone.",
       "sources": [
         "https://docs.aws.amazon.com/ebs/latest/userguide/what-is-ebs.html",
         "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-snapshots.html",
         "https://aws.amazon.com/disaster-recovery/faqs/",
         "https://docs.aws.amazon.com/AmazonS3/latest/userguide/Versioning.html",
-        "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-multi-az-volumes.html"
+        "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-multi-az-volumes.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/preserving-volumes-on-termination.html"
       ]
     },
     {
@@ -3187,16 +3188,16 @@
       ],
       "scenarioId": "stor-sc-onsite",
       "compares": "cmp-recovery",
-      "prompt": "What should protect the order server?",
+      "prompt": "Which service lets the studio start the server as it was before an attack?",
       "options": [
         {
           "id": "a",
-          "text": "Volume Gateway with stored volumes",
+          "text": "S3 Replication of nightly server image files",
           "correct": false
         },
         {
           "id": "b",
-          "text": "S3 Object Lock on stored backup copies",
+          "text": "Tape Gateway",
           "correct": false
         },
         {
@@ -3210,16 +3211,19 @@
           "correct": true
         }
       ],
-      "explanation": "Elastic Disaster Recovery replicates the server and can launch it from a point before the incident within minutes.\n\"Volume Gateway with stored volumes\" is wrong: it backs up volume snapshots rather than launching whole servers; it would be right for local disks with copies in AWS.\n\"S3 Object Lock on stored backup copies\" is wrong: it stops objects being changed or deleted but starts no server; it would be right for protecting records from tampering.\n\"S3 Versioning on a bucket of server files\" is wrong: it brings back earlier object versions but starts no server; it would be right for undoing overwrites of files.",
-      "simplePrompt": "What should protect the order server?",
-      "simpleExplanation": "It can start the server in AWS as it was before the attack.\n\"Volume Gateway with stored volumes\" is wrong: it backs up disks; it fits keeping disk copies in AWS.\n\"S3 Object Lock on stored backup copies\" is wrong: it locks files but starts no server; it fits keeping records unaltered.\n\"S3 Versioning on a bucket of server files\" is wrong: it restores files, not servers; it fits undoing file changes.",
+      "explanation": "Elastic Disaster Recovery replicates the server and can launch it from a point before the incident within minutes.\n\"S3 Replication of nightly server image files\" is wrong: it copies objects to another bucket and starts no server; it would be right for keeping a second copy in another Region.\n\"Tape Gateway\" is wrong: archived tapes take hours to retrieve and start no server; it would be right for long-term tape-style backups.\n\"S3 Versioning on a bucket of server files\" is wrong: it brings back earlier object versions but starts no server; it would be right for undoing overwrites of files.",
+      "simplePrompt": "Which service can bring the server back as it was?",
+      "simpleExplanation": "It can start the server in AWS as it was before the attack.\n\"S3 Replication of nightly server image files\" is wrong: it only copies files; it fits keeping a second copy elsewhere.\n\"Tape Gateway\" is wrong: tapes take hours to fetch; it fits long-term backups.\n\"S3 Versioning on a bucket of server files\" is wrong: it restores files, not servers; it fits undoing file changes.",
       "sources": [
         "https://docs.aws.amazon.com/drs/latest/userguide/what-is-drs.html",
         "https://aws.amazon.com/disaster-recovery/faqs/",
         "https://aws.amazon.com/disaster-recovery/",
         "https://docs.aws.amazon.com/storagegateway/latest/vgw/WhatIsStorageGateway.html",
         "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html",
-        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/Versioning.html"
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/Versioning.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication.html",
+        "https://aws.amazon.com/storagegateway/vtl/",
+        "https://aws.amazon.com/storagegateway/faqs/"
       ]
     },
     {
@@ -3233,7 +3237,7 @@
       ],
       "scenarioId": "stor-sc-scanner",
       "compares": "cmp-storage-gateway",
-      "prompt": "Which gateway type should handle the scans?",
+      "prompt": "What should handle the scans?",
       "options": [
         {
           "id": "a",
@@ -3257,7 +3261,7 @@
         }
       ],
       "explanation": "S3 File Gateway takes files over SMB, stores each as an S3 object and caches recent data locally.\n\"Volume Gateway with cached volumes\" is wrong: it presents iSCSI disks rather than shares; it would be right for servers short of local disk space.\n\"FSx for Windows File Server over a VPN\" is wrong: it keeps files on a Windows file system, not as S3 objects; it would be right for Windows shares hosted in AWS.\n\"Tape Gateway\" is wrong: it presents a virtual tape library; it would be right for backup software that writes tapes.",
-      "simplePrompt": "Which gateway suits the scanners?",
+      "simplePrompt": "What should handle the scanned files?",
       "simpleExplanation": "It turns saved files into S3 objects and keeps recent ones close.\n\"Volume Gateway with cached volumes\" is wrong: it gives disks, not shares; it fits growing disk needs.\n\"FSx for Windows File Server over a VPN\" is wrong: it does not make S3 objects; it fits Windows shares in the cloud.\n\"Tape Gateway\" is wrong: it acts like tapes; it fits tape backups.",
       "sources": [
         "https://docs.aws.amazon.com/filegateway/latest/files3/what-is-file-s3.html",
@@ -3428,13 +3432,13 @@
         },
         {
           "id": "d",
-          "text": "S3 Standard",
+          "text": "S3 Standard-IA",
           "correct": false
         }
       ],
-      "explanation": "Glacier Instant Retrieval is built for data read about once a quarter that must open in milliseconds.\n\"S3 Glacier Flexible Retrieval\" is wrong: objects must be restored first; it would be right for archives that can wait minutes or hours.\n\"S3 Glacier Deep Archive\" is wrong: restores take hours; it would be right for records that are kept for years and can wait.\n\"S3 Standard\" is wrong: it is meant for frequently accessed data; it would be right for photos read all the time.",
+      "explanation": "Glacier Instant Retrieval is built for data read about once a quarter that must open in milliseconds.\n\"S3 Glacier Flexible Retrieval\" is wrong: objects must be restored first; it would be right for archives that can wait minutes or hours.\n\"S3 Glacier Deep Archive\" is wrong: restores take hours; it would be right for records that are kept for years and can wait.\n\"S3 Standard-IA\" is wrong: it costs more than the archive class for data read this rarely; it would be right for data read about once a month.",
       "simplePrompt": "Which class is right for the press photos?",
-      "simpleExplanation": "It is cheap for rarely read photos and still opens at once.\n\"S3 Glacier Flexible Retrieval\" is wrong: you must restore first; it fits archives that can wait.\n\"S3 Glacier Deep Archive\" is wrong: you wait hours; it fits long-kept records.\n\"S3 Standard\" is wrong: it is for busy data; it fits photos in constant use.",
+      "simpleExplanation": "It is cheap for rarely read photos and still opens at once.\n\"S3 Glacier Flexible Retrieval\" is wrong: you must restore first; it fits archives that can wait.\n\"S3 Glacier Deep Archive\" is wrong: you wait hours; it fits long-kept records.\n\"S3 Standard-IA\" is wrong: it costs more for rarely read photos; it fits data read about monthly.",
       "sources": [
         "https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-class-intro.html",
         "https://aws.amazon.com/s3/storage-classes/",
@@ -3643,20 +3647,22 @@
         },
         {
           "id": "d",
-          "text": "Instance store on a big instance",
+          "text": "Volume Gateway with stored volumes",
           "correct": false
         }
       ],
-      "explanation": "EFS is elastic NFS storage that on-premises Linux servers can mount over Direct Connect.\n\"FSx for Windows File Server\" is wrong: it is native Windows file storage; it would be right for Windows applications and home directories.\n\"A large EBS volume on one instance\" is wrong: a volume attaches to instances in its own zone and not to the studio's servers; it would be right for one instance's disk.\n\"Instance store on a big instance\" is wrong: it is temporary local storage; it would be right for scratch data.",
+      "explanation": "EFS is elastic NFS storage that on-premises Linux servers can mount over Direct Connect.\n\"FSx for Windows File Server\" is wrong: you provision its storage capacity, which nobody wants to plan; it would be right for Windows file shares.\n\"A large EBS volume on one instance\" is wrong: a volume attaches to instances in its own zone and not to the studio's servers; it would be right for one instance's disk.\n\"Volume Gateway with stored volumes\" is wrong: it presents block disks rather than a shared folder; it would be right for on-site disks with copies in AWS.",
       "simplePrompt": "What should the two sites share?",
-      "simpleExplanation": "EFS can be shared by both places and grows on its own.\n\"FSx for Windows File Server\" is wrong: it is made for Windows; it fits Windows users.\n\"A large EBS volume on one instance\" is wrong: the studio cannot plug into it; it fits one server's disk.\n\"Instance store on a big instance\" is wrong: it is temporary and local; it fits throwaway files.",
+      "simpleExplanation": "EFS can be shared by both places and grows on its own.\n\"FSx for Windows File Server\" is wrong: you have to choose a size for it; it fits Windows shares.\n\"A large EBS volume on one instance\" is wrong: the studio cannot plug into it; it fits one server's disk.\n\"Volume Gateway with stored volumes\" is wrong: it gives disks, not a shared folder; it fits disks on site with backups.",
       "sources": [
         "https://docs.aws.amazon.com/efs/latest/ug/whatisefs.html",
         "https://aws.amazon.com/efs/faq/",
         "https://docs.aws.amazon.com/fsx/latest/WindowsGuide/what-is.html",
         "https://docs.aws.amazon.com/ebs/latest/userguide/what-is-ebs.html",
         "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-attaching-volume.html",
-        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/InstanceStorage.html"
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/InstanceStorage.html",
+        "https://docs.aws.amazon.com/storagegateway/latest/vgw/WhatIsStorageGateway.html",
+        "https://docs.aws.amazon.com/fsx/latest/WindowsGuide/managing-storage-capacity.html"
       ]
     },
     {
@@ -3693,9 +3699,9 @@
           "correct": true
         }
       ],
-      "explanation": "ONTAP serves Linux, Windows and macOS and supports NFS, SMB and iSCSI.\n\"FSx for Windows File Server\" is wrong: it shares over SMB rather than NFS and iSCSI; it would be right for Windows file shares.\n\"FSx for OpenZFS\" is wrong: it is accessed over NFS only; it would be right for moving a Linux file server.\n\"Amazon EFS\" is wrong: it offers NFS and does not support Windows instances; it would be right for Linux machines sharing files.",
+      "explanation": "ONTAP serves Linux, Windows and macOS and supports NFS, SMB and iSCSI.\n\"FSx for Windows File Server\" is wrong: it shares over SMB rather than NFS and iSCSI; it would be right for Windows file shares.\n\"FSx for OpenZFS\" is wrong: it shares files over NFS, not SMB or iSCSI; it would be right for moving a Linux file server.\n\"Amazon EFS\" is wrong: it offers NFS and does not support Windows instances; it would be right for Linux machines sharing files.",
       "simplePrompt": "Which one system works for every machine here?",
-      "simpleExplanation": "It speaks all the ways these machines need.\n\"FSx for Windows File Server\" is wrong: it gives no iSCSI disks; it fits Windows shares.\n\"FSx for OpenZFS\" is wrong: it speaks NFS only; it fits Linux file servers.\n\"Amazon EFS\" is wrong: it is for Linux sharing; it fits Linux machines.",
+      "simpleExplanation": "It speaks all the ways these machines need.\n\"FSx for Windows File Server\" is wrong: it gives no iSCSI disks; it fits Windows shares.\n\"FSx for OpenZFS\" is wrong: it has no SMB or iSCSI; it fits Linux file servers.\n\"Amazon EFS\" is wrong: it is for Linux sharing; it fits Linux machines.",
       "sources": [
         "https://docs.aws.amazon.com/fsx/latest/ONTAPGuide/what-is-fsx-ontap.html",
         "https://aws.amazon.com/fsx/netapp-ontap/",
@@ -3764,7 +3770,7 @@
       "options": [
         {
           "id": "a",
-          "text": "A gp3 EBS volume attached to both instances",
+          "text": "A gp3 EBS volume with Multi-Attach turned on",
           "correct": false
         },
         {
@@ -3783,9 +3789,9 @@
           "correct": false
         }
       ],
-      "explanation": "Multi-Attach lets one io1 or io2 volume attach to several instances in a zone, with a clustered file system.\n\"A gp3 EBS volume attached to both instances\" is wrong: general purpose volumes cannot use Multi-Attach; it would be right for the ordinary disk of one instance.\n\"Instance store volumes on each of the two\" is wrong: each sits in its own host and cannot be shared; it would be right for temporary local data.\n\"One EFS file system mounted on both\" is wrong: it is a file system over NFS, not a block device; it would be right for servers sharing ordinary files.",
+      "explanation": "Multi-Attach lets one io1, io2 or io2a volume attach to several instances in a zone, and the software or a clustered file system must coordinate the writes.\n\"A gp3 EBS volume with Multi-Attach turned on\" is wrong: general purpose volumes cannot use Multi-Attach; that volume type would be right for the ordinary disk of one instance.\n\"Instance store volumes on each of the two\" is wrong: each sits in its own host and cannot be shared; it would be right for temporary local data.\n\"One EFS file system mounted on both\" is wrong: it is a file system over NFS, not a block device; it would be right for servers sharing ordinary files.",
       "simplePrompt": "What disk setup does the vendor software need?",
-      "simpleExplanation": "One fast disk can plug into both servers.\n\"A gp3 EBS volume attached to both instances\" is wrong: that kind cannot be shared; it fits one server's disk.\n\"Instance store volumes on each of the two\" is wrong: each server only sees its own; it fits temporary data.\n\"One EFS file system mounted on both\" is wrong: it shares files, not a raw disk; it fits normal shared folders.",
+      "simpleExplanation": "One fast disk can plug into both servers.\n\"A gp3 EBS volume with Multi-Attach turned on\" is wrong: that kind cannot be shared; it fits one server's disk.\n\"Instance store volumes on each of the two\" is wrong: each server only sees its own; it fits temporary data.\n\"One EFS file system mounted on both\" is wrong: it shares files, not a raw disk; it fits normal shared folders.",
       "sources": [
         "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volumes-multi.html",
         "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volume-types.html",

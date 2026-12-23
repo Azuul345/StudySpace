@@ -5,7 +5,7 @@ import { diagramRegistry } from './registry'
 
 // Own file so steps built in parallel do not collide in diagrams.test.tsx.
 // Title, description and safe-markup checks there already cover every registry entry.
-const step5 = ['clf-ebs-instance-store', 'clf-storage-gateway']
+const step5 = ['clf-storage-types', 'clf-ebs-instance-store', 'clf-s3-lifecycle', 'clf-storage-gateway']
 
 describe('storage diagrams', () => {
   // jsdom cannot measure SVG text, so estimate it at 0.55 em per character.

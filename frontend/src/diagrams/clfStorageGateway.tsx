@@ -2,7 +2,7 @@ import { Arrow, Box, Group, Note } from './parts'
 
 const rows = [
   { y: 45, gateway: 'S3 File Gateway', protocol: 'NFS or SMB files', cloud: 'Objects in Amazon S3' },
-  { y: 105, gateway: 'Volume Gateway', protocol: 'iSCSI disks', cloud: 'EBS snapshots' },
+  { y: 105, gateway: 'Volume Gateway', protocol: 'iSCSI disks', cloud: 'S3 data, EBS snapshots' },
   { y: 165, gateway: 'Tape Gateway', protocol: 'virtual tapes', cloud: 'Tapes kept in S3' },
 ]
 
