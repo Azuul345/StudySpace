@@ -145,7 +145,7 @@ export const diagramRegistry: Record<string, DiagramDef> = {
   'clf-identity-access': {
     title: 'Who gets access, and how',
     description:
-      'Staff sign in through IAM Identity Center and receive temporary credentials through an IAM role. Code on EC2 or Lambda also uses a role. IAM users have long-term credentials and can be put in groups to share permissions. Policies attached to identities decide what is allowed: access is denied by default, and an explicit deny overrides any allow.',
+      'Staff sign in through IAM Identity Center and receive temporary credentials through an IAM role. Code on EC2 or Lambda also uses a role. IAM users have long-term credentials and can be put in groups to share permissions. Policies attached to identities or resources decide what is allowed: access is denied by default, and an explicit deny overrides any allow.',
     viewBox: '0 0 640 295',
     Body: ClfIdentityAccessBody,
   },
