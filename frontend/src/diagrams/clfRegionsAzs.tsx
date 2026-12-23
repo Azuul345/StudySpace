@@ -10,7 +10,7 @@ export function ClfRegionsAzsBody() {
       <Box x={200} y={172} w={400} h={54} label="Availability Zone C" sub="separate facilities" />
       <Arrow from={[130, 75]} to={[200, 75]} />
       <Note x={190} y={248} anchor="start">Every Region has at least three zones.</Note>
-      <Note x={190} y={264}>An app spread across zones keeps running if one zone fails.</Note>
+      <Note x={190} y={264}>An app designed to run across zones can survive one zone failing.</Note>
     </>
   )
 }
