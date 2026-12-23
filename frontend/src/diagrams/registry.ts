@@ -26,6 +26,8 @@ import { ClfGlobalTrafficBody } from './clfGlobalTraffic'
 import { ClfComputeOptionsBody } from './clfComputeOptions'
 import { ClfInstanceFamiliesBody } from './clfInstanceFamilies'
 import { ClfLambdaFlowBody } from './clfLambdaFlow'
+import { ClfEbsInstanceStoreBody } from './clfEbsInstanceStore'
+import { ClfStorageGatewayBody } from './clfStorageGateway'
 import type { DiagramDef } from './types'
 
 /// Diagram ids that lessons may list. Unknown ids are ignored, so an older app never breaks on a newer pack.
@@ -225,5 +227,19 @@ export const diagramRegistry: Record<string, DiagramDef> = {
       'An event source such as Amazon S3 is connected to a function by a trigger; a file upload is one such event. The function receives the event data and runs your code in the chosen runtime. By default, Lambda charges by the number of requests and by how long the code runs.',
     viewBox: '0 0 640 180',
     Body: ClfLambdaFlowBody,
+  },
+  'clf-ebs-instance-store': {
+    title: 'Instance store, EBS volumes and snapshots',
+    description:
+      'An instance store is temporary block storage on the host computer of an EC2 instance, and its data is lost when the instance is stopped or terminated. An EBS volume is block storage in one Availability Zone that persists independently of the instance. A snapshot is a point-in-time backup of a volume, stored in Amazon S3, and can create a new volume in another Availability Zone of the Region.',
+    viewBox: '0 0 640 265',
+    Body: ClfEbsInstanceStoreBody,
+  },
+  'clf-storage-gateway': {
+    title: 'AWS Storage Gateway types',
+    description:
+      'S3 File Gateway offers NFS and SMB file shares and stores the files as objects in Amazon S3. Volume Gateway offers iSCSI block volumes that can be backed up as EBS snapshots. Tape Gateway offers virtual tapes to backup software and keeps them in Amazon S3, with archive tiers for long-term storage. Simplified: FSx File Gateway is not shown.',
+    viewBox: '0 0 640 265',
+    Body: ClfStorageGatewayBody,
   },
 }
