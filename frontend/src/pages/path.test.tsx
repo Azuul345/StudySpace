@@ -168,3 +168,37 @@ describe('Try it entry', () => {
     ])
   })
 })
+
+describe('Folding steps', () => {
+  beforeEach(() => localStorage.clear())
+  const toggle = (name: RegExp) => screen.findByRole('button', { name })
+
+  it('folds one step, hiding its parts and leaving the others open', async () => {
+    renderAt('/exams/CLF-SAA/path')
+    const first = await toggle(/Cloud basics/)
+    expect(first).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.click(first)
+    expect(first).toHaveAttribute('aria-expanded', 'false')
+    const step = first.closest('article')!
+    expect(within(step).queryByRole('link')).not.toBeInTheDocument()
+    expect(within(step).getByText('0%')).toBeInTheDocument()
+    expect(within(screen.getByRole('heading', { name: /Compute/ }).closest('article')!).getAllByRole('link').length).toBeGreaterThan(0)
+    fireEvent.click(first)
+    expect(within(step).getAllByRole('link').length).toBeGreaterThan(0)
+  })
+
+  it('remembers folded steps after leaving the page and coming back', async () => {
+    const view = renderAt('/exams/CLF-SAA/path')
+    fireEvent.click(await toggle(/Cloud basics/))
+    view.unmount()
+    renderAt('/exams/CLF-SAA/path')
+    expect(await toggle(/Cloud basics/)).toHaveAttribute('aria-expanded', 'false')
+    expect(await toggle(/Compute/)).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('shows everything when the stored value is unreadable', async () => {
+    localStorage.setItem('studyspace.foldedSteps.CLF-SAA', 'not json')
+    renderAt('/exams/CLF-SAA/path')
+    expect(await toggle(/Cloud basics/)).toHaveAttribute('aria-expanded', 'true')
+  })
+})
