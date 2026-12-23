@@ -2819,7 +2819,7 @@
         },
         {
           "id": "c",
-          "text": "They decide which instance type may launch",
+          "text": "Their rules can explicitly deny a chosen address",
           "correct": false
         },
         {
@@ -2829,18 +2829,18 @@
         },
         {
           "id": "e",
-          "text": "They run setup scripts after the first start",
+          "text": "Replies to allowed requests need a rule of their own",
           "correct": false
         }
       ],
-      "explanation": "A security group is a virtual firewall for inbound and outbound traffic, and the VPC's default one is used if none is specified.\n\"They prove who you are when you sign in\" is wrong: proving identity on connection is what a key pair does; it fits signing in.\n\"They decide which instance type may launch\" is wrong: a security group controls traffic; the instance type is picked at launch and fits choosing hardware.\n\"They run setup scripts after the first start\" is wrong: scripts are passed as user data; it fits automating setup.",
+      "explanation": "A security group is a virtual firewall for inbound and outbound traffic, and the VPC's default one is used if none is specified.\n\"They prove who you are when you sign in\" is wrong: proving identity on connection is what a key pair does; it fits signing in.\n\"Their rules can explicitly deny a chosen address\" is wrong: you can specify allow rules but not deny rules; listing what to allow fits a security group.\n\"Replies to allowed requests need a rule of their own\" is wrong: security groups are stateful, so replies are allowed without one; writing a rule fits traffic that starts a new connection.",
       "simplePrompt": "Pick TWO true things about security groups.",
-      "simpleExplanation": "A security group is a firewall, and a default one is used if you pick none.\n\"They prove who you are when you sign in\" is wrong: that is a key pair; it fits signing in.\n\"They decide which instance type may launch\" is wrong: it only controls traffic; picking the type fits choosing hardware.\n\"They run setup scripts after the first start\" is wrong: that is user data; it fits setup work.",
+      "simpleExplanation": "A security group is a firewall, and a default one is used if you pick none.\n\"They prove who you are when you sign in\" is wrong: that is a key pair; it fits signing in.\n\"Their rules can explicitly deny a chosen address\" is wrong: there are only allow rules; listing who may connect fits them.\n\"Replies to allowed requests need a rule of their own\" is wrong: replies get through by themselves; a rule fits a new connection.",
       "sources": [
         "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-security-groups.html",
         "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-key-pairs.html",
         "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/AMIs.html",
-        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/user-data.html"
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/security-group-rules.html"
       ]
     },
     {
@@ -2967,13 +2967,13 @@
         },
         {
           "id": "e",
-          "text": "Each Fargate task needs its own IAM user to stay apart",
+          "text": "Separate task roles isolate tasks that share an EC2 host",
           "correct": false
         }
       ],
-      "explanation": "Fargate gives each task its own isolation boundary, while tasks on one EC2 container instance have no task isolation.\n\"Fargate tasks share one network interface between them\" is wrong: each has its own; sharing a machine's resources fits tasks on one EC2 instance.\n\"Every task on EC2 is wrapped in its own virtual machine\" is wrong: tasks there share the instance without task isolation; separate boundaries fit Fargate.\n\"Each Fargate task needs its own IAM user to stay apart\" is wrong: Fargate gives each task its own isolation boundary, and permissions come from task roles; an IAM user fits a person signing in.",
+      "explanation": "Fargate gives each task its own isolation boundary, while tasks on one EC2 container instance have no task isolation.\n\"Fargate tasks share one network interface between them\" is wrong: each has its own; sharing a machine's resources fits tasks on one EC2 instance.\n\"Every task on EC2 is wrapped in its own virtual machine\" is wrong: tasks there share the instance without task isolation; separate boundaries fit Fargate.\n\"Separate task roles isolate tasks that share an EC2 host\" is wrong: containers there can potentially access credentials from other tasks; separate roles fit granting each application its permissions.",
       "simplePrompt": "Pick TWO true things about how ECS tasks are kept apart.",
-      "simpleExplanation": "Fargate keeps tasks apart; tasks on one EC2 server are not.\n\"Fargate tasks share one network interface between them\" is wrong: each has its own network card.\n\"Every task on EC2 is wrapped in its own virtual machine\" is wrong: they share the server.\n\"Each Fargate task needs its own IAM user to stay apart\" is wrong: Fargate already keeps tasks apart; an IAM user fits a person.",
+      "simpleExplanation": "Fargate keeps tasks apart; tasks on one EC2 server are not.\n\"Fargate tasks share one network interface between them\" is wrong: each has its own network card.\n\"Every task on EC2 is wrapped in its own virtual machine\" is wrong: they share the server.\n\"Separate task roles isolate tasks that share an EC2 host\" is wrong: a role grants permissions but does not wall tasks off; it fits giving each app its rights.",
       "sources": [
         "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/security-shared-model.html",
         "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/AWS_Fargate.html"
@@ -3049,7 +3049,7 @@
         },
         {
           "id": "c",
-          "text": "One that states its CPU and memory requirements",
+          "text": "One that needs a security group of its own",
           "correct": false
         },
         {
@@ -3063,15 +3063,16 @@
           "correct": false
         }
       ],
-      "explanation": "On EKS, Fargate does not support privileged containers and GPUs are not available.\n\"One that needs more than one container\" is wrong: a Pod on Fargate can hold several containers, such as a sidecar; it fits normal Kubernetes use.\n\"One that states its CPU and memory requirements\" is wrong: Fargate has you specify those; it fits the normal way of using it.\n\"One that mounts a shared Amazon EFS file system\" is wrong: Fargate Pods can use Amazon EFS storage, so that works normally.",
+      "explanation": "On EKS, Fargate does not support privileged containers and GPUs are not available.\n\"One that needs more than one container\" is wrong: a Pod on Fargate can hold several containers, such as a sidecar; it fits normal Kubernetes use.\n\"One that needs a security group of its own\" is wrong: Fargate Pods can be assigned their own VPC security groups; it fits controlling traffic Pod by Pod.\n\"One that mounts a shared Amazon EFS file system\" is wrong: Fargate Pods can use Amazon EFS storage, so that works normally.",
       "simplePrompt": "Pick TWO Pods that Fargate on EKS cannot run.",
-      "simpleExplanation": "Fargate cannot run privileged containers or use graphics chips.\n\"One that needs more than one container\" is wrong: a Pod can hold several containers; that is normal.\n\"One that states its CPU and memory requirements\" is wrong: that is normal on Fargate.\n\"One that mounts a shared Amazon EFS file system\" is wrong: Fargate Pods can use EFS, so that is fine.",
+      "simpleExplanation": "Fargate cannot run privileged containers or use graphics chips.\n\"One that needs more than one container\" is wrong: a Pod can hold several containers; that is normal.\n\"One that needs a security group of its own\" is wrong: Fargate Pods can have their own security group, so that is fine.\n\"One that mounts a shared Amazon EFS file system\" is wrong: Fargate Pods can use EFS, so that is fine.",
       "sources": [
         "https://docs.aws.amazon.com/eks/latest/userguide/eks-compute.html",
         "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/AWS_Fargate.html",
         "https://docs.aws.amazon.com/eks/latest/userguide/fargate.html",
         "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/fargate-or-lambda.html",
-        "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/choosing-aws-container-service.html"
+        "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/choosing-aws-container-service.html",
+        "https://docs.aws.amazon.com/eks/latest/userguide/security-groups-for-pods.html"
       ]
     },
     {
@@ -3688,7 +3689,7 @@
       "options": [
         {
           "id": "a",
-          "text": "A server in the office, joined through ECS Anywhere",
+          "text": "Fargate tasks that list a GPU in the task definition",
           "correct": false
         },
         {
@@ -3702,15 +3703,15 @@
           "correct": true
         }
       ],
-      "explanation": "They include GPU instance types, and AWS provisions and patches them.\n\"A server in the office, joined through ECS Anywhere\" is wrong: it is the team's own hardware, not something AWS provisions and patches; it would be right for containers that must run on site.\n\"EC2 instances from a GPU image the team keeps\" is wrong: the team would have to patch and harden that image; it would be right for a team that wants control of its machines.",
+      "explanation": "They include GPU instance types, and AWS provisions and patches them.\n\"Fargate tasks that list a GPU in the task definition\" is wrong: the GPU parameter is not valid in Fargate tasks; it would be right for containers on EC2-based capacity with GPU instances.\n\"EC2 instances from a GPU image the team keeps\" is wrong: the team would have to patch and harden that image; it would be right for a team that wants control of its machines.",
       "simplePrompt": "Where should the tagging service run?",
-      "simpleExplanation": "They offer GPUs and AWS looks after them.\n\"A server in the office, joined through ECS Anywhere\" is wrong: it is their own machine, not one AWS patches; it would be right for containers that must stay on site.\n\"EC2 instances from a GPU image the team keeps\" is wrong: Tomas would have to patch it; it would be right for wanting control.",
+      "simpleExplanation": "They offer GPUs and AWS looks after them.\n\"Fargate tasks that list a GPU in the task definition\" is wrong: Fargate tasks cannot ask for a GPU; it would be right on servers that have one.\n\"EC2 instances from a GPU image the team keeps\" is wrong: Tomas would have to patch it; it would be right for wanting control.",
       "sources": [
         "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/security-shared-model.html",
         "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/Welcome.html",
         "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ManagedInstances.html",
         "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/choosing-aws-container-service.html",
-        "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs-anywhere.html"
+        "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/fargate-tasks-services.html"
       ]
     },
     {
@@ -3882,13 +3883,13 @@
         },
         {
           "id": "d",
-          "text": "It is refunded for the days the server was off",
+          "text": "It gives way to a charge for the static IP address alone",
           "correct": false
         }
       ],
-      "explanation": "Lightsail instances are charged in both the running and the stopped state.\n\"It shrinks to the charge for disk storage\" is wrong: that is what happens to a stopped EC2 instance with EBS volumes; it would be right for EC2.\n\"It pauses until the server is started again\" is wrong: the charge does not pause for this server; that fits the usage charge of a stopped EC2 instance.\n\"It is refunded for the days the server was off\" is wrong: no refund applies, since the server is charged while stopped too; not paying for off time fits stopped EC2 usage.",
+      "explanation": "Lightsail instances are charged in both the running and the stopped state.\n\"It shrinks to the charge for disk storage\" is wrong: that is what happens to a stopped EC2 instance with EBS volumes; it would be right for EC2.\n\"It pauses until the server is started again\" is wrong: the charge does not pause for this server; that fits the usage charge of a stopped EC2 instance.\n\"It gives way to a charge for the static IP address alone\" is wrong: the server itself is still charged while stopped; a separate static IP fee fits an address not attached to any instance.",
       "simplePrompt": "Maya orders that package and switches it off for a month. What happens to the charge?",
-      "simpleExplanation": "This kind of server is still charged when it is stopped.\n\"It shrinks to the charge for disk storage\" is wrong: that would be right for a stopped EC2 server.\n\"It pauses until the server is started again\" is wrong: the charge goes on; a pause fits EC2 usage charges.\n\"It is refunded for the days the server was off\" is wrong: nothing is paid back; not paying while off fits EC2 usage charges.",
+      "simpleExplanation": "This kind of server is still charged when it is stopped.\n\"It shrinks to the charge for disk storage\" is wrong: that would be right for a stopped EC2 server.\n\"It pauses until the server is started again\" is wrong: the charge goes on; a pause fits EC2 usage charges.\n\"It gives way to a charge for the static IP address alone\" is wrong: the server is still charged; an address fee fits an unused static IP.",
       "sources": [
         "https://aws.amazon.com/lightsail/faq/",
         "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-lifecycle.html"
