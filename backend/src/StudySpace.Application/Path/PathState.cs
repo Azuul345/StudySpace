@@ -4,6 +4,9 @@ namespace StudySpace.Application.Path;
 public static class PathParts
 {
     public const string Summary = "summary";
+    public const string Single = "single";
+    public const string Multi = "multi";
+    public const string Scenario = "scenario";
     public const string Check = "check";
     public const string TryIt = "tryIt";
     public const string Services = "services";

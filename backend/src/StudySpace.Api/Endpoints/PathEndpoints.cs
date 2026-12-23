@@ -152,6 +152,7 @@ public static class PathEndpoints
         var topicsByStep = steps.ToDictionary(s => s.Slug, s =>
             (System.Text.Json.JsonSerializer.Deserialize<List<string>>(s.TopicIdsJson) ?? [])
                 .Where(topicIds.ContainsKey).Select(slug => topicIds[slug]).ToList());
+        var counted = await CountedQuestions(examId, db, ct);
         var withServices = await StepsWithServices(examId, steps, db, ct);
         var view = PathState.Build(steps
             .Select(s => new StepInput(s.Slug, s.Title, s.PassMarkPercent, progress[s.Id].Select(ToRecord).ToList(), withServices.Contains(s.Id))).ToList());
@@ -164,6 +165,7 @@ public static class PathEndpoints
                 parts = s.Parts.Select(p => new { part = p.Part, status = p.Status }),
                 percent = s.Percent, bestCheckScore = s.BestCheckScore, complete = s.Complete,
                 status = s.Status, warnOnContinue = s.WarnOnContinue,
+                questions = QuestionCounts(counted.Where(q => topicsByStep[s.Slug].Contains(q.TopicId)).ToList()),
             }),
             overallPercent = view.OverallPercent,
             stepsDone = view.StepsDone, stepsTotal = view.StepsTotal, stepsExpected = view.StepsExpected,
@@ -171,4 +173,42 @@ public static class PathEndpoints
             next = view.Next is null ? null : new { stepId = view.Next.StepId, part = view.Next.Part },
         };
     }
+
+    private sealed record Counted(int TopicId, string Section, bool Correct);
+
+    private const string OtherSection = "other";
+    private static readonly string[] Sections = [PathParts.Single, PathParts.Multi, PathParts.Scenario, PathParts.Check, OtherSection];
+
+    /// Every verified question of the exam (retired ones are filtered out) with the section it belongs to and whether
+    /// its latest confirmed answer was correct. "check" holds the questions kept back for the step check.
+    private static async Task<List<Counted>> CountedQuestions(int examId, StudySpaceDbContext db, CancellationToken ct)
+    {
+        var questions = await db.Questions
+            .Where(q => q.ExamId == examId && q.VerificationStatus == VerificationStatus.Verified)
+            .Select(q => new { q.Id, q.TopicId, q.Part, q.Type, q.CheckPool })
+            .ToListAsync(ct);
+        // Ordered in memory: SQLite cannot compare DateTimeOffset.
+        var latest = (await db.AnswerRecords.Where(a => a.Confirmed)
+                .Join(db.Questions.Where(q => q.ExamId == examId), a => a.QuestionId, q => q.Id, (a, _) => a)
+                .Select(a => new { a.Id, a.QuestionId, a.AnsweredAt, a.IsCorrect }).ToListAsync(ct))
+            .GroupBy(a => a.QuestionId)
+            .ToDictionary(g => g.Key, g => g.OrderBy(a => a.AnsweredAt).ThenBy(a => a.Id).Last().IsCorrect);
+
+        return questions.Select(q =>
+        {
+            var part = q.Part ?? (q.Type == "matching" ? PathParts.Multi : OtherSection);
+            var section = q.CheckPool ? PathParts.Check : Sections.Contains(part) ? part : OtherSection;
+            return new Counted(q.TopicId, section, latest.GetValueOrDefault(q.Id));
+        }).ToList();
+    }
+
+    /// The step's numbers. Each question is in exactly one section, so the sections add up to the total.
+    private static object QuestionCounts(IReadOnlyList<Counted> questions) => new
+    {
+        total = questions.Count,
+        correct = questions.Count(q => q.Correct),
+        sections = Sections
+            .Select(part => new { part, total = questions.Count(q => q.Section == part), correct = questions.Count(q => q.Section == part && q.Correct) })
+            .Where(x => x.part != OtherSection || x.total > 0),
+    };
 }

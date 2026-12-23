@@ -305,6 +305,16 @@ export interface PathPart {
   status: 'todo' | 'done' | 'skipped'
 }
 
+export interface Count {
+  total: number
+  correct: number
+}
+
+/// part is single, multi, scenario, check (kept back for the step check) or other. The sections add up to the total.
+export interface StepQuestions extends Count {
+  sections: (Count & { part: string })[]
+}
+
 export interface PathStep {
   id: string
   title: string
@@ -316,6 +326,7 @@ export interface PathStep {
   status: 'complete' | 'needsRetry' | 'open'
   warnOnContinue: boolean
   topicIds: number[]
+  questions?: StepQuestions
 }
 
 export interface PathData {
