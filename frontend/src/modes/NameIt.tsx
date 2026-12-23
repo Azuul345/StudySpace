@@ -1,11 +1,11 @@
-import { expandAcronyms as x } from '../glossary/expand'
+import { expanderFor } from '../glossary/expand'
 import { useCallback, useMemo, useState } from 'react'
 import { ApiError, getPath, getTopic, listFlashcards, reviewFlashcard } from '../api/client'
 import { Async } from '../components/Async'
 import { useLoad } from '../components/useLoad'
 import type { PartProps } from '../pages/PathPage'
 
-export type Card = { id: number; term: string; definition: string; distractors?: string[] }
+export type Card = { id: number; ref?: string; term: string; definition: string; distractors?: string[] }
 
 /// Small seedable generator so tests can fix the shuffle.
 export function mulberry32(seed: number) {
@@ -71,6 +71,7 @@ function Deck({ cards, triggers, seed, onComplete, onScore }: { cards: Card[]; t
   const { options, correctIndex } = choices[index]
   const last = index === cards.length - 1
   const cues = matchTriggers(triggers, card)
+  const x = expanderFor(card.ref, picked !== null)
 
   const pick = async (i: number) => {
     if (picked !== null) return

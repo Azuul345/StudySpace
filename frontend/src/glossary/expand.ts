@@ -1,4 +1,4 @@
-import { EXCLUDE, GLOSSARY, NOT_ACRONYMS } from './glossary'
+import { EXCLUDE, GLOSSARY, HIDDEN_UNTIL_ANSWERED, NOT_ACRONYMS } from './glossary'
 
 const singular = (key: string) => [GLOSSARY[key]].flat()[0]
 const plural = (key: string) => [GLOSSARY[key]].flat()[1] ?? `${singular(key)}s`
@@ -57,6 +57,10 @@ export function expandAcronyms(text: string): string {
     return `${match} ${insideBrackets(text, start) ? `[${full}]` : `(${full})`}`
   })
 }
+
+/// How to show the text of one question or flashcard: as written while its meanings would give the answer away.
+export const expanderFor = (ref: string | undefined, answered: boolean) =>
+  !answered && ref && HIDDEN_UNTIL_ANSWERED.has(ref) ? (text: string) => text : expandAcronyms
 
 /// Each known acronym of a text once, with its full words: the list shown under a diagram.
 export function acronymsIn(text: string): [string, string][] {

@@ -25,7 +25,8 @@ public sealed record QuestionView(
     PairsView? Pairs,
     IReadOnlyList<string>? Steps,
     string? SimplePrompt = null,
-    string? Mnemonic = null);
+    string? Mnemonic = null,
+    string? Ref = null); // the content id in the pack
 
 public static class QuestionViews
 {
@@ -57,7 +58,8 @@ public static class QuestionViews
             scenario is null ? null : new ScenarioView(scenario.Id, scenario.Text),
             options, pairs, steps,
             q.SimplePrompt == "" ? null : q.SimplePrompt,
-            q.Mnemonic == "" ? null : q.Mnemonic);
+            q.Mnemonic == "" ? null : q.Mnemonic,
+            q.Slug);
     }
 
     /// The right-hand side of a matching question is shown in a stable order that does not follow the answer order.

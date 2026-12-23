@@ -106,7 +106,7 @@ export function Session({ attempt, onFinished, after }: { attempt: Attempt; onFi
             Question {index + 1} of {questions.length}
           </p>
           {(question.simplePrompt || result?.simpleExplanation) && <ModeSwitch mode={mode} onChange={setMode} />}
-          <Mnemonic text={question.mnemonic} />
+          <Mnemonic text={question.mnemonic} itemRef={question.ref} answered={result !== null} />
           <QuestionView
             key={question.id}
             question={mode === 'simple' && question.simplePrompt ? { ...question, prompt: question.simplePrompt } : question}

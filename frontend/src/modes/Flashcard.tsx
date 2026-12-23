@@ -1,4 +1,4 @@
-import { expandAcronyms as x } from '../glossary/expand'
+import { expanderFor } from '../glossary/expand'
 import { useState } from 'react'
 import type { Flashcard as Card } from '../api/client'
 
@@ -12,6 +12,7 @@ const RATINGS = [
 
 export function Flashcard({ card, onRate }: { card: Card; onRate: (quality: number) => void }) {
   const [revealed, setRevealed] = useState(false)
+  const x = expanderFor(card.ref, revealed)
   return (
     <article className="flashcard">
       <h2>{x(card.term)}</h2>
