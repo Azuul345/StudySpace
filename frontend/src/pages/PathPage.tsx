@@ -77,12 +77,35 @@ const isLocked = (path: PathData, stepId: string, part: string) => {
   return step.parts.slice(0, index).some((p) => p.part !== 'tryIt' && p.status === 'todo')
 }
 
+/// Which steps are folded is a per-browser convenience, so unreadable or blocked storage just means all open.
+const foldKey = (code: string) => `studyspace.foldedSteps.${code}`
+
+function readFolded(code: string): string[] {
+  try {
+    const stored: unknown = JSON.parse(localStorage.getItem(foldKey(code)) ?? '[]')
+    return Array.isArray(stored) ? stored : []
+  } catch {
+    return []
+  }
+}
+
 export function PathPage() {
   const { code = '' } = useParams()
   const load = useCallback(() => getPath(code), [code])
   const state = useLoad(load)
   const [override, setOverride] = useState<PathData | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [folded, setFolded] = useState(() => readFolded(code))
+
+  const toggle = (stepId: string) => {
+    const next = folded.includes(stepId) ? folded.filter((id) => id !== stepId) : [...folded, stepId]
+    setFolded(next)
+    try {
+      localStorage.setItem(foldKey(code), JSON.stringify(next))
+    } catch {
+      // Storage is unavailable: the choice still applies while this page is open.
+    }
+  }
 
   const skip = async (stepId: string, part: string) => {
     setError(null)
@@ -140,32 +163,38 @@ export function PathPage() {
               {error && <p role="alert" className="error">{error}</p>}
               {path.steps.map((step) => (
                 <article key={step.id}>
-                  <h2>{step.title}</h2>
+                  <h2>
+                    <button type="button" className="step-toggle" aria-expanded={!folded.includes(step.id)} onClick={() => toggle(step.id)}>
+                      {step.title}
+                    </button>
+                  </h2>
                   <p className="muted">{step.percent}%</p>
-                  {step.warnOnContinue && (
-                    <p>
-                      Not yet complete: best check score {step.bestCheckScore ?? 0}%, pass mark {step.passMarkPercent}%.{' '}
-                      <Link to={`${base}/${encodeURIComponent(step.id)}/check`}>Retry the check</Link>
-                    </p>
-                  )}
-                  <ul>
-                    {step.parts.map((p, i) => {
-                      const isNext = path.next?.stepId === step.id && path.next.part === p.part
-                      const locked = p.status === 'todo' && !isNext && isLocked(path, step.id, p.part)
-                      const label = p.status === 'todo' ? (isNext ? 'next' : locked ? 'locked' : 'open') : p.status
-                      return (
-                        <li key={p.part}>
-                          <span>{i + 1}. {PART_LABELS[p.part] ?? p.part}</span> <span className="pill">{label}</span>{' '}
-                          <Link className="btn" aria-label={`${verb(p)} ${PART_LABELS[p.part] ?? p.part}`} to={`${base}/${encodeURIComponent(step.id)}/${encodeURIComponent(p.part)}`}>
-                            {verb(p)}
-                          </Link>{' '}
-                          {p.status === 'todo' && !locked && (
-                            <button type="button" onClick={() => skip(step.id, p.part)}>Skip</button>
-                          )}
-                        </li>
-                      )
-                    })}
-                  </ul>
+                  <div hidden={folded.includes(step.id)}>
+                    {step.warnOnContinue && (
+                      <p>
+                        Not yet complete: best check score {step.bestCheckScore ?? 0}%, pass mark {step.passMarkPercent}%.{' '}
+                        <Link to={`${base}/${encodeURIComponent(step.id)}/check`}>Retry the check</Link>
+                      </p>
+                    )}
+                    <ul>
+                      {step.parts.map((p, i) => {
+                        const isNext = path.next?.stepId === step.id && path.next.part === p.part
+                        const locked = p.status === 'todo' && !isNext && isLocked(path, step.id, p.part)
+                        const label = p.status === 'todo' ? (isNext ? 'next' : locked ? 'locked' : 'open') : p.status
+                        return (
+                          <li key={p.part}>
+                            <span>{i + 1}. {PART_LABELS[p.part] ?? p.part}</span> <span className="pill">{label}</span>{' '}
+                            <Link className="btn" aria-label={`${verb(p)} ${PART_LABELS[p.part] ?? p.part}`} to={`${base}/${encodeURIComponent(step.id)}/${encodeURIComponent(p.part)}`}>
+                              {verb(p)}
+                            </Link>{' '}
+                            {p.status === 'todo' && !locked && (
+                              <button type="button" onClick={() => skip(step.id, p.part)}>Skip</button>
+                            )}
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  </div>
                 </article>
               ))}
             </>
