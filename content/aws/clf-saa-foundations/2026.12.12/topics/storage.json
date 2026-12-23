@@ -34,7 +34,7 @@
       "https://docs.aws.amazon.com/efs/latest/ug/whatisefs.html",
       "https://aws.amazon.com/fsx/",
       "https://docs.aws.amazon.com/storagegateway/latest/vgw/WhatIsStorageGateway.html",
-      "https://docs.aws.amazon.com/drs/latest/userguide/what-is-drs.html"
+      "https://aws.amazon.com/disaster-recovery/faqs/"
     ]
   },
   "story": "Chapter 5: PhotoNest finds a place for everything. The servers are running, and now Maya and Tomas face the pile that keeps growing: photos, previews, forms, project files.\n\nMaya first loses an afternoon's work because she left it on a disk inside the host and then stopped the server. From then on they ask of every disk whether it outlives the machine, and they take snapshots of the ones that matter.\n\nThe photos move into S3 buckets. Tomas turns on versioning after a clumsy delete, and leaves public access blocked. When the bill arrives, they notice that most pictures are hardly ever opened, so they learn the storage classes: quick ones for busy albums, cheaper ones for quiet originals, deep archive for old paperwork, and rules that move things along as they age.\n\nTwo web servers need the same templates, so a shared file system appears. A print studio they work with has its own machines on site and wants to use AWS without rewriting anything, which leads them to gateways. Finally Maya asks the awkward question: if a whole Region has a bad day, how soon can orders flow again, and how much would be lost?\n\nThey stop asking where to put data and start asking who reads it, how often, how fast it is needed and what happens if it disappears.",
@@ -377,7 +377,7 @@
     },
     {
       "id": "stor-sc-scanner",
-      "text": "The studio has two chores to fix. Its scanners save image files to a network share over SMB, and other services in AWS should be able to use each scan directly, without slowing the staff who reopen it. Its backup software also writes nightly to cartridges that someone drives to a vault, and the studio is tired of handling them but not of its backup jobs."
+      "text": "The studio has two chores to fix. Its scanners save image files to a network share over SMB, and other services in AWS should be able to read each scan from a bucket, without slowing the staff who reopen it. Its backup software also writes nightly to tape cartridges that someone drives to a vault, and the studio is tired of handling them but not of its backup jobs."
     },
     {
       "id": "stor-sc-onsite",
@@ -648,7 +648,8 @@
       "simplePrompt": "One bucket can hold both everyday files and deep archive files.",
       "simpleExplanation": "This is true because each file has its own storage class.",
       "sources": [
-        "https://aws.amazon.com/s3/storage-classes/"
+        "https://aws.amazon.com/s3/storage-classes/",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-class-intro.html"
       ]
     },
     {
@@ -916,7 +917,7 @@
       "options": [
         {
           "id": "a",
-          "text": "It can also manage EBS-backed AMIs",
+          "text": "It can manage EBS-backed AMIs",
           "correct": true
         },
         {
@@ -1203,7 +1204,7 @@
           "correct": false
         }
       ],
-      "explanation": "S3 Lifecycle transitions objects to other storage classes according to their age.\n\"S3 Intelligent-Tiering\" is wrong: it moves objects between its own tiers according to access; it would be right for files whose use nobody can predict.\n\"Amazon Data Lifecycle Manager\" is wrong: it automates EBS snapshots and AMIs, not S3 objects; it would be right for scheduling volume backups.\n\"S3 Replication\" is wrong: it copies objects to other buckets; it would be right for keeping a second copy in another Region.",
+      "explanation": "S3 Lifecycle transitions objects to other storage classes according to their age.\n\"S3 Intelligent-Tiering\" is wrong: it moves objects between its own tiers according to access; it would be right for files whose use nobody can predict.\n\"Amazon Data Lifecycle Manager\" is wrong: it works on EBS resources, not S3 objects; it would be right for scheduling volume backups.\n\"S3 Replication\" is wrong: it copies objects to other buckets; it would be right for keeping a second copy in another Region.",
       "simplePrompt": "What can move old files to a cheaper class for you?",
       "simpleExplanation": "A Lifecycle rule moves files after a set number of days.\n\"S3 Intelligent-Tiering\" is wrong: it sorts files by use inside its own class; it fits files whose use is unknown.\n\"Amazon Data Lifecycle Manager\" is wrong: it handles disk backups; it fits scheduling EBS snapshots.\n\"S3 Replication\" is wrong: it makes copies; it fits keeping a second copy elsewhere.",
       "sources": [
@@ -1335,9 +1336,9 @@
           "correct": false
         }
       ],
-      "explanation": "EFS is elastic shared NFS storage that Linux instances in several Availability Zones can use at once, with no capacity to provision.\n\"FSx for Windows File Server\" is wrong: it serves SMB shares designed around Windows, while EFS gives Linux servers elastic storage with no capacity to provision; it would be right for Windows applications that rely on Active Directory.\n\"An EBS volume with Multi-Attach\" is wrong: all instances must be in one Availability Zone and should use a clustered file system; it would be right for clustered software within a zone.\n\"An S3 bucket used through its API\" is wrong: the servers' file code would need rewriting; it would be right for an application written to store whole objects.",
+      "explanation": "EFS is elastic shared NFS storage that Linux instances in several Availability Zones can use at once, with no capacity to provision.\n\"FSx for Windows File Server\" is wrong: it serves SMB shares designed around Windows, while EFS gives Linux servers elastic storage with no capacity to provision; it would be right for Windows applications that rely on Active Directory.\n\"An EBS volume with Multi-Attach\" is wrong: all instances must be in one Availability Zone; it would be right for instances that all sit in one zone.\n\"An S3 bucket used through its API\" is wrong: the servers' file code would need rewriting; it would be right for an application written to store whole objects.",
       "simplePrompt": "Where should the shared template folder live?",
-      "simpleExplanation": "EFS is a shared folder for Linux servers that grows on its own.\n\"FSx for Windows File Server\" is wrong: it is made for Windows; it fits Windows apps.\n\"An EBS volume with Multi-Attach\" is wrong: it stays in one zone; it fits cluster software in that zone.\n\"An S3 bucket used through its API\" is wrong: the app would need new code; it fits apps built to save objects.",
+      "simpleExplanation": "EFS is a shared folder for Linux servers that grows on its own.\n\"FSx for Windows File Server\" is wrong: it is made for Windows; it fits Windows apps.\n\"An EBS volume with Multi-Attach\" is wrong: it stays in one zone; it fits servers in that zone.\n\"An S3 bucket used through its API\" is wrong: the app would need new code; it fits apps built to save objects.",
       "sources": [
         "https://docs.aws.amazon.com/efs/latest/ug/whatisefs.html",
         "https://aws.amazon.com/efs/faq/",
@@ -1589,7 +1590,7 @@
         },
         {
           "id": "b",
-          "text": "A limit of one server ever being able to reach the files",
+          "text": "A limit of one server being able to reach the files",
           "correct": false
         },
         {
@@ -1603,9 +1604,9 @@
           "correct": true
         }
       ],
-      "explanation": "Block storage can be made into a shared file service, but it takes additional budget and management.\n\"Access by object identifier in place of folders and paths\" is wrong: a shared file service still presents files and folders; identifiers in a flat namespace describe object storage.\n\"A limit of one server ever being able to reach the files\" is wrong: block storage can be built into a shared file service, at extra cost in budget and management.\n\"AWS running the file server and its protocols for you\" is wrong: building it on block storage takes additional management resources of your own.",
+      "explanation": "Block storage can be made into a shared file service, but it takes additional budget and management.\n\"Access by object identifier in place of folders and paths\" is wrong: a shared file service still presents files and folders; identifiers in a flat namespace describe object storage.\n\"A limit of one server being able to reach the files\" is wrong: block storage can be built into a shared file service, at extra cost in budget and management.\n\"AWS running the file server and its protocols for you\" is wrong: building it on block storage takes additional management resources of your own.",
       "simplePrompt": "What happens if you make your own shared folder system from block disks?",
-      "simpleExplanation": "It can be done, but it costs more money and work.\n\"Access by object identifier in place of folders and paths\" is wrong: that is how object storage works.\n\"A limit of one server ever being able to reach the files\" is wrong: you can share it, with extra work.\n\"AWS running the file server and its protocols for you\" is wrong: you run it yourself.",
+      "simpleExplanation": "It can be done, but it costs more money and work.\n\"Access by object identifier in place of folders and paths\" is wrong: that is how object storage works.\n\"A limit of one server being able to reach the files\" is wrong: you can share it, with extra work.\n\"AWS running the file server and its protocols for you\" is wrong: you run it yourself.",
       "sources": [
         "https://aws.amazon.com/compare/the-difference-between-block-file-object-storage/",
         "https://aws.amazon.com/what-is/block-storage/"
@@ -1841,15 +1842,16 @@
           "correct": false
         }
       ],
-      "explanation": "A presigned URL gives time-limited access to a specific object without changing the bucket policy.\n\"A website endpoint\" is wrong: it serves content that has been made publicly readable.\n\"An access control list\" is wrong: ACLs are disabled by default and access is managed with policies.",
+      "explanation": "A presigned URL gives time-limited access to a specific object without changing the bucket policy.\n\"A website endpoint\" is wrong: it serves a whole static site, with no time limit.\n\"An access control list\" is wrong: ACLs are disabled by default and access is managed with policies.",
       "simplePrompt": "How can you let someone fetch one private file for a short time?",
-      "simpleExplanation": "A presigned link works for a limited time on one file.\n\"A website endpoint\" is wrong: it needs the files to be public.\n\"An access control list\" is wrong: these are switched off by default.",
+      "simpleExplanation": "A presigned link works for a limited time on one file.\n\"A website endpoint\" is wrong: it serves a whole site, with no time limit.\n\"An access control list\" is wrong: these are switched off by default.",
       "sources": [
         "https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html",
         "https://docs.aws.amazon.com/AmazonS3/latest/userguide/WebsiteEndpoints.html",
         "https://docs.aws.amazon.com/AmazonS3/latest/userguide/bucket-policies.html",
         "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html",
-        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication.html"
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/WebsiteHosting.html"
       ]
     },
     {
@@ -2113,7 +2115,7 @@
         "S3 storage classes and lifecycle"
       ],
       "compares": "cmp-s3-automation",
-      "prompt": "Current objects already expire by a rule; what else is needed to clear older versions?",
+      "prompt": "Current objects already expire by a rule; how are older versions cleared?",
       "options": [
         {
           "id": "a",
@@ -2155,13 +2157,14 @@
       "tags": [
         "Shared file systems"
       ],
-      "statement": "A Linux server in your own building can mount an Amazon EFS file system over AWS Direct Connect or a VPN.",
-      "answer": true,
-      "explanation": "This is true because on-premises Linux servers can mount EFS once they have a Direct Connect or VPN connection.",
-      "simplePrompt": "A Linux server at your site can use EFS over a private link or VPN.",
-      "simpleExplanation": "This is true: with Direct Connect or a VPN, your own Linux servers can mount EFS.",
+      "statement": "Files that EFS has moved to Infrequent Access must be restored before they can be read.",
+      "answer": false,
+      "explanation": "This is false because files in EFS Infrequent Access can be read where they are, with no restore step.",
+      "simplePrompt": "You have to restore an EFS file from Infrequent Access before you can open it.",
+      "simpleExplanation": "This is false because you can open the file straight away from that class.",
       "sources": [
-        "https://aws.amazon.com/efs/faq/"
+        "https://docs.aws.amazon.com/efs/latest/ug/lifecycle-management-efs.html",
+        "https://docs.aws.amazon.com/efs/latest/ug/features.html"
       ]
     },
     {
@@ -2558,7 +2561,7 @@
         },
         {
           "id": "c",
-          "text": "Replicate only your data files, leaving the operating system behind",
+          "text": "Replicate your data files, leaving the operating system behind",
           "correct": false
         },
         {
@@ -2572,9 +2575,9 @@
           "correct": false
         }
       ],
-      "explanation": "Elastic Disaster Recovery converts servers to boot on AWS and can fail them back to the original infrastructure.\n\"Replicate only your data files, leaving the operating system behind\" is wrong: it replicates disk blocks and converts servers so that they boot on AWS.\n\"Delete old EBS snapshots on a schedule you define\" is wrong: removing old snapshots is what Data Lifecycle Manager automates.\n\"Present cloud-backed block disks to local servers\" is wrong: that is what Volume Gateway does.",
+      "explanation": "Elastic Disaster Recovery converts servers to boot on AWS and can fail them back to the original infrastructure.\n\"Replicate your data files, leaving the operating system behind\" is wrong: it replicates disk blocks and converts servers so that they boot on AWS.\n\"Delete old EBS snapshots on a schedule you define\" is wrong: removing old snapshots is what Data Lifecycle Manager automates.\n\"Present cloud-backed block disks to local servers\" is wrong: that is what Volume Gateway does.",
       "simplePrompt": "Pick TWO things Elastic Disaster Recovery does.",
-      "simpleExplanation": "It can make your servers run on AWS and later send them home.\n\"Replicate only your data files, leaving the operating system behind\" is wrong: it copies whole disks so the server can start.\n\"Delete old EBS snapshots on a schedule you define\" is wrong: that is Data Lifecycle Manager.\n\"Present cloud-backed block disks to local servers\" is wrong: that is Volume Gateway.",
+      "simpleExplanation": "It can make your servers run on AWS and later send them home.\n\"Replicate your data files, leaving the operating system behind\" is wrong: it copies whole disks so the server can start.\n\"Delete old EBS snapshots on a schedule you define\" is wrong: that is Data Lifecycle Manager.\n\"Present cloud-backed block disks to local servers\" is wrong: that is Volume Gateway.",
       "sources": [
         "https://docs.aws.amazon.com/drs/latest/userguide/failback.html",
         "https://docs.aws.amazon.com/drs/latest/userguide/what-is-drs.html",
@@ -2784,7 +2787,7 @@
       "options": [
         {
           "id": "a",
-          "text": "Its durability design is the same",
+          "text": "It matches the other's durability target",
           "correct": true
         },
         {
@@ -2794,7 +2797,7 @@
         },
         {
           "id": "c",
-          "text": "Its availability design is lower",
+          "text": "It has a lower availability target",
           "correct": true
         },
         {
@@ -3188,7 +3191,7 @@
       ],
       "scenarioId": "stor-sc-onsite",
       "compares": "cmp-recovery",
-      "prompt": "Which service lets the studio start the server as it was before an attack?",
+      "prompt": "What should the studio set up for the order server?",
       "options": [
         {
           "id": "a",
@@ -3212,7 +3215,7 @@
         }
       ],
       "explanation": "Elastic Disaster Recovery replicates the server and can launch it from a point before the incident within minutes.\n\"S3 Replication of nightly server image files\" is wrong: it copies objects to another bucket and starts no server; it would be right for keeping a second copy in another Region.\n\"Tape Gateway\" is wrong: archived tapes take hours to retrieve and start no server; it would be right for long-term tape-style backups.\n\"S3 Versioning on a bucket of server files\" is wrong: it brings back earlier object versions but starts no server; it would be right for undoing overwrites of files.",
-      "simplePrompt": "Which service can bring the server back as it was?",
+      "simplePrompt": "What should they set up for that server?",
       "simpleExplanation": "It can start the server in AWS as it was before the attack.\n\"S3 Replication of nightly server image files\" is wrong: it only copies files; it fits keeping a second copy elsewhere.\n\"Tape Gateway\" is wrong: tapes take hours to fetch; it fits long-term backups.\n\"S3 Versioning on a bucket of server files\" is wrong: it restores files, not servers; it fits undoing file changes.",
       "sources": [
         "https://docs.aws.amazon.com/drs/latest/userguide/what-is-drs.html",
@@ -3561,16 +3564,17 @@
         },
         {
           "id": "d",
-          "text": "S3 Glacier Instant Retrieval",
+          "text": "S3 Intelligent-Tiering",
           "correct": false
         }
       ],
-      "explanation": "S3 Standard is for frequently accessed data, with no retrieval charge and no minimum duration.\n\"S3 Standard-IA\" is wrong: constant reads would pay retrieval fees; it would be right for data read now and then.\n\"S3 One Zone-IA\" is wrong: it is for infrequently accessed data; it would be right for quiet copies that can be remade.\n\"S3 Glacier Instant Retrieval\" is wrong: it is for rarely accessed data with a 90-day minimum; it would be right for quarterly reads.",
+      "explanation": "S3 Standard is for frequently accessed data, with no retrieval charge and no minimum duration.\n\"S3 Standard-IA\" is wrong: constant reads would pay retrieval fees; it would be right for data read now and then.\n\"S3 One Zone-IA\" is wrong: it is for infrequently accessed data; it would be right for quiet copies that can be remade.\n\"S3 Intelligent-Tiering\" is wrong: it charges a monitoring fee to find a pattern that is already known; it would be right for unpredictable access.",
       "simplePrompt": "Which class is best for the home page pictures?",
-      "simpleExplanation": "Standard is for files that are read all the time.\n\"S3 Standard-IA\" is wrong: every read costs extra; it fits quiet data.\n\"S3 One Zone-IA\" is wrong: it is for quiet data; it fits files you can remake.\n\"S3 Glacier Instant Retrieval\" is wrong: it is for rare reads; it fits data used a few times a year.",
+      "simpleExplanation": "Standard is for files that are read all the time.\n\"S3 Standard-IA\" is wrong: every read costs extra; it fits quiet data.\n\"S3 One Zone-IA\" is wrong: it is for quiet data; it fits files you can remake.\n\"S3 Intelligent-Tiering\" is wrong: you would pay it to learn what you already know; it fits unpredictable use.",
       "sources": [
         "https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-class-intro.html",
-        "https://aws.amazon.com/s3/storage-classes/"
+        "https://aws.amazon.com/s3/storage-classes/",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/intelligent-tiering.html"
       ]
     },
     {
