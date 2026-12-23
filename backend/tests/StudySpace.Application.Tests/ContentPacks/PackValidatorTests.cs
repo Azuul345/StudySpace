@@ -148,6 +148,21 @@ public class PackValidatorTests
         AssertRejected(ValidateWithTopic(topic), "topics/s3-security.json", "questions[4].answer");
     }
 
+    [Theory]
+    [InlineData(1000, true)]
+    [InlineData(1001, false)]
+    public void Validate_ManifestSources_AllowsUpToOneThousand(int count, bool valid)
+    {
+        var sources = string.Join(",", Enumerable.Range(1, count)
+            .Select(i => $$"""{ "url": "https://docs.aws.amazon.com/page-{{i}}", "accessedOn": "2026-12-23" }"""));
+        var manifest = System.Text.RegularExpressions.Regex.Replace(PackSamples.Manifest, "\"sources\": \\[.*\\]", $"\"sources\": [ {sources} ]");
+
+        var result = ValidateWithManifest(manifest);
+
+        Assert.Equal(valid, !result.Errors.Any(e => e.File == "pack.json" && e.Path == "sources"));
+        Assert.Equal(valid, result.IsValid);
+    }
+
     [Fact]
     public void Validate_UnknownQuestionType_IsRejected()
     {
