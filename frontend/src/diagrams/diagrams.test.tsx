@@ -34,16 +34,29 @@ describe('diagram registry (REQ-VIS-001)', () => {
   })
 })
 
-describe('clf-regions-azs layout', () => {
+const step2 = ['clf-identity-access', 'clf-defense-layers', 'clf-data-protection', 'clf-detect-respond']
+
+describe('box labels', () => {
   // jsdom cannot measure SVG text, so estimate it at 0.55 em per character.
-  it('keeps every box label inside its box', () => {
-    const { container } = render(<Diagram def={diagramRegistry['clf-regions-azs']} />)
+  it.each(['clf-regions-azs', ...step2])('%s keeps every box label inside its box', (id) => {
+    expect(diagramRegistry).toHaveProperty(id)
+    const { container } = render(<Diagram def={diagramRegistry[id]} />)
 
     for (const rect of container.querySelectorAll('rect.dg-box')) {
       for (const text of rect.parentElement!.querySelectorAll('text')) {
         const size = text.classList.contains('dg-label') ? 14 : 12
         expect(text.textContent!.length * size * 0.55, text.textContent!).toBeLessThanOrEqual(Number(rect.getAttribute('width')))
       }
+    }
+  })
+
+  it.each(step2)('%s keeps every free note inside the picture', (id) => {
+    const def = diagramRegistry[id]
+    const width = Number(def.viewBox.split(' ')[2])
+    const { container } = render(<Diagram def={def} />)
+
+    for (const text of container.querySelectorAll('text.dg-sub[text-anchor="start"]')) {
+      expect(Number(text.getAttribute('x')) + text.textContent!.length * 12 * 0.55, text.textContent!).toBeLessThanOrEqual(width)
     }
   })
 })
