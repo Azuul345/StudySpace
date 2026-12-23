@@ -44,7 +44,7 @@ describe('Progress page (REQ-PROG-001, REQ-PROG-003)', () => {
     renderAt('/exams/SAA-C03/progress')
     const domain = await screen.findByRole('heading', { name: /Secure/ })
     expect(domain).toHaveTextContent('60%')
-    const row = screen.getByRole('row', { name: /S3 security/ })
+    const row = screen.getByRole('row', { name: /S3 \(Simple Storage Service\) security/ })
     expect(within(row).getByText('33%')).toBeInTheDocument()
     expect(within(row).getByText('2 / 6')).toBeInTheDocument()
     expect(within(row).getByText('3')).toBeInTheDocument()
@@ -53,7 +53,7 @@ describe('Progress page (REQ-PROG-001, REQ-PROG-003)', () => {
   it('labels topics weak, strong or unseen', async () => {
     renderAt('/exams/SAA-C03/progress')
     await screen.findByRole('heading', { name: /Secure/ })
-    expect(within(screen.getByRole('row', { name: /S3 security/ })).getByText('Weak')).toBeInTheDocument()
+    expect(within(screen.getByRole('row', { name: /S3 \(Simple Storage Service\) security/ })).getByText('Weak')).toBeInTheDocument()
     expect(within(screen.getByRole('row', { name: /IAM/ })).getByText('Strong')).toBeInTheDocument()
     expect(within(screen.getByRole('row', { name: /KMS/ })).getByText('Not started')).toBeInTheDocument()
     expect(within(screen.getByRole('row', { name: /KMS/ })).getAllByText('–')).toHaveLength(2)
@@ -61,7 +61,7 @@ describe('Progress page (REQ-PROG-001, REQ-PROG-003)', () => {
 
   it('links each topic to a drill', async () => {
     renderAt('/exams/SAA-C03/progress')
-    const link = await screen.findByRole('link', { name: 'Drill S3 security' })
+    const link = await screen.findByRole('link', { name: 'Drill S3 (Simple Storage Service) security' })
     expect(link).toHaveAttribute('href', '/practice?form=drill&examCode=SAA-C03&topicId=7')
   })
 

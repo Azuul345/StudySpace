@@ -1,7 +1,8 @@
+import { expandAcronyms as x } from '../glossary/expand'
 import { useCallback, useState, type ComponentType } from 'react'
 import { QuestionPart } from './QuestionPart'
 import { Link, useParams } from 'react-router-dom'
-import { ApiError, completePart, getPath, type PathData } from '../api/client'
+import { ApiError, completePart, getPath, type PathData, type PathStep } from '../api/client'
 import { Async } from '../components/Async'
 import { useLoad } from '../components/useLoad'
 import { NameIt } from '../modes/NameIt'
@@ -75,6 +76,18 @@ const isLocked = (path: PathData, stepId: string, part: string) => {
   const index = step?.parts.findIndex((p) => p.part === part) ?? -1
   if (!step || index < 0 || part === 'tryIt') return false
   return step.parts.slice(0, index).some((p) => p.part !== 'tryIt' && p.status === 'todo')
+}
+
+/// The count shown on a part's row: its question section, or on the check row the questions only the check asks.
+function RowCount({ step, part }: { step: PathStep; part: string }) {
+  const section = step.questions?.sections.find((s) => s.part === part)
+  if (!section) return null
+  return (
+    <span className="muted row-count">
+      {part === 'check' && 'Only in the step check: '}
+      {section.correct} / {section.total} correct
+    </span>
+  )
 }
 
 /// Which steps are folded is a per-browser convenience, so unreadable or blocked storage just means all open.
@@ -161,13 +174,20 @@ export function PathPage() {
                 <p className="muted">An earlier step is not yet complete. You can carry on and come back to retry its check.</p>
               )}
               {error && <p role="alert" className="error">{error}</p>}
-              {path.steps.map((step) => (
+              {path.steps.map((step) => {
+                const other = step.questions?.sections.find((s) => s.part === 'other')
+                return (
                 <article key={step.id}>
-                  <h2>
-                    <button type="button" className="step-toggle" aria-expanded={!folded.includes(step.id)} onClick={() => toggle(step.id)}>
-                      {step.title}
-                    </button>
-                  </h2>
+                  <div className="step-head">
+                    <h2>
+                      <button type="button" className="step-toggle" aria-expanded={!folded.includes(step.id)} onClick={() => toggle(step.id)}>
+                        {x(step.title)}
+                      </button>
+                    </h2>
+                    {step.questions && (
+                      <p className="muted step-count">{step.questions.correct} / {step.questions.total} correct</p>
+                    )}
+                  </div>
                   <p className="muted">{step.percent}%</p>
                   <div hidden={folded.includes(step.id)}>
                     {step.warnOnContinue && (
@@ -189,14 +209,17 @@ export function PathPage() {
                             </Link>{' '}
                             {p.status === 'todo' && !locked && (
                               <button type="button" onClick={() => skip(step.id, p.part)}>Skip</button>
-                            )}
+                            )}{' '}
+                            <RowCount step={step} part={p.part} />
                           </li>
                         )
                       })}
                     </ul>
+                    {other && <p className="muted">Other questions: {other.correct} / {other.total} correct</p>}
                   </div>
                 </article>
-              ))}
+                )
+              })}
             </>
           )
         }}

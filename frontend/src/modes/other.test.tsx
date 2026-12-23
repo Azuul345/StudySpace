@@ -17,8 +17,8 @@ describe('Matching', () => {
     const onSubmit = vi.fn()
     render(<Matching question={q} onSubmit={onSubmit} />)
     expect(screen.getByRole('button', { name: /submit/i })).toBeDisabled()
-    await userEvent.selectOptions(screen.getByLabelText('EC2'), 'Virtual servers')
-    await userEvent.selectOptions(screen.getByLabelText('S3'), 'Object storage')
+    await userEvent.selectOptions(screen.getByLabelText('EC2 (Elastic Compute Cloud)'), 'Virtual servers')
+    await userEvent.selectOptions(screen.getByLabelText('S3 (Simple Storage Service)'), 'Object storage')
     await userEvent.click(screen.getByRole('button', { name: /submit/i }))
     expect(onSubmit).toHaveBeenCalledWith({
       pairs: [{ left: 'EC2', right: 'Virtual servers' }, { left: 'S3', right: 'Object storage' }],

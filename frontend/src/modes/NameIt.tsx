@@ -1,3 +1,4 @@
+import { expandAcronyms as x } from '../glossary/expand'
 import { useCallback, useMemo, useState } from 'react'
 import { ApiError, getPath, getTopic, listFlashcards, reviewFlashcard } from '../api/client'
 import { Async } from '../components/Async'
@@ -102,10 +103,10 @@ function Deck({ cards, triggers, seed, onComplete, onScore }: { cards: Card[]; t
     <>
       <p className="progress">Card {index + 1} of {cards.length}</p>
       <article className="flashcard">
-        <h3>{card.term}</h3>
+        <h3>{x(card.term)}</h3>
         {cues.length > 0 && (
           <ul className="trigger-words">
-            {cues.map((c) => <li key={c} className="pill">{c}</li>)}
+            {cues.map((c) => <li key={c} className="pill">{x(c)}</li>)}
           </ul>
         )}
         <div className="options">
@@ -121,7 +122,7 @@ function Deck({ cards, triggers, seed, onComplete, onScore }: { cards: Card[]; t
             >
               {picked !== null && i === correctIndex && <strong className="tag">✓ Right description</strong>}
               {picked !== null && i !== correctIndex && picked === i && <strong className="tag">✗ Your pick</strong>}
-              <span>{text}</span>
+              <span>{x(text)}</span>
             </button>
           ))}
         </div>

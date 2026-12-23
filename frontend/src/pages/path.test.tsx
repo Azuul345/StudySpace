@@ -202,3 +202,56 @@ describe('Folding steps', () => {
     expect(await toggle(/Cloud basics/)).toHaveAttribute('aria-expanded', 'true')
   })
 })
+
+describe('question counts', () => {
+  const counted: client.PathData = {
+    ...fresh,
+    steps: [
+      {
+        ...fresh.steps[0],
+        questions: {
+          total: 85,
+          correct: 12,
+          sections: [
+            { part: 'single', total: 35, correct: 7 },
+            { part: 'multi', total: 25, correct: 3 },
+            { part: 'scenario', total: 10, correct: 1 },
+            { part: 'check', total: 15, correct: 1 },
+          ],
+        },
+      },
+    ],
+  }
+  beforeEach(() => {
+    localStorage.clear()
+    vi.mocked(client.getPath).mockResolvedValue(counted)
+  })
+
+  it('shows the step totals, also when the step is folded', async () => {
+    renderAt('/exams/CLF-SAA/path')
+    const total = await screen.findByText('12 / 85 correct')
+    fireEvent.click(screen.getByRole('button', { name: 'Cloud basics' }))
+    expect(total).toBeVisible()
+  })
+
+  it('shows each question section and the held-back questions on its row', async () => {
+    renderAt('/exams/CLF-SAA/path')
+    await screen.findByText('12 / 85 correct')
+    const row = (name: string) => screen.getByRole('link', { name: `Open ${name}` }).closest('li')!
+    expect(row('Single answer questions')).toHaveTextContent('7 / 35 correct')
+    expect(row('Multiple answer questions')).toHaveTextContent('3 / 25 correct')
+    expect(row('Scenario questions')).toHaveTextContent('1 / 10 correct')
+    expect(row('Step check')).toHaveTextContent('Only in the step check: 1 / 15 correct')
+    expect(row('Summary')).not.toHaveTextContent('correct')
+  })
+
+  it('lists questions outside every section so the numbers still add up', async () => {
+    const step = counted.steps[0]
+    vi.mocked(client.getPath).mockResolvedValue({
+      ...counted,
+      steps: [{ ...step, questions: { total: 2, correct: 1, sections: [{ part: 'other', total: 2, correct: 1 }] } }],
+    })
+    renderAt('/exams/CLF-SAA/path')
+    expect(await screen.findByText('Other questions: 1 / 2 correct')).toBeInTheDocument()
+  })
+})

@@ -1,3 +1,4 @@
+import { expandAcronyms as x } from '../glossary/expand'
 import { useCallback, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { createAttempt, getBank, getPath, getTopic } from '../api/client'
@@ -50,15 +51,15 @@ function Chooser({ total, groups, onPick }: { total: number; groups: BankGroup[]
       {hasSteps &&
         groups.map((g) => (
           <article key={g.stepId}>
-            <h3>{g.title} · {g.count}</h3>
+            <h3>{x(g.title)} · {g.count}</h3>
             <p className="actions">
               <button type="button" onClick={() => onPick({ stepId: g.stepId })}>
-                Review {g.title} ({g.count})
+                Review {x(g.title)} ({g.count})
               </button>
               {g.sections.map((s) => {
                 const label = PART_LABELS[s.part] ?? 'Other questions'
                 return (
-                  <button key={s.part} type="button" className="btn-sm" aria-label={`Review ${g.title}: ${label} (${s.count})`} onClick={() => onPick({ stepId: g.stepId, part: s.part })}>
+                  <button key={s.part} type="button" className="btn-sm" aria-label={`Review ${x(g.title)}: ${label} (${s.count})`} onClick={() => onPick({ stepId: g.stepId, part: s.part })}>
                     {label} ({s.count})
                   </button>
                 )
@@ -75,7 +76,7 @@ function Cards({ steps }: { steps: StepCards[] }) {
     <>
       {steps.map((step) => (
         <article key={step.id}>
-          <h3>{step.title}</h3>
+          <h3>{x(step.title)}</h3>
           {step.cards.length === 0 && <p className="muted">This step has no decision card yet.</p>}
           <DecisionCards cards={step.cards} heading="h4" />
         </article>

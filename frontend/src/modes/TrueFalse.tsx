@@ -1,3 +1,4 @@
+import { expandAcronyms as x } from '../glossary/expand'
 import { useState } from 'react'
 import { Mark, markClass, markOf } from './Mark'
 import { Submit } from './Submit'
@@ -15,7 +16,7 @@ export function TrueFalse({ question, onSubmit, disabled, result }: ModeProps) {
       }}
     >
       <fieldset disabled={disabled}>
-        <legend>{question.prompt}</legend>
+        <legend>{x(question.prompt)}</legend>
         {[true, false].map((v) => {
           const mark = result ? markOf(picked === v, right === v) : null
           return (

@@ -1,3 +1,4 @@
+import { expandAcronyms as x } from '../glossary/expand'
 import { useState } from 'react'
 import { Submit } from './Submit'
 import type { ModeProps } from './types'
@@ -15,7 +16,7 @@ export function TypedAnswer({ question, onSubmit, disabled }: ModeProps) {
       }}
     >
       <label>
-        {question.prompt}
+        {x(question.prompt)}
         <textarea value={text} maxLength={MAX_TYPED_LENGTH} disabled={disabled} onChange={(e) => setText(e.target.value)} />
       </label>
       <Submit ready={text.trim().length > 0} disabled={disabled} />

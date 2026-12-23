@@ -232,3 +232,14 @@ details[open] > summary { margin-bottom: 1rem; }
 .step-toggle::before { content: '▾' / ''; color: var(--link); }
 .step-toggle[aria-expanded="false"]::before { content: '▸' / ''; }
 .step-toggle:hover { color: var(--link); }
+/* The step's count sits at the card's top right; on a narrow window a long title wraps and the count stays put. */
+.step-head { display: flex; align-items: flex-start; gap: 0.75rem; }
+.step-head h2 { flex: 1; min-width: 0; }
+.step-count { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.row-count { display: inline-block; font-variant-numeric: tabular-nums; }
+
+/* Full words for the acronyms in a drawing's labels. */
+figure.diagram ul.diagram-acronyms { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; margin: 0.5rem 0 0; padding: 0; list-style: none; font-size: 0.85rem; color: var(--muted); }
+
+/* With the full words added, a trigger phrase can be longer than a narrow screen. */
+.trigger-words .pill { white-space: normal; }
