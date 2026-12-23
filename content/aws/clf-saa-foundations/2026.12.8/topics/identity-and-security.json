@@ -415,7 +415,7 @@
     },
     {
       "id": "idsec-sc-odd",
-      "text": "A PhotoNest server suddenly starts using all its processing power overnight, and there are sign-ins from places where nobody on the team works. Members also upload documents, such as PDF invoices and spreadsheets, that might contain card numbers."
+      "text": "A PhotoNest server suddenly starts using all its processing power overnight, and there are sign-ins from places where nobody on the team works. Members also upload documents to an S3 bucket, such as PDF invoices and spreadsheets, that might contain card numbers."
     },
     {
       "id": "idsec-sc-release",
@@ -671,7 +671,7 @@
         },
         {
           "id": "c",
-          "text": "Inside IAM, as one new role for each person",
+          "text": "Inside AWS STS, which stores a copy of each one",
           "correct": false
         },
         {
@@ -680,9 +680,9 @@
           "correct": false
         }
       ],
-      "explanation": "With identity federation the identities are stored outside AWS, so no new AWS identities are needed for those people.\n\"Inside IAM, as one new IAM user for each person\" is wrong: federation does not require creating new AWS identities for those people.\n\"Inside IAM, as one new role for each person\" is wrong: federation does not require creating new AWS identities for those people.\n\"Inside a role that stores each person's password\" is wrong: a role has no long-term password.",
+      "explanation": "With identity federation the identities are stored outside AWS, so no new AWS identities are needed for those people.\n\"Inside IAM, as one new IAM user for each person\" is wrong: federation does not require creating new AWS identities for those people.\n\"Inside AWS STS, which stores a copy of each one\" is wrong: STS creates temporary credentials when requested, and they are not stored with the user.\n\"Inside a role that stores each person's password\" is wrong: a role has no long-term password.",
       "simplePrompt": "With federation, where do the user accounts live?",
-      "simpleExplanation": "They are kept outside AWS, so you do not make new AWS identities for them.\n\"Inside IAM, as one new IAM user for each person\" is wrong: you do not need to create IAM users for them.\n\"Inside IAM, as one new role for each person\" is wrong: you do not need to make a role per person.\n\"Inside a role that stores each person's password\" is wrong: a role keeps no passwords.",
+      "simpleExplanation": "They are kept outside AWS, so you do not make new AWS identities for them.\n\"Inside IAM, as one new IAM user for each person\" is wrong: you do not need to create IAM users for them.\n\"Inside AWS STS, which stores a copy of each one\" is wrong: STS makes short-term keys when asked; it does not keep your people.\n\"Inside a role that stores each person's password\" is wrong: a role keeps no passwords.",
       "sources": [
         "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_temp.html",
         "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_groups.html",
@@ -1085,7 +1085,7 @@
         },
         {
           "id": "b",
-          "text": "Its requests come from one single machine",
+          "text": "It floods with requests, while DoS floods with packets",
           "correct": false
         },
         {
@@ -1095,13 +1095,13 @@
         },
         {
           "id": "d",
-          "text": "It sends a smaller volume of traffic",
+          "text": "It targets the network layer rather than applications",
           "correct": false
         }
       ],
-      "explanation": "A DDoS attack uses multiple compromised or controlled sources.\n\"Its requests come from one single machine\" is wrong: a DDoS attack uses multiple compromised or controlled sources.\n\"Its requests target the application layer\" is wrong: attacks can hit different layers, and the difference lies in the number of sources.\n\"It sends a smaller volume of traffic\" is wrong: size does not define it: infrastructure attacks are usually large and application attacks smaller.",
+      "explanation": "A DDoS attack uses multiple compromised or controlled sources.\n\"It floods with requests, while DoS floods with packets\" is wrong: either kind of attack can flood with packets or requests.\n\"Its requests target the application layer\" is wrong: attacks can hit different layers, and the difference lies in the number of sources.\n\"It targets the network layer rather than applications\" is wrong: attacks of this kind can hit the network layers or the application layer.",
       "simplePrompt": "How is a DDoS attack different from a DoS attack?",
-      "simpleExplanation": "A DDoS attack comes from many machines at once.\n\"Its requests come from one single machine\" is wrong: a DDoS attack comes from many machines.\n\"Its requests target the application layer\" is wrong: layers vary; the difference is how many sources.\n\"It sends a smaller volume of traffic\" is wrong: size is not what makes it DDoS.",
+      "simpleExplanation": "A DDoS attack comes from many machines at once.\n\"It floods with requests, while DoS floods with packets\" is wrong: both can use packets or requests.\n\"Its requests target the application layer\" is wrong: layers vary; the difference is how many sources.\n\"It targets the network layer rather than applications\" is wrong: it can hit either layer.",
       "sources": [
         "https://aws.amazon.com/shield/ddos-attack-protection/"
       ]
@@ -1189,17 +1189,23 @@
         },
         {
           "id": "c",
+          "text": "AWS Shield Standard",
+          "correct": false
+        },
+        {
+          "id": "d",
           "text": "AWS Security Hub",
           "correct": false
         }
       ],
-      "explanation": "AWS Firewall Manager applies these protections across many accounts and resources.\n\"AWS Network Firewall\" is wrong: it is a managed network firewall with intrusion detection and prevention.\n\"AWS Security Hub\" is wrong: it brings security findings together across accounts.",
+      "explanation": "AWS Firewall Manager applies these protections across many accounts and resources.\n\"AWS Network Firewall\" is wrong: it is a managed network firewall with intrusion detection and prevention.\n\"AWS Shield Standard\" is wrong: it is automatic DDoS protection for customers, while applying protections across accounts is Firewall Manager's job.\n\"AWS Security Hub\" is wrong: it brings security findings together across accounts.",
       "simplePrompt": "Which service pushes firewall protections to many accounts?",
-      "simpleExplanation": "Firewall Manager applies the protections across many accounts.\n\"AWS Network Firewall\" is wrong: it is a network firewall itself.\n\"AWS Security Hub\" is wrong: it gathers warnings in one place.",
+      "simpleExplanation": "Firewall Manager applies the protections across many accounts.\n\"AWS Network Firewall\" is wrong: it is a network firewall itself.\n\"AWS Shield Standard\" is wrong: it is automatic flood protection; spreading rules across accounts is a different job.\n\"AWS Security Hub\" is wrong: it gathers warnings in one place.",
       "sources": [
         "https://docs.aws.amazon.com/waf/latest/developerguide/what-is-aws-waf.html",
         "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/choosing-aws-security-services.html",
-        "https://docs.aws.amazon.com/securityhub/latest/userguide/what-is-securityhub-v2.html"
+        "https://docs.aws.amazon.com/securityhub/latest/userguide/what-is-securityhub-v2.html",
+        "https://docs.aws.amazon.com/waf/latest/developerguide/ddos-standard-summary.html"
       ]
     },
     {
@@ -1590,7 +1596,7 @@
       "options": [
         {
           "id": "a",
-          "text": "Set a long root password and go without an MFA device on it",
+          "text": "Attach a permissions boundary to the root user",
           "correct": false
         },
         {
@@ -1600,7 +1606,7 @@
         },
         {
           "id": "c",
-          "text": "Share the root password with the IAM administrators",
+          "text": "Attach a read-only identity policy to the root user",
           "correct": false
         },
         {
@@ -1614,13 +1620,15 @@
           "correct": false
         }
       ],
-      "explanation": "Splitting the password and MFA device between groups and leaving root without access keys both limit who can use its full access.\n\"Set a long root password and go without an MFA device on it\" is wrong: AWS requires MFA on the root user, whatever the password.\n\"Share the root password with the IAM administrators\" is wrong: the root user is kept for the tasks that require it, and its sign-in parts can be split between groups.\n\"Let staff reach the root user through an identity provider\" is wrong: the root user signs in with its email address and password, while identity providers authenticate federated users.",
+      "explanation": "Splitting the password and MFA device between groups and leaving root without access keys both limit who can use its full access.\n\"Attach a permissions boundary to the root user\" is wrong: a boundary sets the maximum permissions for a user or role, and it grants nothing.\n\"Attach a read-only identity policy to the root user\" is wrong: identity-based policies attach to users, groups or roles.\n\"Let staff reach the root user through an identity provider\" is wrong: the root user signs in with its email address and password, while identity providers authenticate federated users.",
       "simplePrompt": "Pick TWO ways to protect the root user.",
-      "simpleExplanation": "Sharing the two sign-in pieces between groups and having no root keys both keep it safer.\n\"Set a long root password and go without an MFA device on it\" is wrong: root needs a second factor as well as a password.\n\"Share the root password with the IAM administrators\" is wrong: root is not for everyday sharing.\n\"Let staff reach the root user through an identity provider\" is wrong: root uses its own email and password; outside sign-in is for other users.",
+      "simpleExplanation": "Sharing the two sign-in pieces between groups and having no root keys both keep it safer.\n\"Attach a permissions boundary to the root user\" is wrong: a boundary is a ceiling for users and roles.\n\"Attach a read-only identity policy to the root user\" is wrong: that kind of policy goes on users, groups or roles.\n\"Let staff reach the root user through an identity provider\" is wrong: root uses its own email and password; outside sign-in is for other users.",
       "sources": [
         "https://docs.aws.amazon.com/IAM/latest/UserGuide/root-user-best-practices.html",
         "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_root-user.html",
-        "https://docs.aws.amazon.com/IAM/latest/UserGuide/intro-structure.html"
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/intro-structure.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_identity-vs-resource.html"
       ]
     },
     {
@@ -1637,7 +1645,7 @@
       "options": [
         {
           "id": "a",
-          "text": "The results of earlier policy checks",
+          "text": "The access activity logged for the principal",
           "correct": false
         },
         {
@@ -1661,13 +1669,14 @@
           "correct": true
         }
       ],
-      "explanation": "A request carries the action, the resource, the principal and environment data, which IAM evaluates.\n\"The results of earlier policy checks\" is wrong: authorization is decided when the request is made.\n\"The sign-in password of the principal\" is wrong: the principal authenticates with credentials first, and they are not among the listed request details.\n\"The maximum session setting of the role\" is wrong: that is a setting on the role that limits session length.",
+      "explanation": "A request carries the action, the resource, the principal and environment data, which IAM evaluates.\n\"The access activity logged for the principal\" is wrong: logged activity can be used to generate policies, and it is not among the request details.\n\"The sign-in password of the principal\" is wrong: the principal authenticates with credentials first, and they are not among the listed request details.\n\"The maximum session setting of the role\" is wrong: that is a setting on the role that limits session length.",
       "simplePrompt": "Pick TWO things a request tells IAM.",
-      "simpleExplanation": "A request says what you want to do, to what, who you are and facts such as your address.\n\"The results of earlier policy checks\" is wrong: AWS decides afresh for the request.\n\"The sign-in password of the principal\" is wrong: the password is used to sign in, before the request is judged.\n\"The maximum session setting of the role\" is wrong: that setting is about how long a session lasts.",
+      "simpleExplanation": "A request says what you want to do, to what, who you are and facts such as your address.\n\"The access activity logged for the principal\" is wrong: past activity is not part of the request.\n\"The sign-in password of the principal\" is wrong: the password is used to sign in, before the request is judged.\n\"The maximum session setting of the role\" is wrong: that setting is about how long a session lasts.",
       "sources": [
         "https://docs.aws.amazon.com/IAM/latest/UserGuide/intro-structure.html",
         "https://docs.aws.amazon.com/IAM/latest/UserGuide/introduction.html",
-        "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_iam-quotas.html"
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_iam-quotas.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html"
       ]
     },
     {
@@ -1746,7 +1755,7 @@
         },
         {
           "id": "d",
-          "text": "Anybody who knows the name of the role",
+          "text": "An IAM Identity Center permission set",
           "correct": false
         },
         {
@@ -1755,13 +1764,14 @@
           "correct": true
         }
       ],
-      "explanation": "Roles can be assumed by IAM users, AWS services and users authenticated by a SAML or OpenID Connect provider, among others.\n\"An IAM user group, taken as one unit\" is wrong: a group is a collection of users, not one of the listed principals.\n\"Anybody who knows the name of the role\" is wrong: a role trust policy defines which principals can assume the role.",
+      "explanation": "Roles can be assumed by IAM users, AWS services and users authenticated by a SAML or OpenID Connect provider, among others.\n\"An IAM user group, taken as one unit\" is wrong: a group is a collection of users, not one of the listed principals.\n\"An IAM Identity Center permission set\" is wrong: a permission set is a template of policies rather than something that signs in.",
       "simplePrompt": "Pick THREE that can take on a role.",
-      "simpleExplanation": "IAM users, AWS services and people checked by an outside sign-in system can all take on a role.\n\"An IAM user group, taken as one unit\" is wrong: a group cannot take on a role.\n\"Anybody who knows the name of the role\" is wrong: the role's trust policy says who may take it on.",
+      "simpleExplanation": "IAM users, AWS services and people checked by an outside sign-in system can all take on a role.\n\"An IAM user group, taken as one unit\" is wrong: a group cannot take on a role.\n\"An IAM Identity Center permission set\" is wrong: a permission set is a list of rights, not someone.",
       "sources": [
         "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles.html",
         "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_groups.html",
-        "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies.html"
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies.html",
+        "https://docs.aws.amazon.com/singlesignon/latest/userguide/permissionsetsconcept.html"
       ]
     },
     {
@@ -2163,7 +2173,7 @@
       "options": [
         {
           "id": "a",
-          "text": "Extra protection for resources you did not choose",
+          "text": "Response Team access on any support plan",
           "correct": false
         },
         {
@@ -2187,9 +2197,9 @@
           "correct": true
         }
       ],
-      "explanation": "Shield Advanced covers standard AWS WAF costs for protected resources and adds application-layer protection.\n\"Extra protection for resources you did not choose\" is wrong: Shield Advanced protects the resources you choose.\n\"Protection for Route 53 hosted zones at no extra charge\" is wrong: Standard is the free level and gives particular benefit to Route 53.\n\"Bot Control and CAPTCHA charges are covered as well\" is wrong: those costs are the ones the coverage leaves out.",
+      "explanation": "Shield Advanced covers standard AWS WAF costs for protected resources and adds application-layer protection.\n\"Response Team access on any support plan\" is wrong: engaging the Shield Response Team needs a Business or Enterprise support plan.\n\"Protection for Route 53 hosted zones at no extra charge\" is wrong: Standard is the free level and gives particular benefit to Route 53.\n\"Bot Control and CAPTCHA charges are covered as well\" is wrong: those costs are the ones the coverage leaves out.",
       "simplePrompt": "Pick TWO extras of the paid Shield level.",
-      "simpleExplanation": "The paid level pays the normal WAF costs for what it protects and also guards the application layer.\n\"Extra protection for resources you did not choose\" is wrong: you pick what it protects.\n\"Protection for Route 53 hosted zones at no extra charge\" is wrong: the free level already helps Route 53.\n\"Bot Control and CAPTCHA charges are covered as well\" is wrong: those extra costs are not included.",
+      "simpleExplanation": "The paid level pays the normal WAF costs for what it protects and also guards the application layer.\n\"Response Team access on any support plan\" is wrong: the expert team needs a certain support plan.\n\"Protection for Route 53 hosted zones at no extra charge\" is wrong: the free level already helps Route 53.\n\"Bot Control and CAPTCHA charges are covered as well\" is wrong: those extra costs are not included.",
       "sources": [
         "https://docs.aws.amazon.com/waf/latest/developerguide/ddos-advanced-summary.html",
         "https://aws.amazon.com/shield/faqs/",
@@ -2230,16 +2240,17 @@
         },
         {
           "id": "e",
-          "text": "The CPU load of the application servers",
+          "text": "A GuardDuty finding linked to the sender",
           "correct": false
         }
       ],
-      "explanation": "WAF rules can match the country and cross-site scripting, among other request attributes.\n\"The IAM policies of the signed-in user\" is wrong: WAF rules match attributes of the web request, such as headers and strings.\n\"The open ports on the server behind it\" is wrong: ports are filtered by security groups.\n\"The CPU load of the application servers\" is wrong: server load is not a listed request attribute for WAF rules.",
+      "explanation": "WAF rules can match the country and cross-site scripting, among other request attributes.\n\"The IAM policies of the signed-in user\" is wrong: WAF rules match attributes of the web request, such as headers and strings.\n\"The open ports on the server behind it\" is wrong: ports are filtered by security groups.\n\"A GuardDuty finding linked to the sender\" is wrong: GuardDuty findings report detected threats and are not a listed attribute of a web request.",
       "simplePrompt": "Pick TWO things a WAF rule can look for.",
-      "simpleExplanation": "WAF can check the country and look for injected script.\n\"The IAM policies of the signed-in user\" is wrong: WAF reads the web request itself.\n\"The open ports on the server behind it\" is wrong: ports are a job for security groups.\n\"The CPU load of the application servers\" is wrong: server load is not part of a web request.",
+      "simpleExplanation": "WAF can check the country and look for injected script.\n\"The IAM policies of the signed-in user\" is wrong: WAF reads the web request itself.\n\"The open ports on the server behind it\" is wrong: ports are a job for security groups.\n\"A GuardDuty finding linked to the sender\" is wrong: a warning from GuardDuty is not part of the request.",
       "sources": [
         "https://docs.aws.amazon.com/waf/latest/developerguide/what-is-aws-waf.html",
-        "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-security-groups.html"
+        "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-security-groups.html",
+        "https://docs.aws.amazon.com/guardduty/latest/ug/what-is-guardduty.html"
       ]
     },
     {
@@ -2270,7 +2281,7 @@
         },
         {
           "id": "d",
-          "text": "Rely on Amazon Detective to block attackers",
+          "text": "Add security group deny rules for the attackers",
           "correct": false
         },
         {
@@ -2279,16 +2290,16 @@
           "correct": true
         }
       ],
-      "explanation": "Shrinking the exposed surface and putting resources behind load balancers or a CDN both help absorb an attack.\n\"Turn on HTTPS so that floods are filtered out\" is wrong: TLS protects data in transit rather than filtering attack traffic.\n\"Let Amazon GuardDuty absorb the extra traffic\" is wrong: GuardDuty monitors logs and activity to detect threats.\n\"Rely on Amazon Detective to block attackers\" is wrong: Detective helps investigate findings to find their root cause.",
+      "explanation": "Shrinking the exposed surface and putting resources behind load balancers or a CDN both help absorb an attack.\n\"Turn on HTTPS so that floods are filtered out\" is wrong: TLS protects data in transit rather than filtering attack traffic.\n\"Let Amazon GuardDuty absorb the extra traffic\" is wrong: GuardDuty monitors logs and activity to detect threats.\n\"Add security group deny rules for the attackers\" is wrong: security group rules can allow traffic but cannot deny it.",
       "simplePrompt": "Pick TWO ways to get ready for a DDoS attack.",
-      "simpleExplanation": "Showing less to the internet and spreading traffic both help.\n\"Turn on HTTPS so that floods are filtered out\" is wrong: HTTPS hides data on the way; it does not stop floods.\n\"Let Amazon GuardDuty absorb the extra traffic\" is wrong: GuardDuty watches and warns; it does not soak up traffic.\n\"Rely on Amazon Detective to block attackers\" is wrong: Detective looks into what happened.",
+      "simpleExplanation": "Showing less to the internet and spreading traffic both help.\n\"Turn on HTTPS so that floods are filtered out\" is wrong: HTTPS hides data on the way; it does not stop floods.\n\"Let Amazon GuardDuty absorb the extra traffic\" is wrong: GuardDuty watches and warns; it does not soak up traffic.\n\"Add security group deny rules for the attackers\" is wrong: security groups have no deny rules.",
       "sources": [
         "https://aws.amazon.com/shield/ddos-attack-protection/",
         "https://docs.aws.amazon.com/wellarchitected/latest/security-pillar/protecting-data-at-rest.html",
         "https://docs.aws.amazon.com/wellarchitected/latest/security-pillar/protecting-data-in-transit.html",
         "https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingEncryptionInTransit.html",
         "https://docs.aws.amazon.com/guardduty/latest/ug/what-is-guardduty.html",
-        "https://docs.aws.amazon.com/detective/latest/userguide/what-is-detective.html"
+        "https://docs.aws.amazon.com/vpc/latest/userguide/security-group-rules.html"
       ]
     },
     {
@@ -2579,7 +2590,7 @@
         },
         {
           "id": "d",
-          "text": "Scanning workloads for vulnerable software packages",
+          "text": "Creating and rotating the database passwords it stores",
           "correct": false
         },
         {
@@ -2588,14 +2599,14 @@
           "correct": true
         }
       ],
-      "explanation": "Security Hub applies automation rules to the findings it brings together and integrates with Jira and ServiceNow.\n\"Scanning network logs for signs of stolen credentials\" is wrong: monitoring data sources for malicious activity is what GuardDuty does.\n\"Building visual graphs that trace the cause of an event\" is wrong: root cause visualizations are what Detective builds.\n\"Scanning workloads for vulnerable software packages\" is wrong: continual vulnerability scanning is what Inspector does.",
+      "explanation": "Security Hub applies automation rules to the findings it brings together and integrates with Jira and ServiceNow.\n\"Scanning network logs for signs of stolen credentials\" is wrong: monitoring data sources for malicious activity is what GuardDuty does.\n\"Building visual graphs that trace the cause of an event\" is wrong: root cause visualizations are what Detective builds.\n\"Creating and rotating the database passwords it stores\" is wrong: that is Secrets Manager's job.",
       "simplePrompt": "Pick TWO jobs of AWS Security Hub.",
-      "simpleExplanation": "It can act on findings by rules and connect with ticket tools.\n\"Scanning network logs for signs of stolen credentials\" is wrong: that is GuardDuty's job.\n\"Building visual graphs that trace the cause of an event\" is wrong: that is Detective's job.\n\"Scanning workloads for vulnerable software packages\" is wrong: that is Inspector's job.",
+      "simpleExplanation": "It can act on findings by rules and connect with ticket tools.\n\"Scanning network logs for signs of stolen credentials\" is wrong: that is GuardDuty's job.\n\"Building visual graphs that trace the cause of an event\" is wrong: that is Detective's job.\n\"Creating and rotating the database passwords it stores\" is wrong: that is Secrets Manager's job.",
       "sources": [
         "https://docs.aws.amazon.com/securityhub/latest/userguide/what-is-securityhub-v2.html",
         "https://docs.aws.amazon.com/guardduty/latest/ug/what-is-guardduty.html",
         "https://docs.aws.amazon.com/detective/latest/userguide/what-is-detective.html",
-        "https://docs.aws.amazon.com/inspector/latest/user/what-is-inspector.html"
+        "https://docs.aws.amazon.com/secretsmanager/latest/userguide/intro.html"
       ]
     },
     {
@@ -2669,7 +2680,7 @@
         },
         {
           "id": "c",
-          "text": "Add the contractor's phone as another root MFA device",
+          "text": "Add root to an administrators user group",
           "correct": false
         },
         {
@@ -2678,14 +2689,15 @@
           "correct": true
         }
       ],
-      "explanation": "Daily work belongs to an administrative identity, keeping the root user for the tasks that require it.\n\"Turn on MFA and keep working as the root user\" is wrong: the root user is not for everyday tasks even with MFA; MFA on root would be right for the few root tasks.\n\"Make access keys for it and use the command line\" is wrong: root access keys should not be created; access keys would be right for an IAM user in a narrow case such as a workload that cannot use roles.\n\"Add the contractor's phone as another root MFA device\" is wrong: that gives the contractor a part of the root sign-in; an extra MFA device would be right for a backup held by the account owners.",
+      "explanation": "Daily work belongs to an administrative identity, keeping the root user for the tasks that require it.\n\"Turn on MFA and keep working as the root user\" is wrong: the root user is not for everyday tasks even with MFA; MFA on root would be right for the few root tasks.\n\"Make access keys for it and use the command line\" is wrong: root access keys should not be created; access keys would be right for an IAM user in a narrow case such as a workload that cannot use roles.\n\"Add root to an administrators user group\" is wrong: a user group is a collection of IAM users, which the root user is not; a group would fit giving several IAM users the same permissions.",
       "simplePrompt": "What should the founders use every day?",
-      "simpleExplanation": "Make a separate admin login for daily work and keep root for special jobs.\n\"Turn on MFA and keep working as the root user\" is wrong: root is not for daily work; MFA on it would be right for rare root jobs.\n\"Make access keys for it and use the command line\" is wrong: do not make root keys; keys would be right for an IAM user used by a program that cannot use roles.\n\"Add the contractor's phone as another root MFA device\" is wrong: it lets the contractor into root; a spare device would be right for the owners.",
+      "simpleExplanation": "Make a separate admin login for daily work and keep root for special jobs.\n\"Turn on MFA and keep working as the root user\" is wrong: root is not for daily work; MFA on it would be right for rare root jobs.\n\"Make access keys for it and use the command line\" is wrong: do not make root keys; keys would be right for an IAM user used by a program that cannot use roles.\n\"Add root to an administrators user group\" is wrong: groups hold IAM users, not root; a group would fit giving several users the same rights.",
       "sources": [
         "https://docs.aws.amazon.com/IAM/latest/UserGuide/root-user-best-practices.html",
         "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_root-user.html",
         "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles.html",
-        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_mfa.html"
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_groups.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_users.html"
       ]
     },
     {
@@ -2964,7 +2976,7 @@
       "options": [
         {
           "id": "a",
-          "text": "Administrator rights across the whole account",
+          "text": "Writing objects into any bucket in the account",
           "correct": false
         },
         {
@@ -2983,9 +2995,9 @@
           "correct": true
         }
       ],
-      "explanation": "Least privilege grants the permissions the task needs, limited by action and resource.\n\"Administrator rights across the whole account\" is wrong: that is far more than the task needs; it would fit a person who administers the account.\n\"An AWS managed policy for full S3 access\" is wrong: AWS managed policies may not be least privilege; one would be right as a quick start while narrowing down.\n\"Reading the files held in that bucket\" is wrong: the program has to save files, which read access does not cover; it would fit a tool that shows the thumbnails.",
+      "explanation": "Least privilege grants the permissions the task needs, limited by action and resource.\n\"Writing objects into any bucket in the account\" is wrong: that reaches buckets the program has no task in; it would fit a tool that has to file uploads into several of them.\n\"An AWS managed policy for full S3 access\" is wrong: AWS managed policies may not be least privilege; one would be right as a quick start while narrowing down.\n\"Reading the files held in that bucket\" is wrong: the program has to save files, which read access does not cover; it would fit a tool that shows the thumbnails.",
       "simplePrompt": "What must the thumbnail program be allowed to do to save a file?",
-      "simpleExplanation": "Give it just what the job needs: saving files in that one place.\n\"Administrator rights across the whole account\" is wrong: that is far too much; it fits an administrator.\n\"An AWS managed policy for full S3 access\" is wrong: a ready-made policy can be too wide; it fits a quick start.\n\"Reading the files held in that bucket\" is wrong: it needs to save, not just read; it fits a viewing tool.",
+      "simpleExplanation": "Give it just what the job needs: saving files in that one place.\n\"Writing objects into any bucket in the account\" is wrong: it is wider than needed; it fits a tool that saves to many places.\n\"An AWS managed policy for full S3 access\" is wrong: a ready-made policy can be too wide; it fits a quick start.\n\"Reading the files held in that bucket\" is wrong: it needs to save, not just read; it fits a viewing tool.",
       "sources": [
         "https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html"
       ]
@@ -3101,7 +3113,7 @@
         },
         {
           "id": "c",
-          "text": "Copy the provider's passwords into IAM users",
+          "text": "Recreate the staff in Identity Center's built-in directory",
           "correct": false
         },
         {
@@ -3110,15 +3122,15 @@
           "correct": true
         }
       ],
-      "explanation": "IAM Identity Center connects an existing identity provider to multiple AWS accounts with single sign-on.\n\"Create an IAM user per person in each account\" is wrong: that adds new long-term sign-ins; IAM users fit cases federation does not cover.\n\"Add the staff to an Amazon Cognito user pool\" is wrong: Cognito serves customer-facing apps; it would fit members signing in to the PhotoNest app.\n\"Copy the provider's passwords into IAM users\" is wrong: federation keeps identities outside AWS without new AWS identities; IAM users would be right for cases federation does not cover.",
+      "explanation": "IAM Identity Center connects an existing identity provider to multiple AWS accounts with single sign-on.\n\"Create an IAM user per person in each account\" is wrong: that adds new long-term sign-ins; IAM users fit cases federation does not cover.\n\"Add the staff to an Amazon Cognito user pool\" is wrong: Cognito serves customer-facing apps; it would fit members signing in to the PhotoNest app.\n\"Recreate the staff in Identity Center's built-in directory\" is wrong: the existing provider can be connected instead; the built-in directory would fit a company with no identity provider of its own.",
       "simplePrompt": "What should they use to give staff access?",
-      "simpleExplanation": "Identity Center links the sign-in staff already have to all the accounts.\n\"Create an IAM user per person in each account\" is wrong: that makes many new logins; IAM users fit rare cases.\n\"Add the staff to an Amazon Cognito user pool\" is wrong: Cognito is for app users; it fits members of the app.\n\"Copy the provider's passwords into IAM users\" is wrong: no need to make copies; IAM users fit rare cases.",
+      "simpleExplanation": "Identity Center links the sign-in staff already have to all the accounts.\n\"Create an IAM user per person in each account\" is wrong: that makes many new logins; IAM users fit rare cases.\n\"Add the staff to an Amazon Cognito user pool\" is wrong: Cognito is for app users; it fits members of the app.\n\"Recreate the staff in Identity Center's built-in directory\" is wrong: you can link the provider you have; the built-in list fits when you have none.",
       "sources": [
         "https://docs.aws.amazon.com/singlesignon/latest/userguide/what-is.html",
         "https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html",
         "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles.html",
         "https://aws.amazon.com/iam/identity-center/faqs/",
-        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_temp.html"
+        "https://docs.aws.amazon.com/singlesignon/latest/userguide/manage-your-identity-source.html"
       ]
     },
     {
@@ -3132,7 +3144,7 @@
       ],
       "scenarioId": "idsec-sc-workforce",
       "compares": "cmp-iam-idc",
-      "prompt": "What does an administrator assign to decide what a staff member can do in an account?",
+      "prompt": "In IAM Identity Center, what does an administrator assign to set a staff member's rights in an account?",
       "options": [
         {
           "id": "a",
@@ -3146,7 +3158,7 @@
         },
         {
           "id": "c",
-          "text": "A policy on an IAM user in that account",
+          "text": "A permissions boundary for that account",
           "correct": false
         },
         {
@@ -3155,15 +3167,15 @@
           "correct": false
         }
       ],
-      "explanation": "A permission set is a template of IAM policies, and assigning it creates matching roles in the chosen accounts.\n\"An IAM user group in that account\" is wrong: Identity Center does not create IAM groups; a group would fit organizing existing IAM users.\n\"A policy on an IAM user in that account\" is wrong: Identity Center does not create IAM users; such a policy would fit an existing IAM user.\n\"A key policy in that account\" is wrong: a key policy controls access to one KMS key; it would fit sharing that key.",
-      "simplePrompt": "What do you give a worker to set what they can do in an account?",
-      "simpleExplanation": "A permission set is a ready list of rights that becomes a role in each account you pick.\n\"An IAM user group in that account\" is wrong: it does not make IAM groups; groups fit existing IAM users.\n\"A policy on an IAM user in that account\" is wrong: it does not make IAM users; that fits a user you already have.\n\"A key policy in that account\" is wrong: a key policy covers one key; it fits sharing a key.",
+      "explanation": "A permission set is a template of IAM policies, and assigning it creates matching roles in the chosen accounts.\n\"An IAM user group in that account\" is wrong: Identity Center does not create IAM groups; a group would fit organizing existing IAM users.\n\"A permissions boundary for that account\" is wrong: a boundary sets the maximum for a user or role and grants nothing; it would fit capping what an identity can be given.\n\"A key policy in that account\" is wrong: a key policy controls access to one KMS key; it would fit sharing that key.",
+      "simplePrompt": "In Identity Center, what do you give a worker to set what they can do?",
+      "simpleExplanation": "A permission set is a ready list of rights that becomes a role in each account you pick.\n\"An IAM user group in that account\" is wrong: it does not make IAM groups; groups fit existing IAM users.\n\"A permissions boundary for that account\" is wrong: a boundary is only a ceiling; it fits capping rights.\n\"A key policy in that account\" is wrong: a key policy covers one key; it fits sharing a key.",
       "sources": [
         "https://docs.aws.amazon.com/singlesignon/latest/userguide/permissionsetsconcept.html",
         "https://aws.amazon.com/iam/identity-center/faqs/",
         "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_groups.html",
-        "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_identity-vs-resource.html",
-        "https://docs.aws.amazon.com/kms/latest/developerguide/key-policies.html"
+        "https://docs.aws.amazon.com/kms/latest/developerguide/key-policies.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html"
       ]
     },
     {
@@ -3544,7 +3556,7 @@
         },
         {
           "id": "c",
-          "text": "Amazon Macie",
+          "text": "AWS Shield",
           "correct": false
         },
         {
@@ -3553,15 +3565,14 @@
           "correct": false
         }
       ],
-      "explanation": "GuardDuty continuously monitors logs and data sources for suspicious activity such as cryptomining and stolen credentials.\n\"Amazon Inspector\" is wrong: it scans workloads for weaknesses; it fits finding unpatched software before an attack.\n\"Amazon Macie\" is wrong: it discovers sensitive data in S3; it would fit finding private data in stored files.\n\"Amazon Detective\" is wrong: it helps investigate findings for a root cause; it fits the follow-up after an alert.",
+      "explanation": "GuardDuty continuously monitors logs and data sources for suspicious activity such as cryptomining and stolen credentials.\n\"Amazon Inspector\" is wrong: it scans workloads for weaknesses; it fits finding unpatched software before an attack.\n\"AWS Shield\" is wrong: it protects against DDoS attacks; it would fit a flood of traffic aimed at the app.\n\"Amazon Detective\" is wrong: it helps investigate findings for a root cause; it fits the follow-up after an alert.",
       "simplePrompt": "Which service warns about this strange activity?",
-      "simpleExplanation": "GuardDuty watches the logs and warns about mining and stolen logins.\n\"Amazon Inspector\" is wrong: it looks for weak spots; it fits checking before an attack.\n\"Amazon Macie\" is wrong: it finds private data; it fits searching stored files.\n\"Amazon Detective\" is wrong: it digs into alerts; it fits the step afterwards.",
+      "simpleExplanation": "GuardDuty watches the logs and warns about mining and stolen logins.\n\"Amazon Inspector\" is wrong: it looks for weak spots; it fits checking before an attack.\n\"AWS Shield\" is wrong: it guards against floods; it fits a traffic attack.\n\"Amazon Detective\" is wrong: it digs into alerts; it fits the step afterwards.",
       "sources": [
         "https://docs.aws.amazon.com/guardduty/latest/ug/what-is-guardduty.html",
         "https://docs.aws.amazon.com/inspector/latest/user/what-is-inspector.html",
-        "https://docs.aws.amazon.com/macie/latest/user/what-is-macie.html",
         "https://docs.aws.amazon.com/detective/latest/userguide/what-is-detective.html",
-        "https://docs.aws.amazon.com/macie/latest/user/discovery-supported-storage.html"
+        "https://docs.aws.amazon.com/waf/latest/developerguide/ddos-standard-summary.html"
       ]
     },
     {
@@ -3687,9 +3698,9 @@
           "correct": true
         }
       ],
-      "explanation": "Detective helps investigate findings to find the root cause, using collected log data and visualizations.\n\"AWS Security Hub\" is wrong: it brings findings from security services together; it fits one view across accounts.\n\"Security Hub CSPM\" is wrong: it checks the setup against standards; it would fit checking against a rule set.\n\"Amazon GuardDuty\" is wrong: it detects suspicious activity; it would be right for raising the first alert.",
+      "explanation": "Detective helps investigate findings to find the root cause, using collected log data and visualizations.\n\"AWS Security Hub\" is wrong: it brings findings from security services together; it fits one view across accounts.\n\"Security Hub CSPM\" is wrong: it checks configuration against standards rather than tracing the cause of an event; it would be right for posture checks.\n\"Amazon GuardDuty\" is wrong: it detects suspicious activity; it would be right for raising the first alert.",
       "simplePrompt": "Which service helps find why it happened?",
-      "simpleExplanation": "Detective gathers logs and draws pictures that help find the cause.\n\"AWS Security Hub\" is wrong: it gathers findings; it fits one overall view.\n\"Security Hub CSPM\" is wrong: it checks against rule sets; it fits that kind of check.\n\"Amazon GuardDuty\" is wrong: it raises alarms; it would be right for the first warning.",
+      "simpleExplanation": "Detective gathers logs and draws pictures that help find the cause.\n\"AWS Security Hub\" is wrong: it gathers findings; it fits one overall view.\n\"Security Hub CSPM\" is wrong: it checks settings, not why something happened; it would be right for checking your setup.\n\"Amazon GuardDuty\" is wrong: it raises alarms; it would be right for the first warning.",
       "sources": [
         "https://docs.aws.amazon.com/detective/latest/userguide/what-is-detective.html",
         "https://docs.aws.amazon.com/securityhub/latest/userguide/what-is-securityhub-v2.html",
