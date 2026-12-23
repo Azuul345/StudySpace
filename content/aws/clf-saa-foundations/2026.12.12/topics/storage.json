@@ -3326,23 +3326,23 @@
       "options": [
         {
           "id": "a",
-          "text": "Volume Gateway with stored volumes",
+          "text": "S3 File Gateway",
           "correct": false
         },
         {
           "id": "b",
-          "text": "Tape Gateway",
-          "correct": true
+          "text": "Volume Gateway with stored volumes",
+          "correct": false
         },
         {
           "id": "c",
-          "text": "Volume Gateway with cached volumes",
-          "correct": false
+          "text": "Tape Gateway",
+          "correct": true
         }
       ],
-      "explanation": "Tape Gateway is a virtual tape library that replaces physical tapes without changing backup workflows.\n\"Volume Gateway with stored volumes\" is wrong: it presents disks rather than a tape library; it would be right for local disks with cloud snapshots.\n\"Volume Gateway with cached volumes\" is wrong: it presents disks with data held in S3; it would be right for a server running out of local space.",
+      "explanation": "Tape Gateway is a virtual tape library that replaces physical tapes without changing backup workflows.\n\"S3 File Gateway\" is wrong: it offers NFS and SMB shares, which would change how the software writes; it would be right for applications that save files.\n\"Volume Gateway with stored volumes\" is wrong: it presents disks rather than a tape library; it would be right for local disks with cloud snapshots.",
       "simplePrompt": "Which gateway fits the nightly backups?",
-      "simpleExplanation": "Virtual tapes replace real ones, and the software carries on.\n\"Volume Gateway with stored volumes\" is wrong: it gives disks, not tapes; it fits backing up disks.\n\"Volume Gateway with cached volumes\" is wrong: it gives disks, not tapes; it fits needing more disk space.",
+      "simpleExplanation": "Virtual tapes replace real ones, and the software carries on.\n\"S3 File Gateway\" is wrong: it gives shares, not tapes; it fits saving files.\n\"Volume Gateway with stored volumes\" is wrong: it gives disks, not tapes; it fits backing up disks.",
       "sources": [
         "https://aws.amazon.com/storagegateway/vtl/",
         "https://aws.amazon.com/storagegateway/faqs/",
