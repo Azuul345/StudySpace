@@ -63,6 +63,7 @@ export const GLOSSARY: Record<string, string | [string, string]> = {
   GB: 'Gigabyte',
   Gbps: ['Gigabits per Second', 'Gigabits per Second'],
   GPU: 'Graphics Processing Unit',
+  HIPAA: ['Health Insurance Portability and Accountability Act', 'Health Insurance Portability and Accountability Act'],
   HPC: ['High Performance Computing', 'High Performance Computing'],
   HSM: 'Hardware Security Module',
   HTTP: 'Hypertext Transfer Protocol',
