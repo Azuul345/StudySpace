@@ -23,10 +23,10 @@ export function ServicesPage() {
           {result.missed.length > 0 && (
             <>
               <h3>Study these</h3>
-              <dl>
+              <dl className="study-list">
                 {result.missed.map((c) => (
                   <div key={c.id}>
-                    <dt><strong>{c.term}</strong></dt>
+                    <dt>{c.term}</dt>
                     <dd>{c.definition}</dd>
                   </div>
                 ))}
