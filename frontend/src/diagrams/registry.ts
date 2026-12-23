@@ -15,6 +15,10 @@ import { S3StorageLifecycleBody } from './s3StorageLifecycle'
 import { ClfRegionsAzsBody } from './clfRegionsAzs'
 import { ClfSharedResponsibilityBody } from './clfSharedResponsibility'
 import { ClfContainersVsVmsBody } from './clfContainersVsVms'
+import { ClfIdentityAccessBody } from './clfIdentityAccess'
+import { ClfDefenseLayersBody } from './clfDefenseLayers'
+import { ClfDataProtectionBody } from './clfDataProtection'
+import { ClfDetectRespondBody } from './clfDetectRespond'
 import type { DiagramDef } from './types'
 
 /// Diagram ids that lessons may list. Unknown ids are ignored, so an older app never breaks on a newer pack.
@@ -137,5 +141,33 @@ export const diagramRegistry: Record<string, DiagramDef> = {
       'An instance in a private subnet can reach S3 through a NAT gateway and internet gateway, which adds an hourly charge and per-GB data processing charges. A gateway endpoint for S3 or DynamoDB lets the instance reach the service without a NAT gateway or internet gateway, and has no additional charge.',
     viewBox: '0 0 640 250',
     Body: EndpointVsNatBody,
+  },
+  'clf-identity-access': {
+    title: 'Who gets access, and how',
+    description:
+      'Staff sign in through IAM Identity Center and receive temporary credentials through an IAM role. Code on EC2 or Lambda also uses a role. IAM users have long-term credentials and can be put in groups to share permissions. Policies attached to identities or resources decide what is allowed: access is denied by default, and an explicit deny overrides any allow.',
+    viewBox: '0 0 640 295',
+    Body: ClfIdentityAccessBody,
+  },
+  'clf-defense-layers': {
+    title: 'Layers that protect a web application',
+    description:
+      'AWS Shield Standard automatically protects against the most common network and transport layer DDoS attacks at no extra charge. AWS WAF checks HTTP and HTTPS requests against rules. A security group is a stateful virtual firewall that only has allow rules. Simplified: WAF is attached to a resource such as CloudFront or an Application Load Balancer, so these are layers rather than separate servers.',
+    viewBox: '0 0 640 180',
+    Body: ClfDefenseLayersBody,
+  },
+  'clf-data-protection': {
+    title: 'Protecting data in transit and at rest',
+    description:
+      'TLS protects data while it moves, and AWS Certificate Manager provides certificates for services such as load balancers. Stored data is protected by encryption at rest, with keys that AWS KMS can create and control. Simplified: some services encrypt with their own keys by default.',
+    viewBox: '0 0 640 250',
+    Body: ClfDataProtectionBody,
+  },
+  'clf-detect-respond': {
+    title: 'Detecting and investigating security problems',
+    description:
+      'GuardDuty detects threats, Inspector finds software vulnerabilities and unintended network exposure, and Macie finds sensitive data in Amazon S3. Security Hub brings their findings together. Detective helps investigate findings such as those from GuardDuty to find the root cause. Security Hub CSPM is a separate product that checks against security standards.',
+    viewBox: '0 0 640 235',
+    Body: ClfDetectRespondBody,
   },
 }

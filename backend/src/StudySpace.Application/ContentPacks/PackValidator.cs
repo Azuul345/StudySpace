@@ -174,7 +174,7 @@ public static class PackValidator
             }
         }
 
-        if (c.Array(root, string.Empty, "sources", 1, 50) is { } sources)
+        if (c.Array(root, string.Empty, "sources", 1, 1000) is { } sources)
         {
             for (var i = 0; i < sources.Length; i++)
             {
