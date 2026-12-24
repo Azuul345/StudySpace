@@ -50,7 +50,7 @@
     "your own model from scratch = full model control",
     "raw data, uses unknown = keep it as it is",
     "replay yesterday's events = records that stay",
-    "stream into storage, no code = managed delivery",
+    "load records into a warehouse, no code = managed delivery",
     "occasional SQL on files = nothing to load",
     "charts for the boss = business reporting"
   ],
@@ -248,7 +248,7 @@
       "purpose": "Three ways to take in data or messages.",
       "chooseWhen": [
         "Choose Amazon Kinesis Data Streams: Several consumers need the same data, in order within a shard, with replay.",
-        "Choose Amazon Data Firehose: You want data loaded into S3, Redshift or similar with no consumer code.",
+        "Choose Amazon Data Firehose: You only need data delivered to S3, Redshift or similar, with no stream to keep.",
         "Choose Amazon SQS: One application processes each message and then deletes it."
       ],
       "options": [
@@ -256,12 +256,12 @@
           "name": "Amazon Kinesis Data Streams",
           "what": "Keeps a stream of records that consumers read in real time.",
           "chooseWhen": "Several consumers need the same data, in order within a shard, with replay.",
-          "dontChooseWhen": "One application just needs each job once."
+          "dontChooseWhen": "One application only needs to send jobs straight to a queue."
         },
         {
           "name": "Amazon Data Firehose",
           "what": "Delivers streaming data to destinations.",
-          "chooseWhen": "You want data loaded into S3, Redshift or similar with no consumer code.",
+          "chooseWhen": "You only need data delivered to S3, Redshift or similar, with no stream to keep.",
           "dontChooseWhen": "You need to replay records or react within a second."
         },
         {
@@ -314,13 +314,13 @@
       "title": "Business charts or log search",
       "purpose": "Both draw dashboards, for different people.",
       "chooseWhen": [
-        "Choose Amazon Quick Sight: Business users want interactive reports, possibly embedded in an app.",
+        "Choose AWS Quick Sight: Business users want interactive reports, possibly embedded in an app.",
         "Choose Amazon OpenSearch Service: You search text or watch logs and operational data in near real time."
       ],
       "options": [
         {
-          "name": "Amazon Quick Sight",
-          "what": "Business intelligence dashboards, part of Amazon Quick; formerly Amazon QuickSight.",
+          "name": "AWS Quick Sight",
+          "what": "Business intelligence dashboards, part of AWS Quick; formerly Amazon QuickSight.",
           "chooseWhen": "Business users want interactive reports, possibly embedded in an app.",
           "dontChooseWhen": "You need text search over logs."
         },
@@ -369,7 +369,7 @@
     "steps": [
       "This activity is optional. The Well-Architected Tool has no extra charge: https://aws.amazon.com/well-architected-tool/pricing/",
       "Define a test workload with made-up details, marked as pre-production: https://docs.aws.amazon.com/wellarchitected/latest/userguide/define-workload.html",
-      "Answer a few questions for one pillar and read the risks it lists: https://docs.aws.amazon.com/wellarchitected/latest/userguide/start-workflow-review.html",
+      "Answer a few questions for one pillar: https://docs.aws.amazon.com/wellarchitected/latest/userguide/start-workflow-review.html Then see the high and medium risk counts: https://docs.aws.amazon.com/wellarchitected/latest/userguide/workloads.html",
       "Save a milestone and look at what it keeps: https://docs.aws.amazon.com/wellarchitected/latest/userguide/milestones-save.html",
       "Delete the test workload at the end. This removes its data and cannot be undone: https://docs.aws.amazon.com/wellarchitected/latest/userguide/workloads-delete.html"
     ]
@@ -642,7 +642,7 @@
       "sources": [
         "https://docs.aws.amazon.com/appsync/latest/devguide/what-is-appsync.html",
         "https://docs.aws.amazon.com/apigateway/latest/developerguide/welcome.html",
-        "https://docs.aws.amazon.com/lexv2/latest/dg/what-is.html"
+        "https://docs.aws.amazon.com/lambda/latest/dg/welcome.html"
       ]
     },
     {
@@ -675,7 +675,7 @@
       "statement": "Amazon WorkSpaces Secure Browser is closed to new customers.",
       "answer": true,
       "simplePrompt": "New customers can no longer sign up for WorkSpaces Secure Browser.",
-      "explanation": "This is true because AWS closed WorkSpaces Secure Browser, formerly WorkSpaces Web, to new customers from 2026-10-29.",
+      "explanation": "This is true because AWS closed WorkSpaces Secure Browser to new customers from 2026-10-29.",
       "simpleExplanation": "This is true: new sign-ups stopped on 2026-10-29.",
       "sources": [
         "https://docs.aws.amazon.com/workspaces-web/latest/adminguide/workspaces-secure-browser-maintenance-mode.html",
@@ -1057,7 +1057,7 @@
         "Well-Architected pillars"
       ],
       "compares": "cmp-pillar-run",
-      "prompt": "Match each pillar with the goal AWS gives it.",
+      "prompt": "Match each pillar with what it focuses on.",
       "pairs": [
         {
           "left": "Operational excellence",
@@ -1077,7 +1077,7 @@
         }
       ],
       "explanation": "Operational excellence: Keep improving how workloads are run and observed.\nReliability: Do the intended job correctly whenever expected.\nPerformance efficiency: Meet requirements with computing resources as needs change.\nSustainability: Keep shrinking the effect on the environment.",
-      "simplePrompt": "Which goal goes with which pillar?",
+      "simplePrompt": "What does each pillar focus on?",
       "simpleExplanation": "Operational excellence: run and improve.\nReliability: keep working as expected.\nPerformance efficiency: use computers well.\nSustainability: harm the planet less.",
       "sources": [
         "https://docs.aws.amazon.com/wellarchitected/latest/framework/operational-excellence.html",
@@ -1124,7 +1124,7 @@
           "correct": true
         }
       ],
-      "explanation": "WorkSpaces Applications, formerly AppStream 2.0, streams desktop applications to devices or browsers without storing data on the device.\n\"Each person gets a lasting desktop assigned to them\" is wrong: a persistent desktop for one user is what WorkSpaces Personal provides.\n\"You build and run the streaming servers yourself\" is wrong: it is a fully managed service.\n\"It turns desktop programs into web apps that you host\" is wrong: it streams the running program and does not rewrite it as a web app.",
+      "explanation": "WorkSpaces Applications streams desktop applications to devices or browsers without storing data on the device.\n\"Each person gets a lasting desktop assigned to them\" is wrong: a persistent desktop for one user is what WorkSpaces Personal provides.\n\"You build and run the streaming servers yourself\" is wrong: it is a fully managed service.\n\"It turns desktop programs into web apps that you host\" is wrong: it streams the running program and does not rewrite it as a web app.",
       "simplePrompt": "Pick TWO true facts about WorkSpaces Applications.",
       "simpleExplanation": "It sends the program's screen to you and keeps the data off your device.\n\"Each person gets a lasting desktop assigned to them\" is wrong: a desktop that stays yours is WorkSpaces.\n\"You build and run the streaming servers yourself\" is wrong: AWS looks after the streaming for you.\n\"It turns desktop programs into web apps that you host\" is wrong: it sends you the screen; it does not rebuild the program.",
       "sources": [
@@ -1318,7 +1318,7 @@
           "correct": false
         }
       ],
-      "explanation": "Textract extracts text, forms and tables from scanned documents and has specialized processing for invoices.\n\"Amazon Rekognition\" is wrong: its text detection reads only a limited number of words; it would be right for spotting objects or short text in photos.\n\"Amazon Comprehend\" is wrong: it analyzes the meaning of text rather than getting fields off a scan; it would be right for finding sentiment or key phrases.\n\"Amazon Transcribe\" is wrong: it turns audio into text rather than reading scans; it would be right for recorded phone calls.",
+      "explanation": "Textract extracts text, forms and tables from scanned documents and has specialized processing for invoices.\n\"Amazon Rekognition\" is wrong: its text detection reads only a limited number of words; it would be right for spotting objects or short text in photos.\n\"Amazon Comprehend\" is wrong: it analyzes the meaning of text and is not built to return invoice fields; it would be right for finding sentiment or key phrases.\n\"Amazon Transcribe\" is wrong: it turns audio into text rather than reading scans; it would be right for recorded phone calls.",
       "simplePrompt": "Which service reads the invoices for them?",
       "simpleExplanation": "Textract is made for reading documents.\n\"Amazon Rekognition\" is wrong: it reads little text; it fits finding things in pictures.\n\"Amazon Comprehend\" is wrong: it studies meaning in text; it fits judging the mood of reviews.\n\"Amazon Transcribe\" is wrong: it fits writing down speech.",
       "sources": [
@@ -1566,7 +1566,7 @@
         },
         {
           "id": "c",
-          "text": "Amazon Quick Sight",
+          "text": "AWS Quick Sight",
           "correct": true
         },
         {
@@ -1575,7 +1575,7 @@
           "correct": false
         }
       ],
-      "explanation": "Quick Sight is the business intelligence part of Amazon Quick, with interactive dashboards that can be embedded in applications.\n\"Amazon OpenSearch Service\" is wrong: it is for searching and watching logs and operational data; it would be right for exploring app errors almost live.\n\"Amazon Athena\" is wrong: it answers SQL queries on data and is not a dashboard tool; it would be right for one-off questions about files in S3.\n\"Amazon Redshift\" is wrong: it is a data warehouse rather than a charting tool; it would be right for holding large structured data for reporting.",
+      "explanation": "Quick Sight is the business intelligence part of AWS Quick, with interactive dashboards that can be embedded in applications.\n\"Amazon OpenSearch Service\" is wrong: it is for searching and watching logs and operational data; it would be right for exploring app errors almost live.\n\"Amazon Athena\" is wrong: it answers SQL queries on data and is not a dashboard tool; it would be right for one-off questions about files in S3.\n\"Amazon Redshift\" is wrong: it is a data warehouse rather than a charting tool; it would be right for holding large structured data for reporting.",
       "simplePrompt": "What should Maya use for the charts?",
       "simpleExplanation": "Quick Sight makes charts and dashboards.\n\"Amazon OpenSearch Service\" is wrong: it fits searching logs.\n\"Amazon Athena\" is wrong: it runs queries; it fits one-off questions.\n\"Amazon Redshift\" is wrong: it stores data; it fits big reports.",
       "sources": [
@@ -1859,7 +1859,7 @@
       ],
       "explanation": "Implement a strong identity foundation: Security.\nTest recovery procedures regularly: Reliability.\nImplement observability for actionable insights: Operational excellence.\nUse a consumption model: Cost optimization.",
       "simplePrompt": "Which pillar does each idea belong to?",
-      "simpleExplanation": "Identity belongs to security.\nRecovery tests belong to reliability.\nWatching the app belongs to operational excellence.\nPaying for use belongs to cost optimization.",
+      "simpleExplanation": "Identity belongs to security.\nRecovery tests belong to reliability.\nWatching the app belongs to operational excellence.\nMatching what you run to demand belongs to cost optimization.",
       "sources": [
         "https://docs.aws.amazon.com/wellarchitected/latest/framework/sec-design-principles.html",
         "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel-design-principles.html",
@@ -2038,7 +2038,7 @@
       ],
       "explanation": "The Tool has no additional charge, and the answers produce risk findings with an improvement plan.\n\"It changes your resources to fix what it finds\" is wrong: it gives guidance and a plan; you decide and make the changes.\n\"It requires a Business+ Support plan or higher\" is wrong: that support requirement belongs to Well-Architected optimization, a separate service.\n\"A workload in it must stay inside one AWS account\" is wrong: a workload can be part of one account or span several.",
       "simplePrompt": "Pick TWO true facts about the review tool.",
-      "simpleExplanation": "It is free and gives you a to-do list.\n\"It changes your resources to fix what it finds\" is wrong: it advises; you do the changes.\n\"It requires a Business+ Support plan or higher\" is wrong: that rule is for a different, newer service.\n\"A workload in it must stay inside one AWS account\" is wrong: one workload can cover many accounts.",
+      "simpleExplanation": "It is free and gives you a to-do list.\n\"It changes your resources to fix what it finds\" is wrong: it advises; you do the changes.\n\"It requires a Business+ Support plan or higher\" is wrong: that rule is for a different service.\n\"A workload in it must stay inside one AWS account\" is wrong: one workload can cover many accounts.",
       "sources": [
         "https://aws.amazon.com/well-architected-tool/pricing/",
         "https://aws.amazon.com/well-architected-tool/faqs/",
@@ -2176,7 +2176,7 @@
       ],
       "explanation": "Amplify detects the framework, builds and hosts the app, and can add sign-in and a database with no infrastructure to manage.\n\"AWS Elastic Beanstalk\" is wrong: it provisions compute such as EC2 or EKS for a server application.\n\"AWS CodeDeploy\" is wrong: it installs application versions onto compute that you already have.\n\"AWS AppSync\" is wrong: it provides data and event APIs, not build and hosting for a web app.",
       "simplePrompt": "Which service hosts a web app with sign-in and data, with no servers to look after?",
-      "simpleExplanation": "Amplify builds and hosts web apps for you.\n\"AWS Elastic Beanstalk\" is wrong: it sets up machines for a server app.\n\"AWS CodeDeploy\" is wrong: it only puts new versions onto servers.\n\"AWS AppSync\" is wrong: it serves data to apps; it does not host the site.",
+      "simpleExplanation": "Amplify builds and hosts web apps for you.\n\"AWS Elastic Beanstalk\" is wrong: it sets up machines for a server app.\n\"AWS CodeDeploy\" is wrong: it puts new versions onto compute you already have.\n\"AWS AppSync\" is wrong: it serves data to apps; it does not host the site.",
       "sources": [
         "https://docs.aws.amazon.com/amplify/latest/userguide/welcome.html",
         "https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/Welcome.html",
@@ -2243,7 +2243,8 @@
         "https://docs.aws.amazon.com/codedeploy/latest/userguide/welcome.html",
         "https://docs.aws.amazon.com/codebuild/latest/userguide/welcome.html",
         "https://docs.aws.amazon.com/codepipeline/latest/userguide/welcome.html",
-        "https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/Welcome.html"
+        "https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/Welcome.html",
+        "https://docs.aws.amazon.com/codepipeline/latest/userguide/concepts.html"
       ]
     },
     {
@@ -2713,7 +2714,8 @@
       "sources": [
         "https://aws.amazon.com/ai/machine-learning/",
         "https://docs.aws.amazon.com/emr/latest/ManagementGuide/emr-what-is-emr.html",
-        "https://aws.amazon.com/what-is/foundation-models/"
+        "https://aws.amazon.com/what-is/foundation-models/",
+        "https://docs.aws.amazon.com/sagemaker/latest/dg/frameworks.html"
       ]
     },
     {
@@ -3153,12 +3155,13 @@
       "statement": "Amazon Q Business still accepts new customers.",
       "answer": false,
       "simplePrompt": "A new company can still sign up for Q Business.",
-      "explanation": "This is false because Amazon Q Business is closed to new customers; AWS points to Amazon Quick instead.",
+      "explanation": "This is false because Amazon Q Business is closed to new customers; AWS points to AWS Quick instead.",
       "simpleExplanation": "This is false: it is closed to new sign-ups.",
       "sources": [
         "https://docs.aws.amazon.com/amazonq/latest/qbusiness-ug/qbusiness-availability-change.html",
         "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/genai-guide.html",
-        "https://docs.aws.amazon.com/general/latest/gr/maintenance_services.html"
+        "https://docs.aws.amazon.com/general/latest/gr/maintenance_services.html",
+        "https://docs.aws.amazon.com/quick/latest/userguide/what-is.html"
       ]
     },
     {
@@ -3179,7 +3182,7 @@
         },
         {
           "id": "b",
-          "text": "Amazon Quick",
+          "text": "AWS Quick",
           "correct": false
         },
         {
@@ -3193,15 +3196,16 @@
           "correct": false
         }
       ],
-      "explanation": "Kiro is AWS's agentic development environment and the named successor.\n\"Amazon Quick\" is wrong: it is the successor named for Q Business, a work assistant over company data.\n\"Amazon SageMaker JumpStart\" is wrong: it is a catalog of pretrained models.\n\"Amazon Bedrock AgentCore\" is wrong: it builds, deploys and operates AI agents rather than serving as a coding environment.",
+      "explanation": "Kiro is AWS's agentic development environment and the named successor.\n\"AWS Quick\" is wrong: it is the successor named for Q Business, a work assistant over company data.\n\"Amazon SageMaker JumpStart\" is wrong: it is a catalog of pretrained models.\n\"Amazon Bedrock AgentCore\" is wrong: it builds, deploys and operates AI agents rather than serving as a coding environment.",
       "simplePrompt": "Q Developer's editor add-ons are ending. What comes after them?",
-      "simpleExplanation": "Kiro takes over.\n\"Amazon Quick\" is wrong: that replaces the business assistant.\n\"Amazon SageMaker JumpStart\" is wrong: that is a list of ready models.\n\"Amazon Bedrock AgentCore\" is wrong: that runs AI agents you build.",
+      "simpleExplanation": "Kiro takes over.\n\"AWS Quick\" is wrong: that replaces the business assistant.\n\"Amazon SageMaker JumpStart\" is wrong: that is a list of ready models.\n\"Amazon Bedrock AgentCore\" is wrong: that runs AI agents you build.",
       "sources": [
         "https://aws.amazon.com/blogs/devops/amazon-q-developer-end-of-support-announcement/",
         "https://docs.aws.amazon.com/amazonq/latest/qdeveloper-ug/q-developer-ide-end-of-support.html",
         "https://docs.aws.amazon.com/amazonq/latest/qbusiness-ug/qbusiness-availability-change.html",
         "https://docs.aws.amazon.com/sagemaker/latest/dg/studio-jumpstart.html",
-        "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/genai-guide.html"
+        "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/genai-guide.html",
+        "https://docs.aws.amazon.com/quick/latest/userguide/what-is.html"
       ]
     },
     {
@@ -3305,7 +3309,7 @@
       "options": [
         {
           "id": "a",
-          "text": "Amazon Quick",
+          "text": "AWS Quick",
           "correct": false
         },
         {
@@ -3324,9 +3328,9 @@
           "correct": false
         }
       ],
-      "explanation": "JumpStart is a catalog of pretrained models in SageMaker AI that can be fine-tuned and deployed.\n\"Amazon Quick\" is wrong: it is a ready work assistant with no model to manage.\n\"A ready-made AI service\" is wrong: those cover common tasks with no model work, which is not picking and tuning a model.\n\"AWS Deep Learning AMIs\" is wrong: they are machine images with frameworks, not a model catalog.",
+      "explanation": "JumpStart is a catalog of pretrained models in SageMaker AI that can be fine-tuned and deployed.\n\"AWS Quick\" is wrong: it is a ready work assistant with no model to manage.\n\"A ready-made AI service\" is wrong: those cover common tasks with no model work, which is not picking and tuning a model.\n\"AWS Deep Learning AMIs\" is wrong: they are machine images with frameworks, not a model catalog.",
       "simplePrompt": "Which catalog lets you take a ready model and host it your way?",
-      "simpleExplanation": "JumpStart offers ready models that you can adjust and host.\n\"Amazon Quick\" is wrong: that is a finished assistant.\n\"A ready-made AI service\" is wrong: those do set jobs for you.\n\"AWS Deep Learning AMIs\" is wrong: those are server images.",
+      "simpleExplanation": "JumpStart offers ready models that you can adjust and host.\n\"AWS Quick\" is wrong: that is a finished assistant.\n\"A ready-made AI service\" is wrong: those do set jobs for you.\n\"AWS Deep Learning AMIs\" is wrong: those are server images.",
       "sources": [
         "https://docs.aws.amazon.com/sagemaker/latest/dg/studio-jumpstart.html",
         "https://docs.aws.amazon.com/sagemaker/latest/dg/jumpstart-foundation-models.html",
@@ -3447,7 +3451,7 @@
         },
         {
           "id": "b",
-          "text": "Amazon Quick Sight",
+          "text": "AWS Quick Sight",
           "correct": false
         },
         {
@@ -3461,9 +3465,9 @@
           "correct": false
         }
       ],
-      "explanation": "Glue is serverless data integration that discovers, prepares, moves and combines data from many sources.\n\"Amazon Quick Sight\" is wrong: it shows data in dashboards; it would be right for charting the results.\n\"Amazon Athena\" is wrong: it is for querying with SQL; it would be right for looking into the files afterwards.\n\"Amazon Kinesis Data Streams\" is wrong: it takes in real-time records for your consumers; it would be right for live event processing.",
+      "explanation": "Glue is serverless data integration that discovers, prepares, moves and combines data from many sources.\n\"AWS Quick Sight\" is wrong: it shows data in dashboards; it would be right for charting the results.\n\"Amazon Athena\" is wrong: it is for querying with SQL; it would be right for looking into the files afterwards.\n\"Amazon Kinesis Data Streams\" is wrong: it takes in real-time records for your consumers; it would be right for live event processing.",
       "simplePrompt": "Which service cleans and moves the data for you?",
-      "simpleExplanation": "Glue prepares data with no servers to run.\n\"Amazon Quick Sight\" is wrong: it fits drawing charts.\n\"Amazon Athena\" is wrong: it fits asking questions.\n\"Amazon Kinesis Data Streams\" is wrong: it fits live streams.",
+      "simpleExplanation": "Glue prepares data with no servers to run.\n\"AWS Quick Sight\" is wrong: it fits drawing charts.\n\"Amazon Athena\" is wrong: it fits asking questions.\n\"Amazon Kinesis Data Streams\" is wrong: it fits live streams.",
       "sources": [
         "https://docs.aws.amazon.com/glue/latest/dg/what-is-glue.html",
         "https://docs.aws.amazon.com/quick/latest/userguide/what-is.html",
@@ -3505,7 +3509,7 @@
           "correct": false
         }
       ],
-      "explanation": "EMR runs frameworks such as Spark and Hadoop with control over cluster configuration and software.\n\"AWS Glue\" is wrong: it runs serverless jobs that it provisions for you; it would be right when no one wants to manage a cluster.\n\"Amazon Athena\" is wrong: it is serverless SQL on stored data; it would be right for ad hoc queries.\n\"Amazon Redshift\" is wrong: it is a data warehouse queried with SQL; it would be right for long-term structured reporting.",
+      "explanation": "EMR runs frameworks such as Spark and Hadoop with control over cluster configuration and software.\n\"AWS Glue\" is wrong: it runs serverless jobs that it provisions for you; it would be right when no one wants to manage a cluster.\n\"Amazon Athena\" is wrong: it runs SQL and Spark serverlessly, so you do not choose the software on the machines; it would be right for ad hoc queries.\n\"Amazon Redshift\" is wrong: it is a data warehouse queried with SQL; it would be right for long-term structured reporting.",
       "simplePrompt": "Which service runs their big data programs their way?",
       "simpleExplanation": "EMR runs Hadoop and Spark with your settings.\n\"AWS Glue\" is wrong: it fits wanting no machines to manage.\n\"Amazon Athena\" is wrong: it fits quick queries.\n\"Amazon Redshift\" is wrong: it fits regular reports.",
       "sources": [
@@ -3513,7 +3517,8 @@
         "https://docs.aws.amazon.com/emr/latest/ManagementGuide/emr-overview.html",
         "https://docs.aws.amazon.com/athena/latest/ug/when-should-i-use-ate.html",
         "https://docs.aws.amazon.com/glue/latest/dg/what-is-glue.html",
-        "https://docs.aws.amazon.com/redshift/latest/mgmt/welcome.html"
+        "https://docs.aws.amazon.com/redshift/latest/mgmt/welcome.html",
+        "https://docs.aws.amazon.com/athena/latest/ug/what-is.html"
       ]
     },
     {
@@ -3531,7 +3536,7 @@
       "options": [
         {
           "id": "a",
-          "text": "Amazon Quick Sight",
+          "text": "AWS Quick Sight",
           "correct": false
         },
         {
@@ -3550,9 +3555,9 @@
           "correct": false
         }
       ],
-      "explanation": "OpenSearch Service is used for log analytics, real-time application monitoring and search.\n\"Amazon Quick Sight\" is wrong: it is for business dashboards; it would be right for charts for managers.\n\"Amazon Athena\" is wrong: it runs SQL on stored files; it would be right for occasional queries later on.\n\"Amazon Redshift\" is wrong: it is a warehouse for reporting; it would be right for long-term analysis of structured data.",
+      "explanation": "OpenSearch Service is used for log analytics, real-time application monitoring and search.\n\"AWS Quick Sight\" is wrong: it is for business dashboards; it would be right for charts for managers.\n\"Amazon Athena\" is wrong: it runs SQL on stored files; it would be right for occasional queries later on.\n\"Amazon Redshift\" is wrong: it is a warehouse for reporting; it would be right for long-term analysis of structured data.",
       "simplePrompt": "Where should these log lines be kept for staff?",
-      "simpleExplanation": "OpenSearch is made for searching logs.\n\"Amazon Quick Sight\" is wrong: it fits business charts.\n\"Amazon Athena\" is wrong: it fits now-and-then queries on files.\n\"Amazon Redshift\" is wrong: it fits big reports.",
+      "simpleExplanation": "OpenSearch is made for searching logs.\n\"AWS Quick Sight\" is wrong: it fits business charts.\n\"Amazon Athena\" is wrong: it fits now-and-then queries on files.\n\"Amazon Redshift\" is wrong: it fits big reports.",
       "sources": [
         "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/what-is.html",
         "https://aws.amazon.com/opensearch-service/faqs/",
@@ -3639,7 +3644,7 @@
           "correct": false
         }
       ],
-      "explanation": "With pricing per data scanned, compressing and partitioning reduce the cost of each query.\n\"Run a Glue crawler over the bucket first\" is wrong: a crawler records table definitions and does not reduce the bytes scanned; it would be right for discovering the schema.\n\"Load the logs into Redshift tables first\" is wrong: that adds a warehouse for a few searches; it would be right for heavy, regular reporting.\n\"Run the searches outside business hours\" is wrong: the price follows the data scanned, not the time of day; moving them would be right only to keep them out of working hours.",
+      "explanation": "With pricing per data scanned, compressing and partitioning reduce the cost of each query.\n\"Run a Glue crawler over the bucket first\" is wrong: a crawler records table definitions; it does not compress or reorganize the files; it would be right for discovering the schema.\n\"Load the logs into Redshift tables first\" is wrong: that adds a warehouse for a few searches; it would be right for heavy, regular reporting.\n\"Run the searches outside business hours\" is wrong: the price follows the data scanned, not the time of day; moving them would be right only to keep them out of working hours.",
       "simplePrompt": "What makes each search cheaper?",
       "simpleExplanation": "Less data read means a smaller bill.\n\"Run a Glue crawler over the bucket first\" is wrong: it fits finding the shape of data.\n\"Load the logs into Redshift tables first\" is wrong: it fits big regular reports.\n\"Run the searches outside business hours\" is wrong: the time does not change the price; it fits keeping work out of busy hours.",
       "sources": [
@@ -3658,7 +3663,7 @@
         "Data analytics"
       ],
       "compares": "cmp-dashboards",
-      "prompt": "Which TWO statements about Amazon Quick Sight are accurate?",
+      "prompt": "Which TWO statements about AWS Quick Sight are accurate?",
       "options": [
         {
           "id": "a",
@@ -3677,7 +3682,7 @@
         },
         {
           "id": "d",
-          "text": "It is the whole of Amazon Quick",
+          "text": "It is the whole of AWS Quick",
           "correct": false
         },
         {
@@ -3686,9 +3691,9 @@
           "correct": false
         }
       ],
-      "explanation": "Quick Sight dashboards can be embedded, and it can import data into SPICE or query the source directly.\n\"It imports data before it can show it\" is wrong: it can either import into SPICE or query the source directly.\n\"It is the whole of Amazon Quick\" is wrong: Quick is wider, with chat, agents and automation as well.\n\"It transforms records and writes them to a new store\" is wrong: that is data preparation work, as Glue does.",
+      "explanation": "Quick Sight dashboards can be embedded, and it can import data into SPICE or query the source directly.\n\"It imports data before it can show it\" is wrong: it can either import into SPICE or query the source directly.\n\"It is the whole of AWS Quick\" is wrong: Quick is wider, with chat, agents and automation as well.\n\"It transforms records and writes them to a new store\" is wrong: that is data preparation work, as Glue does.",
       "simplePrompt": "Pick TWO facts about Quick Sight.",
-      "simpleExplanation": "Its charts can sit inside your app and read data live.\n\"It imports data before it can show it\" is wrong: importing is one choice, not a need.\n\"It is the whole of Amazon Quick\" is wrong: it is only one part of Quick.\n\"It transforms records and writes them to a new store\" is wrong: that is Glue's kind of job.",
+      "simpleExplanation": "Its charts can sit inside your app and read data live.\n\"It imports data before it can show it\" is wrong: for most sources, importing is a choice.\n\"It is the whole of AWS Quick\" is wrong: it is only one part of Quick.\n\"It transforms records and writes them to a new store\" is wrong: that is Glue's kind of job.",
       "sources": [
         "https://docs.aws.amazon.com/quick/latest/userguide/what-is.html",
         "https://docs.aws.amazon.com/quick/latest/userguide/spice.html",
@@ -3709,7 +3714,7 @@
       "options": [
         {
           "id": "a",
-          "text": "It is the business intelligence part of Amazon Quick",
+          "text": "It is the business intelligence part of AWS Quick",
           "correct": false
         },
         {
@@ -3733,9 +3738,9 @@
           "correct": true
         }
       ],
-      "explanation": "OpenSearch Service includes OpenSearch Dashboards, and OpenSearch Serverless has no clusters to tune.\n\"It is the business intelligence part of Amazon Quick\" is wrong: that describes Quick Sight.\n\"It is a data warehouse with columnar storage\" is wrong: that describes Redshift.\n\"It catalogs table definitions for Athena\" is wrong: that is the Glue Data Catalog.",
+      "explanation": "OpenSearch Service includes OpenSearch Dashboards, and OpenSearch Serverless has no clusters to tune.\n\"It is the business intelligence part of AWS Quick\" is wrong: that describes Quick Sight.\n\"It is a data warehouse with columnar storage\" is wrong: that describes Redshift.\n\"It catalogs table definitions for Athena\" is wrong: that is the Glue Data Catalog.",
       "simplePrompt": "Pick TWO facts about OpenSearch Service.",
-      "simpleExplanation": "It has its own charts and a no-server option.\n\"It is the business intelligence part of Amazon Quick\" is wrong: that is Quick Sight.\n\"It is a data warehouse with columnar storage\" is wrong: that is Redshift.\n\"It catalogs table definitions for Athena\" is wrong: that is Glue's catalog.",
+      "simpleExplanation": "It has its own charts and a no-server option.\n\"It is the business intelligence part of AWS Quick\" is wrong: that is Quick Sight.\n\"It is a data warehouse with columnar storage\" is wrong: that is Redshift.\n\"It catalogs table definitions for Athena\" is wrong: that is Glue's catalog.",
       "sources": [
         "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/what-is.html",
         "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/serverless-overview.html",
