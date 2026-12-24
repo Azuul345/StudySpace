@@ -24,6 +24,20 @@ describe('CheckAreas', () => {
     expect(screen.getByRole('link', { name: 'Review weak spots' })).toHaveAttribute('href', '/exams/CLF-SAA/weak-spots')
   })
 
+  it('groups the final mix by step and links only to weak spots', () => {
+    const steps = [{ title: 'Networking', topicIds: [7] }, { title: 'Storage', topicIds: [8] }]
+    const at = (id: number, topicId: number) => ({ id, topicId, tags: ['Detail'] }) as unknown as Question
+    render(<MemoryRouter><CheckAreas examCode="CLF-SAA" stepId="step-11" passMark={80} steps={steps} questions={[at(1, 7), at(2, 8), at(3, 8)]} summary={summary([true, false, true])} /></MemoryRouter>)
+    const rows = screen.getAllByRole('row').slice(1)
+    expect(rows.map((r) => within(r).getAllByRole('cell').map((c) => c.textContent))).toEqual([
+      ['Storage', '1 of 2', 'Study more'],
+      ['Networking', '1 of 1', 'Good'],
+    ])
+    expect(screen.queryByRole('link', { name: 'Summary' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Decision card' })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Review weak spots' })).toBeInTheDocument()
+  })
+
   it('shows nothing when the questions have no area', () => {
     const { container } = show([q(1)], [false])
     expect(container).toBeEmptyDOMElement()

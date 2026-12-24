@@ -29,7 +29,7 @@ async function loadWeakSpots(code: string): Promise<WeakSpots> {
   const weak = new Set(bank.categories.flatMap((c) => c.items.map((i) => i.topicId)))
   const steps = await Promise.all(
     path.steps
-      .filter((s) => s.topicIds.some((t) => weak.has(t)))
+      .filter((s) => s.parts?.length !== 1 && s.topicIds.some((t) => weak.has(t))) // the final mix has no cards
       .map(async (s) => {
         const topics = await Promise.all(s.topicIds.map((id) => getTopic(id)))
         return { id: s.id, title: s.title, cards: topics.flatMap((t) => t.lesson?.decisionCards ?? []) }

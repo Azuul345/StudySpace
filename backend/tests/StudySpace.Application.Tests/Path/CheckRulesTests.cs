@@ -10,6 +10,21 @@ public class CheckRulesTests
         Enumerable.Range(1, count).Select(i => new RotationCandidate(i, seen(i) ? Start : null)).ToList();
 
     [Fact]
+    public void PickMix_TakesThePreviewQuotaAndSharesTheRestEvenlyOverTheSteps()
+    {
+        var preview = Pool(18, _ => true);
+        var steps = Enumerable.Range(1, 10)
+            .Select(s => (IReadOnlyList<RotationCandidate>)Enumerable.Range(s * 100, 25).Select(i => new RotationCandidate(i, null)).ToList())
+            .ToList();
+
+        var ids = QuestionRotation.PickMix(preview, steps, 7, total: 60, previewQuota: 10);
+
+        Assert.Equal(60, ids.Distinct().Count());
+        Assert.Equal(10, ids.Count(id => id <= 18)); // seen preview questions are not crowded out by unseen ones
+        Assert.All(Enumerable.Range(1, 10), s => Assert.Equal(5, ids.Count(id => id / 100 == s)));
+    }
+
+    [Fact]
     public void Pick_DrawsTwentyFromABiggerPool()
     {
         var ids = QuestionRotation.Pick(Pool(30, _ => false), 7, 20);

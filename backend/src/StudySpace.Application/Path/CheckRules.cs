@@ -17,6 +17,22 @@ public static class QuestionRotation
         return Shuffle(picked, random).ToList(); // so unseen ones are not always asked first
     }
 
+    /// The final mix: up to previewQuota of its own preview questions, the rest shared evenly over the earlier steps
+    /// (a remainder goes to random steps). Picked per group, so unseen questions of one group never crowd out another.
+    public static List<int> PickMix(IReadOnlyList<RotationCandidate> preview, IReadOnlyList<IReadOnlyList<RotationCandidate>> steps,
+        int seed, int total, int previewQuota)
+    {
+        var picked = Pick(preview, seed, previewQuota);
+        var rest = total - picked.Count;
+        var order = Shuffle(Enumerable.Range(0, steps.Count), new Random(seed));
+        for (var i = 0; i < order.Length; i++)
+        {
+            picked.AddRange(Pick(steps[order[i]], seed + i, rest / steps.Count + (i < rest % steps.Count ? 1 : 0)));
+        }
+
+        return Shuffle(picked, new Random(seed)).ToList();
+    }
+
     public static T[] Shuffle<T>(IEnumerable<T> items, Random random)
     {
         var shuffled = items.ToArray();

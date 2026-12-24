@@ -243,4 +243,31 @@ public class PathStateTests
         Assert.Equal(100, view.Steps[0].Percent);
         Assert.Equal(9, view.OverallPercent); // 1 of 11 steps
     }
+
+    [Fact]
+    public void EleventhStepIsTheMix_WithOnlyTheCheck()
+    {
+        var view = PathState.Build([.. Enumerable.Range(1, 10).Select(i => Complete($"s{i}")), Step("s11")]);
+
+        Assert.Equal(["check"], view.Steps[10].Parts.Select(p => p.Part));
+        Assert.Equal(new NextPart("s11", "check"), view.Next);
+    }
+
+    [Fact]
+    public void PassingTheMix_GivesTheStepFullProgress_AndReady()
+    {
+        var view = PathState.Build([.. Enumerable.Range(1, 10).Select(i => Complete($"s{i}")), Step("s11", 80, Done("check", 80))]);
+
+        Assert.Equal((100, true), (view.Steps[10].Percent, view.Steps[10].Complete));
+        Assert.Equal(100, view.OverallPercent);
+        Assert.True(view.SaaReady);
+    }
+
+    [Fact]
+    public void TenthStepKeepsAllItsParts()
+    {
+        var view = PathState.Build([.. Enumerable.Range(1, 10).Select(i => Step($"s{i}"))]);
+
+        Assert.Equal(PathParts.All, view.Steps[9].Parts.Select(p => p.Part));
+    }
 }

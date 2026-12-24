@@ -20,13 +20,16 @@ public static class PathParts
 
     public static IReadOnlyList<string> RequiredFor(bool hasServices) => hasServices ? RequiredWithServices : Required;
 
+    /// The final mix step has no lesson or practice parts: only its check.
+    public static IReadOnlyList<string> RequiredFor(StepInput step) => step.IsMix ? [Check] : RequiredFor(step.HasServices);
+
     public static bool IsKnown(string? part) => part is not null && (part == Services || All.Contains(part));
 }
 
 /// A part the user finished (or skipped). Score is only set on the check part.
 public sealed record PartRecord(string Part, bool Skipped, int? Score);
 
-public sealed record StepInput(string Slug, string Title, int PassMarkPercent, IReadOnlyList<PartRecord> Done, bool HasServices = false);
+public sealed record StepInput(string Slug, string Title, int PassMarkPercent, IReadOnlyList<PartRecord> Done, bool HasServices = false, bool IsMix = false);
 
 public sealed record PartView(string Part, string Status);
 
@@ -44,11 +47,15 @@ public static class PathState
     public const int ExpectedSteps = 11;
     public const int MixReadyScore = 80;
 
-    public static PathView Build(IReadOnlyList<StepInput> steps)
+    /// The last step of the full path (position 11, counted from 0) is the final mix.
+    public const int MixStepIndex = ExpectedSteps - 1;
+
+    public static PathView Build(IReadOnlyList<StepInput> input)
     {
+        var steps = input.Select((s, i) => i == MixStepIndex ? s with { IsMix = true } : s).ToList();
         var views = steps.Select(BuildStep).ToList();
         var next = steps
-            .SelectMany(s => PathParts.RequiredFor(s.HasServices).Where(p => !IsFinished(s, p)).Take(1).Select(p => new NextPart(s.Slug, p)))
+            .SelectMany(s => PathParts.RequiredFor(s).Where(p => !IsFinished(s, p)).Take(1).Select(p => new NextPart(s.Slug, p)))
             .FirstOrDefault();
         // Against the full path, not the steps the pack has so far, so a part-built pack never reads as finished.
         var overall = (int)Math.Round(100.0 * steps.Sum(Share) / Math.Max(steps.Count, ExpectedSteps), MidpointRounding.AwayFromZero);
@@ -62,14 +69,14 @@ public static class PathState
     /// A required part opens once every earlier required part is done or skipped. tryIt is never locked.
     public static bool IsUnlocked(StepInput step, string part)
     {
-        var required = PathParts.RequiredFor(step.HasServices).ToList();
+        var required = PathParts.RequiredFor(step).ToList();
         var index = required.IndexOf(part);
         return index <= 0 || required.Take(index).All(p => IsFinished(step, p));
     }
 
     private static StepView BuildStep(StepInput step)
     {
-        var parts = PathParts.RequiredFor(step.HasServices).Append(PathParts.TryIt).Select(p => new PartView(p, StatusOf(step, p))).ToList();
+        var parts = PathParts.RequiredFor(step).Concat(step.IsMix ? [] : [PathParts.TryIt]).Select(p => new PartView(p, StatusOf(step, p))).ToList();
         var best = step.Done.FirstOrDefault(d => d.Part == PathParts.Check && !d.Skipped)?.Score;
         var complete = best is { } score && CheckGate.Passed(score, step.PassMarkPercent);
         // A check taken below the pass mark, or skipped, leaves the step "not yet complete": the next step stays open, with a warning.
@@ -87,7 +94,7 @@ public static class PathState
     /// Done parts out of the step's required parts, 0 to 1.
     private static double Share(StepInput step)
     {
-        var required = PathParts.RequiredFor(step.HasServices);
+        var required = PathParts.RequiredFor(step);
         return (double)required.Count(p => StatusOf(step, p) == "done") / required.Count;
     }
 }
