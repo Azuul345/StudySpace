@@ -79,7 +79,7 @@ describe('acronym meanings are held back until answered', () => {
     const files = import.meta.glob<{ questions?: Item[]; cards?: Item[] }>('../../../content/aws/clf-saa-foundations/*/**/*.json', { eager: true, import: 'default' })
     const kinds = new Map(Object.values(files).flatMap((f) => [...(f.questions ?? []), ...(f.cards ?? [])]).map((i) => [i.id, i.type ?? 'card']))
     const unusable = [...HIDDEN_UNTIL_ANSWERED].filter((id) => !['card', 'mcq', 'multi', 'scenario', 'matching'].includes(kinds.get(id) ?? 'missing'))
-    expect(HIDDEN_UNTIL_ANSWERED.size).toBe(87)
+    expect(HIDDEN_UNTIL_ANSWERED.size).toBe(92)
     // Found by the second review of all four steps; compute-071 gives the same clue without any meaning.
     expect(['cloud-basics-global-infra-033', 'cloud-basics-global-infra-054', 'cloud-basics-global-infra-062', 'cloud-basics-global-infra-072', 'cloud-basics-global-infra-074', 'identity-and-security-021', 'networking-011', 'networking-020', 'fc-011', 'svc-iam', 'fc-s02-07', 'fc-s02-12', 'fc-s03-08'].filter((id) => !HIDDEN_UNTIL_ANSWERED.has(id))).toEqual([])
     expect(HIDDEN_UNTIL_ANSWERED.has('compute-071')).toBe(false)
