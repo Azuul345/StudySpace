@@ -53,7 +53,7 @@
     "highly connected data = the Neptune graph service",
     "one backup policy = the Backup service from AWS",
     "spiky or idle relational load = Aurora's serverless setup",
-    "too many short connections = a proxy from RDS",
+    "too many short-lived connections = a proxy from RDS",
     "existing Cassandra app = the Keyspaces database"
   ],
   "decisionCards": [
@@ -274,7 +274,7 @@
           "name": "Amazon Aurora Serverless",
           "what": "Aurora configuration that scales capacity automatically within a range you set.",
           "chooseWhen": "Demand varies a lot, is unknown, or the database sits idle for long periods.",
-          "dontChooseWhen": "Load is even and predictable, or a wait while resuming from a pause is unacceptable and you set the minimum to zero."
+          "dontChooseWhen": "Load is even and predictable. If a resume wait is unacceptable, keep the minimum above zero."
         },
         {
           "name": "Provisioned Aurora",
@@ -3276,7 +3276,8 @@
         "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2.html",
         "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2.how-it-works.html",
         "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/CHAP_AuroraOverview.html",
-        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html"
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/provisioned-capacity-mode.html"
       ]
     },
     {
@@ -3349,7 +3350,7 @@
         },
         {
           "id": "d",
-          "text": "A load that stays even and easy to forecast",
+          "text": "A load that stays even all day",
           "correct": true
         }
       ],
@@ -3423,7 +3424,7 @@
         },
         {
           "id": "c",
-          "text": "It exports each table to another Region nightly",
+          "text": "You turn on zone copies for each table",
           "correct": false
         },
         {
@@ -3432,11 +3433,13 @@
           "correct": false
         }
       ],
-      "explanation": "Keyspaces stores three copies of your data across multiple Availability Zones for you.\n\"You add Cassandra nodes in a second zone\" is wrong: There are no nodes for you to add, because Keyspaces is serverless.\n\"It exports each table to another Region nightly\" is wrong: Zone resilience comes from the copies Keyspaces keeps, not from a nightly export.\n\"You turn on a standby that serves no reads\" is wrong: A standby that serves no reads describes an RDS Multi-AZ DB instance deployment.",
+      "explanation": "Keyspaces stores three copies of your data across multiple Availability Zones for you.\n\"You add Cassandra nodes in a second zone\" is wrong: There are no nodes for you to add, because Keyspaces is serverless.\n\"You turn on zone copies for each table\" is wrong: Keyspaces stores the copies across zones for you, so there is nothing to switch on.\n\"You turn on a standby that serves no reads\" is wrong: A standby that serves no reads describes an RDS Multi-AZ DB instance deployment.",
       "simplePrompt": "How does Keyspaces protect data?",
-      "simpleExplanation": "It keeps three copies in different zones.\n\"You add Cassandra nodes in a second zone\" is wrong: You manage no nodes.\n\"It exports each table to another Region nightly\" is wrong: That is not how it works.\n\"You turn on a standby that serves no reads\" is wrong: That is an RDS feature.",
+      "simpleExplanation": "It keeps three copies in different zones.\n\"You add Cassandra nodes in a second zone\" is wrong: You manage no nodes.\n\"You turn on zone copies for each table\" is wrong: It happens by itself.\n\"You turn on a standby that serves no reads\" is wrong: That is an RDS feature.",
       "sources": [
-        "https://docs.aws.amazon.com/keyspaces/latest/devguide/how-it-works.html"
+        "https://docs.aws.amazon.com/keyspaces/latest/devguide/how-it-works.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZ.html",
+        "https://docs.aws.amazon.com/keyspaces/latest/devguide/what-is-keyspaces.html"
       ]
     },
     {
@@ -3473,13 +3476,13 @@
         },
         {
           "id": "e",
-          "text": "Queries can combine rows from several tables",
+          "text": "Clients may connect without TLS encryption",
           "correct": false
         }
       ],
-      "explanation": "Keyspaces is serverless and Cassandra-compatible, so existing drivers work and there are no servers to patch.\n\"You pick an instance type for each node\" is wrong: Keyspaces is serverless, so there are no nodes to size.\n\"It accepts MongoDB drivers and tools\" is wrong: MongoDB compatibility belongs to Amazon DocumentDB.\n\"Queries can combine rows from several tables\" is wrong: The Cassandra Query Language has no JOIN.",
+      "explanation": "Keyspaces is serverless and Cassandra-compatible, so existing drivers work and there are no servers to patch.\n\"You pick an instance type for each node\" is wrong: Keyspaces is serverless, so there are no nodes to size.\n\"It accepts MongoDB drivers and tools\" is wrong: MongoDB compatibility belongs to Amazon DocumentDB.\n\"Clients may connect without TLS encryption\" is wrong: All client connections to Keyspaces require TLS.",
       "simplePrompt": "Pick TWO facts about Keyspaces.",
-      "simpleExplanation": "Old Cassandra code works, and there are no servers.\n\"You pick an instance type for each node\" is wrong: There are no nodes.\n\"It accepts MongoDB drivers and tools\" is wrong: That is DocumentDB.\n\"Queries can combine rows from several tables\" is wrong: There are no joins.",
+      "simpleExplanation": "Old Cassandra code works, and there are no servers.\n\"You pick an instance type for each node\" is wrong: There are no nodes.\n\"It accepts MongoDB drivers and tools\" is wrong: That is DocumentDB.\n\"Clients may connect without TLS encryption\" is wrong: Encryption is required.",
       "sources": [
         "https://docs.aws.amazon.com/keyspaces/latest/devguide/what-is-keyspaces.html",
         "https://docs.aws.amazon.com/keyspaces/latest/devguide/how-it-works.html",
@@ -3554,7 +3557,7 @@
         },
         {
           "id": "b",
-          "text": "It is offered for the Oracle engine",
+          "text": "Only the writer can scale automatically",
           "correct": false
         },
         {
@@ -3573,9 +3576,9 @@
           "correct": false
         }
       ],
-      "explanation": "Aurora Serverless can scale while transactions run, and one cluster can mix it with provisioned instances.\n\"Each change in size restarts the instance\" is wrong: Scaling can happen while connections are open and transactions are running.\n\"It is offered for the Oracle engine\" is wrong: It is offered for the MySQL-compatible and PostgreSQL-compatible editions.\n\"Scaling compute also copies the stored data\" is wrong: Storage and compute are separate, so scaling changes compute.",
+      "explanation": "Aurora Serverless can scale while transactions run, and one cluster can mix it with provisioned instances.\n\"Each change in size restarts the instance\" is wrong: Scaling can happen while connections are open and transactions are running.\n\"Only the writer can scale automatically\" is wrong: Each writer and reader scales within the cluster's capacity range.\n\"Scaling compute also copies the stored data\" is wrong: Storage and compute are separate, so scaling changes compute.",
       "simplePrompt": "Pick TWO facts about Aurora Serverless.",
-      "simpleExplanation": "It grows without stopping work, and can sit next to fixed instances.\n\"Each change in size restarts the instance\" is wrong: No restart is needed.\n\"It is offered for the Oracle engine\" is wrong: Oracle is not offered.\n\"Scaling compute also copies the stored data\" is wrong: The data is not copied.",
+      "simpleExplanation": "It grows without stopping work, and can sit next to fixed instances.\n\"Each change in size restarts the instance\" is wrong: No restart is needed.\n\"Only the writer can scale automatically\" is wrong: Readers resize too.\n\"Scaling compute also copies the stored data\" is wrong: The data is not copied.",
       "sources": [
         "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2.html",
         "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2.how-it-works.html",
@@ -3601,7 +3604,7 @@
         },
         {
           "id": "b",
-          "text": "A scheduled job defined inside the database",
+          "text": "A scheduled job due to run later that night",
           "correct": false
         },
         {
@@ -3620,9 +3623,9 @@
           "correct": false
         }
       ],
-      "explanation": "Open user connections and an associated RDS Proxy, which keeps its own connections open, can both prevent a pause.\n\"A scheduled job defined inside the database\" is wrong: Scheduled jobs inside the database do not wake a paused instance, and pausing depends on user connections.\n\"A large amount of data in cluster storage\" is wrong: Storage is separate from compute, so the amount of data does not hold the instance awake.\n\"A maximum capacity set very high\" is wrong: Pausing depends on a minimum capacity of zero, not on the maximum.",
+      "explanation": "Open user connections and an associated RDS Proxy, which keeps its own connections open, can both prevent a pause.\n\"A scheduled job due to run later that night\" is wrong: A job waiting to run is not a user connection, and scheduled jobs do not wake a paused instance.\n\"A large amount of data in cluster storage\" is wrong: Storage is separate from compute, so the amount of data does not hold the instance awake.\n\"A maximum capacity set very high\" is wrong: Pausing depends on a minimum capacity of zero, not on the maximum.",
       "simplePrompt": "Pick TWO things that stop it pausing.",
-      "simpleExplanation": "An open connection or a proxy keeps it awake.\n\"A scheduled job defined inside the database\" is wrong: Jobs do not wake it.\n\"A large amount of data in cluster storage\" is wrong: Data size is not the reason.\n\"A maximum capacity set very high\" is wrong: The top size does not matter.",
+      "simpleExplanation": "An open connection or a proxy keeps it awake.\n\"A scheduled job due to run later that night\" is wrong: Waiting jobs do not count.\n\"A large amount of data in cluster storage\" is wrong: Data size is not the reason.\n\"A maximum capacity set very high\" is wrong: The top size does not matter.",
       "sources": [
         "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2-auto-pause.html",
         "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2.how-it-works.html"
@@ -3631,24 +3634,23 @@
     {
       "id": "databases-083",
       "type": "mcq",
-      "part": "scenario",
+      "part": "single",
       "checkPool": false,
       "difficulty": 3,
       "tags": [
         "Relational: RDS and Aurora"
       ],
       "compares": "cmp-db-serverless",
-      "scenarioId": "db-sc-growth",
-      "prompt": "A test copy of this database sits unused most days, so how should it run to avoid idle compute charges?",
+      "prompt": "Which setup avoids compute charges for a MySQL-compatible test database that sits unused most days?",
       "options": [
         {
           "id": "a",
-          "text": "As a small provisioned writer instance",
+          "text": "On a small provisioned writer instance",
           "correct": false
         },
         {
           "id": "b",
-          "text": "As an extra replica in the live cluster",
+          "text": "With an extra Aurora Replica added",
           "correct": false
         },
         {
@@ -3658,18 +3660,18 @@
         },
         {
           "id": "d",
-          "text": "As a DynamoDB table in on-demand mode",
+          "text": "On Aurora Serverless with a small minimum above zero",
           "correct": false
         }
       ],
-      "explanation": "Aurora Serverless with a minimum capacity of zero can pause when nobody is connected, and instance capacity is then not charged.\n\"As a small provisioned writer instance\" is wrong: A provisioned instance is billed while it runs; it would be right for a load that stays even all day.\n\"As an extra replica in the live cluster\" is wrong: A replica adds another running instance; it would be right for moving reads off the writer.\n\"As a DynamoDB table in on-demand mode\" is wrong: DynamoDB is not MySQL-compatible; it would be right for key-value data in an app built for it.",
-      "simplePrompt": "How can an unused test copy avoid compute costs?",
-      "simpleExplanation": "It can sleep when nobody uses it.\n\"As a small provisioned writer instance\" is wrong: It fits a steady load.\n\"As an extra replica in the live cluster\" is wrong: It fits extra reading.\n\"As a DynamoDB table in on-demand mode\" is wrong: It fits key lookups.",
+      "explanation": "Aurora Serverless with a minimum capacity of zero can pause when nobody is connected, and instance capacity is then not charged.\n\"On a small provisioned writer instance\" is wrong: A provisioned instance is billed while it runs; it would be right for a load that stays even all day.\n\"With an extra Aurora Replica added\" is wrong: A replica adds another running instance; it would be right for moving reads off the writer.\n\"On Aurora Serverless with a small minimum above zero\" is wrong: A minimum above zero means the instance does not pause; it would be right when a resume delay is unacceptable.",
+      "simplePrompt": "How can an unused test database avoid compute costs?",
+      "simpleExplanation": "It can sleep when nobody uses it.\n\"On a small provisioned writer instance\" is wrong: It fits a steady load.\n\"With an extra Aurora Replica added\" is wrong: It fits extra reading.\n\"On Aurora Serverless with a small minimum above zero\" is wrong: It never sleeps.",
       "sources": [
         "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2.how-it-works.html",
         "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2-auto-pause.html",
         "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/CHAP_AuroraOverview.html",
-        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html"
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/User_DBInstanceBilling.html"
       ]
     },
     {
@@ -3715,7 +3717,9 @@
         "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html",
         "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/WhatIs.html",
         "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.DBInstanceClass.html",
-        "https://aws.amazon.com/caching/aws-caching/"
+        "https://aws.amazon.com/caching/aws-caching/",
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/elasticache-use-cases.html",
+        "https://aws.amazon.com/rds/proxy/"
       ]
     },
     {
@@ -3729,7 +3733,7 @@
       ],
       "compares": "cmp-db-proxy",
       "scenarioId": "db-sc-maria",
-      "prompt": "Later the app runs as many short-lived functions that exhaust the database with new connections, so what should Tomas add?",
+      "prompt": "Many short-lived functions now flood it with connections, so what helps?",
       "options": [
         {
           "id": "a",
@@ -3760,7 +3764,9 @@
         "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-proxy-planning.html",
         "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html",
         "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZ.html",
-        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/WhatIs.html"
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/WhatIs.html",
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/elasticache-use-cases.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZSingleStandby.html"
       ]
     },
     {
@@ -3774,7 +3780,7 @@
       ],
       "compares": "cmp-db-keyspaces",
       "scenarioId": "db-sc-events",
-      "prompt": "A partner's version of this recorder is already written for Cassandra, so where should it store data with no servers to run?",
+      "prompt": "A partner's recorder already uses Cassandra code, so which store keeps that code with the least upkeep?",
       "options": [
         {
           "id": "a",
