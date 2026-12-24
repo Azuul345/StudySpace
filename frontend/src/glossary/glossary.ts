@@ -53,6 +53,7 @@ export const GLOSSARY: Record<string, string | [string, string]> = {
   CIDR: ['Classless Inter-Domain Routing', 'Classless Inter-Domain Routing'],
   CLF: 'Cloud Practitioner',
   CLI: 'Command Line Interface',
+  CMK: ['Customer Master Key', 'Customer Master Keys'],
   CNAME: 'Canonical Name',
   CPU: 'Central Processing Unit',
   CSPM: ['Cloud Security Posture Management', 'Cloud Security Posture Management'],
