@@ -3372,13 +3372,14 @@
         "DynamoDB and NoSQL"
       ],
       "compares": "cmp-db-keyspaces",
-      "statement": "Amazon Keyspaces can join two tables inside one query.",
+      "statement": "Unlike Amazon DynamoDB, Amazon Keyspaces can join two tables inside one query.",
       "answer": false,
-      "explanation": "False: Keyspaces uses the Cassandra Query Language, which has no JOIN, so tables are designed around the queries.",
-      "simplePrompt": "Keyspaces can join tables.",
-      "simpleExplanation": "No. You design each table for the question you ask.",
+      "explanation": "False: neither service joins tables, since the Cassandra Query Language has no JOIN and DynamoDB has no JOIN operator.",
+      "simplePrompt": "Keyspaces can join tables, but DynamoDB cannot.",
+      "simpleExplanation": "No. Neither of them joins tables.",
       "sources": [
-        "https://docs.aws.amazon.com/keyspaces/latest/devguide/how-it-works.html"
+        "https://docs.aws.amazon.com/keyspaces/latest/devguide/how-it-works.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html"
       ]
     },
     {
@@ -3452,40 +3453,44 @@
         "DynamoDB and NoSQL"
       ],
       "compares": "cmp-db-keyspaces",
-      "prompt": "Which TWO statements are true of Amazon Keyspaces?",
+      "prompt": "Which TWO statements are true of both Amazon Keyspaces and Amazon DynamoDB?",
       "options": [
         {
           "id": "a",
-          "text": "Existing Cassandra drivers can connect to it",
+          "text": "There are no database servers for you to manage",
           "correct": true
         },
         {
           "id": "b",
-          "text": "You pick an instance type for each node",
+          "text": "Existing Apache Cassandra drivers work with it",
           "correct": false
         },
         {
           "id": "c",
-          "text": "AWS looks after the servers and the patching",
+          "text": "Capacity can be on-demand or provisioned",
           "correct": true
         },
         {
           "id": "d",
-          "text": "It accepts MongoDB drivers and tools",
+          "text": "DynamoDB Accelerator can cache its reads",
           "correct": false
         },
         {
           "id": "e",
-          "text": "Clients may connect without TLS encryption",
+          "text": "You choose an instance class for its nodes",
           "correct": false
         }
       ],
-      "explanation": "Keyspaces is serverless and Cassandra-compatible, so existing drivers work and there are no servers to patch.\n\"You pick an instance type for each node\" is wrong: Keyspaces is serverless, so there are no nodes to size.\n\"It accepts MongoDB drivers and tools\" is wrong: MongoDB compatibility belongs to Amazon DocumentDB.\n\"Clients may connect without TLS encryption\" is wrong: All client connections to Keyspaces require TLS.",
-      "simplePrompt": "Pick TWO facts about Keyspaces.",
-      "simpleExplanation": "Old Cassandra code works, and there are no servers.\n\"You pick an instance type for each node\" is wrong: There are no nodes.\n\"It accepts MongoDB drivers and tools\" is wrong: That is DocumentDB.\n\"Clients may connect without TLS encryption\" is wrong: Encryption is required.",
+      "explanation": "Both services are serverless and both offer an on-demand and a provisioned capacity mode.\n\"Existing Apache Cassandra drivers work with it\" is wrong: Cassandra compatibility belongs to Keyspaces; DynamoDB has its own API.\n\"DynamoDB Accelerator can cache its reads\" is wrong: DynamoDB Accelerator is a cache for DynamoDB tables.\n\"You choose an instance class for its nodes\" is wrong: Both are serverless; sizing instances is what you do for a cluster such as Amazon DocumentDB.",
+      "simplePrompt": "Pick TWO things Keyspaces and DynamoDB share.",
+      "simpleExplanation": "No servers, and two ways to pay.\n\"Existing Apache Cassandra drivers work with it\" is wrong: Only Keyspaces does that.\n\"DynamoDB Accelerator can cache its reads\" is wrong: Only DynamoDB has that.\n\"You choose an instance class for its nodes\" is wrong: Neither has nodes to size.",
       "sources": [
         "https://docs.aws.amazon.com/keyspaces/latest/devguide/what-is-keyspaces.html",
         "https://docs.aws.amazon.com/keyspaces/latest/devguide/how-it-works.html",
+        "https://docs.aws.amazon.com/keyspaces/latest/devguide/ReadWriteCapacityMode.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/capacity-mode.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DAX.html",
         "https://docs.aws.amazon.com/documentdb/latest/developerguide/what-is.html"
       ]
     },
@@ -3733,7 +3738,7 @@
       ],
       "compares": "cmp-db-proxy",
       "scenarioId": "db-sc-maria",
-      "prompt": "Many short-lived functions now flood it with connections, so what helps?",
+      "prompt": "Many short-lived functions now flood the database with connections, so what helps?",
       "options": [
         {
           "id": "a",
@@ -3780,7 +3785,7 @@
       ],
       "compares": "cmp-db-keyspaces",
       "scenarioId": "db-sc-events",
-      "prompt": "A partner's recorder already uses Cassandra code, so which store keeps that code with the least upkeep?",
+      "prompt": "A partner's recorder already uses Cassandra code, so where should its data go with the least rework and upkeep?",
       "options": [
         {
           "id": "a",
@@ -3804,7 +3809,7 @@
         }
       ],
       "explanation": "Amazon Keyspaces is a serverless, Cassandra-compatible database, so the same application code and drivers can be used.\n\"In a Cassandra cluster on Amazon EC2\" is wrong: You would run and patch the servers; it would be right if the team needed control of the Cassandra installation.\n\"In a DynamoDB table\" is wrong: DynamoDB has its own API, so the code would need changes; it would be right for a new key-value app.\n\"In an Amazon DocumentDB cluster\" is wrong: DocumentDB is compatible with MongoDB; it would be right for an app written for MongoDB.",
-      "simplePrompt": "A Cassandra app needs a serverless home. Where?",
+      "simplePrompt": "A Cassandra app moves over. Which choice is least work?",
       "simpleExplanation": "Keyspaces speaks Cassandra and has no servers.\n\"In a Cassandra cluster on Amazon EC2\" is wrong: It fits full control.\n\"In a DynamoDB table\" is wrong: It fits a new app.\n\"In an Amazon DocumentDB cluster\" is wrong: It fits MongoDB apps.",
       "sources": [
         "https://docs.aws.amazon.com/keyspaces/latest/devguide/what-is-keyspaces.html",
