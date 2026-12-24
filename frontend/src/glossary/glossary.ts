@@ -26,6 +26,8 @@ export const HIDDEN_UNTIL_ANSWERED = new Set([
   'storage-085', 'svc-efs', 'monitoring-governance-077',
   'svc-sqs', 'svc-sns',
   'scaling-012', 'scaling-019', 'scaling-020', 'scaling-021', 'scaling-023', 'scaling-075', 'scaling-080', 'scaling-059', 'scaling-054',
+  'migration-009', 'migration-021', 'migration-022', 'migration-023', 'migration-024', 'migration-025', 'migration-040', 'migration-074', 'migration-076', 'migration-077', 'migration-078', 'migration-068', 'migration-073', 'migration-038', 'migration-043', 'migration-055', 'migration-062', 'migration-063', 'migration-065', 'migration-066',
+  'fc-s09-11', 'svc-dms', 'svc-sct', 'svc-dms-schema-conversion', 'svc-transfer-family',
 ])
 
 /// A string is the full words (plural: add s). A pair gives [singular, plural].
@@ -33,13 +35,17 @@ export const GLOSSARY: Record<string, string | [string, string]> = {
   ACID: 'Atomicity, Consistency, Isolation, Durability',
   ACL: 'Access Control List',
   ACM: 'AWS Certificate Manager',
+  AI: ['Artificial Intelligence', 'Artificial Intelligence'],
   ALB: 'Application Load Balancer',
   AMI: 'Amazon Machine Image',
   API: 'Application Programming Interface',
+  AS2: 'Applicability Statement 2',
   AWS: ['Amazon Web Services', 'Amazon Web Services'],
   AZ: 'Availability Zone',
   CA: ['Certificate Authority', 'Certificate Authorities'],
+  CAF: 'Cloud Adoption Framework',
   CAPTCHA: ['Completely Automated Public Turing Test to Tell Computers and Humans Apart', 'Completely Automated Public Turing Tests to Tell Computers and Humans Apart'],
+  CDC: 'Change Data Capture',
   CDN: 'Content Delivery Network',
   CIDR: ['Classless Inter-Domain Routing', 'Classless Inter-Domain Routing'],
   CLF: 'Cloud Practitioner',
@@ -62,10 +68,14 @@ export const GLOSSARY: Record<string, string | [string, string]> = {
   ECS: 'Elastic Container Service',
   EFS: 'Elastic File System',
   EKS: 'Elastic Kubernetes Service',
+  ETL: 'Extract, Transform, and Load',
   FIFO: ['First-In-First-Out', 'First-In-First-Out'],
+  FTP: 'File Transfer Protocol',
+  FTPS: 'File Transfer Protocol Secure',
   GB: 'Gigabyte',
   Gbps: ['Gigabits per Second', 'Gigabits per Second'],
   GPU: 'Graphics Processing Unit',
+  HDFS: 'Hadoop Distributed File System',
   HIPAA: ['Health Insurance Portability and Accountability Act', 'Health Insurance Portability and Accountability Act'],
   HPC: ['High Performance Computing', 'High Performance Computing'],
   HSM: 'Hardware Security Module',
@@ -107,7 +117,9 @@ export const GLOSSARY: Record<string, string | [string, string]> = {
   SAA: 'Solutions Architect Associate',
   SAML: 'Security Assertion Markup Language',
   SCP: ['Service Control Policy', 'Service Control Policies'],
+  SCT: 'Schema Conversion Tool',
   SDK: 'Software Development Kit',
+  SFTP: 'SSH File Transfer Protocol',
   SMB: 'Server Message Block',
   SNS: 'Simple Notification Service',
   SOC: ['System and Organization Controls', 'System and Organization Controls'],
@@ -136,5 +148,5 @@ export const GLOSSARY: Record<string, string | [string, string]> = {
 /// Capitals that are not acronyms: emphasis, product names, identifiers. Add a word here only if it stands for nothing a learner needs.
 export const NOT_ACRONYMS = new Set([
   'NOT', 'TWO', 'THREE', 'IN', 'OF', 'OR', 'AND', 'ID', 'IDs', 'ARM', 'POST',
-  'MySQL', 'Db2', 'JOIN', 'JOINs', 'OpenID', 'OpenVPN', 'CloudHSM', 'AWSEC2', 'FSx', 'NetApp', 'ONTAP', 'OpenZFS', 'ZFS',
+  'MySQL', 'Db2', 'JOIN', 'JOINs', 'OpenID', 'OpenVPN', 'CloudHSM', 'AWSEC2', 'FSx', 'NetApp', 'ONTAP', 'OpenZFS', 'ZFS', 'MGN', 'NET', 'MQ',
 ])
