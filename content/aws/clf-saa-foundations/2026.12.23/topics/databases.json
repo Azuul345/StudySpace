@@ -4,8 +4,8 @@
   "domainId": "foundations",
   "name": "Databases",
   "lesson": {
-    "summary": "A database can run on a server you manage, or as a managed service where AWS takes over jobs such as patching and backups. Relational databases (Amazon RDS, Amazon Aurora) keep linked tables and are queried with SQL. NoSQL databases use other models: DynamoDB for key-value and document data, DocumentDB for MongoDB applications, Neptune for connected data. Multi-AZ deployments help a database survive failures, read replicas and ElastiCache take load off it, and AWS Backup manages copies centrally.",
-    "simpleSummary": "A database keeps your app's information. You can run it yourself, or let AWS do the routine care. Some databases use linked tables; others use keys, documents or connections. A standby helps if something breaks. Copies and caches help when many people read. Backups let you get data back.",
+    "summary": "A database can run on a server you manage, or as a managed service where AWS takes over jobs such as patching and backups. Relational databases (Amazon RDS, Amazon Aurora) keep linked tables and are queried with SQL. NoSQL databases use other models: DynamoDB for key-value and document data, DocumentDB for MongoDB applications, Neptune for connected data. Multi-AZ deployments help a database survive failures, read replicas and ElastiCache take load off it, and AWS Backup manages copies centrally. Aurora Serverless scales capacity with demand, RDS Proxy shares database connections, and Amazon Keyspaces runs Apache Cassandra applications without servers.",
+    "simpleSummary": "A database keeps your app's information. You can run it yourself, or let AWS do the routine care. Some databases use linked tables; others use keys, documents or connections. A standby helps if something breaks. Copies and caches help when many people read. Backups let you get data back. Some databases resize themselves, a proxy can share connections, and Keyspaces runs Cassandra apps.",
     "mnemonic": "Tables: RDS or Aurora. Keys: DynamoDB. MongoDB: DocumentDB. Connections: Neptune. Hot answers: ElastiCache. Standby survives, replica reads.",
     "keyPoints": [
       "With a managed database AWS handles patching and backups; you still design the data, tune queries and control access.",
@@ -16,7 +16,8 @@
       "On-demand is DynamoDB's default capacity mode; provisioned suits steady, forecastable traffic.",
       "ElastiCache answers repeated reads from memory; a time to live limits stale data.",
       "DocumentDB works with MongoDB code and tools; Neptune is a graph database.",
-      "AWS Backup applies backup plans across services and shows activity in one place."
+      "AWS Backup applies backup plans across services and shows activity in one place.",
+      "Aurora Serverless suits changing load; RDS Proxy pools connections and eases failover; Keyspaces is serverless and Cassandra-compatible."
     ],
     "diagrams": [
       "clf-db-choose-type",
@@ -50,7 +51,10 @@
     "repeated reads, answers from memory = in-memory cache",
     "existing MongoDB app = the DocumentDB service",
     "highly connected data = the Neptune graph service",
-    "one backup policy = the Backup service from AWS"
+    "one backup policy = the Backup service from AWS",
+    "spiky or idle relational load = Aurora's serverless setup",
+    "too many short-lived connections = a proxy from RDS",
+    "existing Cassandra app = the Keyspaces database"
   ],
   "decisionCards": [
     {
@@ -254,6 +258,82 @@
           "what": "Built-in features such as RDS automated backups or DynamoDB point-in-time recovery.",
           "chooseWhen": "One database needs restore to an earlier moment and its built-in settings are enough.",
           "dontChooseWhen": "You need one schedule and view across many services."
+        }
+      ]
+    },
+    {
+      "id": "cmp-db-serverless",
+      "title": "Aurora Serverless or provisioned Aurora",
+      "purpose": "Deciding whether capacity follows demand or stays at a size you pick.",
+      "chooseWhen": [
+        "Choose Aurora Serverless for spiky, unpredictable or often idle workloads.",
+        "Choose provisioned Aurora for steady workloads you can size in advance."
+      ],
+      "options": [
+        {
+          "name": "Amazon Aurora Serverless",
+          "what": "Aurora configuration that scales capacity automatically within a range you set.",
+          "chooseWhen": "Demand varies a lot, is unknown, or the database sits idle for long periods.",
+          "dontChooseWhen": "Load is even and predictable. If a resume wait is unacceptable, keep the minimum above zero."
+        },
+        {
+          "name": "Provisioned Aurora",
+          "what": "Aurora instances of a class you choose.",
+          "chooseWhen": "The workload is steady and its capacity needs are predictable.",
+          "dontChooseWhen": "Demand swings widely or the database is idle most of the time."
+        }
+      ]
+    },
+    {
+      "id": "cmp-db-proxy",
+      "title": "RDS Proxy, read replica or cache",
+      "purpose": "Easing connection pressure, read load or repeated queries.",
+      "chooseWhen": [
+        "Choose RDS Proxy for too many or short-lived connections and smoother failover.",
+        "Choose a read replica for heavy read queries.",
+        "Choose a cache for results that are asked for again and again."
+      ],
+      "options": [
+        {
+          "name": "Amazon RDS Proxy",
+          "what": "Managed proxy that pools and shares database connections.",
+          "chooseWhen": "Many short-lived clients open connections, or failovers should break fewer of them.",
+          "dontChooseWhen": "You want to cache results or add copies that serve reads."
+        },
+        {
+          "name": "Read replica",
+          "what": "Read-only copy of the database.",
+          "chooseWhen": "Read queries are too heavy for the primary.",
+          "dontChooseWhen": "The problem is the number of connections to the writer."
+        },
+        {
+          "name": "Amazon ElastiCache",
+          "what": "Managed in-memory data store or cache.",
+          "chooseWhen": "The same results are read repeatedly.",
+          "dontChooseWhen": "The problem is opening too many database connections."
+        }
+      ]
+    },
+    {
+      "id": "cmp-db-keyspaces",
+      "title": "Keyspaces or DynamoDB",
+      "purpose": "Picking between two serverless NoSQL services.",
+      "chooseWhen": [
+        "Choose Keyspaces for Apache Cassandra applications and skills.",
+        "Choose DynamoDB for new key-value or document apps built on its API."
+      ],
+      "options": [
+        {
+          "name": "Amazon Keyspaces",
+          "what": "Serverless, Apache Cassandra-compatible database.",
+          "chooseWhen": "You run Cassandra code, drivers or tools and want no servers.",
+          "dontChooseWhen": "You have no Cassandra code or skills and want DynamoDB's own API."
+        },
+        {
+          "name": "Amazon DynamoDB",
+          "what": "Serverless key-value and document database.",
+          "chooseWhen": "A new application needs key-value or document data at any scale.",
+          "dontChooseWhen": "Existing Cassandra code must keep working unchanged."
         }
       ]
     }
@@ -3155,6 +3235,589 @@
       "explanation": "A strongly consistent read returns the latest written data.\n\"Use the default read setting\" is wrong: Default reads are eventually consistent and may lag; it would be right where slightly old data is fine.\n\"Query through a global secondary index\" is wrong: Those indexes serve eventually consistent reads; it would be right for searching by another attribute.\n\"Read through an accelerator cache\" is wrong: A cache may return an earlier value; it would be right for popular data that tolerates some age.",
       "simplePrompt": "How should it read to see the newest value?",
       "simpleExplanation": "It gives the newest value.\n\"Use the default read setting\" is wrong: It may be old; it fits when that is fine.\n\"Query through a global secondary index\" is wrong: It can lag; it fits other searches.\n\"Read through an accelerator cache\" is wrong: It may be old; it fits popular data."
+    },
+    {
+      "id": "databases-073",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Relational: RDS and Aurora"
+      ],
+      "compares": "cmp-db-serverless",
+      "prompt": "What do you choose to limit how far Aurora Serverless scales?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A fixed instance class for the writer",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Read and write units for each second",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A minimum and a maximum capacity",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "A number of replicas in each zone",
+          "correct": false
+        }
+      ],
+      "explanation": "You give the cluster a lowest and highest capacity, and Aurora scales inside that range.\n\"A fixed instance class for the writer\" is wrong: An instance class belongs to a provisioned instance, which keeps that size until you change it.\n\"Read and write units for each second\" is wrong: Setting reads and writes per second is how DynamoDB provisioned mode works.\n\"A number of replicas in each zone\" is wrong: Replicas add copies that serve reads; they do not set how far one instance scales.",
+      "simplePrompt": "How do you limit Aurora Serverless scaling?",
+      "simpleExplanation": "You set a lowest and a highest size.\n\"A fixed instance class for the writer\" is wrong: That is how provisioned Aurora is sized.\n\"Read and write units for each second\" is wrong: That is a DynamoDB setting.\n\"A number of replicas in each zone\" is wrong: Replicas are for reads.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2.how-it-works.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/CHAP_AuroraOverview.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/provisioned-capacity-mode.html"
+      ]
+    },
+    {
+      "id": "databases-074",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Relational: RDS and Aurora"
+      ],
+      "compares": "cmp-db-serverless",
+      "prompt": "What is the trade-off of letting an Aurora Serverless instance pause while idle?",
+      "options": [
+        {
+          "id": "a",
+          "text": "The next connection waits while it resumes",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Stored data has to be reloaded from a snapshot",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Instance charges carry on at the lowest size",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "The cluster needs a new endpoint after waking",
+          "correct": false
+        }
+      ],
+      "explanation": "A paused instance has to resume before it answers, so the next connection waits.\n\"Stored data has to be reloaded from a snapshot\" is wrong: Pausing stops the instance, while the data stays in cluster storage.\n\"Instance charges carry on at the lowest size\" is wrong: Instance capacity is not charged while paused, though storage is still billed.\n\"The cluster needs a new endpoint after waking\" is wrong: An instance resumes when a connection arrives, so the application connects as before.",
+      "simplePrompt": "What is the downside of pausing when idle?",
+      "simpleExplanation": "Waking up takes a little time.\n\"Stored data has to be reloaded from a snapshot\" is wrong: The data stays put.\n\"Instance charges carry on at the lowest size\" is wrong: You do not pay for a paused instance.\n\"The cluster needs a new endpoint after waking\" is wrong: You connect the same way.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2-auto-pause.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2.how-it-works.html"
+      ]
+    },
+    {
+      "id": "databases-075",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Relational: RDS and Aurora"
+      ],
+      "compares": "cmp-db-serverless",
+      "prompt": "Which workload fits provisioned Aurora better than Aurora Serverless?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A new application with unknown demand",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A test system used a few hours a week",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Tenants whose traffic jumps at odd times",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A load that stays even all day",
+          "correct": true
+        }
+      ],
+      "explanation": "AWS describes provisioned clusters as suitable for steady workloads whose capacity needs you can predict.\n\"A new application with unknown demand\" is wrong: Unknown sizing is one of the cases Aurora Serverless is meant for.\n\"A test system used a few hours a week\" is wrong: Development and test use with idle time suits automatic scaling.\n\"Tenants whose traffic jumps at odd times\" is wrong: Spiky multi-tenant load is a named use for Aurora Serverless.",
+      "simplePrompt": "When is a fixed size the better pick?",
+      "simpleExplanation": "Steady, known load suits a fixed size.\n\"A new application with unknown demand\" is wrong: Unknown demand suits serverless.\n\"A test system used a few hours a week\" is wrong: Idle test systems suit serverless.\n\"Tenants whose traffic jumps at odd times\" is wrong: Spiky load suits serverless.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2.how-it-works.html"
+      ]
+    },
+    {
+      "id": "databases-076",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "DynamoDB and NoSQL"
+      ],
+      "compares": "cmp-db-keyspaces",
+      "statement": "Unlike Amazon DynamoDB, Amazon Keyspaces can join two tables inside one query.",
+      "answer": false,
+      "explanation": "False: neither service joins tables, since the Cassandra Query Language has no JOIN and DynamoDB has no JOIN operator.",
+      "simplePrompt": "Keyspaces can join tables, but DynamoDB cannot.",
+      "simpleExplanation": "No. Neither of them joins tables.",
+      "sources": [
+        "https://docs.aws.amazon.com/keyspaces/latest/devguide/how-it-works.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html"
+      ]
+    },
+    {
+      "id": "databases-077",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Availability and read scaling"
+      ],
+      "compares": "cmp-db-proxy",
+      "statement": "Most applications can start using Amazon RDS Proxy without changing their code.",
+      "answer": true,
+      "explanation": "True: you point the application at the proxy endpoint in place of the database endpoint.",
+      "simplePrompt": "You usually need no code change for RDS Proxy.",
+      "simpleExplanation": "Yes. You just connect to the proxy address.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-proxy.html",
+        "https://aws.amazon.com/rds/proxy/"
+      ]
+    },
+    {
+      "id": "databases-078",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "DynamoDB and NoSQL"
+      ],
+      "prompt": "How does Amazon Keyspaces keep table data available if a zone fails?",
+      "options": [
+        {
+          "id": "a",
+          "text": "You add Cassandra nodes in a second zone",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "It stores several copies across zones",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "You turn on zone copies for each table",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "You turn on a standby that serves no reads",
+          "correct": false
+        }
+      ],
+      "explanation": "Keyspaces stores three copies of your data across multiple Availability Zones for you.\n\"You add Cassandra nodes in a second zone\" is wrong: There are no nodes for you to add, because Keyspaces is serverless.\n\"You turn on zone copies for each table\" is wrong: Keyspaces stores the copies across zones for you, so there is nothing to switch on.\n\"You turn on a standby that serves no reads\" is wrong: A standby that serves no reads describes an RDS Multi-AZ DB instance deployment.",
+      "simplePrompt": "How does Keyspaces protect data?",
+      "simpleExplanation": "It keeps three copies in different zones.\n\"You add Cassandra nodes in a second zone\" is wrong: You manage no nodes.\n\"You turn on zone copies for each table\" is wrong: It happens by itself.\n\"You turn on a standby that serves no reads\" is wrong: That is an RDS feature.",
+      "sources": [
+        "https://docs.aws.amazon.com/keyspaces/latest/devguide/how-it-works.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZ.html",
+        "https://docs.aws.amazon.com/keyspaces/latest/devguide/what-is-keyspaces.html"
+      ]
+    },
+    {
+      "id": "databases-079",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "DynamoDB and NoSQL"
+      ],
+      "compares": "cmp-db-keyspaces",
+      "prompt": "Which TWO statements are true of both Amazon Keyspaces and Amazon DynamoDB?",
+      "options": [
+        {
+          "id": "a",
+          "text": "There are no database servers for you to manage",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Existing Apache Cassandra drivers work with it",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Capacity can be on-demand or provisioned",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "DynamoDB Accelerator can cache its reads",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "You choose an instance class for its nodes",
+          "correct": false
+        }
+      ],
+      "explanation": "Both services are serverless and both offer an on-demand and a provisioned capacity mode.\n\"Existing Apache Cassandra drivers work with it\" is wrong: Cassandra compatibility belongs to Keyspaces; DynamoDB has its own API.\n\"DynamoDB Accelerator can cache its reads\" is wrong: DynamoDB Accelerator is a cache for DynamoDB tables.\n\"You choose an instance class for its nodes\" is wrong: Both are serverless; sizing instances is what you do for a cluster such as Amazon DocumentDB.",
+      "simplePrompt": "Pick TWO things Keyspaces and DynamoDB share.",
+      "simpleExplanation": "No servers, and two ways to pay.\n\"Existing Apache Cassandra drivers work with it\" is wrong: Only Keyspaces does that.\n\"DynamoDB Accelerator can cache its reads\" is wrong: Only DynamoDB has that.\n\"You choose an instance class for its nodes\" is wrong: Neither has nodes to size.",
+      "sources": [
+        "https://docs.aws.amazon.com/keyspaces/latest/devguide/what-is-keyspaces.html",
+        "https://docs.aws.amazon.com/keyspaces/latest/devguide/how-it-works.html",
+        "https://docs.aws.amazon.com/keyspaces/latest/devguide/ReadWriteCapacityMode.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/capacity-mode.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DAX.html",
+        "https://docs.aws.amazon.com/documentdb/latest/developerguide/what-is.html"
+      ]
+    },
+    {
+      "id": "databases-080",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Availability and read scaling"
+      ],
+      "compares": "cmp-db-proxy",
+      "prompt": "Which TWO jobs can Amazon RDS Proxy do for an application?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Keep frequent query results in memory",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Share a pool of database connections",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Answer read queries from its own data copy",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Run a standby database in a second zone",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Require IAM authentication from clients",
+          "correct": true
+        }
+      ],
+      "explanation": "RDS Proxy pools and shares database connections and can require IAM authentication from clients.\n\"Keep frequent query results in memory\" is wrong: Holding results in memory is the job of a cache such as ElastiCache.\n\"Answer read queries from its own data copy\" is wrong: A read replica holds a copy of the data; a proxy does not.\n\"Run a standby database in a second zone\" is wrong: A standby comes from a Multi-AZ deployment.",
+      "simplePrompt": "Pick TWO things RDS Proxy does.",
+      "simpleExplanation": "It shares connections and checks sign-ins.\n\"Keep frequent query results in memory\" is wrong: That is a cache.\n\"Answer read queries from its own data copy\" is wrong: That is a read replica.\n\"Run a standby database in a second zone\" is wrong: That is Multi-AZ.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-proxy.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-proxy.howitworks.html",
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/WhatIs.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZ.html"
+      ]
+    },
+    {
+      "id": "databases-081",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Relational: RDS and Aurora"
+      ],
+      "compares": "cmp-db-serverless",
+      "prompt": "Which TWO statements describe how Aurora Serverless behaves?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Each change in size restarts the instance",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Only the writer can scale automatically",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "It can resize while transactions are running",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "One cluster can also hold provisioned instances",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "Scaling compute also copies the stored data",
+          "correct": false
+        }
+      ],
+      "explanation": "Aurora Serverless can scale while transactions run, and one cluster can mix it with provisioned instances.\n\"Each change in size restarts the instance\" is wrong: Scaling can happen while connections are open and transactions are running.\n\"Only the writer can scale automatically\" is wrong: Each writer and reader scales within the cluster's capacity range.\n\"Scaling compute also copies the stored data\" is wrong: Storage and compute are separate, so scaling changes compute.",
+      "simplePrompt": "Pick TWO facts about Aurora Serverless.",
+      "simpleExplanation": "It grows without stopping work, and can sit next to fixed instances.\n\"Each change in size restarts the instance\" is wrong: No restart is needed.\n\"Only the writer can scale automatically\" is wrong: Readers resize too.\n\"Scaling compute also copies the stored data\" is wrong: The data is not copied.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2.how-it-works.html",
+        "https://aws.amazon.com/rds/aurora/serverless/"
+      ]
+    },
+    {
+      "id": "databases-082",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Relational: RDS and Aurora"
+      ],
+      "compares": "cmp-db-serverless",
+      "prompt": "Which TWO things can keep an idle Aurora Serverless instance from pausing?",
+      "options": [
+        {
+          "id": "a",
+          "text": "An RDS Proxy attached to the cluster",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "A scheduled job due to run later that night",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "An application holding a connection open",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "A large amount of data in cluster storage",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "A maximum capacity set very high",
+          "correct": false
+        }
+      ],
+      "explanation": "Open user connections and an associated RDS Proxy, which keeps its own connections open, can both prevent a pause.\n\"A scheduled job due to run later that night\" is wrong: A job waiting to run is not a user connection, and scheduled jobs do not wake a paused instance.\n\"A large amount of data in cluster storage\" is wrong: Storage is separate from compute, so the amount of data does not hold the instance awake.\n\"A maximum capacity set very high\" is wrong: Pausing depends on a minimum capacity of zero, not on the maximum.",
+      "simplePrompt": "Pick TWO things that stop it pausing.",
+      "simpleExplanation": "An open connection or a proxy keeps it awake.\n\"A scheduled job due to run later that night\" is wrong: Waiting jobs do not count.\n\"A large amount of data in cluster storage\" is wrong: Data size is not the reason.\n\"A maximum capacity set very high\" is wrong: The top size does not matter.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2-auto-pause.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2.how-it-works.html"
+      ]
+    },
+    {
+      "id": "databases-083",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Relational: RDS and Aurora"
+      ],
+      "compares": "cmp-db-serverless",
+      "prompt": "Which setup avoids compute charges for a MySQL-compatible test database that sits unused most days?",
+      "options": [
+        {
+          "id": "a",
+          "text": "On a small provisioned writer instance",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "With an extra Aurora Replica added",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "On Aurora Serverless with a zero minimum",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "On Aurora Serverless with a small minimum above zero",
+          "correct": false
+        }
+      ],
+      "explanation": "Aurora Serverless with a minimum capacity of zero can pause when nobody is connected, and instance capacity is then not charged.\n\"On a small provisioned writer instance\" is wrong: A provisioned instance is billed while it runs; it would be right for a load that stays even all day.\n\"With an extra Aurora Replica added\" is wrong: A replica adds another running instance; it would be right for moving reads off the writer.\n\"On Aurora Serverless with a small minimum above zero\" is wrong: A minimum above zero means the instance does not pause; it would be right when a resume delay is unacceptable.",
+      "simplePrompt": "How can an unused test database avoid compute costs?",
+      "simpleExplanation": "It can sleep when nobody uses it.\n\"On a small provisioned writer instance\" is wrong: It fits a steady load.\n\"With an extra Aurora Replica added\" is wrong: It fits extra reading.\n\"On Aurora Serverless with a small minimum above zero\" is wrong: It never sleeps.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2.how-it-works.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2-auto-pause.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/CHAP_AuroraOverview.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/User_DBInstanceBilling.html"
+      ]
+    },
+    {
+      "id": "databases-084",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Availability and read scaling"
+      ],
+      "compares": "cmp-db-proxy",
+      "scenarioId": "db-sc-readers",
+      "prompt": "What would help the payments app come through a failover with fewer broken connections?",
+      "options": [
+        {
+          "id": "a",
+          "text": "An RDS Proxy in front of the database",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "A read replica for the app servers",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "An ElastiCache cache of query results",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A larger instance class for the database",
+          "correct": false
+        }
+      ],
+      "explanation": "RDS Proxy keeps accepting connections at the same endpoint during a failover and routes them to the new writer.\n\"A read replica for the app servers\" is wrong: A replica is a read-only copy; it would be right for taking read queries off the primary.\n\"An ElastiCache cache of query results\" is wrong: A cache does not manage database connections; it would be right for results that are read again and again.\n\"A larger instance class for the database\" is wrong: A bigger instance does not hold connections through a failover; it would be right for a database short of processor or memory.",
+      "simplePrompt": "What helps connections survive a failover?",
+      "simpleExplanation": "The proxy keeps the app connected.\n\"A read replica for the app servers\" is wrong: It fits extra reading.\n\"An ElastiCache cache of query results\" is wrong: It fits repeated reads.\n\"A larger instance class for the database\" is wrong: It fits a lack of power.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-proxy.howitworks.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-proxy-planning.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html",
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/WhatIs.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.DBInstanceClass.html",
+        "https://aws.amazon.com/caching/aws-caching/",
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/elasticache-use-cases.html",
+        "https://aws.amazon.com/rds/proxy/"
+      ]
+    },
+    {
+      "id": "databases-085",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Availability and read scaling"
+      ],
+      "compares": "cmp-db-proxy",
+      "scenarioId": "db-sc-maria",
+      "prompt": "Many short-lived functions now flood the database with connections, so what helps?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A Multi-AZ standby for the database",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A read replica of the orders database",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Amazon RDS Proxy between app and database",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "An ElastiCache cluster beside the database",
+          "correct": false
+        }
+      ],
+      "explanation": "RDS Proxy pools connections and reuses them, so many short-lived clients share fewer database connections.\n\"A Multi-AZ standby for the database\" is wrong: A standby takes over after a failure; it would be right for surviving the loss of a zone.\n\"A read replica of the orders database\" is wrong: A replica does not pool the writer's connections; it would be right for heavy read queries.\n\"An ElastiCache cluster beside the database\" is wrong: A cache does not pool database connections; it would be right for results that many requests repeat.",
+      "simplePrompt": "Many small functions open too many connections. What helps?",
+      "simpleExplanation": "The proxy shares connections.\n\"A Multi-AZ standby for the database\" is wrong: It fits failover.\n\"A read replica of the orders database\" is wrong: It fits extra reading.\n\"An ElastiCache cluster beside the database\" is wrong: It fits repeated reads.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-proxy.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-proxy-planning.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZ.html",
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/WhatIs.html",
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/elasticache-use-cases.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZSingleStandby.html"
+      ]
+    },
+    {
+      "id": "databases-086",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "DynamoDB and NoSQL"
+      ],
+      "compares": "cmp-db-keyspaces",
+      "scenarioId": "db-sc-events",
+      "prompt": "A partner's recorder already uses Cassandra code, so where should its data go with the least rework and upkeep?",
+      "options": [
+        {
+          "id": "a",
+          "text": "In a Cassandra cluster on Amazon EC2",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "In Amazon Keyspaces",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "In a DynamoDB table",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "In an Amazon DocumentDB cluster",
+          "correct": false
+        }
+      ],
+      "explanation": "Amazon Keyspaces is a serverless, Cassandra-compatible database, so the same application code and drivers can be used.\n\"In a Cassandra cluster on Amazon EC2\" is wrong: You would run and patch the servers; it would be right if the team needed control of the Cassandra installation.\n\"In a DynamoDB table\" is wrong: DynamoDB has its own API, so the code would need changes; it would be right for a new key-value app.\n\"In an Amazon DocumentDB cluster\" is wrong: DocumentDB is compatible with MongoDB; it would be right for an app written for MongoDB.",
+      "simplePrompt": "A Cassandra app moves over. Which choice is least work?",
+      "simpleExplanation": "Keyspaces speaks Cassandra and has no servers.\n\"In a Cassandra cluster on Amazon EC2\" is wrong: It fits full control.\n\"In a DynamoDB table\" is wrong: It fits a new app.\n\"In an Amazon DocumentDB cluster\" is wrong: It fits MongoDB apps.",
+      "sources": [
+        "https://docs.aws.amazon.com/keyspaces/latest/devguide/what-is-keyspaces.html",
+        "https://docs.aws.amazon.com/keyspaces/latest/devguide/how-it-works.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html",
+        "https://docs.aws.amazon.com/documentdb/latest/developerguide/what-is.html",
+        "https://aws.amazon.com/compliance/shared-responsibility-model/"
+      ]
     }
   ]
 }
