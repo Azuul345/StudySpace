@@ -23,7 +23,7 @@
     },
     {
       "id": "saa-preview-s02",
-      "text": "A company is ready to commit to steady compute spending for three years. It expects to move to other EC2 instance families and to run part of the work on AWS Fargate, and the discount must keep applying after these changes."
+      "text": "A company is ready to commit to a steady hourly spend for three years. It expects to move to other EC2 instance families and to run part of the work on AWS Fargate, and the discount must keep applying after these changes."
     },
     {
       "id": "saa-preview-s03",
@@ -35,7 +35,7 @@
     },
     {
       "id": "saa-preview-s05",
-      "text": "A bucket with versioning turned on keeps growing because old object versions and unfinished multipart uploads pile up. The company wants both removed automatically after a set number of days with the least operational work."
+      "text": "A company stores signed contracts in an S3 bucket. A new policy requires every contract uploaded from now on to be copied automatically to a bucket in a second AWS Region, with no scheduled job and no code to run."
     },
     {
       "id": "saa-preview-s06",
@@ -71,7 +71,7 @@
     },
     {
       "id": "saa-preview-s14",
-      "text": "A web application creates image processing jobs faster than the workers can handle at busy times. Each job should be picked up by one worker and deleted when done, nobody needs to replay old jobs, and the team wants no capacity to manage."
+      "text": "Document conversions run on a fleet of Spot Instances, and an instance can be reclaimed halfway through one. That conversion must then be taken over by another instance without anyone submitting it again."
     },
     {
       "id": "saa-preview-s15",
@@ -248,7 +248,7 @@
           "correct": true
         }
       ],
-      "explanation": "Instance store gives temporary block storage on disks attached to the host computer, suits scratch data, and is included in the price of instance types that offer it.\n\"Amazon S3 bucket\" is wrong: it is object storage that you reach through requests, not a local scratch disk on the server; it would be right for keeping the finished videos.\n\"EBS volume\" is wrong: you pay for the storage you provision, and these files do not need to persist; it would be right for data that must survive when the instance stops.\n\"Amazon EFS\" is wrong: it is a shared file system separate from the server, while this data is temporary and used by one server; it would be right for files that many servers share.",
+      "explanation": "Instance store gives temporary block storage on disks attached to the host computer, suits scratch data, and is included in the price of instance types that offer it.\n\"Amazon S3 bucket\" is wrong: it is object storage that you reach through requests, not a local scratch disk on the server; it would be right for keeping the finished videos.\n\"EBS volume\" is wrong: you pay for EBS storage separately, and these files do not need to persist; it would be right for data that must survive when the instance stops.\n\"Amazon EFS\" is wrong: it is a shared file system separate from the server, while this data is temporary and used by one server; it would be right for files that many servers share.",
       "simplePrompt": "Where should the server keep these temporary files?",
       "simpleExplanation": "Instance store is temporary disk space that comes with certain instance types at no extra charge.\n\"Amazon S3 bucket\" is wrong: it stores whole objects and is not a local disk; it would be right for keeping the final videos.\n\"EBS volume\" is wrong: it costs extra and keeps data that does not need keeping; it would be right for files that must not be lost.\n\"Amazon EFS\" is wrong: it is a shared file system; it would be right when many servers need the same files.",
       "sources": [
@@ -265,7 +265,7 @@
       "checkPool": true,
       "difficulty": 2,
       "tags": [
-        "cost"
+        "storage"
       ],
       "scenarioId": "saa-preview-s05",
       "compares": "cmp-s3-automation",
@@ -273,34 +273,33 @@
       "options": [
         {
           "id": "a",
-          "text": "S3 Intelligent-Tiering",
+          "text": "S3 Lifecycle rules",
           "correct": false
         },
         {
           "id": "b",
-          "text": "S3 Lifecycle rules",
+          "text": "S3 Cross-Region Replication",
           "correct": true
         },
         {
           "id": "c",
-          "text": "Amazon Data Lifecycle Manager",
+          "text": "S3 Intelligent-Tiering",
           "correct": false
         },
         {
           "id": "d",
-          "text": "S3 Replication",
+          "text": "Amazon Data Lifecycle Manager",
           "correct": false
         }
       ],
-      "explanation": "S3 Lifecycle rules can permanently delete noncurrent object versions and stop incomplete multipart uploads after a number of days you set.\n\"S3 Intelligent-Tiering\" is wrong: it moves objects between access tiers according to how often they are used and does not remove old versions or unfinished uploads; it would be right for data with unknown access patterns.\n\"Amazon Data Lifecycle Manager\" is wrong: it automates EBS snapshots and EBS backed images, not objects in a bucket; it would be right for creating and deleting snapshots on a schedule.\n\"S3 Replication\" is wrong: it copies objects to another bucket and removes nothing here; it would be right for keeping a second copy of the data.",
+      "explanation": "S3 Cross-Region Replication automatically and asynchronously copies new objects to a bucket in another AWS Region.\n\"S3 Lifecycle rules\" is wrong: they move objects between storage classes or expire them and do not copy them to another Region; they would be right for moving or deleting objects as they age.\n\"S3 Intelligent-Tiering\" is wrong: it moves objects between access tiers according to how often they are used and makes no copy in another Region; it would be right for data with unknown access patterns.\n\"Amazon Data Lifecycle Manager\" is wrong: it automates EBS snapshots and EBS backed images, not objects in a bucket; it would be right for creating and deleting snapshots on a schedule.",
       "simplePrompt": "What should the company set up?",
-      "simpleExplanation": "Lifecycle rules can delete old versions and unfinished uploads by themselves after the number of days you choose.\n\"S3 Intelligent-Tiering\" is wrong: it moves data to cheaper tiers but does not clean up; it would be right when you do not know how often data is read.\n\"Amazon Data Lifecycle Manager\" is wrong: it works on disk snapshots, not on S3 objects; it would be right for managing EBS snapshots.\n\"S3 Replication\" is wrong: it makes copies instead of deleting; it would be right when you need a second copy in another bucket.",
+      "simpleExplanation": "Cross-Region Replication copies each new file to a bucket in another Region by itself.\n\"S3 Lifecycle rules\" is wrong: they move or delete files but make no copy elsewhere; they would be right for handling old files.\n\"S3 Intelligent-Tiering\" is wrong: it saves money on storage but makes no second copy elsewhere; it would be right when you do not know how often data is read.\n\"Amazon Data Lifecycle Manager\" is wrong: it works on disk snapshots, not on S3 objects; it would be right for managing EBS snapshots.",
       "sources": [
-        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/intro-lifecycle-rules.html",
-        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/mpu-abort-incomplete-mpu-lifecycle-config.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lifecycle-mgmt.html",
         "https://docs.aws.amazon.com/AmazonS3/latest/userguide/intelligent-tiering-overview.html",
-        "https://docs.aws.amazon.com/ebs/latest/userguide/snapshot-lifecycle.html",
-        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication.html"
+        "https://docs.aws.amazon.com/ebs/latest/userguide/snapshot-lifecycle.html"
       ]
     },
     {
@@ -328,7 +327,7 @@
         },
         {
           "id": "c",
-          "text": "NAT gateway",
+          "text": "NAT gateway in a public subnet",
           "correct": false
         },
         {
@@ -337,13 +336,14 @@
           "correct": false
         }
       ],
-      "explanation": "An egress-only internet gateway allows outbound communication over IPv6 and prevents the internet from starting IPv6 connections to the instances.\n\"Internet gateway\" is wrong: it also lets resources on the internet start connections to instances that have a public address; it would be right for a web server that must accept visitors.\n\"NAT gateway\" is wrong: for IPv6 senders it only translates traffic that goes to IPv4 destinations, and these update servers use IPv6; it would be right for outbound only traffic over IPv4.\n\"Virtual private gateway\" is wrong: it is the AWS end of a VPN connection, not a way to the public internet; it would be right for linking the VPC to an office network.",
+      "explanation": "An egress-only internet gateway allows outbound communication over IPv6 and prevents the internet from starting IPv6 connections to the instances.\n\"Internet gateway\" is wrong: it also lets resources on the internet start connections to instances that have a public address; it would be right for a web server that must accept visitors.\n\"NAT gateway in a public subnet\" is wrong: for IPv6 senders it only translates traffic that goes to IPv4 destinations, and these update servers use IPv6; it would be right for outbound only traffic over IPv4.\n\"Virtual private gateway\" is wrong: it is the AWS end of a VPN connection, not a way to the public internet; it would be right for linking the VPC to an office network.",
       "simplePrompt": "Which gateway do the servers need?",
-      "simpleExplanation": "An egress-only internet gateway lets IPv6 traffic go out but does not let the internet start a connection in.\n\"Internet gateway\" is wrong: it lets the internet connect in; it would be right for a public web server.\n\"NAT gateway\" is wrong: it is the usual way out for IPv4 traffic; it would be right for private servers that use IPv4.\n\"Virtual private gateway\" is wrong: it connects a VPC to your own network through a VPN; it would be right for an office connection.",
+      "simpleExplanation": "An egress-only internet gateway lets IPv6 traffic go out but does not let the internet start a connection in.\n\"Internet gateway\" is wrong: it lets the internet connect in; it would be right for a public web server.\n\"NAT gateway in a public subnet\" is wrong: it is the usual way out for IPv4 traffic; it would be right for private servers that use IPv4.\n\"Virtual private gateway\" is wrong: it connects a VPC to your own network through a VPN; it would be right for an office connection.",
       "sources": [
         "https://docs.aws.amazon.com/vpc/latest/userguide/egress-only-internet-gateway.html",
         "https://docs.aws.amazon.com/vpc/latest/userguide/VPC_Internet_Gateway.html",
         "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-nat-gateway.html",
+        "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-nat64-dns64.html",
         "https://docs.aws.amazon.com/vpn/latest/s2svpn/VPC_VPN.html"
       ]
     },
@@ -376,13 +376,14 @@
           "correct": true
         }
       ],
-      "explanation": "VPC peering connects two VPCs privately and has no charge for creating the connection.\n\"Transit Gateway\" is wrong: it charges by the hour for each attachment and for the data it processes, which adds cost for only two VPCs; it would be right for connecting many VPCs through one hub.\n\"PrivateLink\" is wrong: it gives private access to a particular service instead of joining two networks in both directions; it would be right for offering one application to other VPCs.",
+      "explanation": "VPC peering connects two VPCs privately and has no charge for creating the connection.\n\"Transit Gateway\" is wrong: it charges by the hour for each attachment and for the data it processes, which adds cost for only two VPCs; it would be right for connecting many VPCs through one hub.\n\"PrivateLink\" is wrong: it gives private access to specific services and resources rather than joining the two networks; it would be right for offering one application to other VPCs.",
       "simplePrompt": "What is the best way to link the two VPCs?",
-      "simpleExplanation": "VPC peering links two VPCs directly and costs nothing to set up.\n\"Transit Gateway\" is wrong: it is a paid hub; it would be right when many VPCs must be connected.\n\"PrivateLink\" is wrong: it shares one service, not the whole network; it would be right when others only need to reach a single application.",
+      "simpleExplanation": "VPC peering links two VPCs directly and costs nothing to set up.\n\"Transit Gateway\" is wrong: it is a paid hub; it would be right when many VPCs must be connected.\n\"PrivateLink\" is wrong: it shares particular services, not the whole network; it would be right when others only need to reach one application.",
       "sources": [
         "https://docs.aws.amazon.com/vpc/latest/peering/what-is-vpc-peering.html",
         "https://docs.aws.amazon.com/vpc/latest/tgw/what-is-transit-gateway.html",
-        "https://docs.aws.amazon.com/vpc/latest/privatelink/what-is-privatelink.html"
+        "https://docs.aws.amazon.com/vpc/latest/privatelink/what-is-privatelink.html",
+        "https://docs.aws.amazon.com/vpc/latest/privatelink/concepts.html"
       ]
     },
     {
@@ -400,7 +401,7 @@
       "options": [
         {
           "id": "a",
-          "text": "Simple routing",
+          "text": "Simple routing with several values",
           "correct": false
         },
         {
@@ -419,12 +420,13 @@
           "correct": false
         }
       ],
-      "explanation": "Multivalue answer routing returns up to eight healthy records, chosen at random, in answer to a DNS query.\n\"Simple routing\" is wrong: it can return several values but does not check the health of each one; it would be right for a basic record that needs no health checks.\n\"Weighted routing\" is wrong: it is meant for splitting traffic in proportions that you choose; it would be right for sending a small share of users to a new version.\n\"Latency routing\" is wrong: it chooses the Region that gives the user the lowest latency; it would be right for the same site deployed in several Regions.",
+      "explanation": "Multivalue answer routing returns up to eight healthy records, chosen at random, in answer to a DNS query.\n\"Simple routing with several values\" is wrong: it can return several values but does not check the health of each one; it would be right for a basic record that needs no health checks.\n\"Weighted routing\" is wrong: it is meant for splitting traffic in proportions that you choose; it would be right for sending a small share of users to a new version.\n\"Latency routing\" is wrong: it chooses the Region that gives the user the lowest latency; it would be right for the same site deployed in several Regions.",
       "simplePrompt": "Which routing policy should be used?",
-      "simpleExplanation": "Multivalue answer routing gives back several addresses and skips the ones that are not healthy.\n\"Simple routing\" is wrong: it does not check whether each address works; it would be right for a plain record.\n\"Weighted routing\" is wrong: it shares traffic by percentages; it would be right for trying a new version on a few users.\n\"Latency routing\" is wrong: it picks the fastest Region for each user; it would be right for a site that runs in more than one Region.",
+      "simpleExplanation": "Multivalue answer routing gives back several addresses and skips the ones that are not healthy.\n\"Simple routing with several values\" is wrong: it does not check whether each address works; it would be right for a plain record.\n\"Weighted routing\" is wrong: it shares traffic by percentages; it would be right for trying a new version on a few users.\n\"Latency routing\" is wrong: it picks the fastest Region for each user; it would be right for a site that runs in more than one Region.",
       "sources": [
         "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy-multivalue.html",
         "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy-weighted.html",
         "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy-simple.html"
       ]
     },
@@ -563,31 +565,32 @@
       "options": [
         {
           "id": "a",
-          "text": "Default server-side encryption with SSE-KMS on the bucket",
+          "text": "Default server-side encryption with SSE-S3 on the bucket",
           "correct": false
         },
         {
           "id": "b",
-          "text": "S3 Block Public Access turned on for the bucket and the account",
+          "text": "S3 Block Public Access turned on for both the bucket and the whole account",
           "correct": false
         },
         {
           "id": "c",
-          "text": "S3 Versioning turned on so that every change keeps a copy",
+          "text": "An S3 gateway VPC endpoint so that requests stay on the AWS network",
           "correct": false
         },
         {
           "id": "d",
-          "text": "A bucket policy that denies requests without aws:SecureTransport",
+          "text": "A bucket policy that denies requests where aws:SecureTransport is false",
           "correct": true
         }
       ],
-      "explanation": "A bucket policy with a deny statement on the aws:SecureTransport condition refuses requests that are not sent over an encrypted connection.\n\"Default server-side encryption with SSE-KMS on the bucket\" is wrong: it encrypts objects at rest and does not by itself refuse plain HTTP requests; it would be right for controlling the key that protects stored objects.\n\"S3 Block Public Access turned on for the bucket and the account\" is wrong: it stops public access and says nothing about how a connection is encrypted; it would be right for preventing accidental exposure of data.\n\"S3 Versioning turned on so that every change keeps a copy\" is wrong: it keeps older versions of objects and does not affect the connection; it would be right for recovering from accidental deletion.",
+      "explanation": "A bucket policy with a deny statement on the aws:SecureTransport condition refuses requests that are not sent over an encrypted connection.\n\"Default server-side encryption with SSE-S3 on the bucket\" is wrong: it encrypts objects at rest and does not refuse plain HTTP requests; it would be right for encrypting stored objects with keys that Amazon S3 manages.\n\"S3 Block Public Access turned on for both the bucket and the whole account\" is wrong: it stops public access and says nothing about how a connection is encrypted; it would be right for preventing accidental exposure of data.\n\"An S3 gateway VPC endpoint so that requests stay on the AWS network\" is wrong: it gives a VPC a route to Amazon S3 without an internet gateway or NAT device and does not by itself refuse plain HTTP requests; it would be right for reaching S3 privately from a VPC.",
       "simplePrompt": "What setting makes sure of this?",
-      "simpleExplanation": "A bucket policy can refuse every request that does not use an encrypted connection.\n\"Default server-side encryption with SSE-KMS on the bucket\" is wrong: it protects stored data, not data on the way; it would be right for encrypting files on disk with your key.\n\"S3 Block Public Access turned on for the bucket and the account\" is wrong: it stops the public from getting in; it would be right for keeping data private.\n\"S3 Versioning turned on so that every change keeps a copy\" is wrong: it keeps old copies of files; it would be right for undoing mistakes.",
+      "simpleExplanation": "A bucket policy can refuse every request that does not use an encrypted connection.\n\"Default server-side encryption with SSE-S3 on the bucket\" is wrong: it protects stored data, not data on the way; it would be right for encrypting files on disk.\n\"S3 Block Public Access turned on for both the bucket and the whole account\" is wrong: it stops the public from getting in; it would be right for keeping data private.\n\"An S3 gateway VPC endpoint so that requests stay on the AWS network\" is wrong: it changes the route to S3 but does not turn away unencrypted requests; it would be right for reaching S3 without going over the internet.",
       "sources": [
         "https://docs.aws.amazon.com/AmazonS3/latest/userguide/security-best-practices.html",
-        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/Welcome.html"
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/Welcome.html",
+        "https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-s3.html"
       ]
     },
     {
@@ -629,6 +632,7 @@
       "simpleExplanation": "With your own KMS key you set the rules, and AWS can rotate it every year without changing the application.\n\"AWS CloudHSM cluster with keys rotated by your own scripts\" is wrong: it is much more work for you; it would be right when you must have your own dedicated key hardware.\n\"AWS Certificate Manager certificate with managed renewal\" is wrong: it is for website certificates; it would be right for turning on HTTPS.\n\"AWS Secrets Manager secret with a scheduled rotation\" is wrong: it looks after passwords and similar secrets; it would be right for changing a database password regularly.",
       "sources": [
         "https://docs.aws.amazon.com/kms/latest/developerguide/rotate-keys.html",
+        "https://docs.aws.amazon.com/kms/latest/developerguide/concepts.html",
         "https://docs.aws.amazon.com/cloudhsm/latest/userguide/introduction.html",
         "https://docs.aws.amazon.com/acm/latest/userguide/acm-overview.html",
         "https://docs.aws.amazon.com/secretsmanager/latest/userguide/intro.html"
@@ -644,12 +648,12 @@
         "decoupling"
       ],
       "scenarioId": "saa-preview-s14",
-      "compares": "cmp-stream",
-      "prompt": "Which service should hold the jobs?",
+      "compares": "cmp-messaging",
+      "prompt": "Which service should hand out the conversion jobs?",
       "options": [
         {
           "id": "a",
-          "text": "Amazon Kinesis Data Streams",
+          "text": "Amazon SNS",
           "correct": false
         },
         {
@@ -659,7 +663,7 @@
         },
         {
           "id": "c",
-          "text": "Amazon SNS",
+          "text": "Amazon EventBridge",
           "correct": false
         },
         {
@@ -668,14 +672,16 @@
           "correct": true
         }
       ],
-      "explanation": "Amazon SQS is a managed queue that holds messages until a consumer processes and deletes them, without you provisioning capacity.\n\"Amazon Kinesis Data Streams\" is wrong: it is a data stream that keeps records for a retention period so that several consumers can read them; it would be right for real time analytics with replay.\n\"Amazon Data Firehose\" is wrong: it delivers streaming data to destinations instead of handing jobs to workers; it would be right for loading logs into Amazon S3.\n\"Amazon SNS\" is wrong: it pushes each published message to the subscribers instead of holding work for a free worker; it would be right for telling several systems about one event.",
-      "simplePrompt": "Where should the jobs wait?",
-      "simpleExplanation": "Amazon SQS keeps jobs waiting until a worker takes one and deletes it.\n\"Amazon Kinesis Data Streams\" is wrong: it is made for reading the same data many times; it would be right for live analysis of a stream.\n\"Amazon Data Firehose\" is wrong: it only moves data to a destination; it would be right for sending logs into storage.\n\"Amazon SNS\" is wrong: it sends messages out at once to all listeners; it would be right for announcing an event.",
+      "explanation": "Amazon SQS keeps a message until a consumer deletes it or the retention period ends, so a job that was not deleted before the visibility timeout expires becomes available to another instance.\n\"Amazon SNS\" is wrong: it pushes each published message to the subscribers instead of holding work until a worker finishes it; it would be right for telling several systems about one event.\n\"Amazon Data Firehose\" is wrong: it delivers streaming data to destinations instead of handing jobs to workers; it would be right for loading logs into Amazon S3.\n\"Amazon EventBridge\" is wrong: it routes events to targets according to rules instead of holding jobs until a worker finishes them; it would be right for reacting to changes in AWS services.",
+      "simplePrompt": "What should give the jobs to the instances?",
+      "simpleExplanation": "With Amazon SQS, a job that was never deleted shows up again for another worker.\n\"Amazon SNS\" is wrong: it sends messages out at once to its listeners; it would be right for announcing an event.\n\"Amazon Data Firehose\" is wrong: it delivers data to a destination; it would be right for sending logs into storage.\n\"Amazon EventBridge\" is wrong: it passes events on to targets; it would be right for starting an action when something happens.",
       "sources": [
         "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/welcome.html",
-        "https://docs.aws.amazon.com/streams/latest/dev/introduction.html",
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/spot-interruptions.html",
+        "https://docs.aws.amazon.com/sns/latest/dg/welcome.html",
         "https://docs.aws.amazon.com/firehose/latest/dev/what-is-this-service.html",
-        "https://docs.aws.amazon.com/sns/latest/dg/welcome.html"
+        "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-what-is.html"
       ]
     },
     {
@@ -703,13 +709,13 @@
         },
         {
           "id": "c",
-          "text": "Single-AZ",
+          "text": "Multi-AZ with backups kept in the same Region",
           "correct": false
         }
       ],
-      "explanation": "Only a Multi-Region design keeps a copy of the workload in another Region that can take over when a whole Region is lost.\n\"Multi-AZ\" is wrong: all its Availability Zones are in one Region, so it does not cover the loss of the Region; it would be right for surviving the loss of a data center or a zone.\n\"Single-AZ\" is wrong: it runs in one Availability Zone and cannot survive the loss of that zone, let alone the Region; it would be right for a workload that can accept downtime when its zone fails.",
+      "explanation": "Only a Multi-Region design keeps a copy of the workload in another Region that can take over when a whole Region is lost.\n\"Multi-AZ\" is wrong: all its Availability Zones are in one Region, so it does not cover the loss of the Region; it would be right for surviving the loss of a data center or a zone.\n\"Multi-AZ with backups kept in the same Region\" is wrong: the servers and the backups are all in one Region, so losing that Region affects both; it would be right for surviving a zone failure and recovering from data loss or corruption.",
       "simplePrompt": "What kind of design is needed?",
-      "simpleExplanation": "Running in more than one Region means another Region can take over.\n\"Multi-AZ\" is wrong: all the zones are in the same Region; it would be right for surviving a problem in one zone.\n\"Single-AZ\" is wrong: it depends on one zone only; it would be right for a system that may be offline when its zone fails.",
+      "simpleExplanation": "Running in more than one Region means another Region can take over.\n\"Multi-AZ\" is wrong: all the zones are in the same Region; it would be right for surviving a problem in one zone.\n\"Multi-AZ with backups kept in the same Region\" is wrong: everything, including the backups, is in one Region; it would be right for surviving a zone problem and restoring lost data.",
       "sources": [
         "https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options-in-the-cloud.html",
         "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/using-regions-availability-zones.html"
