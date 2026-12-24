@@ -97,4 +97,17 @@ describe('step check part', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/boom/)
   })
+
+  it('final mix (a step with only a check): the result table is grouped by step, with no lesson links', async () => {
+    vi.mocked(client.finishAttempt).mockResolvedValue(summary(100))
+    const earlier = step({ id: 'step-0', title: 'Networking', topicIds: [1] })
+    const mix = step({ title: 'Final mix step', parts: [{ part: 'check', status: 'done' }], complete: true, status: 'complete' })
+    vi.mocked(client.completePart).mockResolvedValue({ ...pathWith(mix), steps: [earlier, mix] })
+    renderCheck()
+    await playOnce()
+
+    expect(await screen.findByRole('cell', { name: 'Networking' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Summary' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Decision card' })).not.toBeInTheDocument()
+  })
 })
