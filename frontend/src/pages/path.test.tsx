@@ -258,7 +258,7 @@ describe('question counts', () => {
 
 describe('Final mix step', () => {
   it('names its only part Final mix', async () => {
-    const mix = { ...fresh.steps[0], id: 'step-11', title: 'Final X-vs-Y mix', parts: parts(['todo']).map((p) => ({ ...p, part: 'check' })) }
+    const mix = { ...fresh.steps[0], id: 'step-11', title: 'Final X-vs-Y mix', parts: [{ part: 'check', status: 'todo' as const }] }
     vi.mocked(client.getPath).mockResolvedValue({ ...fresh, steps: [mix], next: { stepId: 'step-11', part: 'check' } })
     renderAt('/exams/CLF-SAA/path')
     expect(await screen.findByRole('link', { name: 'Open Final mix' })).toHaveAttribute('href', '/exams/CLF-SAA/path/step-11/check')
