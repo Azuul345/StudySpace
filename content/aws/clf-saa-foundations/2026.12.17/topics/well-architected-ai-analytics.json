@@ -1,0 +1,1505 @@
+{
+  "schemaVersion": 1,
+  "topicId": "well-architected-ai-analytics",
+  "domainId": "foundations",
+  "name": "Well-Architected and AI, ML and analytics",
+  "lesson": {
+    "summary": "The AWS Well-Architected Framework has six pillars that you can use to judge a design, and the Well-Architected Tool records your own answers about a workload. Around the app sit services for building, releasing and tracing it, for email, contact centers and streamed desktops. On the AI side you choose between a ready-made service, foundation models in Amazon Bedrock, or your own model in SageMaker AI. For data you keep it, move it, prepare it, query it and show it. The decision cards compare the choices that are easy to mix up.",
+    "simpleSummary": "AWS gives six goals for checking a design, and a free tool to write down your answers. Other services help you build and watch an app, send email and share software. For AI you can use a ready helper, a large ready model or one you train. For data you store it, tidy it, ask questions and draw charts.",
+    "mnemonic": "Run, protect, last; fast, thrifty, green. Ready, borrowed or built.",
+    "keyPoints": [
+      "Six pillars: operational excellence, security, reliability, performance efficiency, cost optimization and sustainability.",
+      "A review is a conversation about design decisions, not an audit; you answer the questions yourself.",
+      "A workload is what you review; a lens is a set of questions; a milestone freezes a point in time.",
+      "CodeBuild builds and tests, CodeDeploy installs, CodePipeline runs the route; X-Ray traces requests.",
+      "Ready-made AI services do set tasks; Bedrock offers foundation models; SageMaker AI is for your own models.",
+      "RAG looks things up without retraining; fine-tuning changes the model.",
+      "A data lake keeps raw data; a data warehouse keeps prepared data for reporting.",
+      "Data Streams keeps records for several readers; Firehose delivers them; SQS hands out jobs."
+    ],
+    "diagrams": [
+      "clf-wa-pillars",
+      "clf-ai-layers",
+      "clf-analytics-pipeline",
+      "clf-ai-pick-service"
+    ],
+    "docLinks": [
+      "https://docs.aws.amazon.com/wellarchitected/latest/framework/framework.html",
+      "https://docs.aws.amazon.com/wellarchitected/latest/userguide/tool.html",
+      "https://docs.aws.amazon.com/wellarchitected/latest/framework/operational-excellence.html",
+      "https://docs.aws.amazon.com/codepipeline/latest/userguide/welcome.html",
+      "https://docs.aws.amazon.com/appstream2/latest/developerguide/what-is-appstream.html",
+      "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/ml-guide.html",
+      "https://docs.aws.amazon.com/bedrock/latest/userguide/what-is-bedrock.html",
+      "https://docs.aws.amazon.com/sagemaker/latest/dg/whatis.html",
+      "https://aws.amazon.com/what-is/data-lake/",
+      "https://aws.amazon.com/kinesis/data-streams/faqs/"
+    ]
+  },
+  "story": "Chapter 10: PhotoNest stops and looks at itself. The move is done, and for the first quiet week in a year Maya asks a plain question: is what we built any good? They sit down with a list of questions about how they run the site, protect it, keep it working, keep it quick, pay for it and waste less. Tomas answers honestly, including the parts he would rather skip, and they save the answers so that next spring they can see what changed.\n\nThe first fix is how changes reach members. Instead of Tomas typing commands late at night, every change now walks the same path of building, testing and Maya's approval. When a page is slow, they follow one request from door to database instead of guessing.\n\nThen come the wishes. Members want to find the picture with the dog. The bookkeeper wants invoices that type themselves. A helper that answers questions from the help pages would save many evenings. Maya and Tomas ask each time whether something ready-made will do before anyone trains anything.\n\nLast, Maya wants to know which countries buy photo books. The numbers were there all along, scattered in logs and tables. Now they are gathered, cleaned and drawn as a chart she can read over breakfast.",
+  "triggerWords": [
+    "small reversible changes = the pillar about running it",
+    "less energy, less idle = the green pillar",
+    "record the review as it stands = a frozen point in time",
+    "where is the slow hop = request tracing",
+    "a lasting desk per person = a persistent setup",
+    "members' mail from your domain = sending platform",
+    "scanned form, fields wanted = document reading",
+    "what is in this photo = picture analysis",
+    "answers from fresh files with sources = look it up first",
+    "your own model from scratch = full model control",
+    "raw data, uses unknown = keep it as it is",
+    "replay yesterday's events = records that stay",
+    "stream into storage, no code = managed delivery",
+    "occasional SQL on files = nothing to load",
+    "charts for the boss = business reporting"
+  ],
+  "decisionCards": [
+    {
+      "id": "cmp-pillar-run",
+      "title": "Which pillar: run it, keep it working, or protect it",
+      "purpose": "Telling three pillar goals apart.",
+      "chooseWhen": [
+        "Choose Operational excellence: The aim is about how the team deploys, observes and learns.",
+        "Choose Reliability: The aim is recovery from failure or keeping up with demand.",
+        "Choose Security: The aim is access control, encryption, detection or traceability."
+      ],
+      "options": [
+        {
+          "name": "Operational excellence",
+          "what": "Running, observing and improving workloads, and delivering changes well.",
+          "chooseWhen": "The aim is about how the team deploys, observes and learns.",
+          "dontChooseWhen": "The aim is protecting data, or surviving a disruption."
+        },
+        {
+          "name": "Reliability",
+          "what": "Doing the intended job correctly and consistently when expected.",
+          "chooseWhen": "The aim is recovery from failure or keeping up with demand.",
+          "dontChooseWhen": "The aim is how the team organizes and ships its work."
+        },
+        {
+          "name": "Security",
+          "what": "Protecting data, systems and assets.",
+          "chooseWhen": "The aim is access control, encryption, detection or traceability.",
+          "dontChooseWhen": "The aim is uptime or speed rather than protection."
+        }
+      ]
+    },
+    {
+      "id": "cmp-pillar-resource",
+      "title": "Which pillar: speed, money or environment",
+      "purpose": "Right-sizing shows up in all three; the stated aim decides.",
+      "chooseWhen": [
+        "Choose Performance efficiency: The aim is meeting a performance need as demand and technology change.",
+        "Choose Cost optimization: The aim is spending less while still meeting requirements.",
+        "Choose Sustainability: The aim is less energy and higher utilization."
+      ],
+      "options": [
+        {
+          "name": "Performance efficiency",
+          "what": "Using computing resources well to meet requirements.",
+          "chooseWhen": "The aim is meeting a performance need as demand and technology change.",
+          "dontChooseWhen": "The stated aim is a lower bill or lower energy use."
+        },
+        {
+          "name": "Cost optimization",
+          "what": "Delivering business value at the lowest suitable price.",
+          "chooseWhen": "The aim is spending less while still meeting requirements.",
+          "dontChooseWhen": "The stated aim is environmental impact."
+        },
+        {
+          "name": "Sustainability",
+          "what": "Reducing environmental impact, mainly energy use.",
+          "chooseWhen": "The aim is less energy and higher utilization.",
+          "dontChooseWhen": "The stated aim is price."
+        }
+      ]
+    },
+    {
+      "id": "cmp-desktop",
+      "title": "Whole desktop or streamed programs",
+      "purpose": "Giving people software without installing it on their own machines.",
+      "chooseWhen": [
+        "Choose Amazon WorkSpaces: One person needs a lasting desktop of their own.",
+        "Choose Amazon WorkSpaces Applications: People need programs in a browser or on any device, with data kept off it."
+      ],
+      "options": [
+        {
+          "name": "Amazon WorkSpaces",
+          "what": "Cloud virtual desktops running Windows or Linux.",
+          "chooseWhen": "One person needs a lasting desktop of their own.",
+          "dontChooseWhen": "People only need certain programs for a while."
+        },
+        {
+          "name": "Amazon WorkSpaces Applications",
+          "what": "Streams desktop programs or non-persistent desktops; formerly AppStream 2.0.",
+          "chooseWhen": "People need programs in a browser or on any device, with data kept off it.",
+          "dontChooseWhen": "Each person needs a persistent desktop assigned to them."
+        }
+      ]
+    },
+    {
+      "id": "cmp-language",
+      "title": "Speech and language services",
+      "purpose": "Picking by what goes in and what must come out.",
+      "chooseWhen": [
+        "Choose Amazon Transcribe: You have recordings or live audio and want the words.",
+        "Choose Amazon Polly: Written content must be heard.",
+        "Choose Amazon Translate: The same content is needed in another language.",
+        "Choose Amazon Comprehend: You want insight from written text.",
+        "Choose Amazon Lex: A conversation must collect details and finish a task."
+      ],
+      "options": [
+        {
+          "name": "Amazon Transcribe",
+          "what": "Turns speech into text.",
+          "chooseWhen": "You have recordings or live audio and want the words.",
+          "dontChooseWhen": "You want a two-way conversation that completes a task."
+        },
+        {
+          "name": "Amazon Polly",
+          "what": "Turns text into speech.",
+          "chooseWhen": "Written content must be heard.",
+          "dontChooseWhen": "You start from audio."
+        },
+        {
+          "name": "Amazon Translate",
+          "what": "Changes text from one language to another.",
+          "chooseWhen": "The same content is needed in another language.",
+          "dontChooseWhen": "You want to know what a text means or how it feels."
+        },
+        {
+          "name": "Amazon Comprehend",
+          "what": "Finds sentiment, entities and key phrases in text.",
+          "chooseWhen": "You want insight from written text.",
+          "dontChooseWhen": "You need fields lifted off a scanned page."
+        },
+        {
+          "name": "Amazon Lex",
+          "what": "Builds chatbots that talk by voice or text.",
+          "chooseWhen": "A conversation must collect details and finish a task.",
+          "dontChooseWhen": "You only need audio turned into text, or text into audio."
+        }
+      ]
+    },
+    {
+      "id": "cmp-vision-docs",
+      "title": "Pictures, documents or meaning",
+      "purpose": "Three services that all seem to read things.",
+      "chooseWhen": [
+        "Choose Amazon Rekognition: You need objects, faces or unsafe content found in pictures.",
+        "Choose Amazon Textract: The input is a document and you want its fields.",
+        "Choose Amazon Comprehend: You already have text and want to know what it says."
+      ],
+      "options": [
+        {
+          "name": "Amazon Rekognition",
+          "what": "Analyzes images and video.",
+          "chooseWhen": "You need objects, faces or unsafe content found in pictures.",
+          "dontChooseWhen": "You need forms or dense pages read."
+        },
+        {
+          "name": "Amazon Textract",
+          "what": "Extracts text, handwriting, forms and tables from scans.",
+          "chooseWhen": "The input is a document and you want its fields.",
+          "dontChooseWhen": "The input is a scene in a photo or video."
+        },
+        {
+          "name": "Amazon Comprehend",
+          "what": "Finds sentiment, entities and key phrases in text.",
+          "chooseWhen": "You already have text and want to know what it says.",
+          "dontChooseWhen": "You have pictures or scans that still need reading."
+        }
+      ]
+    },
+    {
+      "id": "cmp-ai-layer",
+      "title": "Ready-made, foundation models or your own model",
+      "purpose": "How much of the model work you want to own.",
+      "chooseWhen": [
+        "Choose A ready-made AI service: A common task is already covered and you want no model work.",
+        "Choose Amazon Bedrock: You are building a generative AI app or agent with little ML expertise.",
+        "Choose Amazon SageMaker AI: You need your own or deeply customized model and control of hosting."
+      ],
+      "options": [
+        {
+          "name": "A ready-made AI service",
+          "what": "Pre-trained for one task, such as speech, vision or documents.",
+          "chooseWhen": "A common task is already covered and you want no model work.",
+          "dontChooseWhen": "You need your own model."
+        },
+        {
+          "name": "Amazon Bedrock",
+          "what": "Serverless access to foundation models through an API.",
+          "chooseWhen": "You are building a generative AI app or agent with little ML expertise.",
+          "dontChooseWhen": "You want to train a model from scratch."
+        },
+        {
+          "name": "Amazon SageMaker AI",
+          "what": "Builds, trains and hosts ML models.",
+          "chooseWhen": "You need your own or deeply customized model and control of hosting.",
+          "dontChooseWhen": "You only want to call an existing foundation model quickly."
+        }
+      ]
+    },
+    {
+      "id": "cmp-stream",
+      "title": "Stream, delivery or queue",
+      "purpose": "Three ways to take in data or messages.",
+      "chooseWhen": [
+        "Choose Amazon Kinesis Data Streams: Several consumers need the same data, in order, with replay.",
+        "Choose Amazon Data Firehose: You want data loaded into S3, Redshift or similar with no consumer code.",
+        "Choose Amazon SQS: One application processes each message and then deletes it."
+      ],
+      "options": [
+        {
+          "name": "Amazon Kinesis Data Streams",
+          "what": "Keeps a stream of records that consumers read in real time.",
+          "chooseWhen": "Several consumers need the same data, in order, with replay.",
+          "dontChooseWhen": "One application just needs each job once."
+        },
+        {
+          "name": "Amazon Data Firehose",
+          "what": "Delivers streaming data to destinations.",
+          "chooseWhen": "You want data loaded into S3, Redshift or similar with no consumer code.",
+          "dontChooseWhen": "You need to replay records or react within a second."
+        },
+        {
+          "name": "Amazon SQS",
+          "what": "A message queue between application parts.",
+          "chooseWhen": "One application processes each message and then deletes it.",
+          "dontChooseWhen": "Several applications must each read the same data."
+        }
+      ]
+    },
+    {
+      "id": "cmp-analytics-engine",
+      "title": "Query, warehouse, prepare or frameworks",
+      "purpose": "Picking where the data work happens.",
+      "chooseWhen": [
+        "Choose Amazon Athena: Questions are occasional and nothing should be loaded or managed.",
+        "Choose Amazon Redshift: Large structured data needs complex joins and regular reporting.",
+        "Choose AWS Glue: Data must be cataloged, cleaned or moved without servers.",
+        "Choose Amazon EMR: Your own framework code needs choice and control of the setup."
+      ],
+      "options": [
+        {
+          "name": "Amazon Athena",
+          "what": "Serverless SQL on data in S3.",
+          "chooseWhen": "Questions are occasional and nothing should be loaded or managed.",
+          "dontChooseWhen": "You run complex long-term reporting over many gathered sources."
+        },
+        {
+          "name": "Amazon Redshift",
+          "what": "A managed data warehouse.",
+          "chooseWhen": "Large structured data needs complex joins and regular reporting.",
+          "dontChooseWhen": "It would be an application's transaction database."
+        },
+        {
+          "name": "AWS Glue",
+          "what": "Serverless data discovery, preparation and movement.",
+          "chooseWhen": "Data must be cataloged, cleaned or moved without servers.",
+          "dontChooseWhen": "You need control of a cluster and its software."
+        },
+        {
+          "name": "Amazon EMR",
+          "what": "Runs big data frameworks such as Spark and Hadoop.",
+          "chooseWhen": "Your own framework code needs choice and control of the setup.",
+          "dontChooseWhen": "You only want SQL on files."
+        }
+      ]
+    },
+    {
+      "id": "cmp-dashboards",
+      "title": "Business charts or log search",
+      "purpose": "Both draw dashboards, for different people.",
+      "chooseWhen": [
+        "Choose Amazon Quick Sight: Business users want interactive reports, possibly embedded in an app.",
+        "Choose Amazon OpenSearch Service: You search text or watch logs and operational data in near real time."
+      ],
+      "options": [
+        {
+          "name": "Amazon Quick Sight",
+          "what": "Business intelligence dashboards, part of Amazon Quick; formerly Amazon QuickSight.",
+          "chooseWhen": "Business users want interactive reports, possibly embedded in an app.",
+          "dontChooseWhen": "You need text search over logs."
+        },
+        {
+          "name": "Amazon OpenSearch Service",
+          "what": "Managed search and log analytics with OpenSearch Dashboards.",
+          "chooseWhen": "You search text or watch logs and operational data in near real time.",
+          "dontChooseWhen": "You want business reporting for managers."
+        }
+      ]
+    },
+    {
+      "id": "cmp-release",
+      "title": "Build, deploy or the whole route",
+      "purpose": "Three developer services that work together.",
+      "chooseWhen": [
+        "Choose AWS CodeBuild: You want builds without running build servers.",
+        "Choose AWS CodeDeploy: A built version must be rolled out to where it runs.",
+        "Choose AWS CodePipeline: Source, build, test, approval and deploy must run as one flow."
+      ],
+      "options": [
+        {
+          "name": "AWS CodeBuild",
+          "what": "Compiles code, runs tests and produces artifacts.",
+          "chooseWhen": "You want builds without running build servers.",
+          "dontChooseWhen": "You want the order of release steps managed."
+        },
+        {
+          "name": "AWS CodeDeploy",
+          "what": "Deploys applications to EC2, on-premises servers, Lambda or ECS.",
+          "chooseWhen": "A built version must be rolled out to where it runs.",
+          "dontChooseWhen": "Code still needs compiling."
+        },
+        {
+          "name": "AWS CodePipeline",
+          "what": "Automates the release as stages and actions.",
+          "chooseWhen": "Source, build, test, approval and deploy must run as one flow.",
+          "dontChooseWhen": "You only need a single build."
+        }
+      ]
+    }
+  ],
+  "tryIt": {
+    "title": "Review a pretend workload",
+    "minutes": 10,
+    "steps": [
+      "This activity is optional. The Well-Architected Tool has no extra charge: https://aws.amazon.com/well-architected-tool/pricing/",
+      "Define a test workload with made-up details, marked as pre-production: https://docs.aws.amazon.com/wellarchitected/latest/userguide/define-workload.html",
+      "Answer a few questions for one pillar and read the risks it lists: https://docs.aws.amazon.com/wellarchitected/latest/userguide/start-workflow-review.html",
+      "Save a milestone and look at what it keeps: https://docs.aws.amazon.com/wellarchitected/latest/userguide/milestones-save.html",
+      "Delete the test workload at the end. This removes its data and cannot be undone: https://docs.aws.amazon.com/wellarchitected/latest/userguide/workloads-delete.html"
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "wa-sc-release",
+      "text": "Every change Tomas pushes should pass through the same route: a build, tests, a look by Maya and then the release. Today Tomas starts each step by hand and sometimes skips one."
+    },
+    {
+      "id": "ai-sc-invoices",
+      "text": "Suppliers send PhotoNest hundreds of scanned invoices, and someone retypes the supplier name, date and total from each one."
+    },
+    {
+      "id": "ai-sc-uploads",
+      "text": "Members upload holiday pictures to shared albums, and a few contain content that other members should not be shown."
+    },
+    {
+      "id": "ai-sc-ownmodel",
+      "text": "A data scientist friend offers to train a model from scratch on years of print orders, to predict next month's demand, and wants to control how it is hosted."
+    },
+    {
+      "id": "ai-sc-weblogs",
+      "text": "A few times a month Tomas needs to look for errors in web log files that already sit in S3. Nobody wants to load them anywhere or look after servers."
+    },
+    {
+      "id": "ai-sc-taps",
+      "text": "Every tap in the app must be read by a fraud checker and by a live popularity counter, each working on its own. After fixing a bug, Tomas wants to process this morning's taps again."
+    },
+    {
+      "id": "ai-sc-sales",
+      "text": "Maya wants to click through charts of monthly sales by country and share the same view with the print partners."
+    }
+  ],
+  "questions": [
+    {
+      "id": "wellarch-001",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Well-Architected pillars"
+      ],
+      "compares": "cmp-pillar-run",
+      "prompt": "Maya wants the team to ship small changes that can easily be undone. Which pillar holds this aim?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Reliability",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Performance efficiency",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Operational excellence",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Security",
+          "correct": false
+        }
+      ],
+      "explanation": "Operational excellence lists frequent, small, reversible changes among its design principles.\n\"Reliability\" is wrong: that pillar is about the workload doing its job correctly and consistently when expected, and recovering from disruption.\n\"Performance efficiency\" is wrong: that pillar is about using computing resources well to meet requirements.\n\"Security\" is wrong: that pillar is about protecting data, systems and assets.",
+      "simplePrompt": "Small changes you can undo: which pillar is that?",
+      "simpleExplanation": "Small changes that can be undone belong to operational excellence.\n\"Reliability\" is wrong: that one is about the app working when it should and coming back after trouble.\n\"Performance efficiency\" is wrong: that one is about using computers well for the job.\n\"Security\" is wrong: that one is about keeping data and systems safe.",
+      "sources": [
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/operational-excellence.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/ops-design-principles.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/reliability.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/performance-efficiency.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/security.html"
+      ]
+    },
+    {
+      "id": "wellarch-002",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Well-Architected pillars"
+      ],
+      "compares": "cmp-pillar-resource",
+      "prompt": "Tomas sets a team goal to use less energy by leaving fewer resources idle. Which pillar does this goal belong to?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Cost optimization",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Sustainability",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Performance efficiency",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Reliability",
+          "correct": false
+        }
+      ],
+      "explanation": "Sustainability aims to keep reducing environmental impact, mainly energy use, and maximizing utilization is one of its principles.\n\"Cost optimization\" is wrong: its goal is business value at the lowest appropriate price, not the environment.\n\"Performance efficiency\" is wrong: its goal is meeting requirements with computing resources as demand and technology change.\n\"Reliability\" is wrong: its goal is correct and consistent behaviour, including recovery from disruption.",
+      "simplePrompt": "The goal is to use less energy. Which pillar is that?",
+      "simpleExplanation": "Saving energy is the aim of the sustainability pillar.\n\"Cost optimization\" is wrong: that one is about paying as little as makes sense.\n\"Performance efficiency\" is wrong: that one is about meeting what the app needs, also as things change.\n\"Reliability\" is wrong: that one is about the app keeping on working.",
+      "sources": [
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/sustainability.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/sus-design-principles.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/cost-optimization.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/performance-efficiency.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/reliability.html"
+      ]
+    },
+    {
+      "id": "wellarch-003",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Reviewing a design"
+      ],
+      "statement": "The AWS Well-Architected Tool inspects your account and fills in the review answers for you.",
+      "answer": false,
+      "simplePrompt": "The review tool answers its own questions by looking at your account.",
+      "explanation": "This is false because you answer the questions for each pillar yourself by selecting the practices you follow; the tool can optionally show Trusted Advisor data for account IDs you list.",
+      "simpleExplanation": "This is false: a person answers the questions.",
+      "sources": [
+        "https://docs.aws.amazon.com/wellarchitected/latest/userguide/well-architected.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/userguide/define-workload.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/userguide/start-workflow-review.html"
+      ]
+    },
+    {
+      "id": "wellarch-004",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Reviewing a design"
+      ],
+      "prompt": "The first full review is finished, and Maya wants a fixed record of the workload's state to compare with later. What should Tomas save?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A milestone",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "A custom lens",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A workload report",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A second workload definition",
+          "correct": false
+        }
+      ],
+      "explanation": "A milestone records the state of a workload at a point in time, and the saved data cannot be changed.\n\"A custom lens\" is wrong: it defines your own questions and improvement plan, not a record of one moment.\n\"A workload report\" is wrong: it is a downloaded document for reading and sharing, such as with people who cannot open the tool.\n\"A second workload definition\" is wrong: a workload definition describes the resources and code under review, not their past state.",
+      "simplePrompt": "Which saved item freezes how the review looks today?",
+      "simpleExplanation": "A milestone is a frozen snapshot of the review.\n\"A custom lens\" is wrong: that is your own set of questions.\n\"A workload report\" is wrong: that is a file to hand to people.\n\"A second workload definition\" is wrong: that describes what is being reviewed.",
+      "sources": [
+        "https://docs.aws.amazon.com/wellarchitected/latest/userguide/milestones.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/userguide/milestones-save.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/userguide/lenses-custom.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/userguide/workloads-report.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/userguide/workloads.html"
+      ]
+    },
+    {
+      "id": "wellarch-005",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Building and debugging apps"
+      ],
+      "prompt": "A mobile team wants one GraphQL endpoint that can read from several data sources. Which service provides it?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Amazon API Gateway",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "AWS Elastic Beanstalk",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "AWS AppSync",
+          "correct": true
+        }
+      ],
+      "explanation": "AppSync provides serverless GraphQL APIs, and one endpoint can read from one or more data sources.\n\"Amazon API Gateway\" is wrong: it creates and publishes REST, HTTP and WebSocket APIs rather than GraphQL ones.\n\"AWS Elastic Beanstalk\" is wrong: it deploys web applications and provisions the resources they run on.",
+      "simplePrompt": "Which service gives an app a single GraphQL address over many data sources?",
+      "simpleExplanation": "AppSync is the GraphQL service.\n\"Amazon API Gateway\" is wrong: that makes other kinds of web interfaces.\n\"AWS Elastic Beanstalk\" is wrong: that runs your web app.",
+      "sources": [
+        "https://docs.aws.amazon.com/appsync/latest/devguide/what-is-appsync.html",
+        "https://docs.aws.amazon.com/apigateway/latest/developerguide/welcome.html",
+        "https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/Welcome.html"
+      ]
+    },
+    {
+      "id": "wellarch-006",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Building and debugging apps"
+      ],
+      "statement": "AWS X-Ray follows requests through the downstream services and databases that an application calls, which helps locate where time is lost.",
+      "answer": true,
+      "simplePrompt": "X-Ray can show which step of a request is slow.",
+      "explanation": "This is true because X-Ray collects data about requests, including downstream calls, and builds a trace map used to find bottlenecks and latency spikes.",
+      "simpleExplanation": "This is true: it traces each request step by step.",
+      "sources": [
+        "https://docs.aws.amazon.com/xray/latest/devguide/aws-xray.html"
+      ]
+    },
+    {
+      "id": "wellarch-007",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 1,
+      "tags": [
+        "Business and end-user services"
+      ],
+      "statement": "Amazon WorkSpaces Secure Browser is closed to new customers.",
+      "answer": true,
+      "simplePrompt": "New customers can no longer sign up for WorkSpaces Secure Browser.",
+      "explanation": "This is true because AWS closed WorkSpaces Secure Browser, formerly WorkSpaces Web, to new customers from 2026-10-29.",
+      "simpleExplanation": "This is true: new sign-ups stopped on 2026-10-29.",
+      "sources": [
+        "https://docs.aws.amazon.com/workspaces-web/latest/adminguide/workspaces-secure-browser-maintenance-mode.html",
+        "https://docs.aws.amazon.com/general/latest/gr/maintenance_services.html"
+      ]
+    },
+    {
+      "id": "wellarch-008",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Business and end-user services"
+      ],
+      "prompt": "PhotoNest must send order confirmations by email from its own domain. Which service is built for this?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Amazon SNS",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Amazon SES",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Amazon Connect Customer",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Amazon SQS",
+          "correct": false
+        }
+      ],
+      "explanation": "Amazon SES is an email platform for sending from your own addresses and domains, including transactional mail such as order confirmations.\n\"Amazon SNS\" is wrong: it delivers a topic's messages to subscribers, where email is only one kind of endpoint.\n\"Amazon Connect Customer\" is wrong: formerly Amazon Connect, it is a cloud contact center for conversations with customers.\n\"Amazon SQS\" is wrong: it is a message queue between parts of an application, not a mail sender.",
+      "simplePrompt": "Which service sends the shop's emails to buyers?",
+      "simpleExplanation": "SES is the service for sending email.\n\"Amazon SNS\" is wrong: that tells subscribers about events; it is not an email platform.\n\"Amazon Connect Customer\" is wrong: that runs a help desk with calls and chats.\n\"Amazon SQS\" is wrong: that holds jobs between parts of an app.",
+      "sources": [
+        "https://docs.aws.amazon.com/ses/latest/dg/Welcome.html",
+        "https://docs.aws.amazon.com/sns/latest/dg/welcome.html",
+        "https://docs.aws.amazon.com/connect/latest/adminguide/what-is-amazon-connect.html",
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/welcome.html"
+      ]
+    },
+    {
+      "id": "aidata-001",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "AI and ML basics"
+      ],
+      "statement": "AI is one branch of ML.",
+      "answer": false,
+      "simplePrompt": "AI is one part of ML.",
+      "explanation": "This is false because it is the other way round: AI is the wider field and ML is one branch of it: all ML is AI, but not all AI is ML.",
+      "simpleExplanation": "This is false: ML is one part of AI.",
+      "sources": [
+        "https://aws.amazon.com/compare/the-difference-between-artificial-intelligence-and-machine-learning/"
+      ]
+    },
+    {
+      "id": "aidata-002",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 1,
+      "tags": [
+        "AI and ML basics"
+      ],
+      "prompt": "What is the name for the part of ML that uses neural networks loosely modeled on the brain?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Deep learning",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Generative AI",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Natural language processing",
+          "correct": false
+        }
+      ],
+      "explanation": "Deep learning is the subset of ML that uses neural networks.\n\"Generative AI\" is wrong: it is a narrower subset that creates new content.\n\"Natural language processing\" is wrong: it is the field of working with human language, not a kind of network.",
+      "simplePrompt": "ML that uses brain-like networks is called what?",
+      "simpleExplanation": "The brain-like networks are deep learning.\n\"Generative AI\" is wrong: that is the smaller group that makes new content.\n\"Natural language processing\" is wrong: that is about human language.",
+      "sources": [
+        "https://aws.amazon.com/compare/the-difference-between-machine-learning-and-deep-learning/",
+        "https://aws.amazon.com/what-is/generative-ai/",
+        "https://aws.amazon.com/what-is/nlp/",
+        "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/ml-guide.html"
+      ]
+    },
+    {
+      "id": "aidata-003",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Generative AI"
+      ],
+      "prompt": "PhotoNest's help articles change every week, and a chat assistant must answer from them and point to the article it used. Which approach fits?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Fine-tuning",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Prompt engineering",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "RAG",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Training a new foundation model",
+          "correct": false
+        }
+      ],
+      "explanation": "RAG has the model consult a knowledge source outside its training data before answering, so new documents can be used quickly and cited.\n\"Fine-tuning\" is wrong: it changes the model's parameters, takes much longer to refresh and gives no source references.\n\"Prompt engineering\" is wrong: better wording alone does not give the model the current articles.\n\"Training a new foundation model\" is wrong: that means building a very large general model from massive data, not keeping answers current.",
+      "simplePrompt": "Answers must come from changing articles and say which one. What should they use?",
+      "simpleExplanation": "RAG looks the article up first and can name it.\n\"Fine-tuning\" is wrong: that retrains the model and cannot point to an article.\n\"Prompt engineering\" is wrong: good wording does not hand the model the new articles.\n\"Training a new foundation model\" is wrong: that is a huge job and not a way to keep up with weekly changes.",
+      "sources": [
+        "https://aws.amazon.com/what-is/retrieval-augmented-generation/",
+        "https://docs.aws.amazon.com/prescriptive-guidance/latest/retrieval-augmented-generation-options/rag-vs-fine-tuning.html",
+        "https://docs.aws.amazon.com/bedrock/latest/userguide/prompt-engineering-guidelines.html",
+        "https://aws.amazon.com/what-is/foundation-models/"
+      ]
+    },
+    {
+      "id": "aidata-004",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Data analytics"
+      ],
+      "prompt": "Maya wants to keep every file and log in its original form, without yet knowing what questions will be asked of them. What should PhotoNest build?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A data warehouse",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A data pipeline",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A transaction database",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A data lake",
+          "correct": true
+        }
+      ],
+      "explanation": "A data lake is a central store for structured and unstructured data kept as it is, with no need to know the questions in advance.\n\"A data warehouse\" is wrong: it holds data prepared for analysis, usually with a structure designed before loading.\n\"A data pipeline\" is wrong: it is the chain of steps that moves and changes data, not the place that keeps it.\n\"A transaction database\" is wrong: it records an application's transactions, not raw files of every kind.",
+      "simplePrompt": "Where do you keep all kinds of raw data for later?",
+      "simpleExplanation": "A data lake keeps raw data until you need it.\n\"A data warehouse\" is wrong: that keeps data already tidied into a set shape.\n\"A data pipeline\" is wrong: that moves and changes data.\n\"A transaction database\" is wrong: that records the app's day-to-day changes.",
+      "sources": [
+        "https://aws.amazon.com/what-is/data-lake/",
+        "https://aws.amazon.com/what-is/data-warehouse/",
+        "https://aws.amazon.com/compare/the-difference-between-a-data-warehouse-data-lake-and-data-mart/",
+        "https://aws.amazon.com/what-is/data-pipeline/",
+        "https://aws.amazon.com/compare/the-difference-between-olap-and-oltp/"
+      ]
+    },
+    {
+      "id": "aidata-005",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Generative AI"
+      ],
+      "compares": "cmp-ai-layer",
+      "prompt": "Which TWO does Amazon Bedrock offer to people building with generative AI?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Foundation models from several companies through one API",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Machine images preloaded with deep learning frameworks",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Safeguards you can set for what goes in and comes out",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "A finished work assistant with no model to choose",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Managed training of predictive models with your own algorithm",
+          "correct": false
+        }
+      ],
+      "explanation": "Bedrock gives serverless access to foundation models from several companies through one API, and Guardrails filter content in inputs and responses.\n\"Machine images preloaded with deep learning frameworks\" is wrong: those are the Deep Learning AMIs, used to run frameworks on EC2 yourself.\n\"A finished work assistant with no model to choose\" is wrong: that describes the ready-to-use assistants, a separate layer from Bedrock.\n\"Managed training of predictive models with your own algorithm\" is wrong: building and training your own models with your own algorithms is the work of SageMaker AI.",
+      "simplePrompt": "Pick TWO things that Amazon Bedrock gives you.",
+      "simpleExplanation": "Bedrock offers many models through one door and adds safety filters.\n\"Machine images preloaded with deep learning frameworks\" is wrong: those are ready-made server images that you run yourself.\n\"A finished work assistant with no model to choose\" is wrong: that is a ready assistant, not a building service.\n\"Managed training of predictive models with your own algorithm\" is wrong: training your own kind of model is what SageMaker AI is for.",
+      "sources": [
+        "https://docs.aws.amazon.com/bedrock/latest/userguide/what-is-bedrock.html",
+        "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/genai-guide.html",
+        "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails.html",
+        "https://docs.aws.amazon.com/dlami/latest/devguide/what-is-dlami.html",
+        "https://docs.aws.amazon.com/sagemaker/latest/dg/whatis.html"
+      ]
+    },
+    {
+      "id": "aidata-006",
+      "type": "matching",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "AI services"
+      ],
+      "compares": "cmp-language",
+      "prompt": "Match each need with the AWS service that meets it.",
+      "pairs": [
+        {
+          "left": "Turn a recorded interview into written words",
+          "right": "Amazon Transcribe"
+        },
+        {
+          "left": "Read a written article aloud",
+          "right": "Amazon Polly"
+        },
+        {
+          "left": "Put a photo caption into Spanish",
+          "right": "Amazon Translate"
+        },
+        {
+          "left": "Find the mood and key phrases in reviews",
+          "right": "Amazon Comprehend"
+        }
+      ],
+      "explanation": "Turn a recorded interview into written words: Amazon Transcribe.\nRead a written article aloud: Amazon Polly.\nPut a photo caption into Spanish: Amazon Translate.\nFind the mood and key phrases in reviews: Amazon Comprehend.",
+      "simplePrompt": "Which service does each job?",
+      "simpleExplanation": "Speech to words: Transcribe.\nWords to speech: Polly.\nOne language to another: Translate.\nMeaning of text: Comprehend.",
+      "sources": [
+        "https://docs.aws.amazon.com/transcribe/latest/dg/what-is.html",
+        "https://docs.aws.amazon.com/polly/latest/dg/what-is.html",
+        "https://docs.aws.amazon.com/translate/latest/dg/what-is.html",
+        "https://docs.aws.amazon.com/comprehend/latest/dg/what-is.html"
+      ]
+    },
+    {
+      "id": "aidata-007",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Data analytics"
+      ],
+      "compares": "cmp-stream",
+      "prompt": "Which TWO statements about Amazon Data Firehose are accurate?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Records can be replayed weeks after delivery",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Records can be changed before delivery",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "The number of shards is set by you",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Records are gathered by size or time first",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "Each record is deleted by its consumer",
+          "correct": false
+        }
+      ],
+      "explanation": "Firehose can transform data before delivery and buffers it by size or time.\n\"Records can be replayed weeks after delivery\" is wrong: it is not a replay store; replay comes from the retention of a data stream.\n\"The number of shards is set by you\" is wrong: shard counts belong to the provisioned mode of Kinesis Data Streams.\n\"Each record is deleted by its consumer\" is wrong: that is how an SQS queue is used.",
+      "simplePrompt": "Pick TWO true facts about Firehose.",
+      "simpleExplanation": "Firehose can tidy records and sends them in batches.\n\"Records can be replayed weeks after delivery\" is wrong: it does not keep old records to read again.\n\"The number of shards is set by you\" is wrong: shards are a setting of data streams.\n\"Each record is deleted by its consumer\" is wrong: that is how a message queue works.",
+      "sources": [
+        "https://docs.aws.amazon.com/firehose/latest/dev/what-is-this-service.html",
+        "https://aws.amazon.com/firehose/faqs/",
+        "https://docs.aws.amazon.com/streams/latest/dev/how-do-i-size-a-stream.html",
+        "https://aws.amazon.com/kinesis/data-streams/faqs/",
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/welcome.html"
+      ]
+    },
+    {
+      "id": "aidata-008",
+      "type": "matching",
+      "part": "multi",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Data analytics"
+      ],
+      "compares": "cmp-analytics-engine",
+      "prompt": "Match each data feature with what it does.",
+      "pairs": [
+        {
+          "left": "AWS Glue crawler",
+          "right": "Scans stored data and works out its structure"
+        },
+        {
+          "left": "Amazon Redshift Spectrum",
+          "right": "Queries files in S3 without loading them into tables"
+        },
+        {
+          "left": "SPICE",
+          "right": "Holds imported data in memory for dashboards"
+        },
+        {
+          "left": "Amazon EMR Serverless",
+          "right": "Runs big data frameworks with no cluster to set up"
+        }
+      ],
+      "explanation": "AWS Glue crawler: Scans stored data and works out its structure.\nAmazon Redshift Spectrum: Queries files in S3 without loading them into tables.\nSPICE: Holds imported data in memory for dashboards.\nAmazon EMR Serverless: Runs big data frameworks with no cluster to set up.",
+      "simplePrompt": "What does each one do?",
+      "simpleExplanation": "Crawler: finds the shape of data.\nSpectrum: reads files where they are.\nSPICE: fast memory for charts.\nEMR Serverless: big jobs, no cluster to run.",
+      "sources": [
+        "https://docs.aws.amazon.com/glue/latest/dg/add-crawler.html",
+        "https://docs.aws.amazon.com/redshift/latest/dg/c-using-spectrum.html",
+        "https://docs.aws.amazon.com/quick/latest/userguide/spice.html",
+        "https://docs.aws.amazon.com/emr/latest/EMR-Serverless-UserGuide/emr-serverless.html"
+      ]
+    },
+    {
+      "id": "wellarch-009",
+      "type": "matching",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Well-Architected pillars"
+      ],
+      "compares": "cmp-pillar-run",
+      "prompt": "Match each pillar with the goal AWS gives it.",
+      "pairs": [
+        {
+          "left": "Security",
+          "right": "Protect data, systems and assets"
+        },
+        {
+          "left": "Reliability",
+          "right": "Do the intended job correctly whenever expected"
+        },
+        {
+          "left": "Performance efficiency",
+          "right": "Meet requirements with computing resources as needs change"
+        },
+        {
+          "left": "Cost optimization",
+          "right": "Deliver business value at the lowest suitable price"
+        }
+      ],
+      "explanation": "Security: Protect data, systems and assets.\nReliability: Do the intended job correctly whenever expected.\nPerformance efficiency: Meet requirements with computing resources as needs change.\nCost optimization: Deliver business value at the lowest suitable price.",
+      "simplePrompt": "Which goal goes with which pillar?",
+      "simpleExplanation": "Security: keep things safe.\nReliability: keep working as expected.\nPerformance efficiency: use computers well.\nCost optimization: pay only what makes sense.",
+      "sources": [
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/security.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/reliability.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/performance-efficiency.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/cost-optimization.html"
+      ]
+    },
+    {
+      "id": "wellarch-010",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Business and end-user services"
+      ],
+      "compares": "cmp-desktop",
+      "prompt": "Which TWO statements about Amazon WorkSpaces Applications are accurate?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Each person gets a lasting desktop assigned to them",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "It streams desktop programs to a browser or device",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "It is infrastructure for desktop software from partners",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "The data is not stored on the user's device",
+          "correct": true
+        }
+      ],
+      "explanation": "WorkSpaces Applications, formerly AppStream 2.0, streams desktop applications to devices or browsers without storing data on the device.\n\"Each person gets a lasting desktop assigned to them\" is wrong: a persistent desktop for one user is what WorkSpaces Personal provides.\n\"It is infrastructure for desktop software from partners\" is wrong: that describes the WorkSpaces offering for virtual desktop software from other companies.",
+      "simplePrompt": "Pick TWO true facts about WorkSpaces Applications.",
+      "simpleExplanation": "It sends the program's screen to you and keeps the data off your device.\n\"Each person gets a lasting desktop assigned to them\" is wrong: a desktop that stays yours is WorkSpaces.\n\"It is infrastructure for desktop software from partners\" is wrong: that is the offer for other companies' desktop software.",
+      "sources": [
+        "https://docs.aws.amazon.com/appstream2/latest/developerguide/what-is-appstream.html",
+        "https://docs.aws.amazon.com/workspaces/latest/adminguide/amazon-workspaces.html",
+        "https://docs.aws.amazon.com/workspaces/latest/adminguide/wsp-pools-end-of-support.html",
+        "https://aws.amazon.com/workspaces/vdi-partners/"
+      ]
+    },
+    {
+      "id": "wellarch-011",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Building and debugging apps"
+      ],
+      "compares": "cmp-release",
+      "prompt": "Which TWO tasks does AWS CodeBuild carry out?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Compiling source code",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Modeling release stages",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Running unit tests",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Installing onto EC2 instances",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Tracing requests at run time",
+          "correct": false
+        }
+      ],
+      "explanation": "CodeBuild is a managed build service that compiles source, runs unit tests and produces artifacts.\n\"Modeling release stages\" is wrong: that is what CodePipeline does.\n\"Installing onto EC2 instances\" is wrong: deploying to instances is the job of CodeDeploy.\n\"Tracing requests at run time\" is wrong: tracing requests is the job of X-Ray.",
+      "simplePrompt": "Pick TWO jobs that CodeBuild does.",
+      "simpleExplanation": "CodeBuild builds and tests the code.\n\"Modeling release stages\" is wrong: arranging the release steps is CodePipeline's job.\n\"Installing onto EC2 instances\" is wrong: putting the new version on servers is CodeDeploy's job.\n\"Tracing requests at run time\" is wrong: following requests is what X-Ray does.",
+      "sources": [
+        "https://docs.aws.amazon.com/codebuild/latest/userguide/welcome.html",
+        "https://docs.aws.amazon.com/codepipeline/latest/userguide/welcome.html",
+        "https://docs.aws.amazon.com/codepipeline/latest/userguide/concepts.html",
+        "https://docs.aws.amazon.com/codedeploy/latest/userguide/welcome.html",
+        "https://docs.aws.amazon.com/xray/latest/devguide/aws-xray.html"
+      ]
+    },
+    {
+      "id": "wellarch-012",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Building and debugging apps"
+      ],
+      "scenarioId": "wa-sc-release",
+      "compares": "cmp-release",
+      "prompt": "Which service should coordinate this route?",
+      "options": [
+        {
+          "id": "a",
+          "text": "AWS CodeBuild",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "AWS CodeDeploy",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "AWS CodePipeline",
+          "correct": true
+        }
+      ],
+      "explanation": "CodePipeline models and automates the release as stages with actions, including build, test, approval and deploy.\n\"AWS CodeBuild\" is wrong: it compiles and tests code; it would be right for the build step itself.\n\"AWS CodeDeploy\" is wrong: it puts a new version onto compute targets; it would be right for the final deployment step alone.",
+      "simplePrompt": "What can run these steps in order every time?",
+      "simpleExplanation": "CodePipeline runs the whole chain of steps.\n\"AWS CodeBuild\" is wrong: it builds and tests; it fits one step of the route.\n\"AWS CodeDeploy\" is wrong: it installs the new version; it fits the last step only.",
+      "sources": [
+        "https://docs.aws.amazon.com/codepipeline/latest/userguide/welcome.html",
+        "https://docs.aws.amazon.com/codepipeline/latest/userguide/concepts.html",
+        "https://docs.aws.amazon.com/codebuild/latest/userguide/welcome.html",
+        "https://docs.aws.amazon.com/codedeploy/latest/userguide/welcome.html"
+      ]
+    },
+    {
+      "id": "wellarch-013",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Well-Architected pillars"
+      ],
+      "scenarioId": "wa-sc-release",
+      "compares": "cmp-pillar-run",
+      "prompt": "Under which pillar does AWS name this kind of automated build and release practice?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Operational excellence",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Security",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Performance efficiency",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Cost optimization",
+          "correct": false
+        }
+      ],
+      "explanation": "The operational excellence pillar names continuous integration and continuous delivery and asks for a tested build and release pipeline.\n\"Security\" is wrong: that pillar is about protecting data and systems; it would be right for limiting who may approve a release.\n\"Performance efficiency\" is wrong: that pillar is about using computing resources well; it would be right for picking the best compute for the app.\n\"Cost optimization\" is wrong: that pillar is about value at the lowest price; it would be right for cutting what the build servers cost.",
+      "simplePrompt": "Which pillar talks about this kind of release chain?",
+      "simpleExplanation": "Releasing changes well is part of operational excellence.\n\"Security\" is wrong: it fits questions about protecting data and access.\n\"Performance efficiency\" is wrong: it fits picking the right computers for the job.\n\"Cost optimization\" is wrong: it fits lowering what things cost.",
+      "sources": [
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/operational-excellence.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/ops03.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/security.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/performance-efficiency.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/cost-optimization.html"
+      ]
+    },
+    {
+      "id": "wellarch-014",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Business and end-user services"
+      ],
+      "compares": "cmp-desktop",
+      "statement": "Amazon WorkSpaces Applications can also provide virtual desktops that are not persistent.",
+      "answer": true,
+      "simplePrompt": "WorkSpaces Applications can give desktops that do not stay with one person.",
+      "explanation": "This is true because besides streaming desktop applications it provides non-persistent virtual desktops; a persistent desktop for one user is what WorkSpaces Personal provides.",
+      "simpleExplanation": "This is true: it can give desktops that are not kept for one person.",
+      "sources": [
+        "https://docs.aws.amazon.com/appstream2/latest/developerguide/what-is-appstream.html",
+        "https://docs.aws.amazon.com/workspaces/latest/adminguide/wsp-pools-end-of-support.html",
+        "https://docs.aws.amazon.com/workspaces/latest/adminguide/amazon-workspaces.html"
+      ]
+    },
+    {
+      "id": "aidata-009",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "AI services"
+      ],
+      "scenarioId": "ai-sc-invoices",
+      "compares": "cmp-vision-docs",
+      "prompt": "Which service can pull these fields out automatically?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Amazon Textract",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Amazon Rekognition",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Amazon Comprehend",
+          "correct": false
+        }
+      ],
+      "explanation": "Textract extracts text, forms and tables from scanned documents and has specialized processing for invoices.\n\"Amazon Rekognition\" is wrong: its text detection reads only a limited number of words; it would be right for spotting objects or short text in photos.\n\"Amazon Comprehend\" is wrong: it analyzes the meaning of text rather than getting fields off a scan; it would be right for finding sentiment or key phrases.",
+      "simplePrompt": "Which service reads the invoices for them?",
+      "simpleExplanation": "Textract is made for reading documents.\n\"Amazon Rekognition\" is wrong: it reads little text; it fits finding things in pictures.\n\"Amazon Comprehend\" is wrong: it studies meaning in text; it fits judging the mood of reviews.",
+      "sources": [
+        "https://docs.aws.amazon.com/textract/latest/dg/what-is.html",
+        "https://docs.aws.amazon.com/rekognition/latest/dg/what-is.html",
+        "https://docs.aws.amazon.com/rekognition/latest/dg/text-detection.html",
+        "https://docs.aws.amazon.com/comprehend/latest/dg/what-is.html"
+      ]
+    },
+    {
+      "id": "aidata-010",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "AI services"
+      ],
+      "scenarioId": "ai-sc-uploads",
+      "compares": "cmp-vision-docs",
+      "prompt": "Which service can flag these pictures?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Amazon Textract",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Amazon Rekognition",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Amazon Comprehend",
+          "correct": false
+        }
+      ],
+      "explanation": "Rekognition analyzes images and can detect unsafe content.\n\"Amazon Textract\" is wrong: it gets text, forms and tables out of documents; it would be right for reading scanned paperwork.\n\"Amazon Comprehend\" is wrong: it works on text, not on what a picture shows; it would be right for checking the sentiment of written comments.",
+      "simplePrompt": "Which service can spot unsuitable pictures?",
+      "simpleExplanation": "Rekognition looks at pictures.\n\"Amazon Textract\" is wrong: it reads documents; it fits forms and invoices.\n\"Amazon Comprehend\" is wrong: it reads words; it fits studying written comments.",
+      "sources": [
+        "https://docs.aws.amazon.com/rekognition/latest/dg/what-is.html",
+        "https://docs.aws.amazon.com/textract/latest/dg/what-is.html",
+        "https://docs.aws.amazon.com/comprehend/latest/dg/what-is.html"
+      ]
+    },
+    {
+      "id": "aidata-011",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Generative AI"
+      ],
+      "scenarioId": "ai-sc-ownmodel",
+      "compares": "cmp-ai-layer",
+      "prompt": "Which option should the friend use?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A ready-made AI service",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Amazon Bedrock",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Amazon SageMaker AI",
+          "correct": true
+        }
+      ],
+      "explanation": "SageMaker AI is for building, training and hosting your own models, including predictive ones trained from scratch.\n\"A ready-made AI service\" is wrong: these cover set tasks with pre-trained models; it would be right for a common job such as turning speech into text.\n\"Amazon Bedrock\" is wrong: it offers existing foundation models through an API; it would be right for building an app that generates text or images.",
+      "simplePrompt": "Where should the friend build this model?",
+      "simpleExplanation": "SageMaker AI lets you build and train your own model.\n\"A ready-made AI service\" is wrong: it is already trained for set jobs; it fits common tasks.\n\"Amazon Bedrock\" is wrong: it gives ready large models; it fits apps that create content.",
+      "sources": [
+        "https://docs.aws.amazon.com/sagemaker/latest/dg/whatis.html",
+        "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/bedrock-or-sagemaker.html",
+        "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/ml-guide.html"
+      ]
+    },
+    {
+      "id": "aidata-012",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Data analytics"
+      ],
+      "scenarioId": "ai-sc-weblogs",
+      "compares": "cmp-analytics-engine",
+      "prompt": "Which service should Tomas use?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Amazon Redshift",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Amazon EMR",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "AWS Glue",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Amazon Athena",
+          "correct": true
+        }
+      ],
+      "explanation": "Athena is serverless and runs standard SQL directly on files in S3, which suits occasional searches of web logs.\n\"Amazon Redshift\" is wrong: it is a data warehouse for heavy reporting over gathered data; it would be right for complex joins kept up over the long term.\n\"Amazon EMR\" is wrong: it runs big data frameworks that you code against; it would be right for your own Spark or Hadoop processing.\n\"AWS Glue\" is wrong: it prepares and moves data; it would be right for cleaning the logs and loading them elsewhere.",
+      "simplePrompt": "What should Tomas use to search these files?",
+      "simpleExplanation": "Athena asks questions of files where they are.\n\"Amazon Redshift\" is wrong: it is a warehouse; it fits big regular reports.\n\"Amazon EMR\" is wrong: it fits running your own big data code.\n\"AWS Glue\" is wrong: it fits cleaning and moving data.",
+      "sources": [
+        "https://docs.aws.amazon.com/athena/latest/ug/what-is.html",
+        "https://docs.aws.amazon.com/athena/latest/ug/when-should-i-use-ate.html",
+        "https://docs.aws.amazon.com/redshift/latest/mgmt/welcome.html",
+        "https://docs.aws.amazon.com/emr/latest/ManagementGuide/emr-what-is-emr.html",
+        "https://docs.aws.amazon.com/glue/latest/dg/what-is-glue.html"
+      ]
+    },
+    {
+      "id": "aidata-013",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Data analytics"
+      ],
+      "scenarioId": "ai-sc-taps",
+      "compares": "cmp-stream",
+      "prompt": "Which service should receive the taps?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Amazon SQS",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Amazon Kinesis Data Streams",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Amazon Data Firehose",
+          "correct": false
+        }
+      ],
+      "explanation": "Kinesis Data Streams retains records so that several consumers read them independently and can read them again.\n\"Amazon SQS\" is wrong: a consumer processes a message and then deletes it; it would be right for handing each job to one application.\n\"Amazon Data Firehose\" is wrong: it delivers data to destinations and is not a replay store; it would be right for loading data with no consumer code.",
+      "simplePrompt": "Where should the taps go first?",
+      "simpleExplanation": "A data stream keeps records, so many readers can use and reread them.\n\"Amazon SQS\" is wrong: messages are removed once handled; it fits one worker app.\n\"Amazon Data Firehose\" is wrong: it keeps no history to reread; it fits dropping data into storage.",
+      "sources": [
+        "https://aws.amazon.com/kinesis/data-streams/faqs/",
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/welcome.html",
+        "https://docs.aws.amazon.com/firehose/latest/dev/what-is-this-service.html",
+        "https://aws.amazon.com/firehose/faqs/"
+      ]
+    },
+    {
+      "id": "aidata-014",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Data analytics"
+      ],
+      "scenarioId": "ai-sc-taps",
+      "compares": "cmp-stream",
+      "prompt": "Which service can load the taps into Amazon Redshift with no consumer code to write?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Amazon Data Firehose",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Amazon SQS",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Amazon EMR",
+          "correct": false
+        }
+      ],
+      "explanation": "Data Firehose delivers streaming data to destinations such as Redshift without applications to write, and can read from an existing data stream.\n\"Amazon SQS\" is wrong: it holds messages until your own consumer takes them; it would be right for decoupling two parts of an app.\n\"Amazon EMR\" is wrong: you would write processing code on its frameworks; it would be right for large custom Spark jobs.",
+      "simplePrompt": "What can put the taps into Redshift without your own reader program?",
+      "simpleExplanation": "Firehose carries the data into Redshift for you.\n\"Amazon SQS\" is wrong: your own program must read it; it fits separating two parts of an app.\n\"Amazon EMR\" is wrong: you write the code; it fits big custom jobs.",
+      "sources": [
+        "https://docs.aws.amazon.com/firehose/latest/dev/what-is-this-service.html",
+        "https://aws.amazon.com/kinesis/data-streams/faqs/",
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/welcome.html",
+        "https://docs.aws.amazon.com/emr/latest/ManagementGuide/emr-what-is-emr.html",
+        "https://docs.aws.amazon.com/athena/latest/ug/when-should-i-use-ate.html"
+      ]
+    },
+    {
+      "id": "aidata-015",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Data analytics"
+      ],
+      "scenarioId": "ai-sc-sales",
+      "compares": "cmp-dashboards",
+      "prompt": "Which service is meant for this?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Amazon OpenSearch Service",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Amazon Athena",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Amazon Quick Sight",
+          "correct": true
+        }
+      ],
+      "explanation": "Quick Sight is the business intelligence part of Amazon Quick, with interactive dashboards that can be embedded in applications.\n\"Amazon OpenSearch Service\" is wrong: it is for searching and watching logs and operational data; it would be right for exploring app errors almost live.\n\"Amazon Athena\" is wrong: it answers SQL queries on data and is not a dashboard tool; it would be right for one-off questions about files in S3.",
+      "simplePrompt": "What should Maya use for the charts?",
+      "simpleExplanation": "Quick Sight makes charts and dashboards.\n\"Amazon OpenSearch Service\" is wrong: it fits searching logs.\n\"Amazon Athena\" is wrong: it runs queries; it fits one-off questions.",
+      "sources": [
+        "https://docs.aws.amazon.com/quick/latest/userguide/what-is.html",
+        "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/what-is.html",
+        "https://docs.aws.amazon.com/athena/latest/ug/what-is.html",
+        "https://docs.aws.amazon.com/athena/latest/ug/when-should-i-use-ate.html"
+      ]
+    }
+  ]
+}

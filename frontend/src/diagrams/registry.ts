@@ -28,6 +28,10 @@ import { ClfInstanceFamiliesBody } from './clfInstanceFamilies'
 import { ClfLambdaFlowBody } from './clfLambdaFlow'
 import { ClfEbsInstanceStoreBody } from './clfEbsInstanceStore'
 import { ClfMigrationStrategiesBody } from './clfMigrationStrategies'
+import { ClfWaPillarsBody } from './clfWaPillars'
+import { ClfAiLayersBody } from './clfAiLayers'
+import { ClfAnalyticsPipelineBody } from './clfAnalyticsPipeline'
+import { ClfAiPickServiceBody } from './clfAiPickService'
 import { ClfMigrationToolsBody } from './clfMigrationTools'
 import { ClfDatabaseMigrationBody } from './clfDatabaseMigration'
 import { ClfStorageGatewayBody } from './clfStorageGateway'
@@ -345,5 +349,33 @@ export const diagramRegistry: Record<string, DiagramDef> = {
       'If the target uses a different engine, the schema and code are converted first. A full load copies existing data from the source database, which stays in use, to the target in AWS, and change data capture (CDC) replicates later changes until you switch over.',
     viewBox: '0 0 640 180',
     Body: ClfDatabaseMigrationBody,
+  },
+  'clf-wa-pillars': {
+    title: 'Six pillars and their goals',
+    description:
+      'Operational excellence is about running, observing and improving workloads; security about protecting data and systems; reliability about working correctly and recovering; performance efficiency about using resources that fit the need; cost optimization about value at the lowest price; sustainability about lowering environmental impact. Pillars are traded off by business need, though security and operational excellence generally are not.',
+    viewBox: '0 0 640 225',
+    Body: ClfWaPillarsBody,
+  },
+  'clf-ai-layers': {
+    title: 'How much of the AI you build yourself',
+    description:
+      'Ready-made AI services are pretrained for one task. Amazon Bedrock gives API access to foundation models for generative AI applications, with no servers to manage. SageMaker AI and machine learning frameworks are for building, training and hosting your own or customized models, with more control, skill and work.',
+    viewBox: '0 0 640 270',
+    Body: ClfAiLayersBody,
+  },
+  'clf-analytics-pipeline': {
+    title: 'An analytics pipeline on AWS',
+    description:
+      'Records are ingested with Kinesis Data Streams or Amazon Data Firehose, stored in an Amazon S3 data lake, processed with AWS Glue or Amazon EMR, queried with Athena on S3 or in the Redshift warehouse, and shown in Quick Sight dashboards.',
+    viewBox: '0 0 640 340',
+    Body: ClfAnalyticsPipelineBody,
+  },
+  'clf-ai-pick-service': {
+    title: 'From need to AI service',
+    description:
+      'Transcribe turns audio into text, Polly turns text into audio, Translate changes its language, Lex runs a chatbot, Rekognition checks photos and video, Textract reads scanned forms, Comprehend finds the meaning of text and Personalize suggests products.',
+    viewBox: '0 0 640 255',
+    Body: ClfAiPickServiceBody,
   },
 }
