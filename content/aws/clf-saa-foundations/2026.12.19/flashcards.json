@@ -2682,7 +2682,6 @@
       "definition": "Adding resources when they are needed and giving them back when they are not.",
       "sources": [
         "https://docs.aws.amazon.com/wellarchitected/latest/framework/definitions.html",
-        "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_prevent_interaction_failure_loosely_coupled_system.html",
         "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-scheduled-scaling.html"
       ],
       "topicId": "scaling-and-decoupling",
@@ -2698,7 +2697,7 @@
       "sources": [
         "https://docs.aws.amazon.com/wellarchitected/latest/framework/definitions.html",
         "https://docs.aws.amazon.com/elasticloadbalancing/latest/userguide/how-elastic-load-balancing-works.html",
-        "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_mitigate_interaction_failure_stateless.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel05-bp06.html",
         "https://docs.aws.amazon.com/autoscaling/ec2/userguide/what-is-amazon-ec2-auto-scaling.html"
       ],
       "topicId": "scaling-and-decoupling",
@@ -2713,13 +2712,12 @@
       "definition": "Giving one computer more resources so it can take on more.",
       "sources": [
         "https://docs.aws.amazon.com/wellarchitected/latest/framework/definitions.html",
-        "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_mitigate_interaction_failure_stateless.html",
-        "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/design-principles.html",
-        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/asg-capacity-limits.html"
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/asg-capacity-limits.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel-availability-and-recovery-objectives.html"
       ],
       "topicId": "scaling-and-decoupling",
       "distractors": [
-        "Running several small resources so that one failure touches less of the workload.",
+        "Keeping a workload usable for its users even when one of its parts fails.",
         "Raising the highest number of instances that a group is allowed to run."
       ]
     },
@@ -2773,7 +2771,6 @@
       "sources": [
         "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-listeners.html",
         "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-target-groups.html",
-        "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-rules.html",
         "https://docs.aws.amazon.com/elasticloadbalancing/latest/userguide/how-elastic-load-balancing-works.html"
       ],
       "topicId": "scaling-and-decoupling",
@@ -2787,8 +2784,7 @@
       "term": "Loose coupling",
       "definition": "A design where components are isolated so trouble in one is less likely to spread.",
       "sources": [
-        "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_prevent_interaction_failure_loosely_coupled_system.html",
-        "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_mitigate_interaction_failure_stateless.html"
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel04-bp02.html"
       ],
       "topicId": "scaling-and-decoupling",
       "distractors": [
@@ -2818,12 +2814,11 @@
       "sources": [
         "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html",
         "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-delay-queues.html",
-        "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-archive.html",
-        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/quotas-messages.html"
+        "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-archive.html"
       ],
       "topicId": "scaling-and-decoupling",
       "distractors": [
-        "Where payloads too large for a queue are kept while a reference travels in the message.",
+        "Where new messages wait for a set time before any consumer can receive them.",
         "Where past events are stored so that they can be sent through a bus again."
       ]
     },
@@ -2833,10 +2828,9 @@
       "definition": "Publishing one message that is delivered to many subscribers for parallel work.",
       "sources": [
         "https://docs.aws.amazon.com/sns/latest/dg/sns-sqs-as-subscriber.html",
-        "https://docs.aws.amazon.com/decision-guides/latest/sns-or-sqs-or-eventbridge/sns-or-sqs-or-eventbridge.html",
+        "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/sns-or-sqs-or-eventbridge.html",
         "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-what-is.html",
-        "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-pipes.html",
-        "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_prevent_interaction_failure_loosely_coupled_system.html"
+        "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-pipes.html"
       ],
       "topicId": "scaling-and-decoupling",
       "distractors": [
@@ -2850,7 +2844,7 @@
       "definition": "A router that takes in events from many sources and passes them to many targets.",
       "sources": [
         "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-what-is.html",
-        "https://docs.aws.amazon.com/decision-guides/latest/sns-or-sqs-or-eventbridge/sns-or-sqs-or-eventbridge.html",
+        "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/sns-or-sqs-or-eventbridge.html",
         "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-schema.html"
       ],
       "topicId": "scaling-and-decoupling",
@@ -2866,8 +2860,6 @@
       "sources": [
         "https://docs.aws.amazon.com/autoscaling/ec2/userguide/what-is-amazon-ec2-auto-scaling.html",
         "https://docs.aws.amazon.com/elasticloadbalancing/latest/userguide/how-elastic-load-balancing-works.html",
-        "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-what-is.html",
-        "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/create-https-listener.html",
         "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-target-groups.html",
         "https://docs.aws.amazon.com/wellarchitected/latest/framework/definitions.html"
       ],
@@ -2887,8 +2879,7 @@
         "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/introduction.html",
         "https://docs.aws.amazon.com/autoscaling/ec2/userguide/what-is-amazon-ec2-auto-scaling.html",
         "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-predictive-scaling.html",
-        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-delay-queues.html",
-        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/Welcome.html"
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-delay-queues.html"
       ],
       "topicId": "scaling-and-decoupling",
       "distractors": [
@@ -2926,7 +2917,7 @@
       ],
       "topicId": "scaling-and-decoupling",
       "distractors": [
-        "Sends traffic through third-party appliances such as firewalls and scales them.",
+        "Steers every packet through a vendor's inspection tools before it travels on.",
         "Is built for web applications, sending each request onward according to what it asks for."
       ],
       "deck": "services"
@@ -2944,8 +2935,8 @@
       ],
       "topicId": "scaling-and-decoupling",
       "distractors": [
-        "Balances TCP and UDP traffic at high volume, with a static address in each zone.",
-        "Balances web requests and picks a server group by path or by host name."
+        "Forwards connections by protocol and port and can hold an Elastic IP per subnet.",
+        "Reads each HTTP request and can redirect it or answer with a fixed reply."
       ],
       "deck": "services"
     },
@@ -2963,8 +2954,8 @@
       ],
       "topicId": "scaling-and-decoupling",
       "distractors": [
-        "An older way to record launch settings, which newer accounts can no longer create.",
-        "Balances web requests at layer 7 and routes them by path to many target groups."
+        "The registered servers that a listener rule sends requests on to.",
+        "The type whose rules can redirect a web request or answer it with a fixed response."
       ],
       "deck": "services"
     },
@@ -2973,14 +2964,14 @@
       "term": "Amazon SQS",
       "definition": "A managed message queue that consumers poll, holding work until it is processed or expires.",
       "sources": [
-        "https://docs.aws.amazon.com/decision-guides/latest/sns-or-sqs-or-eventbridge/sns-or-sqs-or-eventbridge.html",
+        "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/sns-or-sqs-or-eventbridge.html",
         "https://docs.aws.amazon.com/sns/latest/dg/sns-message-filtering.html",
-        "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-schema.html"
+        "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-archive.html"
       ],
       "topicId": "scaling-and-decoupling",
       "distractors": [
         "Lets each subscription set a filter so that it receives just some of the messages.",
-        "Keeps a registry of event structures and provides code bindings for them."
+        "Stores past events so that they can be sent through a bus again."
       ],
       "deck": "services"
     },
@@ -2990,12 +2981,10 @@
       "definition": "A publish and subscribe service where one message to a topic reaches its subscribers.",
       "sources": [
         "https://docs.aws.amazon.com/sns/latest/dg/welcome.html",
-        "https://docs.aws.amazon.com/decision-guides/latest/sns-or-sqs-or-eventbridge/sns-or-sqs-or-eventbridge.html",
+        "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/sns-or-sqs-or-eventbridge.html",
         "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-what-is.html",
         "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-delay-queues.html",
-        "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-event-bus.html",
-        "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-quota.html",
-        "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-archive.html"
+        "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-event-bus.html"
       ],
       "topicId": "scaling-and-decoupling",
       "distractors": [
@@ -3010,7 +2999,7 @@
       "definition": "A serverless router that takes messages about changes from many sources to targets.",
       "sources": [
         "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-what-is.html",
-        "https://docs.aws.amazon.com/decision-guides/latest/sns-or-sqs-or-eventbridge/sns-or-sqs-or-eventbridge.html",
+        "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/sns-or-sqs-or-eventbridge.html",
         "https://docs.aws.amazon.com/sns/latest/dg/welcome.html",
         "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html",
         "https://docs.aws.amazon.com/sns/latest/dg/sns-message-delivery-retries.html"

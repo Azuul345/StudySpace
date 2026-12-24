@@ -17,7 +17,7 @@
       "The Health Dashboard tells you about AWS events that affect you; Trusted Advisor checks your setup against best practices.",
       "Pricing principles: pay for what you use, pay less when you commit, and pay less per unit as volume grows. Compute, storage and data transfer out drive much of the bill.",
       "Pricing Calculator estimates, Budgets alerts, Cost Explorer analyzes; consolidated billing gives one bill and shared volume tiers.",
-      "The current support plans are Basic, Business Support+, Enterprise and Unified Operations."
+      "The current support plans are Basic, Business Support+, Enterprise and Unified Operations. The older Developer, Business and Enterprise On-Ramp plans end on January 1, 2027, except in AWS GovCloud (US)."
     ],
     "diagrams": [
       "clf-watch-audit",
@@ -40,24 +40,24 @@
   },
   "story": "Chapter 8: PhotoNest keeps an eye on itself. The app now has paying members, and Maya and Tomas can no longer rely on noticing trouble by chance.\n\nUploads slow down one evening, and they learn to have numbers watched for them and to search the logs. A test database vanishes over a weekend, and they discover that the account had been keeping a record of who did what. A payment partner asks for proof about AWS's data centers, while their own settings need checking against their own rules.\n\nThe one account becomes several. A contractor must stay inside certain limits, interns need a short menu of approved things to launch, and a new video tool arrives with licenses that have to be counted.\n\nThen AWS announces maintenance, and Maya wants to know whether it touches anything of theirs. At the end of the month the founders sit down with the bill. They want to guess costs before building, hear a warning before money runs out and see where it went afterwards.\n\nFinally they ask who to call. A forum answer is enough for some questions, a phone call to an engineer for others, and for the big redesign they look for people who will work beside them.",
   "triggerWords": [
-    "performance metrics and alarms = CloudWatch",
+    "performance metrics and alarms = use CloudWatch",
     "memory or disk space on EC2 = CloudWatch agent",
-    "who made the API call = CloudTrail",
-    "resource settings over time = AWS Config",
-    "download AWS audit reports = AWS Artifact",
+    "who made the API call = use CloudTrail",
+    "resource settings over time = use Config",
+    "download AWS audit reports = use Artifact",
     "maximum permissions for accounts = SCP",
-    "set up governed multi-account = Control Tower",
-    "approved products, self-service = Service Catalog",
-    "track software licenses = License Manager",
-    "AWS events affecting you = Health Dashboard",
-    "best-practice recommendations = Trusted Advisor",
-    "estimate before building = Pricing Calculator",
-    "alert on spend or forecast = AWS Budgets",
-    "analyze past spend = Cost Explorer",
-    "one bill, volume discounts = consolidated billing",
+    "set up governed multi-account = use Control Tower",
+    "approved products, self-service = use Service Catalog",
+    "track software licenses = use License Manager",
+    "AWS events affecting you = use Health Dashboard",
+    "best-practice recommendations = use Trusted Advisor",
+    "estimate before building = use Pricing Calculator",
+    "alert on spend or forecast = use Budgets",
+    "analyze past spend = use Cost Explorer",
+    "one bill, volume discounts = combine the bills",
     "designated TAM = Enterprise or Unified Operations",
-    "third-party software to buy = AWS Marketplace",
-    "AWS consulting team = Professional Services",
+    "third-party software to buy = use Marketplace",
+    "AWS consulting team = use Professional Services",
     "report abuse = AWS Trust & Safety"
   ],
   "decisionCards": [
@@ -779,9 +779,9 @@
           "correct": true
         }
       ],
-      "explanation": "Logs are kept forever unless a retention period is set, and a log group's class cannot be changed after creation.\n\"The Essentials class supports metric filters on its logs\" is wrong: metric filters are a Standard class feature that Essentials does not offer.\n\"A new metric filter also counts events logged before it\" is wrong: filters do not work backwards and only count events that arrive after they are created.\n\"Each log stream carries its own separate retention period\" is wrong: retention is shared by the streams of a log group and set on the group.",
+      "explanation": "Logs are kept forever unless a retention period is set, and a log group's class cannot be changed after creation. The Essentials class was formerly called Infrequent Access.\n\"The Essentials class supports metric filters on its logs\" is wrong: metric filters are a Standard class feature that Essentials does not offer.\n\"A new metric filter also counts events logged before it\" is wrong: filters do not work backwards and only count events that arrive after they are created.\n\"Each log stream carries its own separate retention period\" is wrong: retention is shared by the streams of a log group and set on the group.",
       "simplePrompt": "Pick TWO true things about CloudWatch log storage.",
-      "simpleExplanation": "Logs stay until you set a time limit, and the log group type cannot be switched later.\n\"The Essentials class supports metric filters on its logs\" is wrong: only the Standard class has metric filters.\n\"A new metric filter also counts events logged before it\" is wrong: a filter only counts what comes in after you make it.\n\"Each log stream carries its own separate retention period\" is wrong: you set the time limit on the group, and its streams share it.",
+      "simpleExplanation": "Logs stay until you set a time limit, and the log group type cannot be switched later. Essentials used to be called Infrequent Access.\n\"The Essentials class supports metric filters on its logs\" is wrong: only the Standard class has metric filters.\n\"A new metric filter also counts events logged before it\" is wrong: a filter only counts what comes in after you make it.\n\"Each log stream carries its own separate retention period\" is wrong: you set the time limit on the group, and its streams share it.",
       "sources": [
         "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/Working-with-log-groups-and-streams.html",
         "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/CloudWatch_Logs_Log_Classes.html",
@@ -1020,7 +1020,7 @@
       ],
       "explanation": "Basic includes round-the-clock customer service for account and billing questions, and lets you open service quota increase requests.\n\"Technical cases handled by Cloud Support Engineers\" is wrong: Basic customers cannot open technical support cases.\n\"The complete set of Trusted Advisor checks\" is wrong: the full set needs Business Support+ or a higher plan.\n\"Help with third-party software running on EC2\" is wrong: third-party software support starts at Business Support+.",
       "simplePrompt": "Pick TWO things included in the no-cost support level.",
-      "simpleExplanation": "Basic covers billing help at any hour and requests for higher limits.\n\"Technical cases handled by Cloud Support Engineers\" is wrong: Basic does not let you open technical cases.\n\"The complete set of Trusted Advisor checks\" is wrong: all checks need a paid plan.\n\"Help with third-party software running on EC2\" is wrong: that begins with Business Support+.",
+      "simpleExplanation": "Basic covers billing help at any hour and requests for higher limits.\n\"Technical cases handled by Cloud Support Engineers\" is wrong: Basic does not let you open technical cases.\n\"The complete set of Trusted Advisor checks\" is wrong: all checks need Business Support+ or a higher plan.\n\"Help with third-party software running on EC2\" is wrong: that begins with Business Support+.",
       "sources": [
         "https://aws.amazon.com/premiumsupport/plans/",
         "https://docs.aws.amazon.com/awssupport/latest/user/case-management.html",
@@ -1774,7 +1774,7 @@
         "Multi-account governance"
       ],
       "compares": "cmp-multi-account",
-      "prompt": "Which feature is a configurable template for provisioning accounts with pre-approved settings?",
+      "prompt": "Which AWS Control Tower feature is a configurable template with pre-approved settings?",
       "options": [
         {
           "id": "a",
@@ -1798,7 +1798,7 @@
         }
       ],
       "explanation": "Account Factory is a configurable template for provisioning new accounts with pre-approved settings.\n\"Compliance dashboard\" is wrong: a dashboard shows accounts, controls and noncompliant resources.\n\"Proactive controls\" is wrong: they check resources before they are provisioned and do not create accounts.\n\"Preventive controls\" is wrong: they disallow actions that break a rule.",
-      "simplePrompt": "What is the template that makes new accounts with approved settings?",
+      "simplePrompt": "Which part of Control Tower is a ready-made template with approved settings?",
       "simpleExplanation": "Account Factory is the account template.\n\"Compliance dashboard\" is wrong: it only shows information.\n\"Proactive controls\" is wrong: those controls check resources.\n\"Preventive controls\" is wrong: those controls block actions.",
       "sources": [
         "https://docs.aws.amazon.com/controltower/latest/userguide/what-is-control-tower.html",
@@ -1881,13 +1881,14 @@
           "correct": false
         }
       ],
-      "explanation": "The AWS Health API needs Business Support+ or higher, while the dashboard does not.\n\"Access to events for your own account\" is wrong: the dashboard shows account events to all customers at no extra cost.\n\"Access to notices of scheduled changes\" is wrong: scheduled changes appear in the dashboard without a paid plan.\n\"Access to the log of past events\" is wrong: the dashboard includes an event log of the past 90 days.",
-      "simplePrompt": "What extra thing about AWS Health do you get by paying for support?",
-      "simpleExplanation": "Only the programming interface to Health needs a paid plan.\n\"Access to events for your own account\" is wrong: everyone sees their own account events.\n\"Access to notices of scheduled changes\" is wrong: planned work shows up for everyone.\n\"Access to the log of past events\" is wrong: the past events log is included for all.",
+      "explanation": "The AWS Health API needs Business Support+ or higher, while the dashboard does not. The AWS Health Dashboard replaced the older Personal Health Dashboard and Service Health Dashboard.\n\"Access to events for your own account\" is wrong: the dashboard shows account events to all customers at no extra cost.\n\"Access to notices of scheduled changes\" is wrong: scheduled changes appear in the dashboard without a paid plan.\n\"Access to the log of past events\" is wrong: the dashboard includes an event log of the past 90 days.",
+      "simplePrompt": "What extra thing about AWS Health do you get with Business Support+?",
+      "simpleExplanation": "Only the programming interface to Health needs Business Support+ or higher. It replaced the older Personal Health Dashboard and Service Health Dashboard.\n\"Access to events for your own account\" is wrong: everyone sees their own account events.\n\"Access to notices of scheduled changes\" is wrong: planned work shows up for everyone.\n\"Access to the log of past events\" is wrong: the past events log is included for all.",
       "sources": [
         "https://docs.aws.amazon.com/health/latest/ug/health-api.html",
         "https://docs.aws.amazon.com/health/latest/ug/what-is-aws-health.html",
-        "https://docs.aws.amazon.com/health/latest/ug/getting-started-health-dashboard.html"
+        "https://docs.aws.amazon.com/health/latest/ug/getting-started-health-dashboard.html",
+        "https://docs.aws.amazon.com/health/latest/ug/doc-history.html"
       ]
     },
     {
@@ -2052,7 +2053,7 @@
       ],
       "explanation": "AWS Support does not write custom code or debug your software.\n\"Accept a request to raise a service quota\" is wrong: even Basic customers can request quota increases.\n\"Help with third-party software that runs on EC2\" is wrong: third-party software support starts at Business Support+.\n\"Answer a question about a bill on an account\" is wrong: customer service for billing is included for every customer.",
       "simplePrompt": "What will AWS Support not do for you?",
-      "simpleExplanation": "Support does not fix the bugs in your program.\n\"Accept a request to raise a service quota\" is wrong: every customer can ask for higher limits.\n\"Help with third-party software that runs on EC2\" is wrong: paid plans do help with that.\n\"Answer a question about a bill on an account\" is wrong: billing questions are covered for all.",
+      "simpleExplanation": "Support does not fix the bugs in your program.\n\"Accept a request to raise a service quota\" is wrong: every customer can ask for higher limits.\n\"Help with third-party software that runs on EC2\" is wrong: Business Support+ and higher plans do help with that.\n\"Answer a question about a bill on an account\" is wrong: billing questions are covered for all.",
       "sources": [
         "https://aws.amazon.com/premiumsupport/faqs/",
         "https://docs.aws.amazon.com/awssupport/latest/user/case-management.html",
@@ -3345,14 +3346,15 @@
           "correct": true
         }
       ],
-      "explanation": "Data Exports delivers detailed cost and usage data to S3.\n\"Budget reports sent on a schedule\" is wrong: they report on budgets rather than the detailed line items; they would be right for showing progress against targets.\n\"Saved estimates from the Pricing Calculator\" is wrong: they hold projected costs, not actual line items; they would be right for comparing designs.\n\"The Bills page of the billing console\" is wrong: it shows monthly charges and invoices on screen or for download; it would be right for getting an invoice.",
+      "explanation": "Data Exports delivers detailed cost and usage data to S3. The exam guides list the AWS Cost and Usage Report; Data Exports delivers its current version, 2.0.\n\"Budget reports sent on a schedule\" is wrong: they report on budgets rather than the detailed line items; they would be right for showing progress against targets.\n\"Saved estimates from the Pricing Calculator\" is wrong: they hold projected costs, not actual line items; they would be right for comparing designs.\n\"The Bills page of the billing console\" is wrong: it shows monthly charges and invoices on screen or for download; it would be right for getting an invoice.",
       "simplePrompt": "What puts the detailed data into storage?",
-      "simpleExplanation": "Data Exports puts the detailed cost data into storage as files.\n\"Budget reports sent on a schedule\" is wrong: they show targets, not every line; they would be right for tracking goals.\n\"Saved estimates from the Pricing Calculator\" is wrong: they are guesses, not real charges; they would be right for planning.\n\"The Bills page of the billing console\" is wrong: it shows invoices; it would be right for getting one.",
+      "simpleExplanation": "Data Exports puts the detailed cost data into storage as files. You may also see the name Cost and Usage Report; Data Exports delivers its newest version.\n\"Budget reports sent on a schedule\" is wrong: they show targets, not every line; they would be right for tracking goals.\n\"Saved estimates from the Pricing Calculator\" is wrong: they are guesses, not real charges; they would be right for planning.\n\"The Bills page of the billing console\" is wrong: it shows invoices; it would be right for getting one.",
       "sources": [
         "https://docs.aws.amazon.com/cur/latest/userguide/what-is-data-exports.html",
         "https://docs.aws.amazon.com/cost-management/latest/userguide/reporting-cost-budget.html",
         "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/billing-getting-started.html",
-        "https://docs.aws.amazon.com/pricing-calculator/latest/userguide/what-is-pricing-calculator.html"
+        "https://docs.aws.amazon.com/pricing-calculator/latest/userguide/what-is-pricing-calculator.html",
+        "https://docs.aws.amazon.com/cur/latest/userguide/dataexports-migrate.html"
       ],
       "compares": "cmp-cost-tools"
     },
@@ -3721,7 +3723,7 @@
         "Multi-account governance"
       ],
       "compares": "cmp-multi-account",
-      "prompt": "What do AWS Control Tower preventive controls use to disallow actions?",
+      "prompt": "What are AWS Control Tower preventive controls implemented with?",
       "options": [
         {
           "id": "a",
@@ -3744,12 +3746,13 @@
           "correct": false
         }
       ],
-      "explanation": "Preventive controls are implemented with organization policies, including service control policies.\n\"AWS Config rules\" is wrong: they build the detective controls, which report violations after the fact.\n\"CloudFormation hooks\" is wrong: they implement the proactive controls, which check resources before provisioning.\n\"IAM permissions boundaries\" is wrong: a boundary caps one IAM user or role and is not how these controls are built.",
-      "simplePrompt": "What do the blocking controls in Control Tower rely on?",
-      "simpleExplanation": "The blocking controls are built from organization policies.\n\"AWS Config rules\" is wrong: those are used for the controls that only report.\n\"CloudFormation hooks\" is wrong: those are used for the controls that check before building.\n\"IAM permissions boundaries\" is wrong: it limits a single user or role.",
+      "explanation": "Preventive controls are implemented with organization policies, including service control policies. Controls are sometimes called guardrails.\n\"AWS Config rules\" is wrong: they build the detective controls, which report violations after the fact.\n\"CloudFormation hooks\" is wrong: they implement the proactive controls, which check resources before provisioning.\n\"IAM permissions boundaries\" is wrong: a boundary caps one IAM user or role and is not how these controls are built.",
+      "simplePrompt": "What are Control Tower's preventive controls built from?",
+      "simpleExplanation": "The blocking controls are built from organization policies. Controls are also called guardrails.\n\"AWS Config rules\" is wrong: those are used for the controls that only report.\n\"CloudFormation hooks\" is wrong: those are used for the controls that check before building.\n\"IAM permissions boundaries\" is wrong: it limits a single user or role.",
       "sources": [
         "https://docs.aws.amazon.com/controltower/latest/controlreference/control-behavior.html",
-        "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html"
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html",
+        "https://docs.aws.amazon.com/controltower/latest/userguide/what-is-control-tower.html"
       ]
     },
     {
