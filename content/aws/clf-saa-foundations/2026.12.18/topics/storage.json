@@ -42,7 +42,7 @@
     "temporary local scratch data = instance store",
     "disk that outlives the instance = an EBS volume",
     "schedule EBS snapshots = a Data Lifecycle Manager policy",
-    "undo accidental delete = keep older object versions",
+    "undo accidental delete = turn on versioning",
     "stop public exposure = turn on Block Public Access",
     "temporary link to one object = presign the URL",
     "unknown access pattern = Intelligent-Tiering",
@@ -56,7 +56,7 @@
     "move NetApp = the ONTAP flavour of FSx",
     "replace physical tapes = Tape Gateway",
     "on-premises files into S3 = S3 File Gateway",
-    "recover servers in minutes = AWS's disaster recovery service"
+    "recover servers in minutes = use Elastic Disaster Recovery"
   ],
   "decisionCards": [
     {
@@ -1474,7 +1474,7 @@
       ],
       "explanation": "Elastic Disaster Recovery replicates continuously into a low-cost staging area and launches servers only for drills or recovery. The older service CloudEndure Disaster Recovery was discontinued in 2025 in all Regions except the China Regions.\n\"EBS snapshots copied across Regions\" is wrong: the copy is only as recent as the last snapshot; it would be right for point-in-time backups that tolerate some loss.\n\"An EBS Multi-AZ volume\" is wrong: its standby stays in the same Region; it would be right for riding out the loss of one Availability Zone.\n\"EBS Volume Clones of the disks, made every few minutes\" is wrong: clones stay in the same Availability Zone; it would be right for a quick copy within a zone.",
       "simplePrompt": "How should the order system be protected?",
-      "simpleExplanation": "It keeps copying the server cheaply and starts it only when needed.\n\"EBS snapshots copied across Regions\" is wrong: you lose work since the last backup; it fits ordinary backups.\n\"An EBS Multi-AZ volume\" is wrong: it stays in one Region; it fits surviving a zone problem.\n\"EBS Volume Clones of the disks, made every few minutes\" is wrong: clones stay in one zone; it fits a quick local copy.",
+      "simpleExplanation": "It keeps copying the server cheaply and starts it only when needed. The older CloudEndure Disaster Recovery service has been discontinued, except in China.\n\"EBS snapshots copied across Regions\" is wrong: you lose work since the last backup; it fits ordinary backups.\n\"An EBS Multi-AZ volume\" is wrong: it stays in one Region; it fits surviving a zone problem.\n\"EBS Volume Clones of the disks, made every few minutes\" is wrong: clones stay in one zone; it fits a quick local copy.",
       "sources": [
         "https://docs.aws.amazon.com/drs/latest/userguide/what-is-drs.html",
         "https://aws.amazon.com/disaster-recovery/",
@@ -2859,7 +2859,7 @@
       ],
       "explanation": "Bulk retrievals are free and expedited ones typically take 1 to 5 minutes. S3 Glacier Flexible Retrieval was formerly named S3 Glacier.\n\"Standard retrievals typically take under five minutes\" is wrong: standard restores typically take 3 to 5 hours.\n\"Bulk retrievals typically need two full days\" is wrong: bulk restores typically finish within 5 to 12 hours.\n\"Objects can be read while still archived\" is wrong: they must be restored before they can be read.",
       "simplePrompt": "Pick TWO true things about restoring from Flexible Retrieval.",
-      "simpleExplanation": "The slow bulk way is free, and the fast way takes minutes.\n\"Standard retrievals typically take under five minutes\" is wrong: they take hours.\n\"Bulk retrievals typically need two full days\" is wrong: they finish within half a day.\n\"Objects can be read while still archived\" is wrong: restore them first.",
+      "simpleExplanation": "The slow bulk way is free, and the fast way takes minutes. Flexible Retrieval used to be called S3 Glacier.\n\"Standard retrievals typically take under five minutes\" is wrong: they take hours.\n\"Bulk retrievals typically need two full days\" is wrong: they finish within half a day.\n\"Objects can be read while still archived\" is wrong: restore them first.",
       "sources": [
         "https://aws.amazon.com/s3/faqs/",
         "https://docs.aws.amazon.com/AmazonS3/latest/userguide/restoring-objects-retrieval-options.html",
@@ -3262,7 +3262,7 @@
       ],
       "explanation": "S3 File Gateway takes files over SMB, stores each as an S3 object and caches recent data locally. Amazon S3 File Gateway was formerly called File Gateway.\n\"Volume Gateway with cached volumes\" is wrong: it presents iSCSI disks rather than shares; it would be right for servers short of local disk space.\n\"FSx for Windows File Server over a VPN\" is wrong: it keeps files on a Windows file system, not as S3 objects; it would be right for Windows shares hosted in AWS.",
       "simplePrompt": "What should handle the scanned files?",
-      "simpleExplanation": "It turns saved files into S3 objects and keeps recent ones close.\n\"Volume Gateway with cached volumes\" is wrong: it gives disks, not shares; it fits growing disk needs.\n\"FSx for Windows File Server over a VPN\" is wrong: it does not make S3 objects; it fits Windows shares in the cloud.",
+      "simpleExplanation": "It turns saved files into S3 objects and keeps recent ones close. S3 File Gateway used to be called File Gateway.\n\"Volume Gateway with cached volumes\" is wrong: it gives disks, not shares; it fits growing disk needs.\n\"FSx for Windows File Server over a VPN\" is wrong: it does not make S3 objects; it fits Windows shares in the cloud.",
       "sources": [
         "https://docs.aws.amazon.com/filegateway/latest/files3/what-is-file-s3.html",
         "https://aws.amazon.com/storagegateway/faqs/",
