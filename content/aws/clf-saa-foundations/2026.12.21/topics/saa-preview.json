@@ -1,0 +1,846 @@
+{
+  "schemaVersion": 1,
+  "topicId": "saa-preview",
+  "domainId": "foundations",
+  "name": "SAA preview",
+  "lesson": {
+    "summary": "This is a short preview of the SAA-C03 exam style: easy scenarios that ask you to choose between similar AWS options. It gives a taste of the next stage and is not a full SAA course.",
+    "simpleSummary": "A small taste of SAA questions: read a short story and pick between similar AWS options.",
+    "keyPoints": [
+      "Find the constraint first, such as cost, operational effort, availability or speed.",
+      "Rule out options that miss a stated requirement before you compare the rest.",
+      "When two options both work, pick the one that satisfies the constraint in the question."
+    ],
+    "docLinks": [
+      "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03.html",
+      "https://docs.aws.amazon.com/wellarchitected/latest/framework/welcome.html"
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "saa-preview-s01",
+      "text": "A team runs an analytics application on Amazon EC2 that loads a large data set into memory before it works on it. The servers run out of memory while the processors are still mostly idle."
+    },
+    {
+      "id": "saa-preview-s02",
+      "text": "A company is ready to commit to steady compute spending for three years. It expects to move to other EC2 instance families and to run part of the work on AWS Fargate, and the discount must keep applying after these changes."
+    },
+    {
+      "id": "saa-preview-s03",
+      "text": "A reporting job is already packaged as a container image. It runs once every night, needs about two hours to finish, and the team does not want to manage any servers."
+    },
+    {
+      "id": "saa-preview-s04",
+      "text": "A video processing server needs very fast temporary space for scratch files. Lost files can simply be created again, and the company wants no extra storage charge."
+    },
+    {
+      "id": "saa-preview-s05",
+      "text": "A bucket with versioning turned on keeps growing because old object versions and unfinished multipart uploads pile up. The company wants both removed automatically after a set number of days with the least operational work."
+    },
+    {
+      "id": "saa-preview-s06",
+      "text": "Application servers in a VPC download updates over IPv6 from internet servers that have IPv6 addresses. Nothing on the internet may start a connection to these servers."
+    },
+    {
+      "id": "saa-preview-s07",
+      "text": "A company has exactly two VPCs whose applications must open connections to each other over private addresses. No more VPCs are planned, and cost should be as low as possible."
+    },
+    {
+      "id": "saa-preview-s08",
+      "text": "A website runs on several web servers that each have their own public IP address, with no load balancer. DNS answers should contain several of these addresses and leave out servers that fail a health check."
+    },
+    {
+      "id": "saa-preview-s09",
+      "text": "An order system uses Amazon RDS for Oracle. The database must fail over automatically if its Availability Zone has a problem, and nobody needs to read from a second copy."
+    },
+    {
+      "id": "saa-preview-s10",
+      "text": "A company is moving a SQL Server database to AWS. It wants AWS to handle operating system patching and backups, and the application needs no access to the operating system."
+    },
+    {
+      "id": "saa-preview-s11",
+      "text": "A security team wants EC2 instances and the container images stored in Amazon ECR to be scanned automatically for known software vulnerabilities."
+    },
+    {
+      "id": "saa-preview-s12",
+      "text": "An auditor requires that all data sent to and from an S3 bucket is protected while it travels. Any request made over plain HTTP must be refused."
+    },
+    {
+      "id": "saa-preview-s13",
+      "text": "A company encrypts its stored data and must control the policy of the encryption key. The key material must be rotated every year automatically, with no changes to the application."
+    },
+    {
+      "id": "saa-preview-s14",
+      "text": "A web application creates image processing jobs faster than the workers can handle at busy times. Each job should be picked up by one worker and deleted when done, nobody needs to replay old jobs, and the team wants no capacity to manage."
+    },
+    {
+      "id": "saa-preview-s15",
+      "text": "A regulator requires that a payment application can keep serving customers even when the whole AWS Region it normally runs in is unavailable."
+    },
+    {
+      "id": "saa-preview-s16",
+      "text": "An operations team wants to be notified when memory use on its EC2 instances stays above 80 percent."
+    },
+    {
+      "id": "saa-preview-s17",
+      "text": "A company wants an automated action to start whenever AWS schedules maintenance that affects one of its EC2 instances. No person should have to watch a page for it."
+    },
+    {
+      "id": "saa-preview-s18",
+      "text": "A team has already copied a database to AWS with the native backup tools of the database. The source is still in use, and the target must receive the changes made since that copy until the switch."
+    }
+  ],
+  "questions": [
+    {
+      "id": "saa-preview-001",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "compute"
+      ],
+      "scenarioId": "saa-preview-s01",
+      "compares": "cmp-instance-family",
+      "prompt": "Which instance family fits best?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Memory optimized",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Compute optimized",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Storage optimized",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "General purpose",
+          "correct": false
+        }
+      ],
+      "explanation": "Memory optimized instances are designed for fast performance on workloads that process large data sets in memory.\n\"Compute optimized\" is wrong: it is for compute bound applications, and the processors here are mostly idle; it would be right for work that is limited by processor speed.\n\"Storage optimized\" is wrong: it is built for very high numbers of low latency random reads and writes, not for holding data in memory; it would be right for a workload limited by local disk speed.\n\"General purpose\" is wrong: it gives a balance of compute, memory and networking, while this workload needs memory above all; it would be right for workloads that need those resources in balance.",
+      "simplePrompt": "Which kind of instance should they pick?",
+      "simpleExplanation": "Memory optimized instances are built for work that keeps a lot of data in memory.\n\"Compute optimized\" is wrong: it gives more processing power, which is not the problem; it would be right for work that keeps the processors busy.\n\"Storage optimized\" is wrong: it is built for very fast local disks; it would be right for work that is slowed by disk reads and writes.\n\"General purpose\" is wrong: it gives an even mix of resources; it would be right for work with no special need.",
+      "sources": [
+        "https://aws.amazon.com/ec2/instance-types/"
+      ]
+    },
+    {
+      "id": "saa-preview-002",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "cost"
+      ],
+      "scenarioId": "saa-preview-s02",
+      "compares": "cmp-commitment",
+      "prompt": "Which purchase option should the company choose?",
+      "options": [
+        {
+          "id": "a",
+          "text": "EC2 Instance Savings Plan",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Standard Reserved Instance",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Compute Savings Plan",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Convertible Reserved Instance",
+          "correct": false
+        }
+      ],
+      "explanation": "A Compute Savings Plan applies to EC2 usage regardless of instance family, size or Region, and it also applies to Fargate and Lambda usage.\n\"EC2 Instance Savings Plan\" is wrong: it is tied to one instance family in one Region; it would be right for a company that will stay on that family and wants the deeper discount.\n\"Standard Reserved Instance\" is wrong: it is a commitment to an EC2 instance configuration, so it does not follow the work to Fargate; it would be right for a fixed set of EC2 instances that will not change.\n\"Convertible Reserved Instance\" is wrong: it can be exchanged for another EC2 configuration, but it is still an EC2 reservation that does not cover Fargate; it would be right for EC2 usage that may change instance family.",
+      "simplePrompt": "What should the company buy?",
+      "simpleExplanation": "A Compute Savings Plan keeps giving the discount when you change instance type, and it also covers Fargate.\n\"EC2 Instance Savings Plan\" is wrong: it only covers one instance family in one Region; it would be right if the company will not change family.\n\"Standard Reserved Instance\" is wrong: it is tied to EC2 instances and does not cover Fargate; it would be right for servers that stay the same.\n\"Convertible Reserved Instance\" is wrong: you can swap it for other EC2 servers, but it does not cover Fargate; it would be right if all the work stays on EC2.",
+      "sources": [
+        "https://docs.aws.amazon.com/savingsplans/latest/userguide/plan-types.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-reserved-instances.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/concepts.html"
+      ]
+    },
+    {
+      "id": "saa-preview-003",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "compute"
+      ],
+      "scenarioId": "saa-preview-s03",
+      "compares": "cmp-compute-model",
+      "prompt": "Where should the team run this job?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Amazon EC2",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "AWS Fargate",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "AWS Lambda function",
+          "correct": false
+        }
+      ],
+      "explanation": "AWS Fargate runs containers without you managing servers or clusters of EC2 instances.\n\"Amazon EC2\" is wrong: you would launch and manage virtual servers yourself; it would be right for a job that needs control over the server and its operating system.\n\"AWS Lambda function\" is wrong: a single function invocation is limited to 30 minutes, or 90 minutes for some asynchronous and event source invocations on Lambda Managed Instances, which is too short for this job; it would be right for short event driven code.",
+      "simplePrompt": "What should the team use to run the job?",
+      "simpleExplanation": "AWS Fargate runs your container and you do not look after any servers.\n\"Amazon EC2\" is wrong: you would have to look after servers; it would be right when you need control of the machine.\n\"AWS Lambda function\" is wrong: one function run is limited to 30 minutes, or 90 in some cases on Lambda Managed Instances; it would be right for short tasks that start on an event.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/AWS_Fargate.html",
+        "https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html",
+        "https://docs.aws.amazon.com/lambda/latest/dg/welcome.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/concepts.html"
+      ]
+    },
+    {
+      "id": "saa-preview-004",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "storage"
+      ],
+      "scenarioId": "saa-preview-s04",
+      "compares": "cmp-block-store",
+      "prompt": "Which storage should the server use?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Amazon S3 bucket",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "EBS volume",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Amazon EFS",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Instance store",
+          "correct": true
+        }
+      ],
+      "explanation": "Instance store gives temporary block storage on disks attached to the host computer, suits scratch data, and is included in the price of instance types that offer it.\n\"Amazon S3 bucket\" is wrong: it is object storage that you reach through requests, not a local scratch disk on the server; it would be right for keeping the finished videos.\n\"EBS volume\" is wrong: you pay for the storage you provision, and these files do not need to persist; it would be right for data that must survive when the instance stops.\n\"Amazon EFS\" is wrong: it is a shared file system separate from the server, while this data is temporary and used by one server; it would be right for files that many servers share.",
+      "simplePrompt": "Where should the server keep these temporary files?",
+      "simpleExplanation": "Instance store is temporary disk space that comes with certain instance types at no extra charge.\n\"Amazon S3 bucket\" is wrong: it stores whole objects and is not a local disk; it would be right for keeping the final videos.\n\"EBS volume\" is wrong: it costs extra and keeps data that does not need keeping; it would be right for files that must not be lost.\n\"Amazon EFS\" is wrong: it is a shared file system; it would be right when many servers need the same files.",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/InstanceStorage.html",
+        "https://docs.aws.amazon.com/ebs/latest/userguide/what-is-ebs.html",
+        "https://docs.aws.amazon.com/efs/latest/ug/whatisefs.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/Welcome.html"
+      ]
+    },
+    {
+      "id": "saa-preview-005",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "cost"
+      ],
+      "scenarioId": "saa-preview-s05",
+      "compares": "cmp-s3-automation",
+      "prompt": "What should the company configure?",
+      "options": [
+        {
+          "id": "a",
+          "text": "S3 Intelligent-Tiering",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "S3 Lifecycle rules",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Amazon Data Lifecycle Manager",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "S3 Replication",
+          "correct": false
+        }
+      ],
+      "explanation": "S3 Lifecycle rules can permanently delete noncurrent object versions and stop incomplete multipart uploads after a number of days you set.\n\"S3 Intelligent-Tiering\" is wrong: it moves objects between access tiers according to how often they are used and does not remove old versions or unfinished uploads; it would be right for data with unknown access patterns.\n\"Amazon Data Lifecycle Manager\" is wrong: it automates EBS snapshots and EBS backed images, not objects in a bucket; it would be right for creating and deleting snapshots on a schedule.\n\"S3 Replication\" is wrong: it copies objects to another bucket and removes nothing here; it would be right for keeping a second copy of the data.",
+      "simplePrompt": "What should the company set up?",
+      "simpleExplanation": "Lifecycle rules can delete old versions and unfinished uploads by themselves after the number of days you choose.\n\"S3 Intelligent-Tiering\" is wrong: it moves data to cheaper tiers but does not clean up; it would be right when you do not know how often data is read.\n\"Amazon Data Lifecycle Manager\" is wrong: it works on disk snapshots, not on S3 objects; it would be right for managing EBS snapshots.\n\"S3 Replication\" is wrong: it makes copies instead of deleting; it would be right when you need a second copy in another bucket.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/intro-lifecycle-rules.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/mpu-abort-incomplete-mpu-lifecycle-config.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/intelligent-tiering-overview.html",
+        "https://docs.aws.amazon.com/ebs/latest/userguide/snapshot-lifecycle.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication.html"
+      ]
+    },
+    {
+      "id": "saa-preview-006",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "networking"
+      ],
+      "scenarioId": "saa-preview-s06",
+      "compares": "cmp-gateway",
+      "prompt": "Which gateway should the route table use?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Egress-only internet gateway",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Internet gateway",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "NAT gateway",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Virtual private gateway",
+          "correct": false
+        }
+      ],
+      "explanation": "An egress-only internet gateway allows outbound communication over IPv6 and prevents the internet from starting IPv6 connections to the instances.\n\"Internet gateway\" is wrong: it also lets resources on the internet start connections to instances that have a public address; it would be right for a web server that must accept visitors.\n\"NAT gateway\" is wrong: for IPv6 senders it only translates traffic that goes to IPv4 destinations, and these update servers use IPv6; it would be right for outbound only traffic over IPv4.\n\"Virtual private gateway\" is wrong: it is the AWS end of a VPN connection, not a way to the public internet; it would be right for linking the VPC to an office network.",
+      "simplePrompt": "Which gateway do the servers need?",
+      "simpleExplanation": "An egress-only internet gateway lets IPv6 traffic go out but does not let the internet start a connection in.\n\"Internet gateway\" is wrong: it lets the internet connect in; it would be right for a public web server.\n\"NAT gateway\" is wrong: it is the usual way out for IPv4 traffic; it would be right for private servers that use IPv4.\n\"Virtual private gateway\" is wrong: it connects a VPC to your own network through a VPN; it would be right for an office connection.",
+      "sources": [
+        "https://docs.aws.amazon.com/vpc/latest/userguide/egress-only-internet-gateway.html",
+        "https://docs.aws.amazon.com/vpc/latest/userguide/VPC_Internet_Gateway.html",
+        "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-nat-gateway.html",
+        "https://docs.aws.amazon.com/vpn/latest/s2svpn/VPC_VPN.html"
+      ]
+    },
+    {
+      "id": "saa-preview-007",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "networking"
+      ],
+      "scenarioId": "saa-preview-s07",
+      "compares": "cmp-vpc-link",
+      "prompt": "How should the two VPCs be connected?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Transit Gateway",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "PrivateLink",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "VPC peering",
+          "correct": true
+        }
+      ],
+      "explanation": "VPC peering connects two VPCs privately and has no charge for creating the connection.\n\"Transit Gateway\" is wrong: it charges by the hour for each attachment and for the data it processes, which adds cost for only two VPCs; it would be right for connecting many VPCs through one hub.\n\"PrivateLink\" is wrong: it gives private access to a particular service instead of joining two networks in both directions; it would be right for offering one application to other VPCs.",
+      "simplePrompt": "What is the best way to link the two VPCs?",
+      "simpleExplanation": "VPC peering links two VPCs directly and costs nothing to set up.\n\"Transit Gateway\" is wrong: it is a paid hub; it would be right when many VPCs must be connected.\n\"PrivateLink\" is wrong: it shares one service, not the whole network; it would be right when others only need to reach a single application.",
+      "sources": [
+        "https://docs.aws.amazon.com/vpc/latest/peering/what-is-vpc-peering.html",
+        "https://docs.aws.amazon.com/vpc/latest/tgw/what-is-transit-gateway.html",
+        "https://docs.aws.amazon.com/vpc/latest/privatelink/what-is-privatelink.html"
+      ]
+    },
+    {
+      "id": "saa-preview-008",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "networking"
+      ],
+      "scenarioId": "saa-preview-s08",
+      "compares": "cmp-routing",
+      "prompt": "Which Route 53 routing policy fits?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Simple routing",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Weighted routing",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Multivalue answer routing",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Latency routing",
+          "correct": false
+        }
+      ],
+      "explanation": "Multivalue answer routing returns up to eight healthy records, chosen at random, in answer to a DNS query.\n\"Simple routing\" is wrong: it can return several values but does not check the health of each one; it would be right for a basic record that needs no health checks.\n\"Weighted routing\" is wrong: it is meant for splitting traffic in proportions that you choose; it would be right for sending a small share of users to a new version.\n\"Latency routing\" is wrong: it chooses the Region that gives the user the lowest latency; it would be right for the same site deployed in several Regions.",
+      "simplePrompt": "Which routing policy should be used?",
+      "simpleExplanation": "Multivalue answer routing gives back several addresses and skips the ones that are not healthy.\n\"Simple routing\" is wrong: it does not check whether each address works; it would be right for a plain record.\n\"Weighted routing\" is wrong: it shares traffic by percentages; it would be right for trying a new version on a few users.\n\"Latency routing\" is wrong: it picks the fastest Region for each user; it would be right for a site that runs in more than one Region.",
+      "sources": [
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy-multivalue.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy-simple.html"
+      ]
+    },
+    {
+      "id": "saa-preview-009",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "database"
+      ],
+      "scenarioId": "saa-preview-s09",
+      "compares": "cmp-db-ha",
+      "prompt": "Which deployment option meets this need?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Read replica",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Multi-AZ DB instance deployment",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Multi-AZ DB cluster deployment",
+          "correct": false
+        }
+      ],
+      "explanation": "A Multi-AZ DB instance deployment keeps a synchronous standby in another Availability Zone with automatic failover, and it supports RDS for Oracle.\n\"Read replica\" is wrong: it is copied asynchronously and you have to promote it yourself; it would be right for taking read traffic off the main database.\n\"Multi-AZ DB cluster deployment\" is wrong: it is not available for RDS for Oracle; it would be right for MySQL or PostgreSQL databases that also need readable standbys.",
+      "simplePrompt": "What should be set up for the database?",
+      "simpleExplanation": "A Multi-AZ DB instance deployment keeps a standby copy in another zone and switches to it by itself.\n\"Read replica\" is wrong: it does not take over by itself; it would be right for sharing the reading work.\n\"Multi-AZ DB cluster deployment\" is wrong: it does not work with Oracle; it would be right for MySQL or PostgreSQL when you also want to read from the standbys.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZSingleStandby.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZ.Failover.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.RDS_Fea_Regions_DB-eng.Feature.MultiAZDBClusters.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html"
+      ]
+    },
+    {
+      "id": "saa-preview-010",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "database"
+      ],
+      "scenarioId": "saa-preview-s10",
+      "compares": "cmp-db-managed",
+      "prompt": "Which option has the least operational overhead?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Amazon RDS Custom",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Database on Amazon EC2",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Amazon RDS",
+          "correct": true
+        }
+      ],
+      "explanation": "Amazon RDS runs SQL Server and manages backups, patching and failure detection for you.\n\"Amazon RDS Custom\" is wrong: it gives access to the operating system and leaves you sharing the management work, which is not needed here; it would be right for applications that must change the operating system or database environment.\n\"Database on Amazon EC2\" is wrong: you would manage the operating system, patching and backups yourself; it would be right when you need full control of the server.",
+      "simplePrompt": "Which choice means the least work for the company?",
+      "simpleExplanation": "Amazon RDS looks after backups and patching for you.\n\"Amazon RDS Custom\" is wrong: it lets you into the server but you do more of the work; it would be right if the application needed that access.\n\"Database on Amazon EC2\" is wrong: you would do all the patching and backups yourself; it would be right when you want full control.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Welcome.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-custom.html"
+      ]
+    },
+    {
+      "id": "saa-preview-011",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "security"
+      ],
+      "scenarioId": "saa-preview-s11",
+      "compares": "cmp-detectors",
+      "prompt": "Which service should the team enable?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Amazon Inspector",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Amazon GuardDuty",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Amazon Macie",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Amazon Detective",
+          "correct": false
+        }
+      ],
+      "explanation": "Amazon Inspector automatically scans EC2 instances and ECR container images for software vulnerabilities and unintended network exposure.\n\"Amazon GuardDuty\" is wrong: it looks for threats and suspicious activity rather than scanning software for vulnerabilities; it would be right for spotting a compromised instance.\n\"Amazon Macie\" is wrong: it discovers sensitive data in Amazon S3; it would be right for finding personal data in buckets.\n\"Amazon Detective\" is wrong: it helps you investigate the root cause of security findings; it would be right after a finding has already been raised.",
+      "simplePrompt": "Which service does this scanning?",
+      "simpleExplanation": "Amazon Inspector checks your servers and container images for known software weaknesses.\n\"Amazon GuardDuty\" is wrong: it watches for attacks, not for weak software; it would be right for noticing that someone broke in.\n\"Amazon Macie\" is wrong: it searches S3 for private data; it would be right for finding personal details in files.\n\"Amazon Detective\" is wrong: it helps explain what happened; it would be right when you are looking into an alert.",
+      "sources": [
+        "https://docs.aws.amazon.com/inspector/latest/user/what-is-inspector.html",
+        "https://docs.aws.amazon.com/guardduty/latest/ug/what-is-guardduty.html",
+        "https://docs.aws.amazon.com/macie/latest/user/what-is-macie.html",
+        "https://docs.aws.amazon.com/detective/latest/userguide/what-is-detective.html"
+      ]
+    },
+    {
+      "id": "saa-preview-012",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "security"
+      ],
+      "scenarioId": "saa-preview-s12",
+      "compares": "cmp-encryption-state",
+      "prompt": "Which configuration enforces this rule?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Default server-side encryption with SSE-KMS on the bucket",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "S3 Block Public Access turned on for the bucket and the account",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "S3 Versioning turned on so that every change keeps a copy",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A bucket policy that denies requests without aws:SecureTransport",
+          "correct": true
+        }
+      ],
+      "explanation": "A bucket policy with a deny statement on the aws:SecureTransport condition refuses requests that are not sent over an encrypted connection.\n\"Default server-side encryption with SSE-KMS on the bucket\" is wrong: it encrypts objects at rest and does not by itself refuse plain HTTP requests; it would be right for controlling the key that protects stored objects.\n\"S3 Block Public Access turned on for the bucket and the account\" is wrong: it stops public access and says nothing about how a connection is encrypted; it would be right for preventing accidental exposure of data.\n\"S3 Versioning turned on so that every change keeps a copy\" is wrong: it keeps older versions of objects and does not affect the connection; it would be right for recovering from accidental deletion.",
+      "simplePrompt": "What setting makes sure of this?",
+      "simpleExplanation": "A bucket policy can refuse every request that does not use an encrypted connection.\n\"Default server-side encryption with SSE-KMS on the bucket\" is wrong: it protects stored data, not data on the way; it would be right for encrypting files on disk with your key.\n\"S3 Block Public Access turned on for the bucket and the account\" is wrong: it stops the public from getting in; it would be right for keeping data private.\n\"S3 Versioning turned on so that every change keeps a copy\" is wrong: it keeps old copies of files; it would be right for undoing mistakes.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/security-best-practices.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/Welcome.html"
+      ]
+    },
+    {
+      "id": "saa-preview-013",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "security"
+      ],
+      "scenarioId": "saa-preview-s13",
+      "compares": "cmp-keys",
+      "prompt": "Which solution meets these requirements?",
+      "options": [
+        {
+          "id": "a",
+          "text": "AWS CloudHSM cluster with keys rotated by your own scripts",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "AWS KMS customer managed key with automatic rotation",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "AWS Certificate Manager certificate with managed renewal",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "AWS Secrets Manager secret with a scheduled rotation",
+          "correct": false
+        }
+      ],
+      "explanation": "A customer managed key in AWS KMS lets you control its policy, and automatic rotation renews the key material every year by default without code changes.\n\"AWS CloudHSM cluster with keys rotated by your own scripts\" is wrong: you would operate the hardware security modules and the rotation yourself; it would be right when you need single tenant hardware under your full control.\n\"AWS Certificate Manager certificate with managed renewal\" is wrong: it provides certificates for protecting connections with TLS, not keys for encrypting stored data; it would be right for serving a website over HTTPS.\n\"AWS Secrets Manager secret with a scheduled rotation\" is wrong: it manages and rotates credentials and other secrets rather than serving as the encryption key; it would be right for rotating a database password.",
+      "simplePrompt": "What should the company use?",
+      "simpleExplanation": "With your own KMS key you set the rules, and AWS can rotate it every year without changing the application.\n\"AWS CloudHSM cluster with keys rotated by your own scripts\" is wrong: it is much more work for you; it would be right when you must have your own dedicated key hardware.\n\"AWS Certificate Manager certificate with managed renewal\" is wrong: it is for website certificates; it would be right for turning on HTTPS.\n\"AWS Secrets Manager secret with a scheduled rotation\" is wrong: it looks after passwords and similar secrets; it would be right for changing a database password regularly.",
+      "sources": [
+        "https://docs.aws.amazon.com/kms/latest/developerguide/rotate-keys.html",
+        "https://docs.aws.amazon.com/cloudhsm/latest/userguide/introduction.html",
+        "https://docs.aws.amazon.com/acm/latest/userguide/acm-overview.html",
+        "https://docs.aws.amazon.com/secretsmanager/latest/userguide/intro.html"
+      ]
+    },
+    {
+      "id": "saa-preview-014",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "decoupling"
+      ],
+      "scenarioId": "saa-preview-s14",
+      "compares": "cmp-stream",
+      "prompt": "Which service should hold the jobs?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Amazon Kinesis Data Streams",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Amazon Data Firehose",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Amazon SNS",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Amazon SQS",
+          "correct": true
+        }
+      ],
+      "explanation": "Amazon SQS is a managed queue that holds messages until a consumer processes and deletes them, without you provisioning capacity.\n\"Amazon Kinesis Data Streams\" is wrong: it is a data stream that keeps records for a retention period so that several consumers can read them; it would be right for real time analytics with replay.\n\"Amazon Data Firehose\" is wrong: it delivers streaming data to destinations instead of handing jobs to workers; it would be right for loading logs into Amazon S3.\n\"Amazon SNS\" is wrong: it pushes each published message to the subscribers instead of holding work for a free worker; it would be right for telling several systems about one event.",
+      "simplePrompt": "Where should the jobs wait?",
+      "simpleExplanation": "Amazon SQS keeps jobs waiting until a worker takes one and deletes it.\n\"Amazon Kinesis Data Streams\" is wrong: it is made for reading the same data many times; it would be right for live analysis of a stream.\n\"Amazon Data Firehose\" is wrong: it only moves data to a destination; it would be right for sending logs into storage.\n\"Amazon SNS\" is wrong: it sends messages out at once to all listeners; it would be right for announcing an event.",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/welcome.html",
+        "https://docs.aws.amazon.com/streams/latest/dev/introduction.html",
+        "https://docs.aws.amazon.com/firehose/latest/dev/what-is-this-service.html",
+        "https://docs.aws.amazon.com/sns/latest/dg/welcome.html"
+      ]
+    },
+    {
+      "id": "saa-preview-015",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "resilience"
+      ],
+      "scenarioId": "saa-preview-s15",
+      "compares": "cmp-resilience",
+      "prompt": "Which design meets this requirement?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Multi-Region",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Multi-AZ",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Single-AZ",
+          "correct": false
+        }
+      ],
+      "explanation": "Only a Multi-Region design keeps a copy of the workload in another Region that can take over when a whole Region is lost.\n\"Multi-AZ\" is wrong: all its Availability Zones are in one Region, so it does not cover the loss of the Region; it would be right for surviving the loss of a data center or a zone.\n\"Single-AZ\" is wrong: it runs in one Availability Zone and cannot survive the loss of that zone, let alone the Region; it would be right for a workload that can accept downtime when its zone fails.",
+      "simplePrompt": "What kind of design is needed?",
+      "simpleExplanation": "Running in more than one Region means another Region can take over.\n\"Multi-AZ\" is wrong: all the zones are in the same Region; it would be right for surviving a problem in one zone.\n\"Single-AZ\" is wrong: it depends on one zone only; it would be right for a system that may be offline when its zone fails.",
+      "sources": [
+        "https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options-in-the-cloud.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/using-regions-availability-zones.html"
+      ]
+    },
+    {
+      "id": "saa-preview-016",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "monitoring"
+      ],
+      "scenarioId": "saa-preview-s16",
+      "compares": "cmp-watch-trail-config",
+      "prompt": "Which setup provides this alert?",
+      "options": [
+        {
+          "id": "a",
+          "text": "CloudWatch alarm on the default EC2 metrics",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "AWS CloudTrail trail with a rule in EventBridge",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "CloudWatch agent with a CloudWatch alarm",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "AWS Config rule that sends a notification",
+          "correct": false
+        }
+      ],
+      "explanation": "The CloudWatch agent collects memory metrics from inside the instance, and a CloudWatch alarm can watch such a metric and send a notification.\n\"CloudWatch alarm on the default EC2 metrics\" is wrong: the metrics that EC2 sends by default for an instance do not include its memory use; it would be right for alerting on processor use.\n\"AWS CloudTrail trail with a rule in EventBridge\" is wrong: it records actions taken by users, roles and services, not how much memory a server uses; it would be right for alerting on a particular API action.\n\"AWS Config rule that sends a notification\" is wrong: it evaluates how resources are configured, not their memory use; it would be right for reporting a setting that breaks a policy.",
+      "simplePrompt": "How can the team get this warning?",
+      "simpleExplanation": "The CloudWatch agent reports memory use, and an alarm can warn you when it is too high.\n\"CloudWatch alarm on the default EC2 metrics\" is wrong: EC2 does not report memory use by itself; it would be right for watching processor use.\n\"AWS CloudTrail trail with a rule in EventBridge\" is wrong: it records who did what; it would be right for warning about an action in the account.\n\"AWS Config rule that sends a notification\" is wrong: it checks settings; it would be right for finding a wrong configuration.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/metrics-collected-by-CloudWatch-agent.html",
+        "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch_Alarms.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/viewing_metrics_with_cloudwatch.html",
+        "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-user-guide.html",
+        "https://docs.aws.amazon.com/config/latest/developerguide/WhatIsConfig.html"
+      ]
+    },
+    {
+      "id": "saa-preview-017",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "monitoring"
+      ],
+      "scenarioId": "saa-preview-s17",
+      "compares": "cmp-health-advice",
+      "prompt": "What should the company set up?",
+      "options": [
+        {
+          "id": "a",
+          "text": "An EventBridge rule that matches AWS Health events",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "An EventBridge rule that matches AWS Trusted Advisor check results",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "An EventBridge rule that matches API calls recorded by AWS CloudTrail",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "An AWS Config rule that reacts to changes in instance configuration",
+          "correct": false
+        }
+      ],
+      "explanation": "AWS Health reports planned changes that affect your resources, and an EventBridge rule can react to those events by starting a target.\n\"An EventBridge rule that matches AWS Trusted Advisor check results\" is wrong: those events report a change in the status of a best practice check, not scheduled maintenance; it would be right for acting when a check recommends a fix.\n\"An EventBridge rule that matches API calls recorded by AWS CloudTrail\" is wrong: CloudTrail records API calls and other actions in the account and is not how AWS announces scheduled maintenance; it would be right for acting when someone calls a particular API.\n\"An AWS Config rule that reacts to changes in instance configuration\" is wrong: it evaluates how resources are configured and does not announce maintenance; it would be right for detecting settings that break a policy.",
+      "simplePrompt": "How can this be automated?",
+      "simpleExplanation": "AWS Health announces planned maintenance, and EventBridge can start an action when it does.\n\"An EventBridge rule that matches AWS Trusted Advisor check results\" is wrong: it reacts to advice checks, not to maintenance; it would be right for acting when a check finds a problem.\n\"An EventBridge rule that matches API calls recorded by AWS CloudTrail\" is wrong: it reacts to actions taken in the account; it would be right for acting when someone stops a server.\n\"An AWS Config rule that reacts to changes in instance configuration\" is wrong: it checks settings only; it would be right for finding a wrong configuration.",
+      "sources": [
+        "https://docs.aws.amazon.com/health/latest/ug/cloudwatch-events-health.html",
+        "https://docs.aws.amazon.com/health/latest/ug/what-is-aws-health.html",
+        "https://docs.aws.amazon.com/awssupport/latest/user/cloudwatch-events-ta.html",
+        "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-service-event-cloudtrail.html",
+        "https://docs.aws.amazon.com/config/latest/developerguide/WhatIsConfig.html"
+      ]
+    },
+    {
+      "id": "saa-preview-018",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "migration"
+      ],
+      "scenarioId": "saa-preview-s18",
+      "compares": "cmp-db-load",
+      "prompt": "Which AWS DMS task type fits?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Full load plus CDC",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "CDC only",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Full load only",
+          "correct": false
+        }
+      ],
+      "explanation": "A change data capture only task migrates ongoing changes after the data is already in the target database.\n\"Full load plus CDC\" is wrong: it would copy the existing data again before following the changes; it would be right when the target does not have the data yet and downtime must be short.\n\"Full load only\" is wrong: it copies the existing data and does not keep up with later changes; it would be right when the source can stop during the copy.",
+      "simplePrompt": "What kind of DMS task should the team use?",
+      "simpleExplanation": "The data is already there, so the task only needs to send the new changes.\n\"Full load plus CDC\" is wrong: it copies everything again first; it would be right if the target were still empty.\n\"Full load only\" is wrong: it copies once and ignores later changes; it would be right if the old database could be paused.",
+      "sources": [
+        "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Task.CDC.html",
+        "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Introduction.Components.html"
+      ]
+    }
+  ]
+}

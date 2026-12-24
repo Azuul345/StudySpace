@@ -30,6 +30,7 @@ export const HIDDEN_UNTIL_ANSWERED = new Set([
   'fc-s09-11', 'svc-dms', 'svc-sct', 'svc-dms-schema-conversion', 'svc-transfer-family',
   'svc-ses', 'svc-iot-core', 'svc-emr', 'fc-s10-12', 'fc-s10-14',
   'wellarch-008', 'wellarch-036', 'aidata-002', 'aidata-003', 'aidata-008', 'aidata-016', 'aidata-039', 'aidata-036', 'wellarch-035',
+  'saa-preview-013', 'saa-preview-014', 'saa-preview-018',
 ])
 
 /// A string is the full words (plural: add s). A pair gives [singular, plural].
