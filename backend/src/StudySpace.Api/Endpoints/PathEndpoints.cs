@@ -51,7 +51,13 @@ public static class PathEndpoints
             return Results.Problem(statusCode: 400, title: "Invalid request.", detail: "This step has no services part.");
         }
 
-        var input = new StepInput(step.Slug, step.Title, step.PassMarkPercent, rows.Select(ToRecord).ToList(), hasServices);
+        var isMix = await AttemptCreation.IsMixStep(db, exam.Id, stepId, ct);
+        if (isMix && part != PathParts.Check)
+        {
+            return Results.Problem(statusCode: 400, title: "Invalid request.", detail: "The final mix step has only its check.");
+        }
+
+        var input = new StepInput(step.Slug, step.Title, step.PassMarkPercent, rows.Select(ToRecord).ToList(), hasServices, isMix);
         if (existing is null && !PathState.IsUnlocked(input, part))
         {
             return Results.Problem(statusCode: 409, title: "Part is locked.", detail: "Finish or skip the earlier parts first.");

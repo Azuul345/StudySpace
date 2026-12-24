@@ -84,7 +84,7 @@ function RowCount({ step, part }: { step: PathStep; part: string }) {
   if (!section) return null
   return (
     <span className="muted row-count">
-      {part === 'check' && 'Only in the step check: '}
+      {part === 'check' && (step.parts.length === 1 ? 'SAA preview questions: ' : 'Only in the step check: ')}
       {section.correct} / {section.total} correct
     </span>
   )
@@ -201,10 +201,12 @@ export function PathPage() {
                         const isNext = path.next?.stepId === step.id && path.next.part === p.part
                         const locked = p.status === 'todo' && !isNext && isLocked(path, step.id, p.part)
                         const label = p.status === 'todo' ? (isNext ? 'next' : locked ? 'locked' : 'open') : p.status
+                        // A step with one part is the final mix.
+                        const name = step.parts.length === 1 ? 'Final mix' : (PART_LABELS[p.part] ?? p.part)
                         return (
                           <li key={p.part}>
-                            <span>{i + 1}. {PART_LABELS[p.part] ?? p.part}</span> <span className="pill">{label}</span>{' '}
-                            <Link className="btn" aria-label={`${verb(p)} ${PART_LABELS[p.part] ?? p.part}`} to={`${base}/${encodeURIComponent(step.id)}/${encodeURIComponent(p.part)}`}>
+                            <span>{i + 1}. {name}</span> <span className="pill">{label}</span>{' '}
+                            <Link className="btn" aria-label={`${verb(p)} ${name}`} to={`${base}/${encodeURIComponent(step.id)}/${encodeURIComponent(p.part)}`}>
                               {verb(p)}
                             </Link>{' '}
                             {p.status === 'todo' && !locked && (

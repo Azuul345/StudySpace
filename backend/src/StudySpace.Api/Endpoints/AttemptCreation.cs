@@ -18,6 +18,7 @@ internal static class AttemptCreation
     private const int ExamSeconds = 130 * 60;
     private const int MaxCount = 100;
     private const int CheckQuestions = 60;
+    private const int MixPreviewQuestions = 10;
     private const int MaxMissedOnTop = 4;
     private static readonly string[] Forms = ["full", "drill", "daily", "bank", "scenario", "path"];
     private static readonly Dictionary<string, int> PathPartSizes = new() { ["single"] = 8, ["multi"] = 6, ["scenario"] = 6 };
@@ -175,6 +176,17 @@ internal static class AttemptCreation
             return (null, Bad("A step check needs a stepId."));
         }
 
+        if (await MixPool(db, examId, stepId, ct) is { } mix)
+        {
+            var earlier = new List<IReadOnlyList<RotationCandidate>>();
+            foreach (var ids in mix.Earlier)
+            {
+                earlier.Add(await Candidates(db, ids, ct));
+            }
+
+            return (QuestionRotation.PickMix(await Candidates(db, mix.Own, ct), earlier, seed, CheckQuestions, MixPreviewQuestions), null);
+        }
+
         var pool = await StepPoolIds(db, examId, stepId, ct);
         return pool is null
             ? (null, Results.Problem(statusCode: 404, title: "Step not found."))
@@ -189,6 +201,40 @@ internal static class AttemptCreation
             .GroupBy(a => a.QuestionId).ToDictionary(g => g.Key, g => g.Max(a => a.AnsweredAt));
         return ids.Select(id => new RotationCandidate(id, lastSeen.TryGetValue(id, out var at) ? at : null)).ToList();
     }
+
+    /// True when stepId is the final mix step of the exam's path.
+    internal static async Task<bool> IsMixStep(StudySpaceDbContext db, int examId, string stepId, CancellationToken ct) =>
+        (await OrderedSteps(db, examId, ct)).ElementAtOrDefault(PathState.MixStepIndex)?.Slug == stepId;
+
+    /// The final mix draws on its own preview questions and, from each earlier step, the X-vs-Y ones (the scenario part).
+    /// Null for every other step.
+    private static async Task<(List<int> Own, List<List<int>> Earlier)?> MixPool(StudySpaceDbContext db, int examId, string stepId, CancellationToken ct, bool includeRetired = false)
+    {
+        var steps = await OrderedSteps(db, examId, ct);
+        if (steps.ElementAtOrDefault(PathState.MixStepIndex)?.Slug != stepId)
+        {
+            return null;
+        }
+
+        var questions = includeRetired ? db.Questions.IgnoreQueryFilters() : db.Questions;
+        var rows = await questions.Where(q => q.ExamId == examId && q.VerificationStatus == VerificationStatus.Verified)
+            .Select(q => new { q.Id, q.TopicId, q.Part }).ToListAsync(ct);
+        var topicIds = await db.Topics.Where(t => t.ExamId == examId).ToDictionaryAsync(t => t.Slug, t => t.Id, ct);
+        HashSet<int> TopicsOf(PathStepEntity step) =>
+            (JsonSerializer.Deserialize<List<string>>(step.TopicIdsJson) ?? []).Where(topicIds.ContainsKey).Select(s => topicIds[s]).ToHashSet();
+
+        var own = TopicsOf(steps[PathState.MixStepIndex]);
+        var earlier = steps.Take(PathState.MixStepIndex).Select(TopicsOf)
+            .Select(topics => rows.Where(r => r.Part == PathParts.Scenario && topics.Contains(r.TopicId)).Select(r => r.Id).ToList())
+            .ToList();
+        return (rows.Where(r => own.Contains(r.TopicId)).Select(r => r.Id).ToList(), earlier);
+    }
+
+    /// The exam's path steps from verified packs, in path order.
+    private static Task<List<PathStepEntity>> OrderedSteps(StudySpaceDbContext db, int examId, CancellationToken ct) =>
+        db.PathSteps.Where(s => s.ExamId == examId)
+            .Join(db.ContentPacks.Where(p => p.VerificationStatus == VerificationStatus.Verified), s => s.PackId, p => p.Id, (s, _) => s)
+            .OrderBy(s => s.SortOrder).ToListAsync(ct);
 
     /// Database ids of the step's topics, or null when the step does not exist in a verified pack.
     private static async Task<List<int>?> StepTopicIds(StudySpaceDbContext db, int examId, string stepId, CancellationToken ct)
@@ -209,6 +255,11 @@ internal static class AttemptCreation
     /// includeRetired is for grading a check that was started before an import; never for serving.
     internal static async Task<List<int>?> StepPoolIds(StudySpaceDbContext db, int examId, string stepId, CancellationToken ct, bool includeRetired = false)
     {
+        if (await MixPool(db, examId, stepId, ct, includeRetired) is { } mix)
+        {
+            return [.. mix.Own, .. mix.Earlier.SelectMany(ids => ids)];
+        }
+
         var topicIds = await StepTopicIds(db, examId, stepId, ct);
         var questions = includeRetired ? db.Questions.IgnoreQueryFilters() : db.Questions;
         return topicIds is null ? null : await questions
