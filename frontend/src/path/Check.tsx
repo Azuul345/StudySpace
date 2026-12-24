@@ -4,7 +4,7 @@ import type { Attempt, AttemptSummary, PathData, PathStep } from '../api/client'
 import { Async } from '../components/Async'
 import { useLoad } from '../components/useLoad'
 import { CheckAreas } from './CheckAreas'
-import { NextLinks } from './PathNav'
+import { NextLinks, usePath } from './PathNav'
 import { Session } from '../session/Session'
 import { PART_LABELS, type PartProps } from '../pages/PathPage'
 
@@ -12,6 +12,9 @@ import { PART_LABELS, type PartProps } from '../pages/PathPage'
 /// this screen only shows the result against the pass mark. Below the pass mark the next step stays open (soft gate).
 export function Check({ examCode, stepId, part }: PartProps) {
   const [round, setRound] = useState(0)
+  const paths = usePath(examCode)
+  // A step with only a check is the final mix.
+  const isMix = paths.status === 'ready' && paths.data?.steps.find((s) => s.id === stepId)?.parts.length === 1
   const started = useRef<{ key: string; promise: Promise<Attempt> } | null>(null)
   const key = `${examCode}/${stepId}/${round}`
   const load = useCallback(() => {
@@ -46,7 +49,7 @@ export function Check({ examCode, stepId, part }: PartProps) {
 
   return (
     <article>
-      <h2>{PART_LABELS[part]}</h2>
+      <h2>{isMix ? 'Final mix' : PART_LABELS[part]}</h2>
       <Async state={attempt}>
         {(a) => (
           <>

@@ -11,6 +11,7 @@ vi.mock('../api/client', async (orig) => ({
   submitAnswer: vi.fn(),
   finishAttempt: vi.fn(),
   completePart: vi.fn(),
+  getPath: vi.fn(),
 }))
 
 const question: client.Question = {
@@ -47,9 +48,22 @@ beforeEach(() => {
   vi.mocked(client.createAttempt).mockReset().mockResolvedValue({ attemptId: 9, form: 'check', startedAt: '', timeLimitSeconds: null, questions: [question] })
   vi.mocked(client.submitAnswer).mockResolvedValue({ questionId: 1, isCorrect: false, needsConfirmation: false, explanation: 'Beta is right.', correct: { selected: ['b'] } })
   vi.mocked(client.completePart).mockReset()
+  vi.mocked(client.getPath).mockReset().mockResolvedValue(pathWith(step({})))
 })
 
 describe('step check part', () => {
+  it('is headed Final mix on a step with only a check, and Step check otherwise', async () => {
+    vi.mocked(client.getPath).mockResolvedValue(pathWith(step({ parts: [{ part: 'check', status: 'todo' }] })))
+    const mix = renderCheck()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Final mix' })).toBeInTheDocument()
+    mix.unmount()
+
+    vi.mocked(client.getPath).mockResolvedValue(pathWith(step({ parts: [{ part: 'summary', status: 'done' }, { part: 'check', status: 'todo' }] })))
+    renderCheck()
+    await screen.findByText('Which one?')
+    expect(screen.getByRole('heading', { level: 2, name: 'Step check' })).toBeInTheDocument()
+  })
+
   it('starts a check attempt for the step', async () => {
     renderCheck()
     await screen.findByText('Which one?')
