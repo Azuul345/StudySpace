@@ -1318,7 +1318,7 @@
           "correct": false
         }
       ],
-      "explanation": "Textract extracts text, forms and tables from scanned documents and has specialized processing for invoices.\n\"Amazon Rekognition\" is wrong: its text detection reads only a limited number of words; it would be right for spotting objects or short text in photos.\n\"Amazon Comprehend\" is wrong: it analyzes the meaning of text and is not built to return invoice fields; it would be right for finding sentiment or key phrases.\n\"Amazon Transcribe\" is wrong: it turns audio into text rather than reading scans; it would be right for recorded phone calls.",
+      "explanation": "Textract extracts text, forms and tables from scanned documents and has specialized processing for invoices.\n\"Amazon Rekognition\" is wrong: its text detection reads only a limited number of words; it would be right for spotting objects or short text in photos.\n\"Amazon Comprehend\" is wrong: it finds entities, key phrases and sentiment in text, and has no specialized invoice processing; it would be right for finding sentiment or key phrases.\n\"Amazon Transcribe\" is wrong: it turns audio into text rather than reading scans; it would be right for recorded phone calls.",
       "simplePrompt": "Which service reads the invoices for them?",
       "simpleExplanation": "Textract is made for reading documents.\n\"Amazon Rekognition\" is wrong: it reads little text; it fits finding things in pictures.\n\"Amazon Comprehend\" is wrong: it studies meaning in text; it fits judging the mood of reviews.\n\"Amazon Transcribe\" is wrong: it fits writing down speech.",
       "sources": [
@@ -1845,7 +1845,7 @@
           "right": "Security"
         },
         {
-          "left": "Test recovery procedures regularly",
+          "left": "Test recovery procedures",
           "right": "Reliability"
         },
         {
@@ -1853,11 +1853,11 @@
           "right": "Operational excellence"
         },
         {
-          "left": "Use a consumption model",
+          "left": "Adopt a consumption model",
           "right": "Cost optimization"
         }
       ],
-      "explanation": "Implement a strong identity foundation: Security.\nTest recovery procedures regularly: Reliability.\nImplement observability for actionable insights: Operational excellence.\nUse a consumption model: Cost optimization.",
+      "explanation": "Implement a strong identity foundation: Security.\nTest recovery procedures: Reliability.\nImplement observability for actionable insights: Operational excellence.\nAdopt a consumption model: Cost optimization.",
       "simplePrompt": "Which pillar does each idea belong to?",
       "simpleExplanation": "Identity belongs to security.\nRecovery tests belong to reliability.\nWatching the app belongs to operational excellence.\nMatching what you run to demand belongs to cost optimization.",
       "sources": [
@@ -3687,17 +3687,18 @@
         },
         {
           "id": "e",
-          "text": "It transforms records and writes them to a new store",
+          "text": "It takes in live records for your own programs to read",
           "correct": false
         }
       ],
-      "explanation": "Quick Sight dashboards can be embedded, and it can import data into SPICE or query the source directly.\n\"It imports data before it can show it\" is wrong: it can either import into SPICE or query the source directly.\n\"It is the whole of AWS Quick\" is wrong: Quick is wider, with chat, agents and automation as well.\n\"It transforms records and writes them to a new store\" is wrong: that is data preparation work, as Glue does.",
+      "explanation": "Quick Sight dashboards can be embedded, and it can import data into SPICE or query the source directly.\n\"It imports data before it can show it\" is wrong: for most sources it can either import into SPICE or query the source directly.\n\"It is the whole of AWS Quick\" is wrong: Quick is wider, with chat, agents and automation as well.\n\"It takes in live records for your own programs to read\" is wrong: that is what a stream such as Kinesis Data Streams does.",
       "simplePrompt": "Pick TWO facts about Quick Sight.",
-      "simpleExplanation": "Its charts can sit inside your app and read data live.\n\"It imports data before it can show it\" is wrong: for most sources, importing is a choice.\n\"It is the whole of AWS Quick\" is wrong: it is only one part of Quick.\n\"It transforms records and writes them to a new store\" is wrong: that is Glue's kind of job.",
+      "simpleExplanation": "Its charts can sit inside your app and read data live.\n\"It imports data before it can show it\" is wrong: for most sources, importing is a choice.\n\"It is the whole of AWS Quick\" is wrong: it is only one part of Quick.\n\"It takes in live records for your own programs to read\" is wrong: that is a stream's job.",
       "sources": [
         "https://docs.aws.amazon.com/quick/latest/userguide/what-is.html",
         "https://docs.aws.amazon.com/quick/latest/userguide/spice.html",
-        "https://docs.aws.amazon.com/glue/latest/dg/what-is-glue.html"
+        "https://docs.aws.amazon.com/glue/latest/dg/what-is-glue.html",
+        "https://docs.aws.amazon.com/streams/latest/dev/introduction.html"
       ]
     },
     {
