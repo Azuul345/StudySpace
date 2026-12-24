@@ -283,7 +283,7 @@ export const diagramRegistry: Record<string, DiagramDef> = {
   'clf-storage-gateway': {
     title: 'AWS Storage Gateway types',
     description:
-      'S3 File Gateway offers NFS and SMB file shares and stores the files as objects in Amazon S3. Volume Gateway offers iSCSI block volumes that can be backed up as EBS snapshots. Tape Gateway offers virtual tapes to backup software and keeps them in Amazon S3, with archive tiers for long-term storage. Simplified: FSx File Gateway is not shown.',
+      'S3 File Gateway offers NFS and SMB file shares and stores the files as objects in Amazon S3. Volume Gateway offers iSCSI block volumes that can be backed up as EBS snapshots. Tape Gateway offers virtual tapes to backup software and keeps them in Amazon S3, with archive tiers for long-term storage. Simplified: FSx File Gateway, which is closed to new customers, is not shown.',
     viewBox: '0 0 640 265',
     Body: ClfStorageGatewayBody,
   },

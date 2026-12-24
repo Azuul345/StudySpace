@@ -40,23 +40,23 @@
   "story": "Chapter 5: PhotoNest finds a place for everything. The servers are running, and now Maya and Tomas face the pile that keeps growing: photos, previews, forms, project files.\n\nMaya first loses an afternoon's work because she left it on a disk inside the host and then stopped the server. From then on they ask of every disk whether it outlives the machine, and they take snapshots of the ones that matter.\n\nThe photos move into S3 buckets. Tomas turns on versioning after a clumsy delete, and leaves public access blocked. When the bill arrives, they notice that most pictures are hardly ever opened, so they learn the storage classes: quick ones for busy albums, cheaper ones for quiet originals, deep archive for old paperwork, and rules that move things along as they age.\n\nTwo web servers need the same templates, so a shared file system appears. A print studio they work with has its own machines on site and wants to use AWS without rewriting anything, which leads them to gateways. Finally Maya asks the awkward question: if a whole Region has a bad day, how soon can orders flow again, and how much would be lost?\n\nThey stop asking where to put data and start asking who reads it, how often, how fast it is needed and what happens if it disappears.",
   "triggerWords": [
     "temporary local scratch data = instance store",
-    "disk that outlives the instance = EBS",
-    "schedule EBS snapshots = Data Lifecycle Manager",
-    "undo accidental delete = versioning",
-    "stop public exposure = Block Public Access",
-    "temporary link to one object = presigned URL",
+    "disk that outlives the instance = an EBS volume",
+    "schedule EBS snapshots = a Data Lifecycle Manager policy",
+    "undo accidental delete = keep older object versions",
+    "stop public exposure = turn on Block Public Access",
+    "temporary link to one object = presign the URL",
     "unknown access pattern = Intelligent-Tiering",
     "read monthly, instant, only copy = Standard-IA",
     "re-creatable and quiet = One Zone-IA",
     "cheapest long retention = Deep Archive",
-    "move or delete by age = S3 Lifecycle",
-    "shared Linux files, elastic = EFS",
-    "SMB and Active Directory = FSx for Windows",
-    "fast files for machine learning = FSx for Lustre",
-    "move NetApp = FSx for NetApp ONTAP",
+    "move or delete by age = lifecycle rules in S3",
+    "shared Linux files, elastic = an EFS file system",
+    "SMB and Active Directory = the Windows flavour of FSx",
+    "fast files for machine learning = the Lustre flavour of FSx",
+    "move NetApp = the ONTAP flavour of FSx",
     "replace physical tapes = Tape Gateway",
     "on-premises files into S3 = S3 File Gateway",
-    "recover servers in minutes = Elastic Disaster Recovery"
+    "recover servers in minutes = AWS's disaster recovery service"
   ],
   "decisionCards": [
     {
@@ -164,7 +164,7 @@
         },
         {
           "name": "S3 Glacier Flexible Retrieval",
-          "what": "Archive class restored in minutes to hours.",
+          "what": "Archive class restored in minutes to hours (formerly named S3 Glacier).",
           "chooseWhen": "Backups and disaster recovery sets that do not need instant access.",
           "dontChooseWhen": "Readers need the data immediately."
         },
@@ -377,7 +377,7 @@
     },
     {
       "id": "stor-sc-scanner",
-      "text": "The studio has two chores to fix. Its scanners save image files to a network share over SMB, and other services in AWS should be able to read each scan from a bucket, without slowing the staff who reopen it. Its backup software also writes nightly to tape cartridges that someone drives to a vault, and the studio is tired of handling them but not of its backup jobs."
+      "text": "The studio has two chores to fix. Its scanners save image files to a network share over SMB, and other services in AWS should be able to read each scan from a bucket, without slowing the staff who reopen it. Its backup software also writes nightly to cartridges that someone drives to a vault, and the studio is tired of handling them but not of its backup jobs."
     },
     {
       "id": "stor-sc-onsite",
@@ -1472,7 +1472,7 @@
           "correct": false
         }
       ],
-      "explanation": "Elastic Disaster Recovery replicates continuously into a low-cost staging area and launches servers only for drills or recovery.\n\"EBS snapshots copied across Regions\" is wrong: the copy is only as recent as the last snapshot; it would be right for point-in-time backups that tolerate some loss.\n\"An EBS Multi-AZ volume\" is wrong: its standby stays in the same Region; it would be right for riding out the loss of one Availability Zone.\n\"EBS Volume Clones of the disks, made every few minutes\" is wrong: clones stay in the same Availability Zone; it would be right for a quick copy within a zone.",
+      "explanation": "Elastic Disaster Recovery replicates continuously into a low-cost staging area and launches servers only for drills or recovery. The older service CloudEndure Disaster Recovery was discontinued in 2025 in all Regions except the China Regions.\n\"EBS snapshots copied across Regions\" is wrong: the copy is only as recent as the last snapshot; it would be right for point-in-time backups that tolerate some loss.\n\"An EBS Multi-AZ volume\" is wrong: its standby stays in the same Region; it would be right for riding out the loss of one Availability Zone.\n\"EBS Volume Clones of the disks, made every few minutes\" is wrong: clones stay in the same Availability Zone; it would be right for a quick copy within a zone.",
       "simplePrompt": "How should the order system be protected?",
       "simpleExplanation": "It keeps copying the server cheaply and starts it only when needed.\n\"EBS snapshots copied across Regions\" is wrong: you lose work since the last backup; it fits ordinary backups.\n\"An EBS Multi-AZ volume\" is wrong: it stays in one Region; it fits surviving a zone problem.\n\"EBS Volume Clones of the disks, made every few minutes\" is wrong: clones stay in one zone; it fits a quick local copy.",
       "sources": [
@@ -1482,7 +1482,8 @@
         "https://docs.aws.amazon.com/ebs/latest/userguide/what-is-ebs.html",
         "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-copy-snapshot.html",
         "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-multi-az-volumes.html",
-        "https://docs.aws.amazon.com/ebs/latest/userguide/doc-history.html"
+        "https://docs.aws.amazon.com/ebs/latest/userguide/doc-history.html",
+        "https://docs.aws.amazon.com/drs/latest/userguide/FAQ.html"
       ]
     },
     {
@@ -2856,13 +2857,14 @@
           "correct": false
         }
       ],
-      "explanation": "Bulk retrievals are free and expedited ones typically take 1 to 5 minutes.\n\"Standard retrievals typically take under five minutes\" is wrong: standard restores typically take 3 to 5 hours.\n\"Bulk retrievals typically need two full days\" is wrong: bulk restores typically finish within 5 to 12 hours.\n\"Objects can be read while still archived\" is wrong: they must be restored before they can be read.",
+      "explanation": "Bulk retrievals are free and expedited ones typically take 1 to 5 minutes. S3 Glacier Flexible Retrieval was formerly named S3 Glacier.\n\"Standard retrievals typically take under five minutes\" is wrong: standard restores typically take 3 to 5 hours.\n\"Bulk retrievals typically need two full days\" is wrong: bulk restores typically finish within 5 to 12 hours.\n\"Objects can be read while still archived\" is wrong: they must be restored before they can be read.",
       "simplePrompt": "Pick TWO true things about restoring from Flexible Retrieval.",
       "simpleExplanation": "The slow bulk way is free, and the fast way takes minutes.\n\"Standard retrievals typically take under five minutes\" is wrong: they take hours.\n\"Bulk retrievals typically need two full days\" is wrong: they finish within half a day.\n\"Objects can be read while still archived\" is wrong: restore them first.",
       "sources": [
         "https://aws.amazon.com/s3/faqs/",
         "https://docs.aws.amazon.com/AmazonS3/latest/userguide/restoring-objects-retrieval-options.html",
-        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-class-intro.html"
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-class-intro.html",
+        "https://aws.amazon.com/s3/storage-classes/"
       ]
     },
     {
@@ -3258,14 +3260,15 @@
           "correct": false
         }
       ],
-      "explanation": "S3 File Gateway takes files over SMB, stores each as an S3 object and caches recent data locally.\n\"Volume Gateway with cached volumes\" is wrong: it presents iSCSI disks rather than shares; it would be right for servers short of local disk space.\n\"FSx for Windows File Server over a VPN\" is wrong: it keeps files on a Windows file system, not as S3 objects; it would be right for Windows shares hosted in AWS.",
+      "explanation": "S3 File Gateway takes files over SMB, stores each as an S3 object and caches recent data locally. AWS also calls this the original File Gateway, now known as Amazon S3 File Gateway.\n\"Volume Gateway with cached volumes\" is wrong: it presents iSCSI disks rather than shares; it would be right for servers short of local disk space.\n\"FSx for Windows File Server over a VPN\" is wrong: it keeps files on a Windows file system, not as S3 objects; it would be right for Windows shares hosted in AWS.",
       "simplePrompt": "What should handle the scanned files?",
       "simpleExplanation": "It turns saved files into S3 objects and keeps recent ones close.\n\"Volume Gateway with cached volumes\" is wrong: it gives disks, not shares; it fits growing disk needs.\n\"FSx for Windows File Server over a VPN\" is wrong: it does not make S3 objects; it fits Windows shares in the cloud.",
       "sources": [
         "https://docs.aws.amazon.com/filegateway/latest/files3/what-is-file-s3.html",
         "https://aws.amazon.com/storagegateway/faqs/",
         "https://docs.aws.amazon.com/storagegateway/latest/vgw/WhatIsStorageGateway.html",
-        "https://docs.aws.amazon.com/fsx/latest/WindowsGuide/what-is.html"
+        "https://docs.aws.amazon.com/fsx/latest/WindowsGuide/what-is.html",
+        "https://docs.aws.amazon.com/filegateway/latest/filefsxw/DocumentHistory.html"
       ]
     },
     {
