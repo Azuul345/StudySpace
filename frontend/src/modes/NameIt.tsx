@@ -105,7 +105,7 @@ function Deck({ cards, triggers, seed, onComplete, onScore }: { cards: Card[]; t
       <p className="progress">Card {index + 1} of {cards.length}</p>
       <article className="flashcard">
         <h3>{x(card.term)}</h3>
-        {cues.length > 0 && (
+        {picked !== null && cues.length > 0 && (
           <ul className="trigger-words">
             {cues.map((c) => <li key={c} className="pill">{x(c)}</li>)}
           </ul>
