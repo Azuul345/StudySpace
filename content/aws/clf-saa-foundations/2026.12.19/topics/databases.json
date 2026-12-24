@@ -39,18 +39,18 @@
   },
   "story": "Chapter 6: PhotoNest learns to remember. Every photo has an owner, a caption, albums, likes and followers, and all of it has to live somewhere. Tomas installed a database on a server of their own last year. Since then he has patched it on weekends and discovered, one bad morning, that the backup script had quietly stopped.\n\nMaya asks what they are really paying him to do. Designing the data and making queries fast is work only they can do. Patching and copying files is work a managed service can take off his desk.\n\nThen the questions multiply. The members' table and the orders table belong together, but the stream of taps on photos looks nothing like them. The front page asks for the same popular albums again and again. A supplier's software insists on touching the operating system. Maya dreams of suggesting friends of friends. And an auditor wants to see one schedule for every copy.\n\nBy the end of the month they have stopped looking for one database to do everything. They ask what shape the data has, how it is read, what must survive a failure and who should look after the machine.",
   "triggerWords": [
-    "AWS patches and backs it up = managed database",
-    "needs OS access on managed SQL Server = RDS Custom",
-    "MySQL or PostgreSQL compatible = Aurora",
-    "complex joins across tables = relational",
-    "failover to a standby = Multi-AZ",
-    "offload read queries = read replica",
-    "serverless key-value = DynamoDB",
+    "AWS patches and backs it up = the managed kind of database",
+    "needs OS access on managed SQL Server = RDS's Custom option",
+    "MySQL or PostgreSQL compatible = the Aurora engine",
+    "complex joins across tables = a relational engine",
+    "failover to a standby = a Multi-AZ setup",
+    "offload read queries = a replica for reads",
+    "serverless key-value = a DynamoDB table",
     "unpredictable traffic = on-demand",
     "repeated reads, answers from memory = in-memory cache",
-    "existing MongoDB app = DocumentDB",
-    "highly connected data = Neptune",
-    "one backup policy = AWS Backup"
+    "existing MongoDB app = the DocumentDB service",
+    "highly connected data = the Neptune graph service",
+    "one backup policy = the Backup service from AWS"
   ],
   "decisionCards": [
     {
@@ -73,7 +73,7 @@
           "name": "Amazon RDS Custom",
           "what": "Managed service that also opens the database environment and operating system.",
           "chooseWhen": "A legacy or packaged SQL Server application needs customisation.",
-          "dontChooseWhen": "Your engine is not SQL Server or Oracle, or you need no host access."
+          "dontChooseWhen": "Your engine is not SQL Server or Oracle (RDS Custom for Oracle ends on 31 March 2027), or you need no host access."
         },
         {
           "name": "Database on Amazon EC2",
@@ -386,7 +386,7 @@
         }
       ],
       "explanation": "Relational databases hold related tables and suit complex queries across them.\n\"Records whose fields differ from one to the next\" is wrong: A flexible schema is a mark of NoSQL databases.\n\"Lookups by a single key across many partitions\" is wrong: Key-value NoSQL stores are built to partition and scale out for this.\n\"Following relationships many steps deep\" is wrong: Highly connected data is what graph databases are for, and SQL queries over it are hard to tune.",
-      "simplePrompt": "Which need suits a database with linked tables?",
+      "simplePrompt": "Which need suits a relational database?",
       "simpleExplanation": "Linked tables and joined questions are relational work.\n\"Records whose fields differ from one to the next\" is wrong: Varying fields suit NoSQL.\n\"Lookups by a single key across many partitions\" is wrong: Key lookups at scale suit NoSQL.\n\"Following relationships many steps deep\" is wrong: That suits a graph database.",
       "sources": [
         "https://aws.amazon.com/relational-database/",
@@ -450,7 +450,7 @@
       "statement": "The standby in an Amazon RDS Multi-AZ DB instance deployment can serve read traffic.",
       "answer": false,
       "explanation": "This is false because the single standby only provides failover support; standbys in a Multi-AZ DB cluster deployment are the ones that can serve reads.",
-      "simplePrompt": "The one standby can answer read requests.",
+      "simplePrompt": "With Multi-AZ and just one standby, that standby can answer reads.",
       "simpleExplanation": "False. The single standby just waits to take over; a Multi-AZ cluster's standbys can serve reads.",
       "sources": [
         "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZ.html"
@@ -589,7 +589,7 @@
         }
       ],
       "explanation": "With lazy loading the application gets the data from the data store and then writes it to the cache.\n\"The cache reads the database and replies to the application\" is wrong: In lazy loading the application itself queries the database and writes the result to the cache.\n\"The database pushes the new value into the cache on its own\" is wrong: The cache is not updated by the database; the application writes to it.\n\"The write that changed the data has already placed it in the cache\" is wrong: That describes write-through, not what a miss does in lazy loading.",
-      "simplePrompt": "The data is not in the cache. What happens next?",
+      "simplePrompt": "With lazy loading, the data is not in the cache. What happens next?",
       "simpleExplanation": "The app asks the database and saves a copy in the cache.\n\"The cache reads the database and replies to the application\" is wrong: The app does the fetching, not the cache.\n\"The database pushes the new value into the cache on its own\" is wrong: The database does not fill the cache.\n\"The write that changed the data has already placed it in the cache\" is wrong: That is another strategy.",
       "sources": [
         "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html"
