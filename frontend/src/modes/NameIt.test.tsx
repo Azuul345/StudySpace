@@ -84,10 +84,18 @@ const setup = (onComplete = vi.fn().mockResolvedValue(undefined), deck: client.F
 beforeEach(() => vi.resetAllMocks())
 
 describe('NameIt', () => {
-  it('shows the term with three descriptions and the trigger words', async () => {
+  it('shows the term with three descriptions', async () => {
     setup()
     expect(await screen.findByRole('heading', { name: 'Region' })).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: /./ }).filter((b) => b.getAttribute('data-option'))).toHaveLength(3)
+    expect(screen.queryByText('users far away = nearer Region or edge')).not.toBeInTheDocument()
+  })
+
+  it('shows the trigger words only after a pick', async () => {
+    setup()
+    await screen.findByRole('heading', { name: 'Region' })
+    expect(screen.queryByText('users far away = nearer Region or edge')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: cards[1].definition }))
     expect(screen.getByText('users far away = nearer Region or edge')).toBeInTheDocument()
   })
 
