@@ -226,7 +226,7 @@
           "name": "A ready-made AI service",
           "what": "Pre-trained for one task, such as speech, vision or documents.",
           "chooseWhen": "A common task is already covered and you want no model work.",
-          "dontChooseWhen": "You need your own model."
+          "dontChooseWhen": "You need to train a model from scratch."
         },
         {
           "name": "Amazon Bedrock",
@@ -453,7 +453,7 @@
     },
     {
       "id": "ai-sc-support",
-      "text": "Support staff want to type part of an error message and find the matching log lines moments after the app writes them."
+      "text": "Support staff want to type part of an error message and see the log lines containing it moments after the app writes them."
     }
   ],
   "questions": [
@@ -530,19 +530,19 @@
         },
         {
           "id": "d",
-          "text": "Operational excellence",
+          "text": "Reliability",
           "correct": false
         }
       ],
-      "explanation": "Sustainability aims to keep reducing environmental impact, mainly energy use, by raising efficiency.\n\"Cost optimization\" is wrong: its goal is business value at the lowest appropriate price, not the environment.\n\"Performance efficiency\" is wrong: its goal is meeting requirements with computing resources as demand and technology change.\n\"Operational excellence\" is wrong: its goal is running, observing and improving workloads.",
+      "explanation": "Sustainability aims to keep reducing environmental impact, mainly energy use, by raising efficiency.\n\"Cost optimization\" is wrong: its goal is business value at the lowest appropriate price, not the environment.\n\"Performance efficiency\" is wrong: its goal is meeting requirements with computing resources as demand and technology change.\n\"Reliability\" is wrong: its goal is correct and consistent behaviour, including recovery from disruption.",
       "simplePrompt": "The goal is to use less energy. Which pillar is that?",
-      "simpleExplanation": "Saving energy is the aim of the sustainability pillar.\n\"Cost optimization\" is wrong: that one is about paying as little as makes sense.\n\"Performance efficiency\" is wrong: that one is about meeting what the app needs, also as things change.\n\"Operational excellence\" is wrong: that one is about how the team runs the app.",
+      "simpleExplanation": "Saving energy is the aim of the sustainability pillar.\n\"Cost optimization\" is wrong: that one is about paying as little as makes sense.\n\"Performance efficiency\" is wrong: that one is about meeting what the app needs, also as things change.\n\"Reliability\" is wrong: that one is about the app keeping on working.",
       "sources": [
         "https://docs.aws.amazon.com/wellarchitected/latest/framework/sustainability.html",
         "https://docs.aws.amazon.com/wellarchitected/latest/framework/sus-design-principles.html",
         "https://docs.aws.amazon.com/wellarchitected/latest/framework/cost-optimization.html",
         "https://docs.aws.amazon.com/wellarchitected/latest/framework/performance-efficiency.html",
-        "https://docs.aws.amazon.com/wellarchitected/latest/framework/operational-excellence.html"
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/reliability.html"
       ]
     },
     {
@@ -751,7 +751,7 @@
       "tags": [
         "AI and ML basics"
       ],
-      "prompt": "What is the name for the part of ML that uses neural networks loosely modeled on the brain?",
+      "prompt": "Which part of ML uses neural networks for complex tasks such as transcribing speech?",
       "options": [
         {
           "id": "a",
@@ -760,7 +760,7 @@
         },
         {
           "id": "b",
-          "text": "Supervised fine-tuning",
+          "text": "Foundation models",
           "correct": false
         },
         {
@@ -770,18 +770,18 @@
         },
         {
           "id": "d",
-          "text": "Model distillation",
+          "text": "Artificial intelligence",
           "correct": false
         }
       ],
-      "explanation": "Deep learning is the subset of ML that uses neural networks.\n\"Supervised fine-tuning\" is wrong: it is a way to customize an existing model with labeled examples.\n\"Natural language processing\" is wrong: it is the field of working with human language, not a kind of network.\n\"Model distillation\" is wrong: it is a way to customize a model, not a branch of ML.",
-      "simplePrompt": "ML that uses brain-like networks is called what?",
-      "simpleExplanation": "The brain-like networks are deep learning.\n\"Supervised fine-tuning\" is wrong: that adjusts a ready model with worked examples.\n\"Natural language processing\" is wrong: that is about human language.\n\"Model distillation\" is wrong: that is a way of adapting a model.",
+      "explanation": "Deep learning is the subset of ML that uses neural networks.\n\"Foundation models\" is wrong: they are very large models built with this technique, not the name of that part of ML.\n\"Natural language processing\" is wrong: it is the field of working with human language, not a kind of network.\n\"Artificial intelligence\" is wrong: it is the wider field that contains ML, not a part of it.",
+      "simplePrompt": "What is the ML that uses neural networks called?",
+      "simpleExplanation": "The neural network part of ML is deep learning.\n\"Foundation models\" is wrong: those are big models made this way, not the name of the method.\n\"Natural language processing\" is wrong: that is about human language.\n\"Artificial intelligence\" is wrong: that is bigger than ML, not a part of it.",
       "sources": [
         "https://aws.amazon.com/compare/the-difference-between-machine-learning-and-deep-learning/",
+        "https://aws.amazon.com/what-is/foundation-models/",
         "https://aws.amazon.com/what-is/nlp/",
-        "https://docs.aws.amazon.com/bedrock/latest/userguide/custom-models.html",
-        "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/genai-guide.html"
+        "https://aws.amazon.com/compare/the-difference-between-artificial-intelligence-and-machine-learning/"
       ]
     },
     {
@@ -812,17 +812,18 @@
         },
         {
           "id": "d",
-          "text": "Switching to a larger foundation model",
+          "text": "Amazon Bedrock Guardrails",
           "correct": false
         }
       ],
-      "explanation": "RAG has the model consult a knowledge source outside its training data before answering, so new documents can be used quickly and cited.\n\"Fine-tuning\" is wrong: it changes the model's parameters, takes much longer to refresh and gives no source references.\n\"Prompt engineering\" is wrong: better wording alone does not give the model the current articles.\n\"Switching to a larger foundation model\" is wrong: the training data of any such model has a cut-off, so it would not know the newest articles.",
+      "explanation": "RAG has the model consult a knowledge source outside its training data before answering, so new documents can be used quickly and cited.\n\"Fine-tuning\" is wrong: it changes the model's parameters, takes much longer to refresh and gives no source references.\n\"Prompt engineering\" is wrong: better wording alone does not give the model the current articles.\n\"Amazon Bedrock Guardrails\" is wrong: they filter content and do not supply the current articles.",
       "simplePrompt": "Answers must come from changing articles and say which one. What should they use?",
-      "simpleExplanation": "RAG looks the article up first and can name it.\n\"Fine-tuning\" is wrong: that retrains the model and cannot point to an article.\n\"Prompt engineering\" is wrong: good wording does not hand the model the new articles.\n\"Switching to a larger foundation model\" is wrong: a bigger model still learned only up to a certain date.",
+      "simpleExplanation": "RAG looks the article up first and can name it.\n\"Fine-tuning\" is wrong: that retrains the model and cannot point to an article.\n\"Prompt engineering\" is wrong: good wording does not hand the model the new articles.\n\"Amazon Bedrock Guardrails\" is wrong: that blocks unwanted text; it does not bring in articles.",
       "sources": [
         "https://aws.amazon.com/what-is/retrieval-augmented-generation/",
         "https://docs.aws.amazon.com/prescriptive-guidance/latest/retrieval-augmented-generation-options/rag-vs-fine-tuning.html",
-        "https://docs.aws.amazon.com/bedrock/latest/userguide/prompt-engineering-guidelines.html"
+        "https://docs.aws.amazon.com/bedrock/latest/userguide/prompt-engineering-guidelines.html",
+        "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails.html"
       ]
     },
     {
@@ -930,7 +931,7 @@
       "prompt": "Match each need with the AWS service that meets it.",
       "pairs": [
         {
-          "left": "Get the words of a recorded interview on paper",
+          "left": "Turn an hour-long interview recording into reading material",
           "right": "Amazon Transcribe"
         },
         {
@@ -946,7 +947,7 @@
           "right": "Amazon Comprehend"
         }
       ],
-      "explanation": "Get the words of a recorded interview on paper: Amazon Transcribe.\nRead a written article aloud: Amazon Polly.\nAnswer common questions in a two-way chat: Amazon Lex.\nPick out names and key phrases in articles: Amazon Comprehend.",
+      "explanation": "Turn an hour-long interview recording into reading material: Amazon Transcribe.\nRead a written article aloud: Amazon Polly.\nAnswer common questions in a two-way chat: Amazon Lex.\nPick out names and key phrases in articles: Amazon Comprehend.",
       "simplePrompt": "Which service does each job?",
       "simpleExplanation": "Speech to words: Transcribe.\nWords to speech: Polly.\nA conversation that finishes a task: Lex.\nMeaning of text: Comprehend.",
       "sources": [
@@ -1032,17 +1033,18 @@
         },
         {
           "left": "Amazon EMR",
-          "right": "Runs open-source frameworks such as Hadoop on big data"
+          "right": "Offers big data work on EC2, on EKS or serverless"
         }
       ],
-      "explanation": "AWS Glue crawler: Scans stored data and works out its structure.\nAmazon Redshift Spectrum: Queries files in S3 without loading them into tables.\nSPICE: Holds imported data in memory for dashboards.\nAmazon EMR: Runs open-source frameworks such as Hadoop on big data.",
+      "explanation": "AWS Glue crawler: Scans stored data and works out its structure.\nAmazon Redshift Spectrum: Queries files in S3 without loading them into tables.\nSPICE: Holds imported data in memory for dashboards.\nAmazon EMR: Offers big data work on EC2, on EKS or serverless.",
       "simplePrompt": "What does each one do?",
       "simpleExplanation": "Crawler: finds the shape of data.\nSpectrum: reads files where they are.\nSPICE: fast memory for charts.\nEMR: runs big data tools.",
       "sources": [
         "https://docs.aws.amazon.com/glue/latest/dg/add-crawler.html",
         "https://docs.aws.amazon.com/redshift/latest/dg/c-using-spectrum.html",
         "https://docs.aws.amazon.com/quick/latest/userguide/spice.html",
-        "https://docs.aws.amazon.com/emr/latest/ManagementGuide/emr-what-is-emr.html"
+        "https://docs.aws.amazon.com/emr/latest/EMR-Serverless-UserGuide/emr-serverless.html",
+        "https://aws.amazon.com/emr/faqs/"
       ]
     },
     {
@@ -1312,19 +1314,19 @@
         },
         {
           "id": "d",
-          "text": "Amazon Translate",
+          "text": "Amazon Transcribe",
           "correct": false
         }
       ],
-      "explanation": "Textract extracts text, forms and tables from scanned documents and has specialized processing for invoices.\n\"Amazon Rekognition\" is wrong: its text detection reads only a limited number of words; it would be right for spotting objects or short text in photos.\n\"Amazon Comprehend\" is wrong: it analyzes the meaning of text rather than getting fields off a scan; it would be right for finding sentiment or key phrases.\n\"Amazon Translate\" is wrong: it changes the language of text; it would be right for turning a supplier's notes into English.",
+      "explanation": "Textract extracts text, forms and tables from scanned documents and has specialized processing for invoices.\n\"Amazon Rekognition\" is wrong: its text detection reads only a limited number of words; it would be right for spotting objects or short text in photos.\n\"Amazon Comprehend\" is wrong: it analyzes the meaning of text rather than getting fields off a scan; it would be right for finding sentiment or key phrases.\n\"Amazon Transcribe\" is wrong: it turns audio into text rather than reading scans; it would be right for recorded phone calls.",
       "simplePrompt": "Which service reads the invoices for them?",
-      "simpleExplanation": "Textract is made for reading documents.\n\"Amazon Rekognition\" is wrong: it reads little text; it fits finding things in pictures.\n\"Amazon Comprehend\" is wrong: it studies meaning in text; it fits judging the mood of reviews.\n\"Amazon Translate\" is wrong: it changes languages; it fits translating.",
+      "simpleExplanation": "Textract is made for reading documents.\n\"Amazon Rekognition\" is wrong: it reads little text; it fits finding things in pictures.\n\"Amazon Comprehend\" is wrong: it studies meaning in text; it fits judging the mood of reviews.\n\"Amazon Transcribe\" is wrong: it fits writing down speech.",
       "sources": [
         "https://docs.aws.amazon.com/textract/latest/dg/what-is.html",
         "https://docs.aws.amazon.com/rekognition/latest/dg/what-is.html",
         "https://docs.aws.amazon.com/rekognition/latest/dg/text-detection.html",
         "https://docs.aws.amazon.com/comprehend/latest/dg/what-is.html",
-        "https://docs.aws.amazon.com/translate/latest/dg/what-is.html"
+        "https://docs.aws.amazon.com/transcribe/latest/dg/what-is.html"
       ]
     },
     {
@@ -1357,18 +1359,18 @@
         },
         {
           "id": "d",
-          "text": "Amazon Translate",
+          "text": "Amazon Textract",
           "correct": false
         }
       ],
-      "explanation": "Rekognition analyzes images and can detect unsafe content.\n\"Amazon SageMaker AI\" is wrong: it is for building your own models; it would be right for a team that wants to train and host one.\n\"Amazon Comprehend\" is wrong: it works on text, not on what a picture shows; it would be right for checking the sentiment of written comments.\n\"Amazon Translate\" is wrong: it changes the language of text; it would be right for offering captions in other languages.",
+      "explanation": "Rekognition analyzes images and can detect unsafe content.\n\"Amazon SageMaker AI\" is wrong: it is for building your own models; it would be right for a team that wants to train and host one.\n\"Amazon Comprehend\" is wrong: it works on text, not on what a picture shows; it would be right for checking the sentiment of written comments.\n\"Amazon Textract\" is wrong: it gets text and fields out of documents rather than judging a picture; it would be right for scanned forms.",
       "simplePrompt": "Which service can spot unsuitable pictures?",
-      "simpleExplanation": "Rekognition looks at pictures.\n\"Amazon SageMaker AI\" is wrong: it fits teams that train their own model.\n\"Amazon Comprehend\" is wrong: it reads words; it fits studying written comments.\n\"Amazon Translate\" is wrong: it changes languages; it fits translating captions.",
+      "simpleExplanation": "Rekognition looks at pictures.\n\"Amazon SageMaker AI\" is wrong: it fits teams that train their own model.\n\"Amazon Comprehend\" is wrong: it reads words; it fits studying written comments.\n\"Amazon Textract\" is wrong: it fits reading documents.",
       "sources": [
         "https://docs.aws.amazon.com/rekognition/latest/dg/what-is.html",
         "https://docs.aws.amazon.com/sagemaker/latest/dg/whatis.html",
         "https://docs.aws.amazon.com/comprehend/latest/dg/what-is.html",
-        "https://docs.aws.amazon.com/translate/latest/dg/what-is.html"
+        "https://docs.aws.amazon.com/textract/latest/dg/what-is.html"
       ]
     },
     {
@@ -1613,18 +1615,18 @@
         },
         {
           "id": "d",
-          "text": "Sustainability",
+          "text": "Cost optimization",
           "correct": false
         }
       ],
-      "explanation": "Maintaining traceability is a design principle of the security pillar.\n\"Operational excellence\" is wrong: that pillar is about running and improving workloads.\n\"Reliability\" is wrong: that pillar is about correct and consistent behaviour and recovery.\n\"Sustainability\" is wrong: that pillar is about environmental impact.",
+      "explanation": "Maintaining traceability is a design principle of the security pillar.\n\"Operational excellence\" is wrong: that pillar is about running and improving workloads.\n\"Reliability\" is wrong: that pillar is about correct and consistent behaviour and recovery.\n\"Cost optimization\" is wrong: its attribution is about who spends what, not who touched which data.",
       "simplePrompt": "Knowing who did what with the data: which pillar?",
-      "simpleExplanation": "Tracing actions is part of security.\n\"Operational excellence\" is wrong: that one is about running the app well.\n\"Reliability\" is wrong: that one is about the app keeping on working.\n\"Sustainability\" is wrong: that one is about the environment.",
+      "simpleExplanation": "Tracing actions is part of security.\n\"Operational excellence\" is wrong: that one is about running the app well.\n\"Reliability\" is wrong: that one is about the app keeping on working.\n\"Cost optimization\" is wrong: that one traces spending, not actions on data.",
       "sources": [
         "https://docs.aws.amazon.com/wellarchitected/latest/framework/sec-design-principles.html",
         "https://docs.aws.amazon.com/wellarchitected/latest/framework/operational-excellence.html",
         "https://docs.aws.amazon.com/wellarchitected/latest/framework/reliability.html",
-        "https://docs.aws.amazon.com/wellarchitected/latest/framework/sustainability.html"
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/cost-design-principles.html"
       ]
     },
     {
@@ -1802,7 +1804,7 @@
         },
         {
           "id": "c",
-          "text": "Implement Cloud Financial Management",
+          "text": "Stop guessing capacity needs",
           "correct": false
         },
         {
@@ -1816,14 +1818,14 @@
           "correct": true
         }
       ],
-      "explanation": "Experimenting more often and going global in minutes are performance efficiency principles.\n\"Manage change through automation\" is wrong: it belongs to reliability.\n\"Implement Cloud Financial Management\" is wrong: it belongs to cost optimization.\n\"Refine operations procedures frequently\" is wrong: it belongs to operational excellence.",
+      "explanation": "Experimenting more often and going global in minutes are performance efficiency principles.\n\"Manage change through automation\" is wrong: it belongs to reliability.\n\"Stop guessing capacity needs\" is wrong: it is named as a general and reliability principle, not a performance efficiency one.\n\"Refine operations procedures frequently\" is wrong: it belongs to operational excellence.",
       "simplePrompt": "Pick TWO ideas from the performance efficiency pillar.",
-      "simpleExplanation": "Try things often and put the app near its users.\n\"Manage change through automation\" is wrong: that belongs to reliability.\n\"Implement Cloud Financial Management\" is wrong: that belongs to cost optimization.\n\"Refine operations procedures frequently\" is wrong: that belongs to operational excellence.",
+      "simpleExplanation": "Try things often and put the app near its users.\n\"Manage change through automation\" is wrong: that belongs to reliability.\n\"Stop guessing capacity needs\" is wrong: that idea is listed elsewhere, not under this pillar.\n\"Refine operations procedures frequently\" is wrong: that belongs to operational excellence.",
       "sources": [
         "https://docs.aws.amazon.com/wellarchitected/latest/framework/perf-design-principles.html",
         "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel-design-principles.html",
-        "https://docs.aws.amazon.com/wellarchitected/latest/framework/cost-design-principles.html",
-        "https://docs.aws.amazon.com/wellarchitected/latest/framework/ops-design-principles.html"
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/ops-design-principles.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/design-principles.html"
       ]
     },
     {
@@ -1939,18 +1941,18 @@
         },
         {
           "id": "d",
-          "text": "Security",
+          "text": "Reliability",
           "correct": false
         }
       ],
-      "explanation": "Performance efficiency includes picking data stores and caching to fit the need and keeping them efficient as demand changes.\n\"Cost optimization\" is wrong: it would be right if the aim were a lower price.\n\"Sustainability\" is wrong: it would be right if the aim were using less energy.\n\"Security\" is wrong: it would be right for protecting the data in that database.",
+      "explanation": "Performance efficiency includes picking data stores and caching to fit the need and keeping them efficient as demand changes.\n\"Cost optimization\" is wrong: it would be right if the aim were a lower price.\n\"Sustainability\" is wrong: it would be right if the aim were using less energy.\n\"Reliability\" is wrong: it would be right if the aim were recovering from failures and working correctly.",
       "simplePrompt": "Which pillar is Tomas working on?",
-      "simpleExplanation": "Choosing tools so pages load fast is performance efficiency.\n\"Cost optimization\" is wrong: it fits a goal about money.\n\"Sustainability\" is wrong: it fits a goal about the environment.\n\"Security\" is wrong: it fits keeping data safe.",
+      "simpleExplanation": "Choosing tools so pages load fast is performance efficiency.\n\"Cost optimization\" is wrong: it fits a goal about money.\n\"Sustainability\" is wrong: it fits a goal about the environment.\n\"Reliability\" is wrong: it fits a goal about surviving trouble.",
       "sources": [
         "https://docs.aws.amazon.com/wellarchitected/latest/framework/performance-efficiency.html",
         "https://docs.aws.amazon.com/wellarchitected/latest/framework/cost-optimization.html",
         "https://docs.aws.amazon.com/wellarchitected/latest/framework/sustainability.html",
-        "https://docs.aws.amazon.com/wellarchitected/latest/framework/security.html"
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/reliability.html"
       ]
     },
     {
@@ -1983,18 +1985,18 @@
         },
         {
           "id": "d",
-          "text": "Sustainability",
+          "text": "Performance efficiency",
           "correct": false
         }
       ],
-      "explanation": "Reliability includes backups that run automatically, meet recovery objectives and are tested.\n\"Security\" is wrong: it would be right for controlling who may read the data.\n\"Operational excellence\" is wrong: it would be right if the aim were improving how the team runs and ships the app.\n\"Sustainability\" is wrong: it would be right for reducing environmental impact.",
+      "explanation": "Reliability includes backups that run automatically, meet recovery objectives and are tested.\n\"Security\" is wrong: it would be right for controlling who may read the data.\n\"Operational excellence\" is wrong: it would be right if the aim were improving how the team runs and ships the app.\n\"Performance efficiency\" is wrong: it would be right for using computing resources well to meet a need.",
       "simplePrompt": "Which pillar asks for safe copies and restore practice?",
-      "simpleExplanation": "Tested backups are part of reliability.\n\"Security\" is wrong: it fits limiting who sees data.\n\"Operational excellence\" is wrong: it fits how the team works day to day.\n\"Sustainability\" is wrong: it fits helping the environment.",
+      "simpleExplanation": "Tested backups are part of reliability.\n\"Security\" is wrong: it fits limiting who sees data.\n\"Operational excellence\" is wrong: it fits how the team works day to day.\n\"Performance efficiency\" is wrong: it fits choosing the right computers and data stores.",
       "sources": [
         "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel09.html",
         "https://docs.aws.amazon.com/wellarchitected/latest/framework/security.html",
         "https://docs.aws.amazon.com/wellarchitected/latest/framework/operational-excellence.html",
-        "https://docs.aws.amazon.com/wellarchitected/latest/framework/sustainability.html"
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/performance-efficiency.html"
       ]
     },
     {
@@ -2065,21 +2067,21 @@
           "right": "A set of questions and best practices"
         },
         {
-          "left": "Milestone",
-          "right": "The recorded state at one point in time"
+          "left": "Improvement plan",
+          "right": "Suggested steps for dealing with the risks found"
         },
         {
           "left": "High risk issue",
           "right": "A choice that might significantly harm the business"
         }
       ],
-      "explanation": "Workload: Resources and code that together deliver business value.\nLens: A set of questions and best practices.\nMilestone: The recorded state at one point in time.\nHigh risk issue: A choice that might significantly harm the business.",
+      "explanation": "Workload: Resources and code that together deliver business value.\nLens: A set of questions and best practices.\nImprovement plan: Suggested steps for dealing with the risks found.\nHigh risk issue: A choice that might significantly harm the business.",
       "simplePrompt": "What does each word mean?",
-      "simpleExplanation": "Workload: the thing reviewed.\nLens: the questions.\nMilestone: a snapshot.\nHigh risk issue: a serious problem.",
+      "simpleExplanation": "Workload: the thing reviewed.\nLens: the questions.\nImprovement plan: what to fix.\nHigh risk issue: a serious problem.",
       "sources": [
         "https://docs.aws.amazon.com/wellarchitected/latest/userguide/workloads.html",
         "https://docs.aws.amazon.com/wellarchitected/latest/userguide/lenses.html",
-        "https://docs.aws.amazon.com/wellarchitected/latest/userguide/milestones.html"
+        "https://aws.amazon.com/well-architected-tool/faqs/"
       ]
     },
     {
@@ -2259,33 +2261,27 @@
       "options": [
         {
           "id": "a",
-          "text": "AWS CodePipeline",
-          "correct": false
+          "text": "AWS CodeBuild",
+          "correct": true
         },
         {
           "id": "b",
-          "text": "AWS CodeBuild",
-          "correct": true
+          "text": "AWS CodePipeline",
+          "correct": false
         },
         {
           "id": "c",
           "text": "AWS CodeDeploy",
           "correct": false
-        },
-        {
-          "id": "d",
-          "text": "AWS X-Ray",
-          "correct": false
         }
       ],
-      "explanation": "CodeBuild is fully managed, has no build servers to run and scales for peak requests.\n\"AWS CodePipeline\" is wrong: it orders the release steps while a build action does the building; it would be right for chaining source, build and deploy.\n\"AWS CodeDeploy\" is wrong: it installs applications on compute targets; it would be right for rolling out a finished version.\n\"AWS X-Ray\" is wrong: it traces requests in a running application and builds nothing; it would be right for finding the slow part of a request.",
+      "explanation": "CodeBuild is fully managed, has no build servers to run and scales for peak requests.\n\"AWS CodePipeline\" is wrong: it orders the release steps while a build action does the building; it would be right for chaining source, build and deploy.\n\"AWS CodeDeploy\" is wrong: it installs applications on compute targets; it would be right for rolling out a finished version.",
       "simplePrompt": "Which service builds code without your own build machine?",
-      "simpleExplanation": "CodeBuild runs your builds with no machine to care for.\n\"AWS CodePipeline\" is wrong: it fits arranging the steps.\n\"AWS CodeDeploy\" is wrong: it fits installing a finished version.\n\"AWS X-Ray\" is wrong: it builds nothing; it fits finding slow steps.",
+      "simpleExplanation": "CodeBuild runs your builds with no machine to care for.\n\"AWS CodePipeline\" is wrong: it fits arranging the steps.\n\"AWS CodeDeploy\" is wrong: it fits installing a finished version.",
       "sources": [
         "https://docs.aws.amazon.com/codebuild/latest/userguide/welcome.html",
         "https://docs.aws.amazon.com/codepipeline/latest/userguide/concepts.html",
-        "https://docs.aws.amazon.com/codedeploy/latest/userguide/welcome.html",
-        "https://docs.aws.amazon.com/xray/latest/devguide/aws-xray.html"
+        "https://docs.aws.amazon.com/codedeploy/latest/userguide/welcome.html"
       ]
     },
     {
@@ -2306,7 +2302,7 @@
         },
         {
           "id": "b",
-          "text": "Map requests across downstream services",
+          "text": "Give SSH access to the servers hosting the app",
           "correct": false
         },
         {
@@ -2325,13 +2321,12 @@
           "correct": true
         }
       ],
-      "explanation": "Amplify offers preview deployments and one-step rollback.\n\"Install new versions on your on-premises servers\" is wrong: that is a job of CodeDeploy.\n\"Map requests across downstream services\" is wrong: tracing requests through downstream calls is what X-Ray does.\n\"Provision EC2 or EKS compute for a server app\" is wrong: that describes Elastic Beanstalk.",
+      "explanation": "Amplify offers preview deployments and one-step rollback.\n\"Install new versions on your on-premises servers\" is wrong: that is a job of CodeDeploy.\n\"Give SSH access to the servers hosting the app\" is wrong: you manage no infrastructure for an Amplify app.\n\"Provision EC2 or EKS compute for a server app\" is wrong: that describes Elastic Beanstalk.",
       "simplePrompt": "Pick TWO things Amplify gives a web app.",
-      "simpleExplanation": "You can try a version first and go back easily.\n\"Install new versions on your on-premises servers\" is wrong: that is what CodeDeploy does.\n\"Map requests across downstream services\" is wrong: that is what X-Ray does.\n\"Provision EC2 or EKS compute for a server app\" is wrong: that is what Elastic Beanstalk does.",
+      "simpleExplanation": "You can try a version first and go back easily.\n\"Install new versions on your on-premises servers\" is wrong: that is what CodeDeploy does.\n\"Give SSH access to the servers hosting the app\" is wrong: there are no servers of yours to sign in to.\n\"Provision EC2 or EKS compute for a server app\" is wrong: that is what Elastic Beanstalk does.",
       "sources": [
         "https://docs.aws.amazon.com/amplify/latest/userguide/welcome.html",
         "https://docs.aws.amazon.com/codedeploy/latest/userguide/welcome.html",
-        "https://docs.aws.amazon.com/xray/latest/devguide/aws-xray.html",
         "https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/Welcome.html"
       ]
     },
@@ -2478,7 +2473,7 @@
         },
         {
           "id": "c",
-          "text": "Emailing a topic's subscribers when an event fires",
+          "text": "Telling many systems that an email address changed",
           "correct": false
         },
         {
@@ -2487,9 +2482,9 @@
           "correct": false
         }
       ],
-      "explanation": "SES is used to send marketing and transactional email and to receive mail, for example to handle unsubscribe requests.\n\"Emailing a topic's subscribers when an event fires\" is wrong: publishing an event to subscribers, email among them, is what SNS topics do.\n\"Giving agents one desk for email, chat and calls\" is wrong: that is what a cloud contact center does.",
+      "explanation": "SES is used to send marketing and transactional email and to receive mail, for example to handle unsubscribe requests.\n\"Telling many systems that an email address changed\" is wrong: publishing one event to many subscribers is what SNS topics do.\n\"Giving agents one desk for email, chat and calls\" is wrong: that is what a cloud contact center does.",
       "simplePrompt": "Pick TWO jobs for the AWS email service.",
-      "simpleExplanation": "SES sends and receives email.\n\"Emailing a topic's subscribers when an event fires\" is wrong: that is a notification topic's job.\n\"Giving agents one desk for email, chat and calls\" is wrong: that is a help desk service's job.",
+      "simpleExplanation": "SES sends and receives email.\n\"Telling many systems that an email address changed\" is wrong: that is a notification topic's job.\n\"Giving agents one desk for email, chat and calls\" is wrong: that is a help desk service's job.",
       "sources": [
         "https://docs.aws.amazon.com/ses/latest/dg/Welcome.html",
         "https://docs.aws.amazon.com/sns/latest/dg/welcome.html",
@@ -2529,7 +2524,7 @@
           "correct": true
         }
       ],
-      "explanation": "WorkSpaces gives cloud virtual desktops in Windows or Linux that are reached from many devices.\n\"Every desktop is wiped for each new sign-in\" is wrong: WorkSpaces Personal gives a persistent desktop; non-persistent ones come from WorkSpaces Applications.\n\"It streams single programs rather than desktops\" is wrong: streaming programs is what WorkSpaces Applications does.",
+      "explanation": "WorkSpaces gives cloud virtual desktops in Windows or Linux that are reached from many devices.\n\"Every desktop is wiped for each new sign-in\" is wrong: a WorkSpaces Personal desktop is persistent and stays assigned to its user.\n\"It streams single programs rather than desktops\" is wrong: streaming programs is what WorkSpaces Applications does.",
       "simplePrompt": "Pick TWO true facts about WorkSpaces.",
       "simpleExplanation": "They are full desktops in the cloud, used from many devices.\n\"Every desktop is wiped for each new sign-in\" is wrong: a personal desktop stays as you left it.\n\"It streams single programs rather than desktops\" is wrong: that is the streaming service.",
       "sources": [
@@ -2592,7 +2587,7 @@
       "options": [
         {
           "id": "a",
-          "text": "Its models learn patterns from lots of past data",
+          "text": "Its models pick up patterns from lots of past data",
           "correct": true
         },
         {
@@ -2748,21 +2743,15 @@
           "id": "c",
           "text": "Amazon Lex",
           "correct": false
-        },
-        {
-          "id": "d",
-          "text": "Amazon Translate",
-          "correct": false
         }
       ],
-      "explanation": "Polly turns text into natural-sounding speech, including for accessibility.\n\"Amazon Transcribe\" is wrong: it works the other way, from audio to text; it would be right for writing down what was said.\n\"Amazon Lex\" is wrong: it runs conversations that collect information; it would be right for a bot that completes a task.\n\"Amazon Translate\" is wrong: it changes the language of text; it would be right for offering the descriptions in other languages.",
+      "explanation": "Polly turns text into natural-sounding speech, including for accessibility.\n\"Amazon Transcribe\" is wrong: it works the other way, from audio to text; it would be right for writing down what was said.\n\"Amazon Lex\" is wrong: it runs conversations that collect information; it would be right for a bot that completes a task.",
       "simplePrompt": "Which service reads the text aloud?",
-      "simpleExplanation": "Polly speaks text.\n\"Amazon Transcribe\" is wrong: it fits writing down speech.\n\"Amazon Lex\" is wrong: it fits a chatbot.\n\"Amazon Translate\" is wrong: it fits changing languages.",
+      "simpleExplanation": "Polly speaks text.\n\"Amazon Transcribe\" is wrong: it fits writing down speech.\n\"Amazon Lex\" is wrong: it fits a chatbot.",
       "sources": [
         "https://docs.aws.amazon.com/polly/latest/dg/what-is.html",
         "https://docs.aws.amazon.com/transcribe/latest/dg/what-is.html",
-        "https://docs.aws.amazon.com/lexv2/latest/dg/what-is.html",
-        "https://docs.aws.amazon.com/translate/latest/dg/what-is.html"
+        "https://docs.aws.amazon.com/lexv2/latest/dg/what-is.html"
       ]
     },
     {
@@ -2776,7 +2765,7 @@
       ],
       "scenarioId": "ai-sc-tutorials",
       "compares": "cmp-language",
-      "prompt": "Which service first turns the spoken words into text?",
+      "prompt": "Which service first gets the words out of the audio?",
       "options": [
         {
           "id": "a",
@@ -2800,7 +2789,7 @@
         }
       ],
       "explanation": "Transcribe converts speech in audio to text.\n\"Amazon Polly\" is wrong: it makes speech from text; it would be right for adding a spoken track.\n\"Amazon Comprehend\" is wrong: it analyzes text that already exists; it would be right for finding key phrases in the script.\n\"Amazon Lex\" is wrong: it handles two-way conversations; it would be right for a bot that answers viewers.",
-      "simplePrompt": "Which service writes down what is said in the video?",
+      "simplePrompt": "Which service handles the speech first?",
       "simpleExplanation": "Transcribe turns speech into writing.\n\"Amazon Polly\" is wrong: it fits making a voice.\n\"Amazon Comprehend\" is wrong: it fits studying text.\n\"Amazon Lex\" is wrong: it fits a chatbot.",
       "sources": [
         "https://docs.aws.amazon.com/transcribe/latest/dg/what-is.html",
@@ -2820,7 +2809,7 @@
       ],
       "scenarioId": "ai-sc-tutorials",
       "compares": "cmp-language",
-      "prompt": "Which service then produces the other-language version?",
+      "prompt": "Once a transcript exists, which service produces the version those members read?",
       "options": [
         {
           "id": "a",
@@ -2829,7 +2818,7 @@
         },
         {
           "id": "b",
-          "text": "Amazon Textract",
+          "text": "Amazon Transcribe",
           "correct": false
         },
         {
@@ -2843,14 +2832,14 @@
           "correct": true
         }
       ],
-      "explanation": "Translate translates text between languages and can be combined with Transcribe for multilingual subtitles.\n\"Amazon Comprehend\" is wrong: it can detect the language and analyze text but does not rewrite it; it would be right for pulling out key phrases.\n\"Amazon Textract\" is wrong: it gets text out of scanned documents; it would be right if the script existed only on paper.\n\"Amazon Polly\" is wrong: it speaks text; it would be right for reading the result aloud.",
-      "simplePrompt": "Which service changes the written words to another language?",
-      "simpleExplanation": "Translate changes the language.\n\"Amazon Comprehend\" is wrong: it fits studying text.\n\"Amazon Textract\" is wrong: it fits reading scans.\n\"Amazon Polly\" is wrong: it fits reading aloud.",
+      "explanation": "Translate translates text between languages and can be combined with Transcribe for multilingual subtitles.\n\"Amazon Comprehend\" is wrong: it can detect the language and analyze text but does not rewrite it; it would be right for pulling out key phrases.\n\"Amazon Transcribe\" is wrong: it turns audio into text in the spoken language; it would be right for writing down what was said.\n\"Amazon Polly\" is wrong: it speaks text; it would be right for reading the result aloud.",
+      "simplePrompt": "With the words written down, which service gets them ready for readers abroad?",
+      "simpleExplanation": "Translate changes the language.\n\"Amazon Comprehend\" is wrong: it fits studying text.\n\"Amazon Transcribe\" is wrong: it fits writing down speech.\n\"Amazon Polly\" is wrong: it fits reading aloud.",
       "sources": [
         "https://docs.aws.amazon.com/translate/latest/dg/what-is.html",
         "https://docs.aws.amazon.com/comprehend/latest/dg/what-is.html",
-        "https://docs.aws.amazon.com/textract/latest/dg/what-is.html",
-        "https://docs.aws.amazon.com/polly/latest/dg/what-is.html"
+        "https://docs.aws.amazon.com/polly/latest/dg/what-is.html",
+        "https://docs.aws.amazon.com/transcribe/latest/dg/what-is.html"
       ]
     },
     {
@@ -2873,7 +2862,7 @@
         },
         {
           "id": "b",
-          "text": "Amazon Rekognition",
+          "text": "Amazon OpenSearch Service",
           "correct": false
         },
         {
@@ -2887,14 +2876,14 @@
           "correct": false
         }
       ],
-      "explanation": "Comprehend uses natural language processing to find sentiment in text.\n\"Amazon Rekognition\" is wrong: it analyzes images and video; it would be right for checking photos.\n\"Amazon Textract\" is wrong: it pulls text out of scans without judging it; it would be right for paper feedback forms.\n\"Amazon Lex\" is wrong: it runs conversations; it would be right for asking members questions in a chat.",
+      "explanation": "Comprehend uses natural language processing to find sentiment in text.\n\"Amazon OpenSearch Service\" is wrong: it searches text rather than judging its mood; it would be right for finding reviews that mention a word.\n\"Amazon Textract\" is wrong: it pulls text out of scans without judging it; it would be right for paper feedback forms.\n\"Amazon Lex\" is wrong: it runs conversations; it would be right for asking members questions in a chat.",
       "simplePrompt": "Which service tells if reviews sound happy?",
-      "simpleExplanation": "Comprehend reads the mood of text.\n\"Amazon Rekognition\" is wrong: it fits pictures.\n\"Amazon Textract\" is wrong: it fits reading scanned paper.\n\"Amazon Lex\" is wrong: it fits a chatbot.",
+      "simpleExplanation": "Comprehend reads the mood of text.\n\"Amazon OpenSearch Service\" is wrong: it fits looking words up.\n\"Amazon Textract\" is wrong: it fits reading scanned paper.\n\"Amazon Lex\" is wrong: it fits a chatbot.",
       "sources": [
         "https://docs.aws.amazon.com/comprehend/latest/dg/what-is.html",
-        "https://docs.aws.amazon.com/rekognition/latest/dg/what-is.html",
         "https://docs.aws.amazon.com/textract/latest/dg/what-is.html",
-        "https://docs.aws.amazon.com/lexv2/latest/dg/what-is.html"
+        "https://docs.aws.amazon.com/lexv2/latest/dg/what-is.html",
+        "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/what-is.html"
       ]
     },
     {
@@ -2969,7 +2958,7 @@
       "tags": [
         "AI services"
       ],
-      "prompt": "PhotoNest wants a row of albums picked for each member from what that member has viewed. Which service is built for this?",
+      "prompt": "PhotoNest wants each member to see a row of albums that fits what that member has viewed. Which service is built for this?",
       "options": [
         {
           "id": "a",
@@ -2988,18 +2977,18 @@
         },
         {
           "id": "d",
-          "text": "Amazon Quick Sight",
+          "text": "Amazon OpenSearch Service",
           "correct": false
         }
       ],
-      "explanation": "Personalize uses your data to recommend items to users.\n\"Amazon Comprehend\" is wrong: it analyzes text rather than ranking items for a user.\n\"Amazon Rekognition\" is wrong: it analyzes pictures, not viewing history.\n\"Amazon Quick Sight\" is wrong: it shows data in dashboards and does not pick items for a user.",
-      "simplePrompt": "Which service suggests albums to each person?",
-      "simpleExplanation": "Personalize makes recommendations.\n\"Amazon Comprehend\" is wrong: that studies writing.\n\"Amazon Rekognition\" is wrong: that looks at pictures.\n\"Amazon Quick Sight\" is wrong: that draws charts.",
+      "explanation": "Personalize uses your data to recommend items to users.\n\"Amazon Comprehend\" is wrong: it analyzes text rather than ranking items for a user.\n\"Amazon Rekognition\" is wrong: it analyzes pictures, not viewing history.\n\"Amazon OpenSearch Service\" is wrong: it is for search and log analytics rather than picking items for a user.",
+      "simplePrompt": "Which service shows each person albums they may like?",
+      "simpleExplanation": "Personalize makes recommendations.\n\"Amazon Comprehend\" is wrong: that studies writing.\n\"Amazon Rekognition\" is wrong: that looks at pictures.\n\"Amazon OpenSearch Service\" is wrong: that is for searching.",
       "sources": [
         "https://docs.aws.amazon.com/personalize/latest/dg/what-is-personalize.html",
         "https://docs.aws.amazon.com/comprehend/latest/dg/what-is.html",
         "https://docs.aws.amazon.com/rekognition/latest/dg/what-is.html",
-        "https://docs.aws.amazon.com/quick/latest/userguide/what-is.html"
+        "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/what-is.html"
       ]
     },
     {
@@ -3012,7 +3001,7 @@
         "AI services"
       ],
       "compares": "cmp-vision-docs",
-      "prompt": "Which service can compare a member's new selfie with their profile photo?",
+      "prompt": "Which service can compare a member's new selfie with their profile photo, with no model to train?",
       "options": [
         {
           "id": "a",
@@ -3021,28 +3010,22 @@
         },
         {
           "id": "b",
-          "text": "Amazon Lex",
-          "correct": false
+          "text": "Amazon Rekognition",
+          "correct": true
         },
         {
           "id": "c",
-          "text": "Amazon Comprehend",
+          "text": "Amazon SageMaker AI",
           "correct": false
-        },
-        {
-          "id": "d",
-          "text": "Amazon Rekognition",
-          "correct": true
         }
       ],
-      "explanation": "Rekognition analyzes and compares faces, for example to verify a user.\n\"Amazon Textract\" is wrong: it reads documents, including identity documents, rather than comparing faces.\n\"Amazon Lex\" is wrong: it builds voice and text chatbots and does not compare photos.\n\"Amazon Comprehend\" is wrong: it analyzes text, not images.",
-      "simplePrompt": "Which service checks two face photos match?",
-      "simpleExplanation": "Rekognition can compare faces.\n\"Amazon Textract\" is wrong: that reads documents.\n\"Amazon Lex\" is wrong: that builds chatbots.\n\"Amazon Comprehend\" is wrong: that studies text.",
+      "explanation": "Rekognition analyzes and compares faces, for example to verify a user.\n\"Amazon Textract\" is wrong: it reads documents, including identity documents, rather than comparing faces.\n\"Amazon SageMaker AI\" is wrong: it is for building, training and hosting your own models.",
+      "simplePrompt": "Which ready service checks that two face photos match?",
+      "simpleExplanation": "Rekognition can compare faces.\n\"Amazon Textract\" is wrong: that reads documents.\n\"Amazon SageMaker AI\" is wrong: that is for making your own model.",
       "sources": [
         "https://docs.aws.amazon.com/rekognition/latest/dg/what-is.html",
         "https://docs.aws.amazon.com/textract/latest/dg/what-is.html",
-        "https://docs.aws.amazon.com/lexv2/latest/dg/what-is.html",
-        "https://docs.aws.amazon.com/comprehend/latest/dg/what-is.html"
+        "https://docs.aws.amazon.com/sagemaker/latest/dg/whatis.html"
       ]
     },
     {
@@ -3131,7 +3114,7 @@
         },
         {
           "id": "b",
-          "text": "You choose a training algorithm before first use",
+          "text": "You write the training code yourself before first use",
           "correct": false
         },
         {
@@ -3146,15 +3129,16 @@
         },
         {
           "id": "e",
-          "text": "You need significant ML expertise to use them",
+          "text": "They answer open-ended requests typed as prompts",
           "correct": false
         }
       ],
-      "explanation": "The AI services are pre-trained for specific tasks, and you can shape input data and some settings.\n\"You download the trained model and host it\" is wrong: you generally do not get the underlying model.\n\"You choose a training algorithm before first use\" is wrong: choosing algorithms and frameworks belongs to SageMaker AI.\n\"You need significant ML expertise to use them\" is wrong: significant expertise is what the framework and infrastructure layer needs.",
+      "explanation": "The AI services are pre-trained for specific tasks, and you can shape input data and some settings.\n\"You download the trained model and host it\" is wrong: you generally do not get the underlying model.\n\"You write the training code yourself before first use\" is wrong: the models are already trained; bringing your own algorithms is SageMaker AI work.\n\"They answer open-ended requests typed as prompts\" is wrong: adapting through prompts describes foundation models; these services are built for set tasks.",
       "simplePrompt": "Pick TWO facts about ready-made AI services.",
-      "simpleExplanation": "They are trained already and you can tune a few things.\n\"You download the trained model and host it\" is wrong: the model stays with AWS.\n\"You choose a training algorithm before first use\" is wrong: that is for building your own model.\n\"You need significant ML expertise to use them\" is wrong: they are made to be easy to use.",
+      "simpleExplanation": "They are trained already and you can tune a few things.\n\"You download the trained model and host it\" is wrong: the model stays with AWS.\n\"You write the training code yourself before first use\" is wrong: they are trained already.\n\"They answer open-ended requests typed as prompts\" is wrong: that is how large general models work.",
       "sources": [
-        "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/ml-guide.html"
+        "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/ml-guide.html",
+        "https://aws.amazon.com/what-is/foundation-models/"
       ]
     },
     {
@@ -3296,13 +3280,13 @@
         },
         {
           "id": "e",
-          "text": "It is offered for each foundation model",
+          "text": "It works without training examples",
           "correct": false
         }
       ],
-      "explanation": "Fine-tuning changes model parameters using your data and suits matching style or domain standards.\n\"It lets answers point to their source document\" is wrong: fine-tuning gives no source references; RAG can.\n\"It takes in a new document within minutes\" is wrong: that speed belongs to RAG; fine-tuning takes hours to days.\n\"It is offered for each foundation model\" is wrong: it is not available for every model.",
+      "explanation": "Fine-tuning changes model parameters using your data and suits matching style or domain standards.\n\"It lets answers point to their source document\" is wrong: fine-tuning gives no source references; RAG can.\n\"It takes in a new document within minutes\" is wrong: that speed belongs to RAG; fine-tuning takes hours to days.\n\"It works without training examples\" is wrong: it trains on your data, and supervised fine-tuning uses labeled examples.",
       "simplePrompt": "Pick TWO facts about fine-tuning.",
-      "simpleExplanation": "It retrains the model to follow your style.\n\"It lets answers point to their source document\" is wrong: it cannot show where facts came from.\n\"It takes in a new document within minutes\" is wrong: it is much slower than that.\n\"It is offered for each foundation model\" is wrong: some models do not offer it.",
+      "simpleExplanation": "It retrains the model to follow your style.\n\"It lets answers point to their source document\" is wrong: it cannot show where facts came from.\n\"It takes in a new document within minutes\" is wrong: it is much slower than that.\n\"It works without training examples\" is wrong: it needs examples to learn from.",
       "sources": [
         "https://docs.aws.amazon.com/prescriptive-guidance/latest/retrieval-augmented-generation-options/rag-vs-fine-tuning.html",
         "https://docs.aws.amazon.com/bedrock/latest/userguide/custom-models.html"
@@ -3364,7 +3348,7 @@
       "options": [
         {
           "id": "a",
-          "text": "Requests are priced by the token",
+          "text": "Answers can contain offensive wording",
           "correct": false
         },
         {
@@ -3379,7 +3363,7 @@
         },
         {
           "id": "d",
-          "text": "Choosing among many models is hard",
+          "text": "A model cannot carry out actions by itself",
           "correct": false
         },
         {
@@ -3388,13 +3372,14 @@
           "correct": true
         }
       ],
-      "explanation": "RAG lets a model consult an authoritative source, helping with training cut-offs and false or outdated answers.\n\"Requests are priced by the token\" is wrong: pricing is not the limit RAG is described as addressing.\n\"Matching a house style takes much training work\" is wrong: matching a style is where fine-tuning fits.\n\"Choosing among many models is hard\" is wrong: RAG supplies knowledge to a model and does not pick one.",
+      "explanation": "RAG lets a model consult an authoritative source, helping with training cut-offs and false or outdated answers.\n\"Answers can contain offensive wording\" is wrong: screening what comes out is a safety matter rather than missing knowledge.\n\"Matching a house style takes much training work\" is wrong: matching a style is where fine-tuning fits.\n\"A model cannot carry out actions by itself\" is wrong: acting on tasks is what agents are built for.",
       "simplePrompt": "Pick TWO problems that looking things up helps with.",
-      "simpleExplanation": "Looking things up helps with old or wrong facts.\n\"Requests are priced by the token\" is wrong: that is about cost.\n\"Matching a house style takes much training work\" is wrong: style is for fine-tuning.\n\"Choosing among many models is hard\" is wrong: it does not choose models.",
+      "simpleExplanation": "Looking things up helps with old or wrong facts.\n\"Answers can contain offensive wording\" is wrong: that is about safety, not about missing facts.\n\"Matching a house style takes much training work\" is wrong: style is for fine-tuning.\n\"A model cannot carry out actions by itself\" is wrong: doing things is the job of agents.",
       "sources": [
         "https://aws.amazon.com/what-is/retrieval-augmented-generation/",
         "https://docs.aws.amazon.com/prescriptive-guidance/latest/retrieval-augmented-generation-options/rag-vs-fine-tuning.html",
-        "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/bedrock-or-sagemaker.html"
+        "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails.html",
+        "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/genai-guide.html"
       ]
     },
     {
@@ -3422,7 +3407,7 @@
         },
         {
           "id": "c",
-          "text": "Amazon Kinesis Data Streams",
+          "text": "Amazon RDS",
           "correct": false
         },
         {
@@ -3431,14 +3416,15 @@
           "correct": true
         }
       ],
-      "explanation": "Redshift is a data warehouse for complex joins across data gathered from many systems and kept for long-term reporting.\n\"Amazon Athena\" is wrong: it queries data where it lies; it would be right for occasional questions on files in S3.\n\"Amazon EMR\" is wrong: it runs big data frameworks; it would be right for custom Spark or Hadoop code.\n\"Amazon Kinesis Data Streams\" is wrong: it takes in records in real time rather than keeping a warehouse; it would be right for live processing.",
+      "explanation": "Redshift is a data warehouse for complex joins across data gathered from many systems and kept for long-term reporting.\n\"Amazon Athena\" is wrong: it queries data where it lies; it would be right for occasional questions on files in S3.\n\"Amazon EMR\" is wrong: it runs big data frameworks; it would be right for custom Spark or Hadoop code.\n\"Amazon RDS\" is wrong: it runs relational databases for day-to-day transactions; it would be right for the app's live order records.",
       "simplePrompt": "Where should this data live for reports?",
-      "simpleExplanation": "Redshift is the warehouse for long-term reports.\n\"Amazon Athena\" is wrong: it fits quick questions on files.\n\"Amazon EMR\" is wrong: it fits your own big data code.\n\"Amazon Kinesis Data Streams\" is wrong: it fits live streams.",
+      "simpleExplanation": "Redshift is the warehouse for long-term reports.\n\"Amazon Athena\" is wrong: it fits quick questions on files.\n\"Amazon EMR\" is wrong: it fits your own big data code.\n\"Amazon RDS\" is wrong: it fits the app's everyday records.",
       "sources": [
         "https://docs.aws.amazon.com/athena/latest/ug/when-should-i-use-ate.html",
         "https://docs.aws.amazon.com/redshift/latest/mgmt/welcome.html",
         "https://docs.aws.amazon.com/emr/latest/ManagementGuide/emr-what-is-emr.html",
-        "https://docs.aws.amazon.com/streams/latest/dev/introduction.html"
+        "https://aws.amazon.com/compare/the-difference-between-olap-and-oltp/",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Welcome.html"
       ]
     },
     {
@@ -3649,18 +3635,17 @@
         },
         {
           "id": "d",
-          "text": "Add consumers that reread the log lines",
+          "text": "Run the searches outside business hours",
           "correct": false
         }
       ],
-      "explanation": "With pricing per data scanned, compressing and partitioning reduce the cost of each query.\n\"Run a Glue crawler over the bucket first\" is wrong: a crawler records table definitions and does not reduce the bytes scanned; it would be right for discovering the schema.\n\"Load the logs into Redshift tables first\" is wrong: that adds a warehouse for a few searches; it would be right for heavy, regular reporting.\n\"Add consumers that reread the log lines\" is wrong: consumers belong to streaming and do not change what a query scans; it would be right for live processing.",
+      "explanation": "With pricing per data scanned, compressing and partitioning reduce the cost of each query.\n\"Run a Glue crawler over the bucket first\" is wrong: a crawler records table definitions and does not reduce the bytes scanned; it would be right for discovering the schema.\n\"Load the logs into Redshift tables first\" is wrong: that adds a warehouse for a few searches; it would be right for heavy, regular reporting.\n\"Run the searches outside business hours\" is wrong: the price follows the data scanned, not the time of day; moving them would be right only to keep them out of working hours.",
       "simplePrompt": "What makes each search cheaper?",
-      "simpleExplanation": "Less data read means a smaller bill.\n\"Run a Glue crawler over the bucket first\" is wrong: it fits finding the shape of data.\n\"Load the logs into Redshift tables first\" is wrong: it fits big regular reports.\n\"Add consumers that reread the log lines\" is wrong: it fits live streams.",
+      "simpleExplanation": "Less data read means a smaller bill.\n\"Run a Glue crawler over the bucket first\" is wrong: it fits finding the shape of data.\n\"Load the logs into Redshift tables first\" is wrong: it fits big regular reports.\n\"Run the searches outside business hours\" is wrong: the time does not change the price; it fits keeping work out of busy hours.",
       "sources": [
         "https://aws.amazon.com/athena/pricing/",
         "https://docs.aws.amazon.com/glue/latest/dg/add-crawler.html",
-        "https://docs.aws.amazon.com/athena/latest/ug/when-should-i-use-ate.html",
-        "https://docs.aws.amazon.com/streams/latest/dev/introduction.html"
+        "https://docs.aws.amazon.com/athena/latest/ug/when-should-i-use-ate.html"
       ]
     },
     {
@@ -3682,7 +3667,7 @@
         },
         {
           "id": "b",
-          "text": "It must import data before showing it",
+          "text": "It imports data before it can show it",
           "correct": false
         },
         {
@@ -3697,17 +3682,17 @@
         },
         {
           "id": "e",
-          "text": "It runs Hadoop jobs on a cluster",
+          "text": "It transforms records and writes them to a new store",
           "correct": false
         }
       ],
-      "explanation": "Quick Sight dashboards can be embedded, and it can import data into SPICE or query the source directly.\n\"It must import data before showing it\" is wrong: it can either import into SPICE or query the source directly.\n\"It is the whole of Amazon Quick\" is wrong: Quick is wider, with chat, agents and automation as well.\n\"It runs Hadoop jobs on a cluster\" is wrong: that is what EMR does.",
+      "explanation": "Quick Sight dashboards can be embedded, and it can import data into SPICE or query the source directly.\n\"It imports data before it can show it\" is wrong: it can either import into SPICE or query the source directly.\n\"It is the whole of Amazon Quick\" is wrong: Quick is wider, with chat, agents and automation as well.\n\"It transforms records and writes them to a new store\" is wrong: that is data preparation work, as Glue does.",
       "simplePrompt": "Pick TWO facts about Quick Sight.",
-      "simpleExplanation": "Its charts can sit inside your app and read data live.\n\"It must import data before showing it\" is wrong: importing is one choice, not a must.\n\"It is the whole of Amazon Quick\" is wrong: it is only one part of Quick.\n\"It runs Hadoop jobs on a cluster\" is wrong: that is a big data service.",
+      "simpleExplanation": "Its charts can sit inside your app and read data live.\n\"It imports data before it can show it\" is wrong: importing is one choice, not a need.\n\"It is the whole of Amazon Quick\" is wrong: it is only one part of Quick.\n\"It transforms records and writes them to a new store\" is wrong: that is Glue's kind of job.",
       "sources": [
         "https://docs.aws.amazon.com/quick/latest/userguide/what-is.html",
         "https://docs.aws.amazon.com/quick/latest/userguide/spice.html",
-        "https://docs.aws.amazon.com/emr/latest/ManagementGuide/emr-what-is-emr.html"
+        "https://docs.aws.amazon.com/glue/latest/dg/what-is-glue.html"
       ]
     },
     {
@@ -3782,7 +3767,7 @@
         },
         {
           "id": "c",
-          "text": "Its structure is applied when data is read",
+          "text": "Its structure is usually applied when data is read",
           "correct": false
         },
         {
@@ -3792,16 +3777,17 @@
         },
         {
           "id": "e",
-          "text": "It favours large, low-cost storage of any format",
+          "text": "It records an application's live transactions",
           "correct": false
         }
       ],
-      "explanation": "A warehouse usually has its schema designed first and holds curated data for fast queries.\n\"It keeps raw data that may be unverified\" is wrong: that describes a data lake.\n\"Its structure is applied when data is read\" is wrong: applying the schema on reading is typical of a lake.\n\"It favours large, low-cost storage of any format\" is wrong: that describes a lake.",
+      "explanation": "A warehouse usually has its schema designed first and holds curated data for fast queries.\n\"It keeps raw data that may be unverified\" is wrong: that describes a data lake.\n\"Its structure is usually applied when data is read\" is wrong: applying the schema on reading is typical of a lake.\n\"It records an application's live transactions\" is wrong: recording transactions is what a transaction database does.",
       "simplePrompt": "Pick TWO facts about a warehouse.",
-      "simpleExplanation": "A warehouse keeps tidy data shaped for quick answers.\n\"It keeps raw data that may be unverified\" is wrong: that is a lake.\n\"Its structure is applied when data is read\" is wrong: that is how a lake works.\n\"It favours large, low-cost storage of any format\" is wrong: that is a lake.",
+      "simpleExplanation": "A warehouse keeps tidy data shaped for quick answers.\n\"It keeps raw data that may be unverified\" is wrong: that is a lake.\n\"Its structure is usually applied when data is read\" is wrong: that is how a lake works.\n\"It records an application's live transactions\" is wrong: that is the app's working database.",
       "sources": [
         "https://aws.amazon.com/compare/the-difference-between-a-data-warehouse-data-lake-and-data-mart/",
-        "https://aws.amazon.com/what-is/data-lake/"
+        "https://aws.amazon.com/what-is/data-lake/",
+        "https://aws.amazon.com/compare/the-difference-between-olap-and-oltp/"
       ]
     }
   ]

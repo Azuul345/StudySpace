@@ -28,7 +28,7 @@ export const HIDDEN_UNTIL_ANSWERED = new Set([
   'scaling-012', 'scaling-019', 'scaling-020', 'scaling-021', 'scaling-023', 'scaling-075', 'scaling-080', 'scaling-059', 'scaling-054',
   'migration-009', 'migration-021', 'migration-022', 'migration-023', 'migration-024', 'migration-025', 'migration-040', 'migration-074', 'migration-076', 'migration-077', 'migration-078', 'migration-068', 'migration-073', 'migration-038', 'migration-043', 'migration-055', 'migration-062', 'migration-063', 'migration-065', 'migration-066',
   'fc-s09-11', 'svc-dms', 'svc-sct', 'svc-dms-schema-conversion', 'svc-transfer-family',
-  'wellarch-008', 'wellarch-036', 'aidata-002', 'aidata-003', 'aidata-008', 'aidata-016', 'aidata-039',
+  'wellarch-008', 'wellarch-036', 'aidata-002', 'aidata-003', 'aidata-008', 'aidata-016', 'aidata-039', 'aidata-036', 'wellarch-035',
 ])
 
 /// A string is the full words (plural: add s). A pair gives [singular, plural].
