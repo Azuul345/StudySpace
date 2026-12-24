@@ -29,30 +29,30 @@
       "https://docs.aws.amazon.com/elasticloadbalancing/latest/userguide/how-elastic-load-balancing-works.html",
       "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/introduction.html",
       "https://docs.aws.amazon.com/elasticloadbalancing/latest/network/introduction.html",
-      "https://docs.aws.amazon.com/decision-guides/latest/sns-or-sqs-or-eventbridge/sns-or-sqs-or-eventbridge.html",
+      "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/sns-or-sqs-or-eventbridge.html",
       "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html",
       "https://docs.aws.amazon.com/sns/latest/dg/welcome.html",
       "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-event-bus.html",
-      "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_prevent_interaction_failure_loosely_coupled_system.html"
+      "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel04-bp02.html"
     ]
   },
   "story": "Chapter 7: PhotoNest survives being popular. A well-known traveller shares an album, and by lunchtime the site crawls. Tomas's first idea is a much bigger server. Maya asks what happens when that one is also too small, or simply breaks.\n\nSo they stop thinking of one precious machine. They run several ordinary web servers that remember nothing about their visitors, let a group add and remove them as demand moves, and put a load balancer at the front door.\n\nThe next trouble hides inside the app. Uploading a photo waits for the preview, the tags and the backup, and when one of them stalls, everything stalls. They begin to leave notes instead of waiting: a line of jobs for the workers, an announcement that several listeners hear, a sorting desk for news from the payment company.\n\nNot everything can wait. A member paying for a photo book wants an answer now. By autumn, Maya and Tomas ask two questions before connecting any two parts: does someone need the reply this very moment, and what should happen if the other side is not there?",
   "triggerWords": [
-    "bigger server = vertical scaling",
-    "more servers = horizontal scaling",
-    "add and remove as needed = elasticity",
+    "bigger server = scale up",
+    "more servers = scale out",
+    "add and remove as needed = an elastic design",
     "hold CPU near a value = target tracking",
     "known date and time = scheduled scaling",
     "daily or weekly pattern = predictive",
-    "route by URL path = Application Load Balancer",
-    "static IP or UDP = Network Load Balancer",
-    "third-party firewalls = Gateway Load Balancer",
-    "buffer work for slow consumers = SQS",
+    "route by URL path = the Application type of load balancer",
+    "static IP or UDP = the Network type of load balancer",
+    "third-party firewalls = the Gateway type of load balancer",
+    "buffer work for slow consumers = use SQS",
     "order and no duplicates = FIFO",
-    "keeps failing = dead-letter queue",
-    "one message, many receivers = SNS",
-    "one topic, many queues = fan-out",
-    "SaaS events, routed by content = EventBridge",
+    "keeps failing = a dead-letter SQS queue",
+    "one message, many receivers = use SNS",
+    "one topic, many queues = fan the message out",
+    "SaaS events, routed by content = use EventBridge",
     "any server, any request = stateless"
   ],
   "decisionCards": [
@@ -331,8 +331,7 @@
       "simpleExplanation": "Making one machine stronger is vertical scaling.\n\"High availability\" is wrong: that is about how much of the time the app works.\n\"Horizontal scaling\" is wrong: that adds more machines.\n\"Elasticity\" is wrong: that is growing and shrinking with need.",
       "sources": [
         "https://docs.aws.amazon.com/wellarchitected/latest/framework/definitions.html",
-        "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_prevent_interaction_failure_loosely_coupled_system.html",
-        "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/availability.html"
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel-availability-and-recovery-objectives.html"
       ]
     },
     {
@@ -371,7 +370,7 @@
       "simplePrompt": "How can any web server handle any member's next click, even after servers are swapped?",
       "simpleExplanation": "Store sign-in session data outside the servers, so every server can read it.\n\"Turn on sticky sessions at the load balancer\" is wrong: they keep a member tied to one server.\n\"Store each session on the web server's own EBS volume\" is wrong: the session stays on that one server's disk.\n\"Lengthen the target group's deregistration delay\" is wrong: it only helps requests that are already running.",
       "sources": [
-        "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_mitigate_interaction_failure_stateless.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel05-bp06.html",
         "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-target-groups.html",
         "https://docs.aws.amazon.com/wellarchitected/latest/framework/definitions.html",
         "https://docs.aws.amazon.com/autoscaling/ec2/userguide/asg-capacity-limits.html",
@@ -563,12 +562,14 @@
           "correct": true
         }
       ],
-      "explanation": "Every account has a default event bus that receives events from AWS services.\n\"A partner event bus\" is wrong: it receives SaaS partner events after you associate it with a partner event source.\n\"A custom event bus\" is wrong: AWS service events arrive on the default event bus that every account already has.",
+      "explanation": "Every account has a default event bus that receives events from AWS services. Amazon EventBridge was formerly called CloudWatch Events, and the rule-based custom bus is now named Custom Event Bus - Classic.\n\"A partner event bus\" is wrong: it receives SaaS partner events after you associate it with a partner event source.\n\"A custom event bus\" is wrong: AWS service events arrive on the default event bus that every account already has.",
       "simplePrompt": "Which bus do AWS services send events to?",
-      "simpleExplanation": "Every account comes with the default bus.\n\"A partner event bus\" is wrong: it is for events from outside software companies.\n\"A custom event bus\" is wrong: AWS events go to the default one.",
+      "simpleExplanation": "Every account comes with the default bus. EventBridge used to be called CloudWatch Events.\n\"A partner event bus\" is wrong: it is for events from outside software companies.\n\"A custom event bus\" is wrong: AWS events go to the default one.",
       "sources": [
         "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-event-bus.html",
-        "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-saas.html"
+        "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-saas.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/automating-ec2-auto-scaling-with-eventbridge.html",
+        "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-custom-bus-what-is.html"
       ]
     },
     {
@@ -603,14 +604,15 @@
           "correct": false
         }
       ],
-      "explanation": "With deregistration delay, no new requests go to the leaving target while in-flight ones finish.\n\"Sticky sessions\" is wrong: they use cookies to support a session's tie to a target.\n\"Cross-zone load balancing\" is wrong: it concerns how nodes spread traffic over targets in different Availability Zones.\n\"Health checks\" is wrong: they find unhealthy targets so traffic is routed only to healthy ones.",
+      "explanation": "With deregistration delay, no new requests go to the leaving target while in-flight ones finish. Classic Load Balancers call their similar setting connection draining.\n\"Sticky sessions\" is wrong: they use cookies to support a session's tie to a target.\n\"Cross-zone load balancing\" is wrong: it concerns how nodes spread traffic over targets in different Availability Zones.\n\"Health checks\" is wrong: they find unhealthy targets so traffic is routed only to healthy ones.",
       "simplePrompt": "Which setting lets running requests finish before a server leaves?",
-      "simpleExplanation": "The delay gives ongoing requests time to end.\n\"Sticky sessions\" is wrong: they keep a user on the same server.\n\"Cross-zone load balancing\" is wrong: it is about sharing traffic across zones.\n\"Health checks\" is wrong: they look for sick servers.",
+      "simpleExplanation": "The delay gives ongoing requests time to end. The older Classic Load Balancer calls this connection draining.\n\"Sticky sessions\" is wrong: they keep a user on the same server.\n\"Cross-zone load balancing\" is wrong: it is about sharing traffic across zones.\n\"Health checks\" is wrong: they look for sick servers.",
       "sources": [
         "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-target-groups.html",
         "https://docs.aws.amazon.com/elasticloadbalancing/latest/userguide/how-elastic-load-balancing-works.html",
         "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/introduction.html",
-        "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-target-group-attributes.html"
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-target-group-attributes.html",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/classic/config-conn-drain.html"
       ]
     },
     {
@@ -721,7 +723,7 @@
         "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-queue-types.html",
         "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/quotas-messages.html",
         "https://docs.aws.amazon.com/sns/latest/dg/welcome.html",
-        "https://docs.aws.amazon.com/decision-guides/latest/sns-or-sqs-or-eventbridge/sns-or-sqs-or-eventbridge.html"
+        "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/sns-or-sqs-or-eventbridge.html"
       ]
     },
     {
@@ -768,7 +770,7 @@
         "https://docs.aws.amazon.com/elasticloadbalancing/latest/userguide/how-elastic-load-balancing-works.html",
         "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/introduction.html",
         "https://docs.aws.amazon.com/autoscaling/ec2/userguide/health-checks-overview.html",
-        "https://docs.aws.amazon.com/decision-guides/latest/sns-or-sqs-or-eventbridge/sns-or-sqs-or-eventbridge.html",
+        "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/sns-or-sqs-or-eventbridge.html",
         "https://docs.aws.amazon.com/autoscaling/ec2/userguide/what-is-amazon-ec2-auto-scaling.html"
       ]
     },
@@ -898,7 +900,7 @@
       "simplePrompt": "Pick TWO jobs that can wait in a queue.",
       "simpleExplanation": "Queue the work nobody is waiting for.\n\"Checking a password during sign-in\" is wrong: the user is waiting.\n\"Confirming that a new username is free\" is wrong: the person is waiting for it.\n\"Showing a print price on the order page\" is wrong: the price is needed now.",
       "sources": [
-        "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_prevent_interaction_failure_loosely_coupled_system.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel04-bp02.html",
         "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/quotas-messages.html"
       ]
     },
@@ -949,7 +951,6 @@
         "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/create-https-listener.html",
         "https://docs.aws.amazon.com/elasticloadbalancing/latest/network/introduction.html",
         "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-target-groups.html",
-        "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_mitigate_interaction_failure_stateless.html",
         "https://docs.aws.amazon.com/autoscaling/ec2/userguide/what-is-amazon-ec2-auto-scaling.html"
       ]
     },
@@ -969,7 +970,7 @@
       "explanation": "This is false because tight coupling lets a change or failure in one component affect others, which loose coupling helps prevent.",
       "simpleExplanation": "This is false: close links let trouble spread.",
       "sources": [
-        "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_prevent_interaction_failure_loosely_coupled_system.html"
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel04-bp02.html"
       ]
     },
     {
@@ -1005,7 +1006,7 @@
       "simplePrompt": "What should go between the order page and the program?",
       "simpleExplanation": "A queue holds each order until the program has processed it.\n\"Amazon SNS\" is wrong: it sends messages out right away; it fits telling many receivers at once.\n\"Amazon EventBridge\" is wrong: it forwards events; it fits sorting events by what they say.",
       "sources": [
-        "https://docs.aws.amazon.com/decision-guides/latest/sns-or-sqs-or-eventbridge/sns-or-sqs-or-eventbridge.html",
+        "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/sns-or-sqs-or-eventbridge.html",
         "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-event-bus.html"
       ]
     },
@@ -1088,7 +1089,7 @@
       "sources": [
         "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-queue-types.html",
         "https://aws.amazon.com/sns/faqs/",
-        "https://docs.aws.amazon.com/decision-guides/latest/sns-or-sqs-or-eventbridge/sns-or-sqs-or-eventbridge.html"
+        "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/sns-or-sqs-or-eventbridge.html"
       ]
     },
     {
@@ -1133,8 +1134,8 @@
         "https://docs.aws.amazon.com/sns/latest/dg/sns-sqs-as-subscriber.html",
         "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html",
         "https://docs.aws.amazon.com/sns/latest/dg/sns-message-delivery-retries.html",
-        "https://docs.aws.amazon.com/decision-guides/latest/sns-or-sqs-or-eventbridge/sns-or-sqs-or-eventbridge.html",
-        "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_prevent_interaction_failure_loosely_coupled_system.html"
+        "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/sns-or-sqs-or-eventbridge.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel04-bp02.html"
       ]
     },
     {
@@ -1176,7 +1177,7 @@
       "simpleExplanation": "EventBridge accepts partner events and routes them by their content.\n\"Amazon SNS\" is wrong: partners plug into event buses, not topics; it fits sending your own message to many.\n\"Amazon SQS\" is wrong: a queue cannot sort by content; it fits holding work.\n\"Amazon EventBridge Scheduler\" is wrong: it works by the clock; it fits timed jobs.",
       "sources": [
         "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-saas.html",
-        "https://docs.aws.amazon.com/decision-guides/latest/sns-or-sqs-or-eventbridge/sns-or-sqs-or-eventbridge.html",
+        "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/sns-or-sqs-or-eventbridge.html",
         "https://docs.aws.amazon.com/scheduler/latest/UserGuide/what-is-scheduler.html"
       ]
     },
@@ -1426,10 +1427,10 @@
       "simplePrompt": "How should the website ask for the answer?",
       "simpleExplanation": "The member is waiting, so ask and get the answer straight away.\n\"With a publish to a topic that the component joins\" is wrong: no answer comes back; it fits telling several receivers.\n\"With an event on the default bus that a rule forwards\" is wrong: the page gets no result back; it fits reacting to events.\n\"With a queued message the component long polls for\" is wrong: the request still waits in a line; it fits work nobody is waiting on.",
       "sources": [
-        "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_prevent_interaction_failure_loosely_coupled_system.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel04-bp02.html",
         "https://docs.aws.amazon.com/sns/latest/dg/welcome.html",
         "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-rules.html",
-        "https://docs.aws.amazon.com/decision-guides/latest/sns-or-sqs-or-eventbridge/sns-or-sqs-or-eventbridge.html",
+        "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/sns-or-sqs-or-eventbridge.html",
         "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-short-and-long-polling.html"
       ]
     },
@@ -1469,8 +1470,8 @@
       "simplePrompt": "Why use many small servers instead of one huge one?",
       "simpleExplanation": "If one small server fails, the others carry on.\n\"No load balancer is then needed in front\" is wrong: traffic still has to be shared.\n\"Each server then fails far less often\" is wrong: each server can still fail.\n\"Each server can then keep its own sessions\" is wrong: that ties users to one server.",
       "sources": [
-        "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/design-principles.html",
-        "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_mitigate_interaction_failure_stateless.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel-design-principles.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel05-bp06.html",
         "https://docs.aws.amazon.com/elasticloadbalancing/latest/userguide/how-elastic-load-balancing-works.html",
         "https://docs.aws.amazon.com/wellarchitected/latest/framework/definitions.html"
       ]
@@ -1806,7 +1807,7 @@
         }
       ],
       "explanation": "An Application Load Balancer requires at least two Availability Zones.\n\"Three\" is wrong: more zones can be used, but the minimum is two.\n\"One\" is wrong: an Application Load Balancer needs at least two zones.",
-      "simplePrompt": "In how many zones must this load balancer be, at least?",
+      "simplePrompt": "At least how many zones must an Application Load Balancer be in?",
       "simpleExplanation": "It needs two zones.\n\"Three\" is wrong: you may use three but do not have to.\n\"One\" is wrong: one is not enough.",
       "sources": [
         "https://docs.aws.amazon.com/elasticloadbalancing/latest/userguide/how-elastic-load-balancing-works.html"
@@ -1882,7 +1883,7 @@
         }
       ],
       "explanation": "An HTTPS listener terminates TLS at the load balancer using a server certificate.\n\"Inside AWS Certificate Manager\" is wrong: it can supply the certificate, but it does not receive the client's connection.\n\"On each registered target instance\" is wrong: the HTTPS listener ends TLS at the load balancer, using a server certificate.\n\"At the DNS record for the load balancer\" is wrong: DNS returns the addresses of the load balancer and receives no client connection.",
-      "simplePrompt": "Where is the visitor's encrypted connection opened up?",
+      "simplePrompt": "With an HTTPS listener on an Application Load Balancer, where is the visitor's encryption opened?",
       "simpleExplanation": "The load balancer decrypts the traffic.\n\"Inside AWS Certificate Manager\" is wrong: it only provides the certificate.\n\"On each registered target instance\" is wrong: the load balancer does it first.\n\"At the DNS record for the load balancer\" is wrong: DNS only gives out addresses.",
       "sources": [
         "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/create-https-listener.html",
@@ -2041,16 +2042,17 @@
           "correct": false
         }
       ],
-      "explanation": "EventBridge Scheduler runs one-time or recurring invocations of many AWS service APIs.\n\"An Auto Scaling scheduled action\" is wrong: it changes the capacity of a group, not runs a task of your choice.\n\"An SQS message timer\" is wrong: it delays a message by 15 minutes at most.\n\"A lifecycle hook on an instance\" is wrong: a lifecycle hook pauses an instance that is launching or terminating; it is not a way to schedule a task.",
+      "explanation": "EventBridge Scheduler runs one-time or recurring invocations of many AWS service APIs. The older EventBridge scheduled rules are now a legacy feature.\n\"An Auto Scaling scheduled action\" is wrong: it changes the capacity of a group, not runs a task of your choice.\n\"An SQS message timer\" is wrong: it delays a message by 15 minutes at most.\n\"A lifecycle hook on an instance\" is wrong: a lifecycle hook pauses an instance that is launching or terminating; it is not a way to schedule a task.",
       "simplePrompt": "What can start a job once, a few days ahead?",
-      "simpleExplanation": "Scheduler is made for timed jobs.\n\"An Auto Scaling scheduled action\" is wrong: it only changes the number of servers.\n\"An SQS message timer\" is wrong: it only waits a few minutes.\n\"A lifecycle hook on an instance\" is wrong: a hook only pauses a server.",
+      "simpleExplanation": "Scheduler is made for timed jobs. The older way, EventBridge scheduled rules, is now called legacy.\n\"An Auto Scaling scheduled action\" is wrong: it only changes the number of servers.\n\"An SQS message timer\" is wrong: it only waits a few minutes.\n\"A lifecycle hook on an instance\" is wrong: a hook only pauses a server.",
       "sources": [
         "https://docs.aws.amazon.com/scheduler/latest/UserGuide/what-is-scheduler.html",
         "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/quotas-messages.html",
         "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-delay-queues.html",
         "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-scheduled-scaling.html",
         "https://docs.aws.amazon.com/sns/latest/dg/sns-message-filtering.html",
-        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/lifecycle-hooks.html"
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/lifecycle-hooks.html",
+        "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-create-rule-schedule.html"
       ]
     },
     {
@@ -2191,7 +2193,7 @@
       ],
       "statement": "When a target group is attached to an Auto Scaling group, new instances are registered with it automatically.",
       "answer": true,
-      "simplePrompt": "New servers in the group join the load balancer's list by themselves.",
+      "simplePrompt": "With a load balancer target group attached to the group, new servers are registered by themselves.",
       "explanation": "This is true because instances of a group with an attached target group are registered and deregistered automatically.",
       "simpleExplanation": "This is true: the group adds and removes them for you.",
       "sources": [
@@ -2215,7 +2217,7 @@
       "explanation": "This is false because SQS itself cannot pick a consumer by message content, while topics filter and event buses match patterns.",
       "simpleExplanation": "This is false: a queue does not sort by content.",
       "sources": [
-        "https://docs.aws.amazon.com/decision-guides/latest/sns-or-sqs-or-eventbridge/sns-or-sqs-or-eventbridge.html"
+        "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/sns-or-sqs-or-eventbridge.html"
       ]
     },
     {
@@ -2326,7 +2328,7 @@
         "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-queue-types.html",
         "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html",
         "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/quotas-messages.html",
-        "https://docs.aws.amazon.com/decision-guides/latest/sns-or-sqs-or-eventbridge/sns-or-sqs-or-eventbridge.html"
+        "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/sns-or-sqs-or-eventbridge.html"
       ]
     },
     {
@@ -2551,7 +2553,7 @@
       "sources": [
         "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html",
         "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/quotas-messages.html",
-        "https://docs.aws.amazon.com/decision-guides/latest/sns-or-sqs-or-eventbridge/sns-or-sqs-or-eventbridge.html"
+        "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/sns-or-sqs-or-eventbridge.html"
       ]
     },
     {
@@ -2855,7 +2857,7 @@
         }
       ],
       "explanation": "A Network Load Balancer picks targets by flow hash, and an internet-facing one can take an Elastic IP per subnet.\n\"It chooses targets by the URL path\" is wrong: routing by path is done at layer 7.\n\"It accepts Lambda functions as targets\" is wrong: its targets are instances, IP addresses or an Application Load Balancer.",
-      "simplePrompt": "Pick TWO true facts about this load balancer.",
+      "simplePrompt": "Pick TWO true facts about a Network Load Balancer.",
       "simpleExplanation": "Fixed addresses and hashed connections.\n\"It chooses targets by the URL path\" is wrong: it does not read web addresses.\n\"It accepts Lambda functions as targets\" is wrong: Lambda is not on its list.",
       "sources": [
         "https://docs.aws.amazon.com/elasticloadbalancing/latest/network/introduction.html",
@@ -2906,7 +2908,7 @@
       "simplePrompt": "Pick TWO things that are safe when servers remember nothing.",
       "simpleExplanation": "Swap or add servers as you like.\n\"Remove the load balancer in front of them\" is wrong: something must still share the visitors.\n\"Keep each user tied to one of them\" is wrong: there is no need to tie users.\n\"Change a running one's instance type\" is wrong: you must stop a server first.",
       "sources": [
-        "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_mitigate_interaction_failure_stateless.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel05-bp06.html",
         "https://docs.aws.amazon.com/elasticloadbalancing/latest/userguide/how-elastic-load-balancing-works.html",
         "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/change-instance-type-of-ebs-backed-instance.html"
       ]
@@ -3124,7 +3126,7 @@
       "simplePrompt": "What should the server send to?",
       "simpleExplanation": "One publish reaches many people.\n\"An EventBridge event bus\" is wrong: it routes events; it fits sorting by content.\n\"An SQS queue\" is wrong: a queue waits to be read; it fits holding work.",
       "sources": [
-        "https://docs.aws.amazon.com/decision-guides/latest/sns-or-sqs-or-eventbridge/sns-or-sqs-or-eventbridge.html",
+        "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/sns-or-sqs-or-eventbridge.html",
         "https://docs.aws.amazon.com/sns/latest/dg/welcome.html"
       ]
     },
@@ -3294,13 +3296,13 @@
         },
         {
           "id": "d",
-          "text": "A Gateway Load Balancer in front of both server groups",
+          "text": "A Gateway Load Balancer with an Application Load Balancer behind it",
           "correct": false
         }
       ],
-      "explanation": "A Network Load Balancer gives static addresses and can target an Application Load Balancer, which routes by path.\n\"An Application Load Balancer on its own with path rules\" is wrong: it routes by path but the fixed addresses come from a Network Load Balancer; it would be right if names rather than addresses were allowed.\n\"A Network Load Balancer with the servers as its targets\" is wrong: it works at layer 4 and does not route by path; it would be right if every request went to one group.\n\"A Gateway Load Balancer in front of both server groups\" is wrong: it is for passing traffic through appliances; it would be right for adding third-party firewalls.",
+      "explanation": "A Network Load Balancer gives static addresses and can target an Application Load Balancer, which routes by path.\n\"An Application Load Balancer on its own with path rules\" is wrong: it routes by path but the fixed addresses come from a Network Load Balancer; it would be right if names rather than addresses were allowed.\n\"A Network Load Balancer with the servers as its targets\" is wrong: it works at layer 4 and does not route by path; it would be right if every request went to one group.\n\"A Gateway Load Balancer with an Application Load Balancer behind it\" is wrong: it is for passing traffic through appliances; it would be right for adding third-party firewalls.",
       "simplePrompt": "Which setup does both?",
-      "simpleExplanation": "One gives fixed addresses, the other reads paths.\n\"An Application Load Balancer on its own with path rules\" is wrong: it lacks the fixed address part; it fits when names are fine.\n\"A Network Load Balancer with the servers as its targets\" is wrong: it cannot read paths; it fits a single server group.\n\"A Gateway Load Balancer in front of both server groups\" is wrong: it is for security tools; it fits adding those.",
+      "simpleExplanation": "One gives fixed addresses, the other reads paths.\n\"An Application Load Balancer on its own with path rules\" is wrong: it lacks the fixed address part; it fits when names are fine.\n\"A Network Load Balancer with the servers as its targets\" is wrong: it cannot read paths; it fits a single server group.\n\"A Gateway Load Balancer with an Application Load Balancer behind it\" is wrong: it is for security tools; it fits adding those.",
       "sources": [
         "https://docs.aws.amazon.com/elasticloadbalancing/latest/network/introduction.html",
         "https://docs.aws.amazon.com/elasticloadbalancing/latest/network/load-balancer-target-groups.html",
@@ -3465,8 +3467,8 @@
       "simplePrompt": "What change stops saving from depending on the recorder?",
       "simpleExplanation": "Leave a note and carry on.\n\"Put a load balancer in front of the recorder\" is wrong: saving still waits; it fits sharing work among several recorders.\n\"Run the recorder on a much larger server instead\" is wrong: a big server can still fail; it fits pure slowness.\n\"Call the recorder directly with a longer timeout\" is wrong: saving still waits; it fits when the answer matters.",
       "sources": [
-        "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_prevent_interaction_failure_loosely_coupled_system.html",
-        "https://docs.aws.amazon.com/decision-guides/latest/sns-or-sqs-or-eventbridge/sns-or-sqs-or-eventbridge.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel04-bp02.html",
+        "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/sns-or-sqs-or-eventbridge.html",
         "https://docs.aws.amazon.com/wellarchitected/latest/framework/definitions.html",
         "https://docs.aws.amazon.com/elasticloadbalancing/latest/userguide/how-elastic-load-balancing-works.html"
       ]
@@ -3511,7 +3513,7 @@
       "sources": [
         "https://docs.aws.amazon.com/sns/latest/dg/sns-message-filtering.html",
         "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-short-and-long-polling.html",
-        "https://docs.aws.amazon.com/decision-guides/latest/sns-or-sqs-or-eventbridge/sns-or-sqs-or-eventbridge.html",
+        "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/sns-or-sqs-or-eventbridge.html",
         "https://docs.aws.amazon.com/sns/latest/dg/sns-large-payload-raw-message-delivery.html"
       ]
     },
