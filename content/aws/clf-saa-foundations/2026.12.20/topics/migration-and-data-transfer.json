@@ -10,7 +10,7 @@
     "keyPoints": [
       "AWS CAF has six perspectives: Business, People, Governance, Platform, Security and Operations. Its phases are Envision, Align, Launch and Scale.",
       "The 7 Rs are retire, retain, rehost, relocate, repurchase, replatform and refactor.",
-      "AWS Transform MGN rehosts servers by replicating them block by block.",
+      "AWS Transform MGN (formerly AWS Application Migration Service) rehosts servers by replicating them block by block.",
       "AWS DMS keeps the source running and can follow changes with CDC; a change of database engine usually needs schema conversion first.",
       "DataSync copies datasets; Transfer Family serves SFTP, FTPS, FTP, AS2 and browser clients.",
       "Migration Hub is closed to new customers, and it retires on March 31, 2027 together with Application Discovery Service; AWS points to AWS Transform.",
@@ -578,7 +578,7 @@
       ]
     },
     {
-      "id": "migration-010",
+      "id": "migration-085",
       "type": "truefalse",
       "part": "single",
       "checkPool": true,
@@ -586,11 +586,11 @@
       "tags": [
         "Planning and discovery"
       ],
-      "statement": "AWS Migration Hub is closed to new customers.",
+      "statement": "AWS points Migration Hub customers to AWS Transform.",
       "answer": true,
-      "simplePrompt": "New customers can no longer start using Migration Hub.",
-      "explanation": "This is true because AWS closed Migration Hub to new customers on November 7, 2025 and points them to AWS Transform.",
-      "simpleExplanation": "This is true: AWS now points new users to AWS Transform.",
+      "simplePrompt": "AWS suggests AWS Transform to people who used Migration Hub.",
+      "explanation": "This is true because the Migration Hub availability notice points customers to AWS Transform; Migration Hub has been closed to new customers since November 7, 2025.",
+      "simpleExplanation": "This is true: AWS Transform is the suggested replacement.",
       "sources": [
         "https://docs.aws.amazon.com/migrationhub/latest/ug/migrationhub-availability-change.html"
       ]
@@ -999,14 +999,15 @@
           "correct": false
         }
       ],
-      "explanation": "AWS Transform MGN automates rehosting physical, virtual and cloud servers, replicating them while they keep running.\n\"AWS DMS\" is wrong: it moves data between data stores, not whole servers; it would be right for moving a database to AWS.\n\"AWS DataSync\" is wrong: it copies files and objects between storage systems, not running servers; it would be right for copying the studio's file shares.",
+      "explanation": "AWS Transform MGN, formerly AWS Application Migration Service, automates rehosting physical, virtual and cloud servers, replicating them while they keep running.\n\"AWS DMS\" is wrong: it moves data between data stores, not whole servers; it would be right for moving a database to AWS.\n\"AWS DataSync\" is wrong: it copies files and objects between storage systems, not running servers; it would be right for copying the studio's file shares.",
       "simplePrompt": "Which service should move these servers?",
       "simpleExplanation": "AWS Transform MGN copies running servers into AWS.\n\"AWS DMS\" is wrong: it moves data, not whole machines; it fits moving a database.\n\"AWS DataSync\" is wrong: it copies files, not whole machines; it fits copying shared folders.",
       "sources": [
         "https://docs.aws.amazon.com/mgn/latest/ug/what-is-mgn.html",
         "https://docs.aws.amazon.com/mgn/latest/ug/migration-workflow-gs.html",
         "https://docs.aws.amazon.com/dms/latest/userguide/Welcome.html",
-        "https://docs.aws.amazon.com/datasync/latest/userguide/what-is-datasync.html"
+        "https://docs.aws.amazon.com/datasync/latest/userguide/what-is-datasync.html",
+        "https://aws.amazon.com/application-migration-service/"
       ]
     },
     {
@@ -2331,16 +2332,17 @@
         },
         {
           "left": "Archive",
-          "right": "The old source is put away after the switch"
+          "right": "The migrated server leaves the console's active list"
         }
       ],
-      "explanation": "Initialize prepares the Region, the initial sync makes the first full copy, testing checks trial instances and archiving closes off the old source.",
+      "explanation": "Initialize prepares the Region, the initial sync makes the first full copy, testing checks trial instances and archiving removes the migrated server from the main list in MGN.",
       "simplePrompt": "Match each step of the server move with what happens.",
-      "simpleExplanation": "First set up, then copy, then try it out, and at the end put the old server away.",
+      "simpleExplanation": "First set up, then copy, then try it out, and at the end file the finished server out of the list.",
       "sources": [
         "https://docs.aws.amazon.com/mgn/latest/ug/migration-workflow-gs.html",
         "https://docs.aws.amazon.com/mgn/latest/ug/what-is-mgn.html",
-        "https://docs.aws.amazon.com/mgn/latest/ug/mgn-initialize-console.html"
+        "https://docs.aws.amazon.com/mgn/latest/ug/mgn-initialize-console.html",
+        "https://docs.aws.amazon.com/mgn/latest/ug/lifecycle.html"
       ]
     },
     {
@@ -2711,9 +2713,9 @@
           "correct": true
         }
       ],
-      "explanation": "Transfer Family moves files into and out of Amazon S3 or Amazon EFS.\n\"An Amazon EBS volume\" is wrong: a block volume is not a Transfer Family destination.\n\"Amazon FSx for Windows File Server\" is wrong: it is a DataSync location, not a Transfer Family one.\n\"An HDFS cluster\" is wrong: DataSync can read it, but Transfer Family delivers only to S3 or EFS.",
+      "explanation": "Transfer Family moves files into and out of Amazon S3 or Amazon EFS.\n\"An Amazon EBS volume\" is wrong: a block volume is not a Transfer Family destination.\n\"Amazon FSx for Windows File Server\" is wrong: it is a DataSync location, not a Transfer Family one.\n\"An HDFS cluster\" is wrong: DataSync can read it, but Transfer Family does not deliver files into it.",
       "simplePrompt": "Pick TWO places uploaded files can land.",
-      "simpleExplanation": "Files land in S3 or EFS.\n\"An Amazon EBS volume\" is wrong: that is a server disk.\n\"Amazon FSx for Windows File Server\" is wrong: the file copy service reaches that.\n\"An HDFS cluster\" is wrong: the file copy service can read it, but uploads land only in S3 or EFS.",
+      "simpleExplanation": "Files land in S3 or EFS.\n\"An Amazon EBS volume\" is wrong: that is a server disk.\n\"Amazon FSx for Windows File Server\" is wrong: the file copy service reaches that.\n\"An HDFS cluster\" is wrong: the file copy service can read it, but uploads cannot land there.",
       "sources": [
         "https://docs.aws.amazon.com/transfer/latest/userguide/what-is-aws-transfer-family.html",
         "https://docs.aws.amazon.com/datasync/latest/userguide/what-is-datasync.html",
@@ -3141,7 +3143,7 @@
       "options": [
         {
           "id": "a",
-          "text": "AWS DataSync",
+          "text": "Amazon S3 Cross-Region Replication",
           "correct": false
         },
         {
@@ -3155,13 +3157,14 @@
           "correct": false
         }
       ],
-      "explanation": "Transfer Acceleration is a bucket setting that speeds long-distance uploads through CloudFront edge locations.\n\"AWS DataSync\" is wrong: it copies datasets from storage systems rather than speeding users' uploads to a bucket; it would be right for moving a studio's file server into S3.\n\"AWS Direct Connect\" is wrong: it is a dedicated link from a site, which scattered photographers do not have; it would be right if one office needed a private link to AWS.",
+      "explanation": "Transfer Acceleration is a bucket setting that speeds long-distance uploads through CloudFront edge locations.\n\"Amazon S3 Cross-Region Replication\" is wrong: it copies uploaded objects to a bucket in another Region and does not speed up the upload itself; it would be right for keeping a copy in a second Region.\n\"AWS Direct Connect\" is wrong: it is a dedicated link from a site, which scattered photographers do not have; it would be right if one office needed a private link to AWS.",
       "simplePrompt": "What should they use for these uploads?",
-      "simpleExplanation": "It sends uploads through nearby edge locations.\n\"AWS DataSync\" is wrong: it is for copying storage; it fits copying a whole file server.\n\"AWS Direct Connect\" is wrong: they are not at one site; it fits one office with its own line.",
+      "simpleExplanation": "It sends uploads through nearby edge locations.\n\"Amazon S3 Cross-Region Replication\" is wrong: it copies files after they arrive; it fits keeping a second copy far away.\n\"AWS Direct Connect\" is wrong: they are not at one site; it fits one office with its own line.",
       "sources": [
         "https://docs.aws.amazon.com/AmazonS3/latest/userguide/transfer-acceleration.html",
         "https://docs.aws.amazon.com/datasync/latest/userguide/what-is-datasync.html",
-        "https://docs.aws.amazon.com/prescriptive-guidance/latest/saas-network-access-options/options-onprem.html"
+        "https://docs.aws.amazon.com/prescriptive-guidance/latest/saas-network-access-options/options-onprem.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication.html"
       ]
     },
     {
