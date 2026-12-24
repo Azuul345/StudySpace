@@ -129,7 +129,7 @@
         },
         {
           "name": "AWS Transfer Family",
-          "what": "Managed SFTP, FTPS, FTP, AS2 and browser transfers into Amazon S3 or EFS.",
+          "what": "Managed SFTP, FTPS, FTP, AS2 and browser transfers into AWS storage such as Amazon S3 or EFS.",
           "chooseWhen": "Partners or applications must keep using file transfer protocols.",
           "dontChooseWhen": "You are copying a whole dataset from your own file server."
         },
@@ -2685,7 +2685,7 @@
         "Online data transfer"
       ],
       "compares": "cmp-data-transfer",
-      "prompt": "Which TWO AWS stores can AWS Transfer Family deliver files into?",
+      "prompt": "Which TWO places can AWS Transfer Family deliver files into?",
       "options": [
         {
           "id": "a",
@@ -2713,14 +2713,14 @@
           "correct": true
         }
       ],
-      "explanation": "Transfer Family moves files into and out of Amazon S3 or Amazon EFS.\n\"An Amazon EBS volume\" is wrong: a block volume is not a Transfer Family destination.\n\"Amazon FSx for Windows File Server\" is wrong: it is a DataSync location, not a Transfer Family one.\n\"An HDFS cluster\" is wrong: DataSync can read it, but Transfer Family does not deliver files into it.",
+      "explanation": "Transfer Family moves files into and out of Amazon S3 or Amazon EFS, and can also reach Amazon FSx for NetApp ONTAP through S3 access points.\n\"An Amazon EBS volume\" is wrong: a block volume is not a Transfer Family destination.\n\"Amazon FSx for Windows File Server\" is wrong: it is a DataSync location, not a Transfer Family one.\n\"An HDFS cluster\" is wrong: DataSync can read it, but Transfer Family does not deliver files into it.",
       "simplePrompt": "Pick TWO places uploaded files can land.",
       "simpleExplanation": "Files land in S3 or EFS.\n\"An Amazon EBS volume\" is wrong: that is a server disk.\n\"Amazon FSx for Windows File Server\" is wrong: the file copy service reaches that.\n\"An HDFS cluster\" is wrong: the file copy service can read it, but uploads cannot land there.",
       "sources": [
         "https://docs.aws.amazon.com/transfer/latest/userguide/what-is-aws-transfer-family.html",
         "https://docs.aws.amazon.com/datasync/latest/userguide/what-is-datasync.html",
-        "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Target.html",
-        "https://aws.amazon.com/datasync/features/"
+        "https://aws.amazon.com/datasync/features/",
+        "https://docs.aws.amazon.com/transfer/latest/userguide/fsx-s3-access-points.html"
       ]
     },
     {
@@ -3162,7 +3162,6 @@
       "simpleExplanation": "It sends uploads through nearby edge locations.\n\"Amazon S3 Cross-Region Replication\" is wrong: it copies files after they arrive; it fits keeping a second copy far away.\n\"AWS Direct Connect\" is wrong: they are not at one site; it fits one office with its own line.",
       "sources": [
         "https://docs.aws.amazon.com/AmazonS3/latest/userguide/transfer-acceleration.html",
-        "https://docs.aws.amazon.com/datasync/latest/userguide/what-is-datasync.html",
         "https://docs.aws.amazon.com/prescriptive-guidance/latest/saas-network-access-options/options-onprem.html",
         "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication.html"
       ]
