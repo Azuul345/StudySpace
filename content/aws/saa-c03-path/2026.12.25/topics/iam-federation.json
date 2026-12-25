@@ -720,7 +720,7 @@
       "options": [
         {
           "id": "a",
-          "text": "A Cognito identity pool with guest access turned on for the game",
+          "text": "A Cognito identity pool set up for the game",
           "correct": true
         },
         {
@@ -1026,7 +1026,7 @@
           "correct": true
         }
       ],
-      "explanation": "Identity Center can pass attributes as session tags, which policies match with aws:PrincipalTag.\n\"A separate permission set written for each department\" is wrong: it works but needs a new set for each team, which the requirement rules out; it fits a few fixed job roles.\n\"A service control policy that matches a department tag on each account\" is wrong: SCPs set maximum permissions and grant nothing; they fit guardrails on accounts.\n\"IAM users tagged by department in each account\" is wrong: this brings back IAM users, which these staff do not use; it fits small setups with IAM users.",
+      "explanation": "Identity Center can pass attributes as session tags, which policies match with aws:PrincipalTag.\n\"A separate permission set written for each department\" is wrong: it works but needs a new set for each department, which the requirement rules out; it fits a few fixed job roles.\n\"A service control policy that matches a department tag on each account\" is wrong: SCPs set maximum permissions and grant nothing; they fit guardrails on accounts.\n\"IAM users tagged by department in each account\" is wrong: this brings back IAM users, which these staff do not use; it fits small setups with IAM users.",
       "simpleExplanation": "The department travels with the sign-in and policies check it.\n\"A separate permission set written for each department\" is wrong: You would keep writing new sets.\n\"A service control policy that matches a department tag on each account\" is wrong: It is a limit, so it gives nobody access.\n\"IAM users tagged by department in each account\" is wrong: Staff here do not use IAM users.",
       "simplePrompt": "Access should follow a person's department. What do you use?",
       "sources": [
@@ -1646,7 +1646,7 @@
       "options": [
         {
           "id": "a",
-          "text": "A service control policy",
+          "text": "A service control policy attached to the organization root",
           "correct": false
         },
         {
@@ -1665,8 +1665,8 @@
           "correct": true
         }
       ],
-      "explanation": "Resource control policies cap what can be done on resources in member accounts, even by principals from outside the organization.\n\"A service control policy\" is wrong: it does not affect principals from outside the organization who use resource policies; it fits limiting your own principals.\n\"A permissions boundary\" is wrong: it limits an IAM user or role that carries it, not what a bucket accepts; it fits delegated role creation.\n\"An identity-based IAM policy\" is wrong: it grants or denies for your own identities and cannot bind outside callers; it fits giving staff access.",
-      "simpleExplanation": "This rule sits over the resources and also stops outsiders.\n\"A service control policy\" is wrong: It does not stop outsiders.\n\"A permissions boundary\" is wrong: It is put on your own users and roles.\n\"An identity-based IAM policy\" is wrong: It only travels with your own identities.",
+      "explanation": "Resource control policies cap what can be done on resources in member accounts, even by principals from outside the organization.\n\"A service control policy attached to the organization root\" is wrong: it does not affect principals from outside the organization who use resource policies; it fits limiting your own principals.\n\"A permissions boundary\" is wrong: it limits an IAM user or role that carries it, not what a bucket accepts; it fits delegated role creation.\n\"An identity-based IAM policy\" is wrong: it grants or denies for your own identities and cannot bind outside callers; it fits giving staff access.",
+      "simpleExplanation": "This rule sits over the resources and also stops outsiders.\n\"A service control policy attached to the organization root\" is wrong: It does not stop outsiders.\n\"A permissions boundary\" is wrong: It is put on your own users and roles.\n\"An identity-based IAM policy\" is wrong: It only travels with your own identities.",
       "simplePrompt": "What gives one central limit on the buckets?",
       "sources": [
         "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html",
@@ -1911,7 +1911,7 @@
         },
         {
           "id": "b",
-          "text": "AD Connector set up in AWS for the company's current directory",
+          "text": "AD Connector",
           "correct": true
         },
         {
@@ -2060,7 +2060,7 @@
         },
         {
           "id": "d",
-          "text": "AWS Control Tower set up for the company",
+          "text": "AWS Control Tower",
           "correct": true
         }
       ],
@@ -2114,7 +2114,6 @@
       "simplePrompt": "Which type of rule fits?",
       "sources": [
         "https://docs.aws.amazon.com/controltower/latest/userguide/what-is-control-tower.html",
-        "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_tag-policies.html",
         "https://docs.aws.amazon.com/controltower/latest/controlreference/control-behavior.html"
       ]
     },
@@ -2186,7 +2185,7 @@
         },
         {
           "id": "c",
-          "text": "The IAM credential report in CSV form",
+          "text": "The IAM credential report",
           "correct": true
         },
         {
@@ -2269,7 +2268,7 @@
         },
         {
           "id": "b",
-          "text": "Actions allowed by a bucket policy are listed too",
+          "text": "Actions allowed only by a bucket policy are listed too",
           "correct": false
         },
         {
@@ -2288,8 +2287,8 @@
           "correct": false
         }
       ],
-      "explanation": "The data includes denied attempts, so CloudTrail is authoritative, and Access Analyzer can generate a policy from CloudTrail activity.\n\"Actions allowed by a bucket policy are listed too\" is wrong: access allowed by resource-based policies is not included; the report would reflect what identity policies allow.\n\"A credential report shows which actions the role called\" is wrong: the report covers users' credential status, not a role's actions; it would fit auditing sign-ins.\n\"A validation check in Access Analyzer removes the actions that went unused\" is wrong: validation checks policies and does not delete permissions for you; it fits reviewing a policy before use.",
-      "simpleExplanation": "A try is not a success, and a tool can draft a smaller policy.\n\"Actions allowed by a bucket policy are listed too\" is wrong: Bucket policy access is left out.\n\"A credential report shows which actions the role called\" is wrong: That report is about logins.\n\"A validation check in Access Analyzer removes the actions that went unused\" is wrong: Checking a policy does not edit it.",
+      "explanation": "The data includes denied attempts, so CloudTrail is authoritative, and Access Analyzer can generate a policy from CloudTrail activity.\n\"Actions allowed only by a bucket policy are listed too\" is wrong: access allowed by resource-based policies is not included; the report would reflect what identity policies allow.\n\"A credential report shows which actions the role called\" is wrong: the report covers users' credential status, not a role's actions; it would fit auditing sign-ins.\n\"A validation check in Access Analyzer removes the actions that went unused\" is wrong: validation checks policies and does not delete permissions for you; it fits reviewing a policy before use.",
+      "simpleExplanation": "A try is not a success, and a tool can draft a smaller policy.\n\"Actions allowed only by a bucket policy are listed too\" is wrong: Bucket policy access is left out.\n\"A credential report shows which actions the role called\" is wrong: That report is about logins.\n\"A validation check in Access Analyzer removes the actions that went unused\" is wrong: Checking a policy does not edit it.",
       "simplePrompt": "Pick TWO things to remember.",
       "sources": [
         "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_getting-report.html",
