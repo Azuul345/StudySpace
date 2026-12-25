@@ -110,6 +110,7 @@ export const GLOSSARY: Record<string, string | [string, string]> = {
   JSON: ['JavaScript Object Notation', 'JavaScript Object Notation'],
   KMS: 'Key Management Service',
   ML: ['Machine Learning', 'Machine Learning'],
+  LDAP: 'Lightweight Directory Access Protocol',
   MACsec: ['Media Access Control Security', 'Media Access Control Security'],
   MFA: ['Multi-Factor Authentication', 'Multi-Factor Authentication'],
   MQTT: 'Message Queuing and Telemetry Transport',
@@ -176,5 +177,5 @@ export const NOT_ACRONYMS = new Set([
   'NOT', 'TWO', 'THREE', 'IN', 'OF', 'OR', 'AND', 'ID', 'IDs', 'ARM', 'POST',
   'MySQL', 'Db2', 'JOIN', 'JOINs', 'OpenID', 'OpenVPN', 'CloudHSM', 'AWSEC2', 'FSx', 'NetApp', 'ONTAP', 'OpenZFS', 'ZFS', 'MGN', 'NET', 'MQ',
   // Parts of the exam code and name of the SAA path pack.
-  'PATH', 'C03',
+  'PATH', 'C03', 'OpenLDAP',
 ])
