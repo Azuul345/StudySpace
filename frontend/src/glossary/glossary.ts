@@ -44,6 +44,12 @@ export const GLOSSARY: Record<string, string | [string, string]> = {
   AI: ['Artificial Intelligence', 'Artificial Intelligence'],
   AL2023: 'Amazon Linux 2023',
   ALB: 'Application Load Balancer',
+  ELB: 'Elastic Load Balancing',
+  NLB: 'Network Load Balancer',
+  GWLB: 'Gateway Load Balancer',
+  CLB: 'Classic Load Balancer',
+  SNI: 'Server Name Indication',
+  GENEVE: 'Generic Network Virtualization Encapsulation',
   AMI: 'Amazon Machine Image',
   API: 'Application Programming Interface',
   ARN: 'Amazon Resource Name',
@@ -204,4 +210,6 @@ export const NOT_ACRONYMS = new Set([
   'DNS64', 'NAT64',
   // HTTP methods, a unit and EC2 instance family names.
   'GET', 'PUT', 'GiB', 'C4', 'M4', 'R4',
+  // A protocol name; its specification gives no expansion.
+  'QUIC',
 ])

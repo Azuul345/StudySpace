@@ -1,3 +1,4 @@
+import { SaaInstanceLifecycleBody } from './saaInstanceLifecycle'
 import { HybridResiliencyBody } from './hybridResiliency'
 import { IamCrossAccountBody } from './iamCrossAccount'
 import { SaaPermissionLayersBody } from './saaPermissionLayers'
@@ -393,5 +394,12 @@ export const diagramRegistry: Record<string, DiagramDef> = {
       'A data center reaches AWS through Direct Connect connections at two separate locations. A Site-to-Site VPN over the internet can be configured as a backup path. AWS calls one connection at each of multiple locations high resiliency, and at least two connections on separate devices at each of two or more locations maximum resiliency.',
     viewBox: '0 0 640 362',
     Body: HybridResiliencyBody,
+  },
+  'saa-instance-lifecycle': {
+    title: 'The life of an instance in an Auto Scaling group',
+    description:
+      'An instance is launched from a launch template, or taken from an optional warm pool of prepared instances. A launch lifecycle hook can hold it until setup finishes; only then is it registered with the load balancer and put in service. When the group removes it, a termination lifecycle hook can pause it so that logs or data are saved before it is terminated.',
+    viewBox: '0 0 640 290',
+    Body: SaaInstanceLifecycleBody,
   },
 }
