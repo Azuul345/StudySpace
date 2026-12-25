@@ -4,10 +4,10 @@
   "verifiedOn": "2026-12-25",
   "status": "verified",
   "summary": {
-    "checked": 149,
-    "passed": 149,
+    "checked": 227,
+    "passed": 227,
     "failed": 0,
-    "withCaveats": 5
+    "withCaveats": 6
   },
   "items": [
     {
@@ -1057,6 +1057,553 @@
       "result": "pass",
       "reason": "Title, description and drawn text match the Savings Plans, RI, On-Demand and Spot pages.",
       "urlChecked": "https://docs.aws.amazon.com/savingsplans/latest/userguide/what-is-savings-plans.html"
+    },
+    {
+      "kind": "question",
+      "id": "cost-network-006",
+      "result": "pass",
+      "reason": "Unsupported remark removed; port hours plus data out, data in free.",
+      "urlChecked": "https://aws.amazon.com/directconnect/pricing/pay-as-you-go/"
+    },
+    {
+      "kind": "question",
+      "id": "cost-network-007",
+      "result": "pass",
+      "reason": "Peering free to create and same-AZ data free; TGW, PrivateLink, NAT charge hourly and per GB. The added transit gateway and NAT pages carry the hub and outbound remarks.",
+      "urlChecked": "https://docs.aws.amazon.com/vpc/latest/peering/what-is-vpc-peering.html"
+    },
+    {
+      "kind": "question",
+      "id": "cost-network-008",
+      "result": "pass",
+      "reason": "Egress-only internet gateway is outbound-only IPv6 with no charge of its own.",
+      "urlChecked": "https://docs.aws.amazon.com/vpc/latest/userguide/egress-only-internet-gateway.html"
+    },
+    {
+      "kind": "question",
+      "id": "cost-network-009",
+      "result": "pass",
+      "reason": "NAT gateway is billed per hour provisioned and per GB processed, plus standard data transfer.",
+      "urlChecked": "https://aws.amazon.com/vpc/pricing/"
+    },
+    {
+      "kind": "question",
+      "id": "cost-network-010",
+      "result": "pass",
+      "reason": "Public IPv4 is billed; auto-assign public IP can be disabled on the primary interface. The added Elastic IP page carries the fixed address remark.",
+      "urlChecked": "https://aws.amazon.com/vpc/pricing/"
+    },
+    {
+      "kind": "question",
+      "id": "perf-network-08",
+      "result": "pass",
+      "reason": "Direct Connect gateway is globally available and reaches VPCs in any Region. The added resiliency toolkit page carries the extra connections remark.",
+      "urlChecked": "https://docs.aws.amazon.com/directconnect/latest/UserGuide/direct-connect-gateways-intro.html"
+    },
+    {
+      "kind": "question",
+      "id": "perf-network-013",
+      "result": "pass",
+      "reason": "Gateway Load Balancer is layer 3, transparent, for third-party appliances. The added endpoint service page carries the Network Load Balancer remark.",
+      "urlChecked": "https://docs.aws.amazon.com/elasticloadbalancing/latest/gateway/introduction.html"
+    },
+    {
+      "kind": "question",
+      "id": "secure-workloads-010",
+      "result": "pass",
+      "reason": "Network Firewall uses Suricata-compatible stateful rules.",
+      "urlChecked": "https://docs.aws.amazon.com/network-firewall/latest/developerguide/what-is-aws-network-firewall.html"
+    },
+    {
+      "kind": "question",
+      "id": "saa3-001",
+      "result": "pass",
+      "reason": "Overlap, resize and RFC 1918 association restrictions match.",
+      "urlChecked": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-cidr-blocks.html"
+    },
+    {
+      "kind": "question",
+      "id": "saa3-002",
+      "result": "pass",
+      "reason": "A /28 has 16 addresses, AWS reserves 5, leaving 11.",
+      "urlChecked": "https://docs.aws.amazon.com/vpc/latest/userguide/subnet-sizing.html"
+    },
+    {
+      "kind": "question",
+      "id": "saa3-003",
+      "result": "pass",
+      "reason": "Route priority lists Direct Connect BGP ahead of VPN routes.",
+      "urlChecked": "https://docs.aws.amazon.com/vpc/latest/userguide/route-tables-priority.html"
+    },
+    {
+      "kind": "question",
+      "id": "saa3-004",
+      "result": "pass",
+      "reason": "Session Manager needs no inbound ports or SSH keys and covers on-premises servers.",
+      "urlChecked": "https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager.html"
+    },
+    {
+      "kind": "question",
+      "id": "saa3-005",
+      "result": "pass",
+      "reason": "Endpoint is for management traffic, throttled, 1 hour TCP limit.",
+      "urlChecked": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/connect-with-ec2-instance-connect-endpoint.html"
+    },
+    {
+      "kind": "question",
+      "id": "saa3-006",
+      "result": "pass",
+      "reason": "Peer security groups cannot be referenced across Regions.",
+      "urlChecked": "https://docs.aws.amazon.com/vpc/latest/peering/vpc-peering-security-groups.html"
+    },
+    {
+      "kind": "question",
+      "id": "saa3-007",
+      "result": "pass",
+      "reason": "VPC BPA blocks internet gateway traffic with VPC and subnet exclusions.",
+      "urlChecked": "https://docs.aws.amazon.com/vpc/latest/userguide/security-vpc-bpa.html"
+    },
+    {
+      "kind": "question",
+      "id": "saa3-008",
+      "result": "pass",
+      "reason": "NAT gateway page allows this through a transit gateway.",
+      "urlChecked": "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-basics.html"
+    },
+    {
+      "kind": "question",
+      "id": "saa3-009",
+      "result": "pass",
+      "reason": "Flow logs do not affect throughput; vended log charges apply.",
+      "urlChecked": "https://docs.aws.amazon.com/vpc/latest/userguide/flow-logs.html"
+    },
+    {
+      "kind": "question",
+      "id": "saa3-010",
+      "result": "pass",
+      "reason": "Proxy protocol gives consumer addresses and endpoint IDs.",
+      "urlChecked": "https://docs.aws.amazon.com/vpc/latest/privatelink/create-endpoint-service.html"
+    },
+    {
+      "kind": "question",
+      "id": "saa3-011",
+      "result": "pass",
+      "reason": "DNS Firewall filters outbound DNS and helps prevent exfiltration.",
+      "urlChecked": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-dns-firewall.html"
+    },
+    {
+      "kind": "question",
+      "id": "saa3-012",
+      "result": "pass",
+      "reason": "Inbound and outbound endpoints; VPC+2 forwarding from on premises unsupported.",
+      "urlChecked": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-overview-DSN-queries-to-vpc.html"
+    },
+    {
+      "kind": "question",
+      "id": "saa3-013",
+      "result": "pass",
+      "reason": "Private DNS needs enableDnsSupport and enableDnsHostnames.",
+      "urlChecked": "https://docs.aws.amazon.com/vpc/latest/userguide/AmazonDNS-concepts.html"
+    },
+    {
+      "kind": "question",
+      "id": "saa3-014",
+      "result": "pass",
+      "reason": "Reworded transit VIF pair still matches: transit VIF reaches transit gateways.",
+      "urlChecked": "https://docs.aws.amazon.com/directconnect/latest/UserGuide/WorkingWithVirtualInterfaces.html"
+    },
+    {
+      "kind": "question",
+      "id": "saa3-015",
+      "result": "pass",
+      "reason": "Each of the four pairs matches the tool page.",
+      "urlChecked": "https://docs.aws.amazon.com/vpc/latest/reachability/what-is-reachability-analyzer.html"
+    },
+    {
+      "kind": "question",
+      "id": "saa3-016",
+      "result": "pass",
+      "reason": "Request, review and port provisioning, LOA-CFA cross connect, then virtual interface; correctOrder matches.",
+      "urlChecked": "https://docs.aws.amazon.com/directconnect/latest/UserGuide/dedicated_connection.html"
+    },
+    {
+      "kind": "question",
+      "id": "saa3-017",
+      "result": "pass",
+      "reason": "All four control and scope pairs match their pages.",
+      "urlChecked": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-network-acls.html"
+    },
+    {
+      "kind": "question",
+      "id": "saa3-018",
+      "result": "pass",
+      "reason": "New single-Region distractor is false: intra-Region and inter-Region peering both supported.",
+      "urlChecked": "https://docs.aws.amazon.com/vpc/latest/tgw/tgw-peering.html"
+    },
+    {
+      "kind": "question",
+      "id": "saa3-019",
+      "result": "pass",
+      "reason": "Private NAT gateway and PrivateLink work with overlapping ranges.",
+      "urlChecked": "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-scenarios.html"
+    },
+    {
+      "kind": "question",
+      "id": "saa3-020",
+      "result": "pass",
+      "reason": "Amazon DNS server queries and instance metadata traffic are not logged.",
+      "urlChecked": "https://docs.aws.amazon.com/vpc/latest/userguide/flow-logs-limitations.html"
+    },
+    {
+      "kind": "question",
+      "id": "saa3-021",
+      "result": "pass",
+      "reason": "55,000 connections per NAT address per destination; add addresses or split gateways.",
+      "urlChecked": "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-basics.html"
+    },
+    {
+      "kind": "question",
+      "id": "cost-network-016",
+      "result": "pass",
+      "reason": "Gateway endpoints for S3 and DynamoDB have no charge and remove the NAT path.",
+      "urlChecked": "https://docs.aws.amazon.com/vpc/latest/privatelink/gateway-endpoints.html"
+    },
+    {
+      "kind": "question",
+      "id": "saa3-022",
+      "result": "pass",
+      "reason": "New bucket policy distractor does not limit what the path can reach; endpoint policy does. DNS Firewall remark fixed.",
+      "urlChecked": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/privatelink-interface-endpoints.html"
+    },
+    {
+      "kind": "question",
+      "id": "perf-network-006",
+      "result": "pass",
+      "reason": "Site-to-Site VPN is the interim encrypted path; MACsec not on hosted connections.",
+      "urlChecked": "https://docs.aws.amazon.com/vpn/latest/s2svpn/VPNTunnels.html"
+    },
+    {
+      "kind": "question",
+      "id": "saa3-023",
+      "result": "pass",
+      "reason": "VPN can back up Direct Connect; LAG ends on one endpoint.",
+      "urlChecked": "https://aws.amazon.com/directconnect/faqs/"
+    },
+    {
+      "kind": "question",
+      "id": "saa3-024",
+      "result": "pass",
+      "reason": "Zonal per AZ and regional NAT gateway, as the NAT pages describe.",
+      "urlChecked": "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateways-regional.html"
+    },
+    {
+      "kind": "question",
+      "id": "saa3-025",
+      "result": "pass",
+      "reason": "Internet gateway drops private NAT traffic; regional NAT has no private mode.",
+      "urlChecked": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-nat-gateway.html"
+    },
+    {
+      "kind": "question",
+      "id": "saa3-026",
+      "result": "pass",
+      "reason": "DNS64 on the subnet with NAT64 on a NAT gateway lets IPv6-only hosts reach IPv4.",
+      "urlChecked": "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-nat64-dns64.html"
+    },
+    {
+      "kind": "question",
+      "id": "saa3-027",
+      "result": "pass",
+      "reason": "Port forwarding needs a NAT instance; NAT AMI is past end of maintenance and AWS says to build from current Amazon Linux; both halves labelled.",
+      "urlChecked": "https://docs.aws.amazon.com/vpc/latest/userguide/VPC_NAT_Instance.html"
+    },
+    {
+      "kind": "question",
+      "id": "saa3-028",
+      "result": "pass",
+      "reason": "New private NAT distractor rejected correctly: connections must start inside its VPC.",
+      "urlChecked": "https://docs.aws.amazon.com/vpc/latest/privatelink/privatelink-access-resources.html"
+    },
+    {
+      "kind": "question",
+      "id": "saa3-029",
+      "result": "pass",
+      "reason": "Transit gateway route tables isolate attachment groups. The added whitepaper page carries the few VPCs remark (fewer than 10).",
+      "urlChecked": "https://docs.aws.amazon.com/vpc/latest/tgw/how-transit-gateways-work.html"
+    },
+    {
+      "kind": "question",
+      "id": "saa3-030",
+      "result": "pass",
+      "reason": "Appliance mode keeps a flow in one AZ.",
+      "urlChecked": "https://docs.aws.amazon.com/vpc/latest/tgw/tgw-vpc-attachments.html"
+    },
+    {
+      "kind": "question",
+      "id": "saa3-031",
+      "result": "pass",
+      "reason": "ECMP over tunnels and 5 Gbps Large Bandwidth Tunnels on transit gateway or Cloud WAN; limits, concentrator and acceleration remarks confirmed.",
+      "urlChecked": "https://docs.aws.amazon.com/vpn/latest/s2svpn/VPNTunnels.html"
+    },
+    {
+      "kind": "question",
+      "id": "saa3-032",
+      "result": "pass",
+      "reason": "Owner shares subnets with accounts in the organization; participants manage their own resources.",
+      "urlChecked": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-sharing.html"
+    },
+    {
+      "kind": "question",
+      "id": "saa3-033",
+      "result": "pass",
+      "reason": "Stateless ACL needs an outbound ephemeral-port rule for replies.",
+      "urlChecked": "https://docs.aws.amazon.com/vpc/latest/userguide/custom-network-acl.html"
+    },
+    {
+      "kind": "question",
+      "id": "saa3-034",
+      "result": "pass",
+      "reason": "Reachability Analyzer is configuration analysis and names the blocking component.",
+      "urlChecked": "https://docs.aws.amazon.com/vpc/latest/reachability/what-is-reachability-analyzer.html"
+    },
+    {
+      "kind": "question",
+      "id": "saa3-036",
+      "result": "pass",
+      "reason": "Transit gateway attachment is not a mirror target; both keys true and labelled.",
+      "urlChecked": "https://docs.aws.amazon.com/vpc/latest/mirroring/traffic-mirroring-targets.html"
+    },
+    {
+      "kind": "question",
+      "id": "saa3-037",
+      "result": "pass",
+      "reason": "New public VIF with MD5 distractor does not encrypt; VPN and MACsec remain the two keys.",
+      "urlChecked": "https://docs.aws.amazon.com/directconnect/latest/UserGuide/MACsec.html"
+    },
+    {
+      "kind": "question",
+      "id": "saa3-038",
+      "result": "pass",
+      "reason": "CloudHub holds; one virtual private gateway per VPC and SiteLink wording are now supported.",
+      "urlChecked": "https://docs.aws.amazon.com/vpn/latest/s2svpn/VPN_CloudHub.html"
+    },
+    {
+      "kind": "question",
+      "id": "cost-network-011",
+      "result": "pass",
+      "reason": "VPN billed per connection-hour with IPsec and no port order; Direct Connect options cost more or are unencrypted by default.",
+      "urlChecked": "https://aws.amazon.com/vpn/pricing/"
+    },
+    {
+      "kind": "question",
+      "id": "cost-network-003",
+      "result": "pass",
+      "reason": "Same-AZ private traffic free, cross-AZ and public addresses charged; gateway endpoints only S3 and DynamoDB.",
+      "urlChecked": "https://aws.amazon.com/ec2/pricing/on-demand/"
+    },
+    {
+      "kind": "question",
+      "id": "cost-network-014",
+      "result": "pass",
+      "reason": "Gateway endpoint is free and one zonal NAT gateway cuts hourly charges. The added whitepaper page carries the central egress NAT remark.",
+      "urlChecked": "https://docs.aws.amazon.com/vpc/latest/privatelink/gateway-endpoints.html"
+    },
+    {
+      "kind": "question",
+      "id": "cost-network-015",
+      "result": "pass",
+      "reason": "Same-Region EC2 to S3 and same-AZ private traffic are free; first 100 GB internet egress only.",
+      "urlChecked": "https://aws.amazon.com/ec2/pricing/on-demand/"
+    },
+    {
+      "kind": "question",
+      "id": "perf-network-015",
+      "result": "pass",
+      "reason": "Gateway and interface endpoints both give private S3 access without an internet gateway.",
+      "urlChecked": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/privatelink-interface-endpoints.html"
+    },
+    {
+      "kind": "flashcard",
+      "id": "saa3-fc-01",
+      "result": "pass",
+      "reason": "Definition matches; listener distractor now carried by the Network Load Balancer page.",
+      "urlChecked": "https://docs.aws.amazon.com/vpc/latest/userguide/custom-network-acl.html"
+    },
+    {
+      "kind": "flashcard",
+      "id": "saa3-fc-02",
+      "result": "pass",
+      "reason": "Most specific route wins; distractors are different rules.",
+      "urlChecked": "https://docs.aws.amazon.com/vpc/latest/userguide/route-tables-priority.html"
+    },
+    {
+      "kind": "flashcard",
+      "id": "saa3-fc-03",
+      "result": "pass",
+      "reason": "Definition and distractors match endpoint policy, prefix and bucket policy text.",
+      "urlChecked": "https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-access.html"
+    },
+    {
+      "kind": "flashcard",
+      "id": "saa3-fc-04",
+      "result": "pass",
+      "reason": "Definition and distractors (gateway endpoint, inbound endpoint) match.",
+      "urlChecked": "https://docs.aws.amazon.com/vpc/latest/privatelink/create-endpoint-service.html"
+    },
+    {
+      "kind": "flashcard",
+      "id": "saa3-fc-05",
+      "result": "pass",
+      "reason": "Resource endpoint reaches a database or IP without a load balancer.",
+      "urlChecked": "https://docs.aws.amazon.com/vpc/latest/privatelink/privatelink-access-resources.html"
+    },
+    {
+      "kind": "flashcard",
+      "id": "saa3-fc-06",
+      "result": "pass",
+      "reason": "Definition and distractors match the virtual interface, LAG and network interface pages.",
+      "urlChecked": "https://docs.aws.amazon.com/directconnect/latest/UserGuide/WorkingWithVirtualInterfaces.html"
+    },
+    {
+      "kind": "flashcard",
+      "id": "saa3-fc-07",
+      "result": "pass",
+      "reason": "Definition names VPCs in many Regions; distractors are transit gateway and virtual private gateway.",
+      "urlChecked": "https://docs.aws.amazon.com/directconnect/latest/UserGuide/direct-connect-gateways-intro.html"
+    },
+    {
+      "kind": "flashcard",
+      "id": "saa3-fc-08",
+      "result": "pass",
+      "reason": "Sites talk through one virtual private gateway; distractors are LAG and transit gateway.",
+      "urlChecked": "https://docs.aws.amazon.com/vpn/latest/s2svpn/VPN_CloudHub.html"
+    },
+    {
+      "kind": "flashcard",
+      "id": "saa3-fc-09",
+      "result": "pass",
+      "reason": "Appliance mode pins a flow to one AZ; distractors are ECMP and Gateway Load Balancer.",
+      "urlChecked": "https://docs.aws.amazon.com/vpc/latest/tgw/tgw-vpc-attachments.html"
+    },
+    {
+      "kind": "flashcard",
+      "id": "saa3-fc-10",
+      "result": "pass",
+      "reason": "Private NAT translates toward other VPCs or on-premises networks.",
+      "urlChecked": "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-scenarios.html"
+    },
+    {
+      "kind": "flashcard",
+      "id": "saa3-fc-11",
+      "result": "pass",
+      "reason": "Definition now says it follows workloads, as the page does.",
+      "urlChecked": "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateways-regional.html"
+    },
+    {
+      "kind": "flashcard",
+      "id": "saa3-fc-12",
+      "result": "pass",
+      "reason": "Inbound endpoint definition matches; distractors are outbound and interface endpoints.",
+      "urlChecked": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-overview-DSN-queries-to-vpc.html"
+    },
+    {
+      "kind": "decisionCard",
+      "id": "saa3-cmp-egress",
+      "result": "pass",
+      "reason": "NAT gateway, NAT instance and egress-only rows match their pages; private NAT only zonal.",
+      "urlChecked": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-nat-comparison.html"
+    },
+    {
+      "kind": "decisionCard",
+      "id": "saa3-cmp-endpoints",
+      "result": "pass",
+      "reason": "Reach and billing of gateway, interface and NAT paths confirmed.",
+      "urlChecked": "https://docs.aws.amazon.com/vpc/latest/privatelink/gateway-endpoints.html"
+    },
+    {
+      "kind": "decisionCard",
+      "id": "saa3-cmp-vpc-links",
+      "result": "pass",
+      "reason": "Peering, transit gateway, PrivateLink and sharing statements confirmed.",
+      "urlChecked": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-sharing.html"
+    },
+    {
+      "kind": "decisionCard",
+      "id": "saa3-cmp-hybrid",
+      "result": "pass",
+      "reason": "VPN tunnels, Direct Connect billing and both encryption methods confirmed.",
+      "urlChecked": "https://docs.aws.amazon.com/directconnect/latest/UserGuide/encryption-in-transit.html"
+    },
+    {
+      "kind": "decisionCard",
+      "id": "saa3-cmp-filtering",
+      "result": "pass",
+      "reason": "Stateful, stateless and Network Firewall statements confirmed.",
+      "urlChecked": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-network-acls.html"
+    },
+    {
+      "kind": "decisionCard",
+      "id": "saa3-cmp-visibility",
+      "result": "pass",
+      "reason": "Flow logs, mirroring and Reachability Analyzer statements confirmed.",
+      "urlChecked": "https://docs.aws.amazon.com/vpc/latest/mirroring/what-is-traffic-mirroring.html"
+    },
+    {
+      "kind": "lesson",
+      "id": "vpc-networking-lesson",
+      "result": "pass",
+      "reason": "Summary, mnemonic and the eight key points confirmed against cited and sources.json pages.",
+      "urlChecked": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-cidr-blocks.html",
+      "caveat": "The lesson links do not carry the security group and network ACL point, the PrivateLink overlap or the former Resolver name."
+    },
+    {
+      "kind": "story",
+      "id": "vpc-networking-story",
+      "result": "pass",
+      "reason": "Fictional narrative; its technical statements (free gateway endpoint, one-service publishing, hub route tables, VPN backup, flow logs and analyzer) hold.",
+      "urlChecked": "https://docs.aws.amazon.com/vpc/latest/privatelink/gateway-endpoints.html"
+    },
+    {
+      "kind": "triggerWords",
+      "id": "vpc-networking",
+      "result": "pass",
+      "reason": "All 16 pairs match the service pages.",
+      "urlChecked": "https://docs.aws.amazon.com/vpc/latest/tgw/how-transit-gateways-work.html"
+    },
+    {
+      "kind": "tryIt",
+      "id": "vpc-networking-tryIt",
+      "result": "pass",
+      "reason": "View-only steps; default VPC contents, NACL and security group behaviour and charged analysis are accurate.",
+      "urlChecked": "https://docs.aws.amazon.com/vpc/latest/userguide/default-vpc.html"
+    },
+    {
+      "kind": "diagram",
+      "id": "clf-vpc-links",
+      "result": "pass",
+      "reason": "Existing diagram; registry description is accurate.",
+      "urlChecked": "https://docs.aws.amazon.com/vpc/latest/peering/vpc-peering-basics.html"
+    },
+    {
+      "kind": "diagram",
+      "id": "gateway-endpoint-vs-nat",
+      "result": "pass",
+      "reason": "Existing diagram; registry description is accurate.",
+      "urlChecked": "https://docs.aws.amazon.com/vpc/latest/privatelink/gateway-endpoints.html"
+    },
+    {
+      "kind": "diagram",
+      "id": "clf-vpc-filters",
+      "result": "pass",
+      "reason": "Existing diagram; registry description is accurate.",
+      "urlChecked": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-network-acls.html"
+    },
+    {
+      "kind": "diagram",
+      "id": "saa-hybrid-resiliency",
+      "result": "pass",
+      "reason": "Reworded note and description match the Direct Connect Resiliency Toolkit and SLA pages; checked from source, not rendered.",
+      "urlChecked": "https://docs.aws.amazon.com/directconnect/latest/UserGuide/resiliency_toolkit.html"
     }
   ]
 }
