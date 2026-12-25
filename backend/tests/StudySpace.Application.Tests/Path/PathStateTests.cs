@@ -270,4 +270,22 @@ public class PathStateTests
 
         Assert.Equal(PathParts.All, view.Steps[9].Parts.Select(p => p.Part));
     }
+    [Fact]
+    public void ExpectedSteps_ComeFromThePath()
+    {
+        Assert.Equal(11, PathState.ExpectedStepsFor("CLF-SAA"));
+        Assert.Equal(14, PathState.ExpectedStepsFor("SAA-PATH"));
+    }
+
+    [Fact]
+    public void LongerPath_CountsAgainstItsOwnLength_AndKeepsStepElevenOrdinary()
+    {
+        var view = PathState.Build(Pack(11), 14);
+
+        Assert.Equal(14, view.StepsExpected);
+        Assert.False(view.SaaReady);
+        Assert.Contains(view.Steps[10].Parts, p => p.Part == PathParts.Summary);
+        Assert.True(PathState.Build(Pack(14), 14).SaaReady);
+    }
+
 }

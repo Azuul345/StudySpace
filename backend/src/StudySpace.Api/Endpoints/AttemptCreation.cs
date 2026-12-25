@@ -204,14 +204,18 @@ internal static class AttemptCreation
 
     /// True when stepId is the final mix step of the exam's path.
     internal static async Task<bool> IsMixStep(StudySpaceDbContext db, int examId, string stepId, CancellationToken ct) =>
-        (await OrderedSteps(db, examId, ct)).ElementAtOrDefault(PathState.MixStepIndex)?.Slug == stepId;
+        (await OrderedSteps(db, examId, ct)).ElementAtOrDefault(await MixIndex(db, examId, ct))?.Slug == stepId;
+
+    private static async Task<int> MixIndex(StudySpaceDbContext db, int examId, CancellationToken ct) =>
+        PathState.MixStepIndex(PathState.ExpectedStepsFor(await db.Exams.Where(e => e.Id == examId).Select(e => e.Code).SingleAsync(ct)));
 
     /// The final mix draws on its own preview questions and, from each earlier step, the X-vs-Y ones (the scenario part).
     /// Null for every other step.
     private static async Task<(List<int> Own, List<List<int>> Earlier)?> MixPool(StudySpaceDbContext db, int examId, string stepId, CancellationToken ct, bool includeRetired = false)
     {
         var steps = await OrderedSteps(db, examId, ct);
-        if (steps.ElementAtOrDefault(PathState.MixStepIndex)?.Slug != stepId)
+        var mix = await MixIndex(db, examId, ct);
+        if (steps.ElementAtOrDefault(mix)?.Slug != stepId)
         {
             return null;
         }
@@ -223,8 +227,8 @@ internal static class AttemptCreation
         HashSet<int> TopicsOf(PathStepEntity step) =>
             (JsonSerializer.Deserialize<List<string>>(step.TopicIdsJson) ?? []).Where(topicIds.ContainsKey).Select(s => topicIds[s]).ToHashSet();
 
-        var own = TopicsOf(steps[PathState.MixStepIndex]);
-        var earlier = steps.Take(PathState.MixStepIndex).Select(TopicsOf)
+        var own = TopicsOf(steps[mix]);
+        var earlier = steps.Take(mix).Select(TopicsOf)
             .Select(topics => rows.Where(r => r.Part == PathParts.Scenario && topics.Contains(r.TopicId)).Select(r => r.Id).ToList())
             .ToList();
         return (rows.Where(r => own.Contains(r.TopicId)).Select(r => r.Id).ToList(), earlier);

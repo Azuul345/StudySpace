@@ -4,8 +4,8 @@ import { Diagram } from '../diagrams/Diagram'
 import { diagramRegistry } from '../diagrams/registry'
 import { unknownAcronyms } from './expand'
 
-// Every version of the guided-path pack, so a new step or version cannot skip the glossary.
-const packs = import.meta.glob<unknown>('../../../content/aws/clf-saa-foundations/*/**/*.json', { eager: true, import: 'default' })
+// Every version of the guided-path packs, so a new step or version cannot skip the glossary.
+const packs = import.meta.glob<unknown>('../../../content/aws/{clf-saa-foundations,saa-c03-path}/*/**/*.json', { eager: true, import: 'default' })
 
 /// Fields no screen shows. Everything else is checked, so a new field is covered without touching this test.
 const HIDDEN = new Set(['id', 'topicId', 'topicIds', 'domainId', 'scenarioId', 'packId', 'sources', 'url', 'docLinks', 'urlChecked'])
@@ -26,7 +26,7 @@ const texts = Object.entries(packs).flatMap(([file, json]) => {
   strings(json, '', found, diagramIds)
   // Of the verification file only a caveat is ever shown.
   const shown = file.endsWith('verification.json') ? found.filter(([k]) => k === 'caveat') : found
-  return shown.map(([, text]) => ({ where: file.split('clf-saa-foundations/')[1], text }))
+  return shown.map(([, text]) => ({ where: file.split('content/aws/')[1], text }))
 })
 
 describe('glossary covers the guided path', () => {

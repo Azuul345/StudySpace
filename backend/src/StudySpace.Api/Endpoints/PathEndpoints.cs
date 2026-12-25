@@ -160,8 +160,9 @@ public static class PathEndpoints
                 .Where(topicIds.ContainsKey).Select(slug => topicIds[slug]).ToList());
         var counted = await CountedQuestions(examId, db, ct);
         var withServices = await StepsWithServices(examId, steps, db, ct);
+        var code = await db.Exams.Where(e => e.Id == examId).Select(e => e.Code).SingleAsync(ct);
         var view = PathState.Build(steps
-            .Select(s => new StepInput(s.Slug, s.Title, s.PassMarkPercent, progress[s.Id].Select(ToRecord).ToList(), withServices.Contains(s.Id))).ToList());
+            .Select(s => new StepInput(s.Slug, s.Title, s.PassMarkPercent, progress[s.Id].Select(ToRecord).ToList(), withServices.Contains(s.Id))).ToList(), PathState.ExpectedStepsFor(code));
 
         return new
         {
