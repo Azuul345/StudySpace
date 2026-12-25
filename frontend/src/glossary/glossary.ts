@@ -182,6 +182,16 @@ export const GLOSSARY: Record<string, string | [string, string]> = {
   VPN: 'Virtual Private Network',
   WAF: 'Web Application Firewall',
   XSS: ['Cross-Site Scripting', 'Cross-Site Scripting'],
+  BGP: 'Border Gateway Protocol',
+  CFA: 'Connecting Facility Assignment',
+  ECMP: 'Equal Cost Multipath',
+  IDS: ['Intrusion Detection System', 'Intrusion Detection Systems'],
+  IPS: ['Intrusion Prevention System', 'Intrusion Prevention Systems'],
+  LAG: 'Link Aggregation Group',
+  LOA: 'Letter of Authorization',
+  MD5: 'Message-Digest Algorithm 5',
+  VIF: 'Virtual Interface',
+  WAN: 'Wide Area Network',
 }
 
 /// Capitals that are not acronyms: emphasis, product names, identifiers. Add a word here only if it stands for nothing a learner needs.
@@ -190,6 +200,8 @@ export const NOT_ACRONYMS = new Set([
   'MySQL', 'Db2', 'JOIN', 'JOINs', 'OpenID', 'OpenVPN', 'CloudHSM', 'AWSEC2', 'FSx', 'NetApp', 'ONTAP', 'OpenZFS', 'ZFS', 'MGN', 'NET', 'MQ',
   // Parts of the exam code and name of the SAA path pack.
   'PATH', 'C03', 'OpenLDAP',
+  // IPv6 translation features: AWS gives no expansion for these names.
+  'DNS64', 'NAT64',
   // HTTP methods, a unit and EC2 instance family names.
   'GET', 'PUT', 'GiB', 'C4', 'M4', 'R4',
 ])

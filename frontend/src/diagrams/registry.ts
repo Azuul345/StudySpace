@@ -1,3 +1,4 @@
+import { HybridResiliencyBody } from './hybridResiliency'
 import { IamCrossAccountBody } from './iamCrossAccount'
 import { SaaPermissionLayersBody } from './saaPermissionLayers'
 import { KmsEnvelopeBody } from './kmsEnvelope'
@@ -385,5 +386,12 @@ export const diagramRegistry: Record<string, DiagramDef> = {
       'Transcribe turns audio into text, Polly turns text into audio, Translate changes its language, Lex runs a chatbot, Rekognition checks photos and video, Textract reads scanned forms, Comprehend finds the meaning of text and Personalize suggests products.',
     viewBox: '0 0 640 255',
     Body: ClfAiPickServiceBody,
+  },
+  'saa-hybrid-resiliency': {
+    title: 'Direct Connect resiliency with a VPN backup',
+    description:
+      'A data center reaches AWS through Direct Connect connections at two separate locations. A Site-to-Site VPN over the internet can be configured as a backup path. AWS calls one connection at each of multiple locations high resiliency, and at least two connections on separate devices at each of two or more locations maximum resiliency.',
+    viewBox: '0 0 640 362',
+    Body: HybridResiliencyBody,
   },
 }

@@ -1,0 +1,2515 @@
+{
+  "schemaVersion": 1,
+  "topicId": "vpc-networking",
+  "domainId": "performance",
+  "name": "VPC and hybrid networking",
+  "lesson": {
+    "summary": "A VPC is planned address space plus routes. Security groups guard interfaces, network ACLs guard subnet edges and Network Firewall inspects routed traffic. Endpoints and PrivateLink reach services privately; peering, Transit Gateway and sharing connect VPCs; VPN and Direct Connect reach your sites. Flow logs, Traffic Mirroring and Reachability Analyzer show what happens. Choose by reach, isolation, resiliency and cost per GB.",
+    "simpleSummary": "A VPC is your own network in AWS. Route tables say where traffic goes and two kinds of filter say what may pass. Private doors reach AWS services without the internet. To join networks, use a single link, a hub or a shared network. To reach the office, use a VPN or a dedicated line.",
+    "mnemonic": "Plan the ranges, then pick: one link (peering), one hub (Transit Gateway), one service (PrivateLink), one shared network (sharing).",
+    "keyPoints": [
+      "IPv4 blocks are /16 to /28 and each subnet loses 5 addresses. A CIDR cannot be resized; add a secondary block. Public ranges are allowed today, RFC 1918 is recommended.",
+      "Longest prefix wins. Security groups are stateful and allow only; network ACLs are stateless, numbered, and need a rule for replies.",
+      "A zonal NAT gateway needs one per AZ for resilience; a regional one spans AZs but does no private NAT.",
+      "Gateway endpoints (S3, DynamoDB) are free but local to the VPC; interface endpoints cost money and can be reached from on premises.",
+      "Peering is not transitive. Transit Gateway is a Regional hub with route tables. PrivateLink exposes one service, even across overlapping ranges.",
+      "Direct Connect is not encrypted by default: add a VPN or MACsec. For resiliency use more than one location.",
+      "Hybrid DNS uses Route 53 VPC Resolver (formerly Route 53 Resolver): inbound endpoints for queries into AWS, outbound endpoints and rules for queries out.",
+      "Cost: same-AZ private traffic is free, cross-AZ and cross-Region are charged, and public IPv4 addresses are billed by the hour."
+    ],
+    "docLinks": [
+      "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-cidr-blocks.html",
+      "https://docs.aws.amazon.com/vpc/latest/peering/vpc-peering-basics.html",
+      "https://docs.aws.amazon.com/vpc/latest/privatelink/gateway-endpoints.html",
+      "https://docs.aws.amazon.com/directconnect/latest/UserGuide/resiliency_toolkit.html",
+      "https://docs.aws.amazon.com/vpc/latest/tgw/how-transit-gateways-work.html",
+      "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-overview-DSN-queries-to-vpc.html",
+      "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateways-regional.html",
+      "https://docs.aws.amazon.com/directconnect/latest/UserGuide/encryption-in-transit.html",
+      "https://aws.amazon.com/ec2/pricing/on-demand/",
+      "https://aws.amazon.com/vpc/pricing/"
+    ],
+    "diagrams": [
+      "clf-vpc-links",
+      "gateway-endpoint-vs-nat",
+      "clf-vpc-filters",
+      "saa-hybrid-resiliency"
+    ]
+  },
+  "story": "Chapter 13: PhotoNest grows a network. The single VPC that held everything now has neighbours: separate accounts for the gallery, printing and data teams, each with a VPC of its own. Tomas draws the address plan first, because two teams had both picked the same range on a whiteboard.\n\nPrivate servers keep sending photos to storage through a NAT gateway, and Maya circles that line on the bill. A free gateway endpoint takes the traffic off it. The print partner wants to call one order service and nothing else, so they publish only that.\n\nAs the list of VPCs grows, the drawing turns into a web of links. They replace it with a hub whose route tables keep test systems away from production.\n\nThen the office and the old data center ask to join. A VPN over the existing internet line carries them while a dedicated line is ordered, and it stays on afterwards as the backup. Names have to resolve in both directions too. When something cannot connect, Tomas no longer guesses: he reads the flow logs and asks the analyzer which setting is in the way.",
+  "triggerWords": [
+    "free private path to S3 or DynamoDB = Gateway endpoint",
+    "S3 by private IP from on premises = Interface endpoint",
+    "one service, overlapping ranges = PrivateLink",
+    "many VPCs, isolated groups = Transit Gateway",
+    "one network, many accounts = VPC sharing",
+    "IPv6 outbound only = Egress-only internet gateway",
+    "no inbound ports, on-premises servers too = Session Manager",
+    "Suricata rules, managed = Network Firewall",
+    "third-party firewall fleet = Gateway Load Balancer",
+    "block bad domain lookups = DNS Firewall",
+    "copy packet contents = Traffic Mirroring",
+    "which setting blocks the path = Reachability Analyzer",
+    "rejected traffic history = Flow logs",
+    "staff laptops = Client VPN",
+    "IPsec over your existing internet line = Site-to-Site VPN",
+    "Layer 2 encryption on a dedicated link = MACsec"
+  ],
+  "decisionCards": [
+    {
+      "id": "saa3-cmp-egress",
+      "title": "NAT gateway, NAT instance or egress-only internet gateway",
+      "chooseWhen": [
+        "Ask which IP version leaves, and who should run the device."
+      ],
+      "purpose": "Outbound access for private resources.",
+      "options": [
+        {
+          "name": "NAT gateway",
+          "what": "Managed NAT, zonal or regional; public or (zonal only) private.",
+          "chooseWhen": "IPv4 workloads need outbound access with little upkeep.",
+          "dontChooseWhen": "You need port forwarding or a security group on the NAT device."
+        },
+        {
+          "name": "NAT instance",
+          "what": "An EC2 instance you configure as NAT.",
+          "chooseWhen": "You need port forwarding, a security group or a bastion on the same box.",
+          "dontChooseWhen": "You do not want to patch it, size it and script failover."
+        },
+        {
+          "name": "Egress-only internet gateway",
+          "what": "Free, stateful, outbound-only exit for IPv6.",
+          "chooseWhen": "IPv6 resources must go out without being reached.",
+          "dontChooseWhen": "The traffic or the destination is IPv4."
+        }
+      ]
+    },
+    {
+      "id": "saa3-cmp-endpoints",
+      "title": "Gateway endpoint, interface endpoint or the NAT path",
+      "chooseWhen": [
+        "Ask which service is called, from where, and what each GB costs."
+      ],
+      "purpose": "Ways for private resources to reach AWS services.",
+      "options": [
+        {
+          "name": "Gateway endpoint",
+          "what": "Route-table target for S3 and DynamoDB, with no charge.",
+          "chooseWhen": "Callers are in the VPC and the data is in the same Region.",
+          "dontChooseWhen": "Callers are on premises, in a peered VPC or behind a transit gateway."
+        },
+        {
+          "name": "Interface endpoint",
+          "what": "Private IP addresses in your subnets; billed per hour and per GB.",
+          "chooseWhen": "You need private access from on premises or across Regions, or to other services.",
+          "dontChooseWhen": "A gateway endpoint already covers the callers."
+        },
+        {
+          "name": "NAT gateway path",
+          "what": "Outbound internet access that also reaches public service endpoints.",
+          "chooseWhen": "Workloads need general internet access as well.",
+          "dontChooseWhen": "Heavy S3 or DynamoDB traffic would pay processing charges."
+        }
+      ]
+    },
+    {
+      "id": "saa3-cmp-vpc-links",
+      "title": "Peering, Transit Gateway, PrivateLink or VPC sharing",
+      "chooseWhen": [
+        "Ask whether whole networks, one service or one shared network is wanted."
+      ],
+      "purpose": "Ways to connect VPCs and accounts.",
+      "options": [
+        {
+          "name": "VPC peering",
+          "what": "One-to-one link between two VPCs.",
+          "chooseWhen": "A few VPCs with separate ranges need full network access.",
+          "dontChooseWhen": "Ranges overlap, or traffic must pass through one VPC to another."
+        },
+        {
+          "name": "Transit Gateway",
+          "what": "Regional hub with its own route tables.",
+          "chooseWhen": "Many VPCs and on-premises networks need managed routing or isolation.",
+          "dontChooseWhen": "Only two VPCs talk and cost matters most."
+        },
+        {
+          "name": "PrivateLink",
+          "what": "Private access to a service or a single resource.",
+          "chooseWhen": "Expose one thing to another VPC, even with overlapping ranges.",
+          "dontChooseWhen": "Both sides must open connections to anything in each other."
+        },
+        {
+          "name": "VPC sharing",
+          "what": "Subnets of one VPC used by other accounts of the organization.",
+          "chooseWhen": "Teams that trust each other need one network with much traffic.",
+          "dontChooseWhen": "Accounts need separate network control or isolation."
+        }
+      ]
+    },
+    {
+      "id": "saa3-cmp-hybrid",
+      "title": "Site-to-Site VPN, Direct Connect or both",
+      "chooseWhen": [
+        "Ask whether you need a dedicated connection and encryption."
+      ],
+      "purpose": "Ways to link your sites to AWS.",
+      "options": [
+        {
+          "name": "Site-to-Site VPN",
+          "what": "IPsec tunnels, two per connection, usually over the internet.",
+          "chooseWhen": "You need IPsec over existing internet lines, or a low-cost backup.",
+          "dontChooseWhen": "You need a dedicated network connection."
+        },
+        {
+          "name": "Direct Connect",
+          "what": "Dedicated network connection billed by port-hour and data out.",
+          "chooseWhen": "Large, long-lived traffic should use a dedicated connection.",
+          "dontChooseWhen": "The need is short or small, or you expect encryption by default."
+        },
+        {
+          "name": "Direct Connect with encryption",
+          "what": "Private IP VPN over a transit VIF, or MACsec on large dedicated links.",
+          "chooseWhen": "Traffic on the dedicated connection must be encrypted.",
+          "dontChooseWhen": "A plain VPN over the internet already meets the need."
+        }
+      ]
+    },
+    {
+      "id": "saa3-cmp-filtering",
+      "title": "Security group, network ACL or Network Firewall",
+      "chooseWhen": [
+        "Ask whether you filter an interface, a subnet edge or routed traffic."
+      ],
+      "purpose": "Layers of traffic filtering in a VPC.",
+      "options": [
+        {
+          "name": "Security group",
+          "what": "Stateful allow rules on network interfaces.",
+          "chooseWhen": "Admit traffic from named sources, including other groups.",
+          "dontChooseWhen": "You need an explicit deny."
+        },
+        {
+          "name": "Network ACL",
+          "what": "Stateless numbered allow and deny rules at the subnet edge.",
+          "chooseWhen": "Block certain addresses for a whole subnet.",
+          "dontChooseWhen": "You want replies handled automatically."
+        },
+        {
+          "name": "Network Firewall",
+          "what": "Managed stateful firewall and IDS/IPS on routed traffic.",
+          "chooseWhen": "You need inspection with intrusion prevention rules.",
+          "dontChooseWhen": "Plain allow rules between tiers are enough."
+        }
+      ]
+    },
+    {
+      "id": "saa3-cmp-visibility",
+      "title": "Flow logs, Traffic Mirroring or Reachability Analyzer",
+      "chooseWhen": [
+        "Ask whether you need records, packets or a configuration check."
+      ],
+      "purpose": "Ways to see what the network does.",
+      "options": [
+        {
+          "name": "VPC Flow Logs",
+          "what": "Records of accepted and rejected traffic.",
+          "chooseWhen": "You need history of who talked to whom.",
+          "dontChooseWhen": "You need packet contents."
+        },
+        {
+          "name": "Traffic Mirroring",
+          "what": "Copies of packets sent to monitoring appliances.",
+          "chooseWhen": "Security tools must inspect contents.",
+          "dontChooseWhen": "Flow records are enough."
+        },
+        {
+          "name": "Reachability Analyzer",
+          "what": "Configuration analysis between a source and a destination.",
+          "chooseWhen": "You want the path, or the component that blocks it.",
+          "dontChooseWhen": "You need to see real traffic."
+        }
+      ]
+    }
+  ],
+  "tryIt": {
+    "title": "Trace your own VPC",
+    "minutes": 10,
+    "steps": [
+      "Optional, and look only: create, change and run nothing. Sign in to an account you control with rights to view VPC.",
+      "Open a default VPC, if you have one, and find its subnet in each AZ, its internet gateway and its DNS resolution setting.",
+      "Open a subnet's route table. Say which destination is local and whether a route to an internet gateway makes the subnet public.",
+      "Open the default network ACL and read the rule numbers from lowest up. Note what the * rule does.",
+      "Open a security group. Notice there are only allow rules, and read its outbound rules.",
+      "Open the endpoints list and, for any entry, note whether its type is gateway or interface.",
+      "Read the VPC pricing page and find the rates for NAT gateways and public IPv4 addresses. Do not run an analysis, which is charged."
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "saa3-sc-01",
+      "text": "Batch workers in private subnets of three VPCs in one Region move hundreds of gigabytes a day to and from Amazon S3 and Amazon DynamoDB in that Region. All of it goes through one NAT gateway per VPC, and NAT processing is the biggest line on the network bill. These tasks need no other internet access."
+    },
+    {
+      "id": "saa3-sc-14",
+      "text": "Servers in a data center read and write Amazon S3 over Direct Connect through an interface endpoint in a VPC. An auditor requires that this path can be used only with the company's own buckets."
+    },
+    {
+      "id": "saa3-sc-02",
+      "text": "A company has ordered a Direct Connect connection that will not be ready for several weeks. A data center application must start sending sensitive records to a VPC now, and the traffic has to be encrypted."
+    },
+    {
+      "id": "saa3-sc-15",
+      "text": "A data center reaches a VPC over a single Direct Connect connection. The company wants a second path in case that connection fails, without spending much more."
+    },
+    {
+      "id": "saa3-sc-03",
+      "text": "An application runs in private subnets in three AZs and sends IPv4 traffic to the internet through one zonal NAT gateway. Outbound access must survive the loss of any single AZ."
+    },
+    {
+      "id": "saa3-sc-04",
+      "text": "A new fleet runs in IPv6-only subnets. It must call a payment provider on the internet whose API answers on IPv4 alone."
+    },
+    {
+      "id": "saa3-sc-05",
+      "text": "A team must forward a port through its NAT device to a host in a private subnet."
+    },
+    {
+      "id": "saa3-sc-06",
+      "text": "A data team in one AWS account must let applications in another account's VPC query a single database. The other VPC must not gain any other access, and both VPCs use the same address range."
+    },
+    {
+      "id": "saa3-sc-07",
+      "text": "A company connects 40 VPCs and its data center through AWS. Production and development VPCs must not reach each other, yet both need a shared services VPC."
+    },
+    {
+      "id": "saa3-sc-16",
+      "text": "Traffic between VPCs passes through stateful firewalls in an inspection VPC attached to a transit gateway. The firewalls sometimes see only one direction of a flow."
+    },
+    {
+      "id": "saa3-sc-17",
+      "text": "A data center needs more VPN throughput into AWS than one standard tunnel provides. The VPCs and the VPN already attach to a transit gateway."
+    },
+    {
+      "id": "saa3-sc-08",
+      "text": "A central network team wants to own one VPC and its routing, while several development accounts in the same AWS Organization launch their own resources in it. The teams trust each other and exchange a lot of traffic."
+    },
+    {
+      "id": "saa3-sc-09",
+      "text": "A web subnet moved to a custom network ACL. Clients now time out, although the security group still allows HTTPS. Flow logs show each request accepted and the reply rejected."
+    },
+    {
+      "id": "saa3-sc-10",
+      "text": "A security team must feed copies of the packets from certain instances, payloads included, to a fleet of intrusion detection appliances without installing agents on the instances."
+    },
+    {
+      "id": "saa3-sc-11",
+      "text": "A company is buying a 10 Gbps dedicated Direct Connect connection at a location that offers link encryption. An auditor requires the traffic on it to be encrypted."
+    },
+    {
+      "id": "saa3-sc-12",
+      "text": "A retailer has several branch offices, each with its own router, internet line and address range. Branches need to reach one VPC and each other at low cost."
+    },
+    {
+      "id": "saa3-sc-13",
+      "text": "A company needs a link from its office to a VPC for a six-week migration. Traffic is about 100 Mbps and must be encrypted, and cost matters most."
+    }
+  ],
+  "questions": [
+    {
+      "id": "cost-network-006",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Network cost"
+      ],
+      "compares": "saa3-cmp-hybrid",
+      "prompt": "A company will move tens of terabytes a month out of AWS to its data center over a dedicated Direct Connect connection for years. How is this billed?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Per-GB for data in and out; the port itself is free",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Port-hours only; data moves free in both directions",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Port-hours, plus per-GB for data out; data in is free",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "A one-time setup fee, then per-GB for data out only",
+          "correct": false
+        }
+      ],
+      "explanation": "Direct Connect charges port-hours for the connection and a per-GB rate for data transferred out, while data transferred in costs nothing.\n\"Per-GB for data in and out; the port itself is free\" is wrong: the port is billed by the hour and data in costs $0.\n\"Port-hours only; data moves free in both directions\" is wrong: data out over Direct Connect is priced per GB; only data in is free.\n\"A one-time setup fee, then per-GB for data out only\" is wrong: the port charge recurs for every hour; it is not a single setup fee.",
+      "simpleExplanation": "You pay for the port by the hour and for data leaving AWS. Data coming in is free.\n\"Per-GB for data in and out; the port itself is free\" is wrong: The port costs money and incoming data is free.\n\"Port-hours only; data moves free in both directions\" is wrong: Data going out is charged.\n\"A one-time setup fee, then per-GB for data out only\" is wrong: The port is paid by the hour, not once.",
+      "simplePrompt": "How do you pay for Direct Connect?",
+      "sources": [
+        "https://aws.amazon.com/directconnect/pricing/pay-as-you-go/"
+      ]
+    },
+    {
+      "id": "cost-network-007",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Network cost"
+      ],
+      "compares": "saa3-cmp-vpc-links",
+      "prompt": "Two VPCs in one Region exchange tens of terabytes a month, and no other network will ever join them. Which connection has the lowest ongoing cost?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A transit gateway with an attachment for each VPC",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "PrivateLink interface endpoints in both of the VPCs",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A NAT gateway in each VPC, using public addresses",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A VPC peering connection between the two VPCs",
+          "correct": true
+        }
+      ],
+      "explanation": "A peering connection is free to create and has no hourly or processing charge of its own; only data that crosses AZs is charged.\n\"A transit gateway with an attachment for each VPC\" is wrong: it bills every attachment by the hour and every GB processed; it pays off when many networks need a hub.\n\"PrivateLink interface endpoints in both of the VPCs\" is wrong: endpoints bill by the hour per AZ and per GB processed; they fit exposing one service rather than joining networks.\n\"A NAT gateway in each VPC, using public addresses\" is wrong: NAT gateways charge by the hour and per GB, and public-address traffic is charged too; NAT is for outbound access.",
+      "simpleExplanation": "Peering has no hourly fee and no processing fee.\n\"A transit gateway with an attachment for each VPC\" is wrong: A hub charges by the hour and per GB.\n\"PrivateLink interface endpoints in both of the VPCs\" is wrong: Endpoints charge by the hour and per GB.\n\"A NAT gateway in each VPC, using public addresses\" is wrong: This adds several charges.",
+      "simplePrompt": "Only two VPCs in one Region, ever, moving lots of data. Which link costs least to keep running?",
+      "sources": [
+        "https://docs.aws.amazon.com/vpc/latest/peering/what-is-vpc-peering.html",
+        "https://aws.amazon.com/transit-gateway/pricing/",
+        "https://aws.amazon.com/privatelink/pricing/",
+        "https://aws.amazon.com/vpc/pricing/",
+        "https://aws.amazon.com/ec2/pricing/on-demand/",
+        "https://docs.aws.amazon.com/vpc/latest/tgw/what-is-transit-gateway.html",
+        "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-nat-gateway.html"
+      ]
+    },
+    {
+      "id": "cost-network-008",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Network cost"
+      ],
+      "compares": "saa3-cmp-egress",
+      "prompt": "Instances with IPv6 addresses in private subnets need outbound-only internet access, without NAT hourly or processing charges. What fits?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A NAT instance in one public subnet",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "An internet gateway with a ::/0 route",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A gateway endpoint with a ::/0 route",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "An egress-only internet gateway",
+          "correct": true
+        }
+      ],
+      "explanation": "An egress-only internet gateway lets IPv6 traffic out, blocks connections started from the internet and has no charge of its own.\n\"A NAT instance in one public subnet\" is wrong: you pay for and patch the instance; it fits needs such as port forwarding.\n\"An internet gateway with a ::/0 route\" is wrong: a direct route to an internet gateway makes the subnet public, so connections can be started from outside; it fits public servers.\n\"A gateway endpoint with a ::/0 route\" is wrong: gateway endpoints serve only S3 and DynamoDB and give no general internet access.",
+      "simpleExplanation": "It is a free one-way door for IPv6.\n\"A NAT instance in one public subnet\" is wrong: You would pay for and maintain a server.\n\"An internet gateway with a ::/0 route\" is wrong: That would let outsiders start connections.\n\"A gateway endpoint with a ::/0 route\" is wrong: It only reaches two AWS services.",
+      "simplePrompt": "Which part lets private IPv6 servers go out, but not be reached, with no NAT fees?",
+      "sources": [
+        "https://docs.aws.amazon.com/vpc/latest/userguide/egress-only-internet-gateway.html",
+        "https://aws.amazon.com/vpc/pricing/",
+        "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-nat-comparison.html",
+        "https://docs.aws.amazon.com/vpc/latest/userguide/configure-subnets.html",
+        "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-basics.html",
+        "https://docs.aws.amazon.com/vpc/latest/privatelink/gateway-endpoints.html"
+      ]
+    },
+    {
+      "id": "cost-network-009",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Network cost"
+      ],
+      "compares": "saa3-cmp-egress",
+      "prompt": "A team's NAT gateway is used a few hours each week for patch downloads. How is it billed?",
+      "options": [
+        {
+          "id": "a",
+          "text": "For each hour that traffic actually flows through",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "For each GB processed, with no hourly charge",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "For each hour it exists and each GB processed",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "For each hour it exists, with processing free",
+          "correct": false
+        }
+      ],
+      "explanation": "A NAT gateway is charged for every hour it exists and for every GB it processes, so idle weeks still cost money.\n\"For each hour that traffic actually flows through\" is wrong: the hourly charge follows the gateway being available, not being busy.\n\"For each GB processed, with no hourly charge\" is wrong: there is an hourly rate that applies whether or not data flows.\n\"For each hour it exists, with processing free\" is wrong: each processed GB is billed on top of the normal data transfer charges.",
+      "simpleExplanation": "You pay while it exists, plus for the data that passes.\n\"For each hour that traffic actually flows through\" is wrong: Idle hours are billed as well.\n\"For each GB processed, with no hourly charge\" is wrong: There is also an hourly fee.\n\"For each hour it exists, with processing free\" is wrong: The data passing through is charged too.",
+      "simplePrompt": "How is a NAT gateway charged if it is mostly idle?",
+      "sources": [
+        "https://aws.amazon.com/vpc/pricing/"
+      ]
+    },
+    {
+      "id": "cost-network-010",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Network cost"
+      ],
+      "prompt": "Users reach a company's web servers only through an Application Load Balancer, yet every server holds a public address. Which change removes this avoidable cost?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Restrict each server's security group to the load balancer",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Remove the internet gateway route from each of the server subnets",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Swap each server's current public address for an Elastic IP address",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Turn off the public address on each server's network interface",
+          "correct": true
+        }
+      ],
+      "explanation": "Every public IPv4 address is billed by the hour. These servers are reached only through the load balancer, so the public address can be turned off on each network interface.\n\"Restrict each server's security group to the load balancer\" is wrong: it filters who can connect, and the public addresses are still billed.\n\"Remove the internet gateway route from each of the server subnets\" is wrong: the addresses stay assigned to the servers and are still billed.\n\"Swap each server's current public address for an Elastic IP address\" is wrong: Elastic IPs are billed at the same hourly rate; they fit a server that needs a fixed public address.",
+      "simpleExplanation": "Public addresses cost money and these servers do not need them.\n\"Restrict each server's security group to the load balancer\" is wrong: The addresses still cost money.\n\"Remove the internet gateway route from each of the server subnets\" is wrong: The addresses still cost money.\n\"Swap each server's current public address for an Elastic IP address\" is wrong: An Elastic IP costs the same.",
+      "simplePrompt": "Servers sit behind a load balancer, yet each still has a public address. How do you stop paying for it?",
+      "sources": [
+        "https://aws.amazon.com/vpc/pricing/",
+        "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-security-groups.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/managing-network-interface-ip-addresses.html",
+        "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-eips.html"
+      ]
+    },
+    {
+      "id": "perf-network-08",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Hybrid connectivity"
+      ],
+      "compares": "saa3-cmp-hybrid",
+      "prompt": "A company has a Direct Connect connection and must reach VPCs in three Regions from its data center. What is the simplest design?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A Direct Connect gateway associated with each VPC's gateway",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "A private virtual interface to one VPC that is peered with the others",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A separate Direct Connect connection ordered for every Region",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A public virtual interface that carries the private VPC addresses",
+          "correct": false
+        }
+      ],
+      "explanation": "A Direct Connect gateway is a global resource, so one connection can reach virtual private gateways in several Regions through it.\n\"A private virtual interface to one VPC that is peered with the others\" is wrong: peering has no edge-to-edge routing, so the other VPCs cannot use this VPC's Direct Connect connection.\n\"A separate Direct Connect connection ordered for every Region\" is wrong: it multiplies cost and lead work when one connection can reach the Regions; extra connections are for resiliency.\n\"A public virtual interface that carries the private VPC addresses\" is wrong: a public interface reaches AWS public services and public IPs, not private VPC addresses.",
+      "simpleExplanation": "One global gateway links your line to VPCs in many Regions.\n\"A private virtual interface to one VPC that is peered with the others\" is wrong: Peered VPCs cannot borrow the connection.\n\"A separate Direct Connect connection ordered for every Region\" is wrong: You do not need one line per Region.\n\"A public virtual interface that carries the private VPC addresses\" is wrong: Public interfaces are for public addresses.",
+      "simplePrompt": "One Direct Connect line must reach VPCs in three Regions. What is the simplest way?",
+      "sources": [
+        "https://docs.aws.amazon.com/directconnect/latest/UserGuide/direct-connect-gateways-intro.html",
+        "https://docs.aws.amazon.com/directconnect/latest/UserGuide/WorkingWithVirtualInterfaces.html",
+        "https://docs.aws.amazon.com/vpc/latest/peering/vpc-peering-basics.html",
+        "https://docs.aws.amazon.com/directconnect/latest/UserGuide/resiliency_toolkit.html"
+      ]
+    },
+    {
+      "id": "perf-network-013",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Security filtering"
+      ],
+      "compares": "saa3-cmp-filtering",
+      "prompt": "All VPC traffic must pass through a fleet of third-party firewall appliances that scales out and stays transparent to applications. Which service is built for this?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Gateway Load Balancer",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Network Load Balancer",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "AWS Network Firewall",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Application Load Balancer",
+          "correct": false
+        }
+      ],
+      "explanation": "Gateway Load Balancer works at layer 3 and scales third-party virtual appliances, with route tables steering traffic to its endpoints.\n\"Network Load Balancer\" is wrong: it is used for connections to an application or endpoint service, not for steering all routed traffic through appliances.\n\"AWS Network Firewall\" is wrong: it is AWS's own managed firewall rather than a way to run third-party appliances; it fits when you do not want to operate appliances.\n\"Application Load Balancer\" is wrong: it balances web requests to targets rather than inspecting every packet; it fits HTTP applications.",
+      "simpleExplanation": "It spreads traffic over many firewall boxes without changing the apps.\n\"Network Load Balancer\" is wrong: It balances app connections, not all routed traffic.\n\"AWS Network Firewall\" is wrong: It is a ready-made firewall, not a host for yours.\n\"Application Load Balancer\" is wrong: It is for web requests.",
+      "simplePrompt": "Which service sends all traffic through another vendor's firewall appliances, scales them and stays invisible to apps?",
+      "sources": [
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/gateway/introduction.html",
+        "https://docs.aws.amazon.com/network-firewall/latest/developerguide/what-is-aws-network-firewall.html",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/network/introduction.html",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/introduction.html",
+        "https://docs.aws.amazon.com/vpc/latest/privatelink/create-endpoint-service.html"
+      ]
+    },
+    {
+      "id": "secure-workloads-010",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Security filtering"
+      ],
+      "compares": "saa3-cmp-filtering",
+      "prompt": "Outbound traffic from many VPCs needs stateful inspection with Suricata-compatible intrusion prevention rules, without running appliances. Which service fits?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Gateway Load Balancer",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "AWS Network Firewall",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "VPC network ACLs",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Route 53 DNS Firewall",
+          "correct": false
+        }
+      ],
+      "explanation": "AWS Network Firewall is a managed stateful firewall and IDS/IPS that inspects traffic routed to its endpoints and accepts Suricata-compatible rules.\n\"Gateway Load Balancer\" is wrong: it only sends traffic to virtual appliances that you run; it fits an existing third-party firewall.\n\"VPC network ACLs\" is wrong: they are stateless and have no intrusion prevention rules; they fit coarse subnet blocking.\n\"Route 53 DNS Firewall\" is wrong: it filters DNS lookups only; it fits stopping DNS exfiltration.",
+      "simpleExplanation": "It is a managed firewall that can spot and block attacks.\n\"Gateway Load Balancer\" is wrong: You would need appliances behind it.\n\"VPC network ACLs\" is wrong: They cannot detect attacks.\n\"Route 53 DNS Firewall\" is wrong: It only checks name lookups.",
+      "simplePrompt": "Which managed service, with no appliances to run, stops intrusions in outbound traffic using Suricata rules?",
+      "sources": [
+        "https://docs.aws.amazon.com/network-firewall/latest/developerguide/what-is-aws-network-firewall.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-dns-firewall.html",
+        "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-network-acls.html",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/gateway/introduction.html"
+      ]
+    },
+    {
+      "id": "saa3-001",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Addressing and routing"
+      ],
+      "prompt": "A VPC with primary CIDR 10.0.0.0/16 is running out of addresses. Which block can be added as a secondary CIDR?",
+      "options": [
+        {
+          "id": "a",
+          "text": "10.1.0.0/16",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "192.168.0.0/16",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "172.16.0.0/16",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "10.0.128.0/17",
+          "correct": false
+        }
+      ],
+      "explanation": "A secondary block must not overlap the existing one, and a VPC in the 10.0.0.0/8 range can take another block from that range but not from the other private ranges.\n\"192.168.0.0/16\" is wrong: a VPC in the 10.0.0.0/8 range cannot add 192.168.0.0/16 blocks; it could be a primary block of another VPC.\n\"172.16.0.0/16\" is wrong: a VPC in the 10.0.0.0/8 range cannot add blocks from 172.16.0.0/12; it could be a primary block of another VPC.\n\"10.0.128.0/17\" is wrong: it overlaps the primary block, and an existing block cannot be resized or repeated.",
+      "simpleExplanation": "The new block must be new space, and from a range AWS allows next to 10.x.\n\"192.168.0.0/16\" is wrong: AWS does not allow this mix either.\n\"172.16.0.0/16\" is wrong: AWS does not allow this mix.\n\"10.0.128.0/17\" is wrong: Those addresses are already in the VPC.",
+      "simplePrompt": "Which block can you add to a VPC that already uses 10.0.0.0/16?",
+      "sources": [
+        "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-cidr-blocks.html"
+      ]
+    },
+    {
+      "id": "saa3-002",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 1,
+      "tags": [
+        "Addressing and routing"
+      ],
+      "prompt": "A subnet is created with a /28 IPv4 block. How many addresses can you assign to resources?",
+      "options": [
+        {
+          "id": "a",
+          "text": "14",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "16",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "13",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "11",
+          "correct": true
+        }
+      ],
+      "explanation": "A /28 holds 16 addresses, and AWS reserves the first four and the last one in every subnet, leaving 11.\n\"14\" is wrong: that is the classic count that drops only the network and broadcast addresses; AWS also reserves three more.\n\"16\" is wrong: that is the whole block, before the five reserved addresses are taken out.\n\"13\" is wrong: it subtracts only three reserved addresses, but AWS reserves five.",
+      "simpleExplanation": "16 addresses minus the 5 AWS keeps gives 11.\n\"14\" is wrong: AWS keeps more than the usual two.\n\"16\" is wrong: Some addresses are reserved.\n\"13\" is wrong: AWS keeps five, not three.",
+      "simplePrompt": "How many usable addresses does a /28 subnet have?",
+      "sources": [
+        "https://docs.aws.amazon.com/vpc/latest/userguide/subnet-sizing.html"
+      ]
+    },
+    {
+      "id": "saa3-003",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 3,
+      "tags": [
+        "Addressing and routing"
+      ],
+      "compares": "saa3-cmp-hybrid",
+      "prompt": "On-premises advertises the same prefix over BGP through both Direct Connect and a Site-to-Site VPN to one virtual private gateway. Which path carries traffic from AWS?",
+      "options": [
+        {
+          "id": "a",
+          "text": "The Site-to-Site VPN connection",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "The Direct Connect connection",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Both paths, sharing the load evenly",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Whichever route was advertised first",
+          "correct": false
+        }
+      ],
+      "explanation": "For identical propagated prefixes, routes learned over Direct Connect BGP are preferred over VPN routes.\n\"The Site-to-Site VPN connection\" is wrong: VPN routes rank below Direct Connect routes; the VPN carries traffic when the preferred route is gone, or for a more specific prefix.\n\"Both paths, sharing the load evenly\" is wrong: there is an order of preference between the two sources, so one of them wins.\n\"Whichever route was advertised first\" is wrong: the order of preference depends on the prefix length and the route source, not on timing.",
+      "simpleExplanation": "With the same route from both, AWS picks Direct Connect.\n\"The Site-to-Site VPN connection\" is wrong: The VPN is the second choice.\n\"Both paths, sharing the load evenly\" is wrong: AWS does not split between these two.\n\"Whichever route was advertised first\" is wrong: Time does not decide it.",
+      "simplePrompt": "The same route arrives over both Direct Connect and a VPN into one virtual private gateway. Which path does AWS use to send traffic?",
+      "sources": [
+        "https://docs.aws.amazon.com/vpc/latest/userguide/route-tables-priority.html"
+      ]
+    },
+    {
+      "id": "saa3-004",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Private access"
+      ],
+      "prompt": "Administrators need audited shell access to EC2 instances and on-premises servers, with no inbound ports open and no SSH keys. What should they use?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Systems Manager Session Manager",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "EC2 Instance Connect Endpoint",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "AWS Client VPN with SSH from laptops",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A bastion host in a public subnet",
+          "correct": false
+        }
+      ],
+      "explanation": "Session Manager reaches EC2, edge and on-premises nodes without open inbound ports or SSH keys, with access controlled by IAM and logged.\n\"EC2 Instance Connect Endpoint\" is wrong: it is a proxy for reaching EC2 instances, not the on-premises servers; it fits SSH to instances with no public IP.\n\"AWS Client VPN with SSH from laptops\" is wrong: a client VPN connects users to a network rather than giving them managed shell access; it fits users who need many private resources.\n\"A bastion host in a public subnet\" is wrong: it needs an inbound port open and keys to manage; it fits tools that depend on a jump server.",
+      "simpleExplanation": "It opens a logged terminal without opening any door into the server.\n\"EC2 Instance Connect Endpoint\" is wrong: It only reaches EC2 instances.\n\"AWS Client VPN with SSH from laptops\" is wrong: It only gets you onto the network.\n\"A bastion host in a public subnet\" is wrong: It needs an open port and keys.",
+      "simplePrompt": "How can admins reach cloud and on-premises servers with no open ports?",
+      "sources": [
+        "https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/connect-with-ec2-instance-connect-endpoint.html",
+        "https://docs.aws.amazon.com/vpn/latest/clientvpn-admin/what-is.html"
+      ]
+    },
+    {
+      "id": "saa3-005",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Private access"
+      ],
+      "statement": "EC2 Instance Connect Endpoint is a good path for copying large data sets to private instances every night.",
+      "answer": false,
+      "explanation": "False. The endpoint is meant for management traffic: high-volume transfers are throttled, and a TCP session lasts at most one hour.",
+      "simpleExplanation": "False. It is for managing servers, not for moving lots of data.",
+      "simplePrompt": "Is EC2 Instance Connect Endpoint good for big nightly copies?",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/connect-with-ec2-instance-connect-endpoint.html"
+      ]
+    },
+    {
+      "id": "saa3-006",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Security filtering"
+      ],
+      "compares": "saa3-cmp-filtering",
+      "statement": "Over an inter-Region VPC peering connection, a security group rule can name a group in the peer VPC as its source.",
+      "answer": false,
+      "explanation": "False. References to peer security groups work across accounts but not across Regions, so use CIDR blocks there.",
+      "simpleExplanation": "False. Across Regions you have to write IP ranges.",
+      "simplePrompt": "Over a peering link between two Regions, can a security group rule name a group in the other VPC as its source?",
+      "sources": [
+        "https://docs.aws.amazon.com/vpc/latest/peering/vpc-peering-security-groups.html",
+        "https://docs.aws.amazon.com/vpc/latest/userguide/security-group-rules.html"
+      ]
+    },
+    {
+      "id": "saa3-007",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Security filtering"
+      ],
+      "prompt": "A security team wants one Region-level setting that stops internet gateway traffic in every VPC of an account, with a few subnets excluded. What should they use?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A deny rule in each network ACL",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A Firewall Manager security group policy",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "VPC Block Public Access",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Network Access Analyzer",
+          "correct": false
+        }
+      ],
+      "explanation": "VPC Block Public Access blocks internet gateway and egress-only gateway traffic across the account in a Region and supports VPC and subnet exclusions.\n\"A deny rule in each network ACL\" is wrong: it has to be written and maintained subnet by subnet; it fits blocking certain addresses at a subnet.\n\"A Firewall Manager security group policy\" is wrong: it manages security group rules across accounts rather than switching off gateway traffic; it fits keeping rules consistent.\n\"Network Access Analyzer\" is wrong: it finds paths that break your access requirements but does not block them; it fits auditing.",
+      "simpleExplanation": "It is one switch that shuts internet traffic, with exceptions you choose.\n\"A deny rule in each network ACL\" is wrong: That is many settings, not one.\n\"A Firewall Manager security group policy\" is wrong: It manages rules, not the gateway.\n\"Network Access Analyzer\" is wrong: It reports problems and does not stop traffic.",
+      "simplePrompt": "Which one Region-wide setting stops internet gateway traffic in all your VPCs, but lets you leave out some subnets?",
+      "sources": [
+        "https://docs.aws.amazon.com/vpc/latest/userguide/security-vpc-bpa.html",
+        "https://docs.aws.amazon.com/vpc/latest/network-access-analyzer/what-is-network-access-analyzer.html",
+        "https://docs.aws.amazon.com/waf/latest/developerguide/fms-chapter.html",
+        "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-network-acls.html"
+      ]
+    },
+    {
+      "id": "saa3-008",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "VPC connectivity"
+      ],
+      "compares": "saa3-cmp-vpc-links",
+      "statement": "Traffic from on-premises that arrives over a VPN on a transit gateway can be sent out through a NAT gateway in an attached VPC.",
+      "answer": true,
+      "explanation": "True. A NAT gateway cannot be reached through VPC peering or through a virtual private gateway, but it can be reached through a transit gateway.",
+      "simpleExplanation": "True. Through a transit gateway this works. Through peering it does not.",
+      "simplePrompt": "Can on-premises traffic that arrives by VPN at a transit gateway go out through a VPC's NAT gateway?",
+      "sources": [
+        "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-basics.html"
+      ]
+    },
+    {
+      "id": "saa3-009",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Visibility"
+      ],
+      "compares": "saa3-cmp-visibility",
+      "statement": "Turning on VPC Flow Logs for a busy subnet leaves the throughput of its traffic unaffected.",
+      "answer": true,
+      "explanation": "True. Flow log data is collected outside the path of the traffic, so there is no performance impact; vended log charges still apply.",
+      "simpleExplanation": "True. Logging happens off to the side. You still pay for the logs.",
+      "simplePrompt": "Do flow logs leave your network speed unchanged?",
+      "sources": [
+        "https://docs.aws.amazon.com/vpc/latest/userguide/flow-logs.html"
+      ]
+    },
+    {
+      "id": "saa3-010",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "VPC connectivity"
+      ],
+      "compares": "saa3-cmp-vpc-links",
+      "prompt": "A service published to other accounts through PrivateLink must record each consumer's own address. What should the provider use?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Flow logs on the provider's own subnets",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Manual acceptance on the endpoint service",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Proxy protocol on the Network Load Balancer",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "A security group rule naming the consumer",
+          "correct": false
+        }
+      ],
+      "explanation": "The provider sees the load balancer node addresses as the source, and proxy protocol passes on the consumer addresses and endpoint ID.\n\"Flow logs on the provider's own subnets\" is wrong: the service receives traffic from the load balancer nodes, so its subnets do not show the consumer addresses.\n\"Manual acceptance on the endpoint service\" is wrong: it controls which connection requests are approved, not what source address the service sees.\n\"A security group rule naming the consumer\" is wrong: it filters traffic and records nothing; group references also need peering or a transit gateway.",
+      "simpleExplanation": "Proxy protocol tells the service who is really calling.\n\"Flow logs on the provider's own subnets\" is wrong: They would show the load balancer's addresses.\n\"Manual acceptance on the endpoint service\" is wrong: It only approves who may connect.\n\"A security group rule naming the consumer\" is wrong: A rule filters but does not record.",
+      "simplePrompt": "Your PrivateLink service must record each caller's own address. What do you use?",
+      "sources": [
+        "https://docs.aws.amazon.com/vpc/latest/privatelink/create-endpoint-service.html",
+        "https://docs.aws.amazon.com/vpc/latest/userguide/flow-logs-limitations.html",
+        "https://docs.aws.amazon.com/vpc/latest/userguide/security-group-rules.html"
+      ]
+    },
+    {
+      "id": "saa3-011",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Security filtering"
+      ],
+      "prompt": "A company worries that data could leave its VPCs hidden in DNS queries to suspicious domains. What should it use?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A Resolver inbound endpoint for DNS queries",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A network ACL that denies DNS on port 53",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Route 53 VPC Resolver DNS Firewall",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "A DNS forwarding rule on an outbound endpoint",
+          "correct": false
+        }
+      ],
+      "explanation": "DNS Firewall allows or blocks the domains queried from VPCs, which helps prevent DNS exfiltration.\n\"A Resolver inbound endpoint for DNS queries\" is wrong: it is for hybrid name resolution and holds no rules that block domains.\n\"A network ACL that denies DNS on port 53\" is wrong: network ACLs cannot block DNS requests to the VPC Resolver; they fit blocking other traffic at a subnet.\n\"A DNS forwarding rule on an outbound endpoint\" is wrong: it sends chosen domains to on-premises DNS servers rather than blocking them; it fits resolving private names.",
+      "simpleExplanation": "It checks which names your servers look up and blocks bad ones.\n\"A Resolver inbound endpoint for DNS queries\" is wrong: It has no block list.\n\"A network ACL that denies DNS on port 53\" is wrong: It cannot block lookups to Amazon DNS.\n\"A DNS forwarding rule on an outbound endpoint\" is wrong: It forwards names and does not block them.",
+      "simplePrompt": "What stops data leaking out through DNS lookups to suspicious domains?",
+      "sources": [
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-dns-firewall.html",
+        "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-network-acls.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-overview-DSN-queries-to-vpc.html"
+      ]
+    },
+    {
+      "id": "cost-network-003",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Network cost"
+      ],
+      "prompt": "Web instances call database and cache nodes in other AZs, partly through public IPv4 addresses. Which TWO changes cut data transfer cost? (Choose two.)",
+      "options": [
+        {
+          "id": "a",
+          "text": "Read from cache nodes and replicas in the caller's AZ",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Add a gateway endpoint for the database and cache nodes",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Call every node through an Elastic IP address instead",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Route the calls between AZs through a transit gateway",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Call nodes in the same AZ by their private addresses",
+          "correct": true
+        }
+      ],
+      "explanation": "Traffic within one AZ over private addresses is free, while crossing AZs or using public addresses is charged per GB in each direction.\n\"Add a gateway endpoint for the database and cache nodes\" is wrong: gateway endpoints exist only for S3 and DynamoDB.\n\"Call every node through an Elastic IP address instead\" is wrong: traffic via public or Elastic IPv4 is charged in each direction, even inside one AZ.\n\"Route the calls between AZs through a transit gateway\" is wrong: a transit gateway adds attachment and processing charges.",
+      "simpleExplanation": "Keep talkers close together and use private addresses.\n\"Add a gateway endpoint for the database and cache nodes\" is wrong: That endpoint type works for two services only.\n\"Call every node through an Elastic IP address instead\" is wrong: Public addresses cost money.\n\"Route the calls between AZs through a transit gateway\" is wrong: The hub adds its own charges.",
+      "simplePrompt": "Servers call databases and caches in other zones, partly by public addresses. Which two changes cut transfer cost?",
+      "sources": [
+        "https://aws.amazon.com/ec2/pricing/on-demand/",
+        "https://aws.amazon.com/vpc/pricing/",
+        "https://docs.aws.amazon.com/vpc/latest/privatelink/gateway-endpoints.html",
+        "https://aws.amazon.com/transit-gateway/pricing/"
+      ]
+    },
+    {
+      "id": "cost-network-014",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Network cost"
+      ],
+      "compares": "saa3-cmp-endpoints",
+      "prompt": "A development VPC has a NAT gateway in each AZ, and most of its traffic goes to Amazon S3. Hosts must stay private, and reduced availability is acceptable. Which TWO changes save the most? (Choose two.)",
+      "options": [
+        {
+          "id": "a",
+          "text": "Add an interface endpoint for S3 in each of the AZs",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Switch the NAT gateways in every AZ to the private type",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Keep one zonal NAT gateway for the whole VPC",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Send all outbound traffic to a NAT in a central VPC",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Add a gateway endpoint for S3 to the route tables",
+          "correct": true
+        }
+      ],
+      "explanation": "A gateway endpoint removes NAT processing charges for S3 at no cost, and one NAT gateway instead of several cuts the hourly charges.\n\"Add an interface endpoint for S3 in each of the AZs\" is wrong: interface endpoints bill per hour per AZ and per GB; they fit access from on-premises or other Regions.\n\"Switch the NAT gateways in every AZ to the private type\" is wrong: private NAT gateways give no internet access, so the hosts would lose their way out.\n\"Send all outbound traffic to a NAT in a central VPC\" is wrong: a transit gateway adds attachment and processing charges on top of the NAT charges; it fits many VPCs sharing egress.",
+      "simpleExplanation": "Send S3 traffic the free way and keep just one NAT gateway.\n\"Add an interface endpoint for S3 in each of the AZs\" is wrong: These endpoints cost money.\n\"Switch the NAT gateways in every AZ to the private type\" is wrong: Private ones cannot reach the internet.\n\"Send all outbound traffic to a NAT in a central VPC\" is wrong: The hub adds its own charges.",
+      "simplePrompt": "A test VPC has NAT in every zone and mostly talks to S3. Hosts must stay private and less uptime is fine. Which two changes save most?",
+      "sources": [
+        "https://docs.aws.amazon.com/vpc/latest/privatelink/gateway-endpoints.html",
+        "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-basics.html",
+        "https://aws.amazon.com/vpc/pricing/",
+        "https://aws.amazon.com/privatelink/pricing/",
+        "https://aws.amazon.com/transit-gateway/pricing/",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/privatelink-interface-endpoints.html",
+        "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-nat-gateway.html",
+        "https://docs.aws.amazon.com/whitepapers/latest/building-scalable-secure-multi-vpc-network-infrastructure/using-nat-gateway-for-centralized-egress.html"
+      ]
+    },
+    {
+      "id": "cost-network-015",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Network cost"
+      ],
+      "prompt": "Which TWO data transfers carry no charge? (Choose two.)",
+      "options": [
+        {
+          "id": "a",
+          "text": "Public IPv4 traffic inside one AZ",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "EC2 to S3 in the same Region",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Internet egress above 100 GB a month",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Private IPv4 traffic inside one AZ",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "Private IPv4 traffic between two AZs",
+          "correct": false
+        }
+      ],
+      "explanation": "Data between EC2 and S3 in the same Region is free, as is traffic within one AZ over private addresses.\n\"Public IPv4 traffic inside one AZ\" is wrong: traffic over public or Elastic IPv4 is charged per GB in each direction.\n\"Internet egress above 100 GB a month\" is wrong: only the first 100 GB of internet data out each month is free.\n\"Private IPv4 traffic between two AZs\" is wrong: crossing AZs is charged per GB in each direction.",
+      "simpleExplanation": "Same-Region S3 traffic and same-AZ private traffic cost nothing.\n\"Public IPv4 traffic inside one AZ\" is wrong: Public addresses are charged.\n\"Internet egress above 100 GB a month\" is wrong: Only the first 100 GB is free.\n\"Private IPv4 traffic between two AZs\" is wrong: Crossing zones costs money.",
+      "simplePrompt": "Which two kinds of data movement are free?",
+      "sources": [
+        "https://aws.amazon.com/ec2/pricing/on-demand/"
+      ]
+    },
+    {
+      "id": "perf-network-015",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Private access"
+      ],
+      "compares": "saa3-cmp-endpoints",
+      "prompt": "Which TWO options give private instances a private path to Amazon S3, using no internet gateway? (Choose two.)",
+      "options": [
+        {
+          "id": "a",
+          "text": "A peering to a VPC with an S3 gateway endpoint",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A gateway endpoint for Amazon S3",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "A NAT gateway placed in a public subnet",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "An interface endpoint for Amazon S3",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "A virtual private gateway and a route to S3",
+          "correct": false
+        }
+      ],
+      "explanation": "A gateway endpoint adds a route to S3 inside the AWS network, and an interface endpoint gives S3 private IP addresses in your subnets.\n\"A peering to a VPC with an S3 gateway endpoint\" is wrong: a peer cannot use another VPC's gateway endpoint.\n\"A NAT gateway placed in a public subnet\" is wrong: a public NAT gateway sends its traffic on through the internet gateway; it fits general internet access.\n\"A virtual private gateway and a route to S3\" is wrong: it is the AWS side of VPN and Direct Connect links, not a way to reach S3.",
+      "simpleExplanation": "Both kinds of S3 endpoint keep the traffic private.\n\"A peering to a VPC with an S3 gateway endpoint\" is wrong: Peered VPCs cannot borrow that endpoint.\n\"A NAT gateway placed in a public subnet\" is wrong: It still leaves through the internet gateway.\n\"A virtual private gateway and a route to S3\" is wrong: It leads to your own sites, not to S3.",
+      "simplePrompt": "Which two ways let private servers reach S3 privately, with no internet gateway?",
+      "sources": [
+        "https://docs.aws.amazon.com/vpc/latest/privatelink/gateway-endpoints.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/privatelink-interface-endpoints.html",
+        "https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-s3.html",
+        "https://docs.aws.amazon.com/vpc/latest/peering/vpc-peering-basics.html",
+        "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-nat-gateway.html",
+        "https://docs.aws.amazon.com/vpn/latest/s2svpn/how_it_works.html",
+        "https://docs.aws.amazon.com/directconnect/latest/UserGuide/WorkingWithVirtualInterfaces.html"
+      ]
+    },
+    {
+      "id": "saa3-012",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Hybrid connectivity"
+      ],
+      "prompt": "Servers on premises and in a VPC must resolve each other's private names. Which TWO pieces are needed? (Choose two.)",
+      "options": [
+        {
+          "id": "a",
+          "text": "A DNS Firewall rule group for the domain",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "On-premises forwarders to the VPC+2 address",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A Resolver outbound endpoint and rules",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "A Resolver inbound endpoint in the VPC",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "A private hosted zone associated with the data center",
+          "correct": false
+        }
+      ],
+      "explanation": "An inbound endpoint lets on-premises resolvers query names in the VPC, and an outbound endpoint with forwarding rules sends chosen domains to on-premises DNS.\n\"A DNS Firewall rule group for the domain\" is wrong: it allows or blocks lookups and forwards nothing; it fits stopping bad domains.\n\"On-premises forwarders to the VPC+2 address\" is wrong: forwarding directly to the VPC+2 address from on premises is not supported.\n\"A private hosted zone associated with the data center\" is wrong: a private hosted zone is associated with VPCs, not with a data center.",
+      "simpleExplanation": "One endpoint for questions coming in, one plus rules for questions going out.\n\"A DNS Firewall rule group for the domain\" is wrong: It blocks names and does not forward.\n\"On-premises forwarders to the VPC+2 address\" is wrong: That address cannot be used from outside.\n\"A private hosted zone associated with the data center\" is wrong: These zones attach to VPCs only.",
+      "simplePrompt": "Which two parts let on-premises and VPC servers look up each other's private names?",
+      "sources": [
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-overview-DSN-queries-to-vpc.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-dns-firewall.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/AboutHZWorkingWith.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/hosted-zones-private.html"
+      ]
+    },
+    {
+      "id": "saa3-013",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Private access"
+      ],
+      "compares": "saa3-cmp-endpoints",
+      "prompt": "An interface endpoint must let clients keep using the service's normal public DNS name. Which TWO VPC attributes must be true? (Choose two.)",
+      "options": [
+        {
+          "id": "a",
+          "text": "enableDns64",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "enableDnsHostnames",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "enableDnsSupport",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "SourceDestCheck",
+          "correct": false
+        }
+      ],
+      "explanation": "Private DNS for interface endpoints needs both enableDnsSupport and enableDnsHostnames set to true.\n\"enableDns64\" is wrong: it is set on a subnet rather than on the VPC, and it is not needed for private DNS on an endpoint.\n\"SourceDestCheck\" is wrong: it is turned off on a NAT instance so it can forward traffic; it is unrelated to DNS.",
+      "simpleExplanation": "Two VPC DNS switches both have to be on.\n\"enableDns64\" is wrong: It is a subnet setting, not a VPC one.\n\"SourceDestCheck\" is wrong: It is about forwarding packets.",
+      "simplePrompt": "Which two VPC DNS settings must be on?",
+      "sources": [
+        "https://docs.aws.amazon.com/vpc/latest/userguide/AmazonDNS-concepts.html",
+        "https://docs.aws.amazon.com/vpc/latest/privatelink/privatelink-access-aws-services.html",
+        "https://docs.aws.amazon.com/vpc/latest/userguide/work-with-nat-instances.html",
+        "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-nat64-dns64.html"
+      ]
+    },
+    {
+      "id": "saa3-014",
+      "type": "matching",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Hybrid connectivity"
+      ],
+      "compares": "saa3-cmp-hybrid",
+      "prompt": "Match each Direct Connect use with the virtual interface it needs.",
+      "pairs": [
+        {
+          "left": "Get to EC2 instances on their VPC addresses",
+          "right": "Private VIF"
+        },
+        {
+          "left": "Get to Amazon S3 at its internet-facing endpoints",
+          "right": "Public VIF"
+        },
+        {
+          "left": "Get to many VPCs through one Regional router",
+          "right": "Transit VIF"
+        }
+      ],
+      "explanation": "A private virtual interface reaches VPCs by private IP, a public one reaches AWS public services, and a transit one reaches transit gateways through a Direct Connect gateway.",
+      "simpleExplanation": "Private for your VPC, public for public services, transit for the hub.",
+      "simplePrompt": "Which interface type does each job need?",
+      "sources": [
+        "https://docs.aws.amazon.com/directconnect/latest/UserGuide/WorkingWithVirtualInterfaces.html",
+        "https://docs.aws.amazon.com/vpn/latest/s2svpn/private-ip-dx.html"
+      ]
+    },
+    {
+      "id": "saa3-015",
+      "type": "matching",
+      "part": "multi",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Visibility"
+      ],
+      "compares": "saa3-cmp-visibility",
+      "prompt": "Match each question with the tool that answers it.",
+      "pairs": [
+        {
+          "left": "Which connections were rejected last night?",
+          "right": "VPC Flow Logs"
+        },
+        {
+          "left": "What is inside the packets from this interface?",
+          "right": "Traffic Mirroring"
+        },
+        {
+          "left": "Which component stops A from reaching B?",
+          "right": "Reachability Analyzer"
+        },
+        {
+          "left": "Do any paths break our segmentation rules?",
+          "right": "Network Access Analyzer"
+        }
+      ],
+      "explanation": "Flow logs record accepted and rejected traffic, mirroring copies packets, Reachability Analyzer checks one source and destination, and Network Access Analyzer checks paths against requirements.",
+      "simpleExplanation": "Records, packet copies, one-path check and rule-wide check.",
+      "simplePrompt": "Which tool answers which question?",
+      "sources": [
+        "https://docs.aws.amazon.com/vpc/latest/userguide/flow-logs.html",
+        "https://docs.aws.amazon.com/vpc/latest/mirroring/what-is-traffic-mirroring.html",
+        "https://docs.aws.amazon.com/vpc/latest/reachability/what-is-reachability-analyzer.html",
+        "https://docs.aws.amazon.com/vpc/latest/network-access-analyzer/what-is-network-access-analyzer.html"
+      ]
+    },
+    {
+      "id": "saa3-016",
+      "type": "ordering",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Hybrid connectivity"
+      ],
+      "prompt": "Put these steps for setting up a new dedicated Direct Connect connection in order.",
+      "steps": [
+        "Order the cross connect using the LOA-CFA",
+        "Request a connection and choose its port speed",
+        "Create a virtual interface to start routing traffic",
+        "Wait for AWS to review the request and provision a port"
+      ],
+      "correctOrder": [
+        1,
+        3,
+        0,
+        2
+      ],
+      "explanation": "You request the port first, AWS reviews it and provisions a port, the LOA-CFA is then used to order the cross connect, and a virtual interface is created to carry traffic.",
+      "simpleExplanation": "Ask for the port, get it, cable it, then set up the interface.",
+      "simplePrompt": "What is the order to set up Direct Connect?",
+      "sources": [
+        "https://docs.aws.amazon.com/directconnect/latest/UserGuide/dedicated_connection.html",
+        "https://docs.aws.amazon.com/directconnect/latest/UserGuide/toolkit-classic.html",
+        "https://docs.aws.amazon.com/directconnect/latest/UserGuide/WorkingWithVirtualInterfaces.html"
+      ]
+    },
+    {
+      "id": "saa3-017",
+      "type": "matching",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Security filtering"
+      ],
+      "compares": "saa3-cmp-filtering",
+      "prompt": "Match each control with what it applies to.",
+      "pairs": [
+        {
+          "left": "Security group",
+          "right": "Network interfaces, keeping connection state"
+        },
+        {
+          "left": "Network ACL",
+          "right": "Subnet edges, checking each direction separately"
+        },
+        {
+          "left": "Network Firewall",
+          "right": "Traffic that route tables send to its endpoints"
+        },
+        {
+          "left": "DNS Firewall",
+          "right": "Domain names that VPC resources look up"
+        }
+      ],
+      "explanation": "Security groups are stateful, network ACLs are stateless at the subnet boundary, Network Firewall inspects routed traffic and DNS Firewall filters domain lookups.",
+      "simpleExplanation": "Each control watches a different spot.",
+      "simplePrompt": "What does each filter watch?",
+      "sources": [
+        "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-security-groups.html",
+        "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-network-acls.html",
+        "https://docs.aws.amazon.com/network-firewall/latest/developerguide/what-is-aws-network-firewall.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-dns-firewall.html"
+      ]
+    },
+    {
+      "id": "saa3-018",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "VPC connectivity"
+      ],
+      "compares": "saa3-cmp-vpc-links",
+      "prompt": "Which TWO statements about AWS transit gateways are accurate? (Choose two.)",
+      "options": [
+        {
+          "id": "a",
+          "text": "Peering two of them relies on static routes",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Peering two of them is limited to a single Region",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "One of them serves VPCs across several Regions",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Its multicast also runs over VPN attachments",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "It can be shared using AWS Resource Access Manager",
+          "correct": true
+        }
+      ],
+      "explanation": "A transit gateway can be shared with other accounts, and two gateways, in one Region or in different Regions, can be peered using static routes.\n\"Peering two of them is limited to a single Region\" is wrong: both intra-Region and inter-Region peering are supported.\n\"One of them serves VPCs across several Regions\" is wrong: a transit gateway is a Regional hub; reaching other Regions takes peering between gateways.\n\"Its multicast also runs over VPN attachments\" is wrong: multicast works within and between VPC attachments, not over VPN, Direct Connect or peering.",
+      "simpleExplanation": "You can share the hub and link two hubs with routes you type in.\n\"Peering two of them is limited to a single Region\" is wrong: Peering works across Regions too.\n\"One of them serves VPCs across several Regions\" is wrong: Each hub belongs to one Region.\n\"Its multicast also runs over VPN attachments\" is wrong: Multicast is for VPC attachments.",
+      "simplePrompt": "Which two facts about transit gateways are true?",
+      "sources": [
+        "https://docs.aws.amazon.com/vpc/latest/tgw/tgw-transit-gateways.html",
+        "https://docs.aws.amazon.com/vpc/latest/tgw/tgw-peering.html",
+        "https://aws.amazon.com/transit-gateway/faqs/",
+        "https://docs.aws.amazon.com/vpc/latest/tgw/how-transit-gateways-work.html"
+      ]
+    },
+    {
+      "id": "saa3-019",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "VPC connectivity"
+      ],
+      "compares": "saa3-cmp-vpc-links",
+      "prompt": "Two networks that both use 10.0.0.0/16 must exchange some traffic without renumbering. Which TWO options can do it? (Choose two.)",
+      "options": [
+        {
+          "id": "a",
+          "text": "A Direct Connect gateway joining both VPCs",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A shared subnet offered through VPC sharing",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A private NAT gateway between the networks",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "A VPC peering connection with specific routes",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "A PrivateLink endpoint for the needed service",
+          "correct": true
+        }
+      ],
+      "explanation": "A private NAT gateway can connect networks with overlapping ranges, and PrivateLink works between VPCs that overlap.\n\"A Direct Connect gateway joining both VPCs\" is wrong: VPCs behind one Direct Connect gateway must not have overlapping ranges.\n\"A shared subnet offered through VPC sharing\" is wrong: sharing lets accounts use subnets of one VPC; it does not connect two existing networks.\n\"A VPC peering connection with specific routes\" is wrong: peering needs CIDR blocks that do not overlap.",
+      "simpleExplanation": "Translate the addresses, or publish just the service.\n\"A Direct Connect gateway joining both VPCs\" is wrong: It cannot join clashing ranges.\n\"A shared subnet offered through VPC sharing\" is wrong: It does not link two networks.\n\"A VPC peering connection with specific routes\" is wrong: Peering refuses clashing ranges.",
+      "simplePrompt": "Two networks both use 10.0.0.0/16 and will keep it. Which two options still let some traffic pass?",
+      "sources": [
+        "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-scenarios.html",
+        "https://docs.aws.amazon.com/whitepapers/latest/aws-vpc-connectivity-options/aws-privatelink.html",
+        "https://docs.aws.amazon.com/vpc/latest/peering/vpc-peering-basics.html",
+        "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-cidr-blocks.html",
+        "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-sharing.html",
+        "https://docs.aws.amazon.com/directconnect/latest/UserGuide/direct-connect-gateways-intro.html",
+        "https://docs.aws.amazon.com/directconnect/latest/UserGuide/virtualgateways.html"
+      ]
+    },
+    {
+      "id": "saa3-020",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Visibility"
+      ],
+      "compares": "saa3-cmp-visibility",
+      "prompt": "Which TWO kinds of traffic are missing from VPC Flow Logs? (Choose two.)",
+      "options": [
+        {
+          "id": "a",
+          "text": "Queries sent to the Amazon DNS server",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Connections that a security group rejected",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Requests to the instance metadata address",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Accepted connections from internet clients",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Packets between two subnets of one VPC",
+          "correct": false
+        }
+      ],
+      "explanation": "Queries to the Amazon DNS server and requests to the instance metadata address are not logged.\n\"Connections that a security group rejected\" is wrong: rejected traffic is logged and can be filtered on its own.\n\"Accepted connections from internet clients\" is wrong: accepted traffic is logged when the filter includes it.\n\"Packets between two subnets of one VPC\" is wrong: a flow log on a VPC or subnet covers every network interface in it.",
+      "simpleExplanation": "Lookups to Amazon's DNS and metadata calls are not recorded.\n\"Connections that a security group rejected\" is wrong: Rejected traffic is recorded.\n\"Accepted connections from internet clients\" is wrong: Accepted traffic can be recorded.\n\"Packets between two subnets of one VPC\" is wrong: Traffic between subnets is recorded.",
+      "simplePrompt": "Which two things do flow logs skip?",
+      "sources": [
+        "https://docs.aws.amazon.com/vpc/latest/userguide/flow-logs-limitations.html",
+        "https://docs.aws.amazon.com/vpc/latest/userguide/flow-logs-basics.html"
+      ]
+    },
+    {
+      "id": "saa3-021",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Addressing and routing"
+      ],
+      "compares": "saa3-cmp-egress",
+      "prompt": "Instances behind one zonal NAT gateway open huge numbers of connections to a single external endpoint, and new connections fail. Which TWO changes help? (Choose two.)",
+      "options": [
+        {
+          "id": "a",
+          "text": "Loosen the security group on the NAT gateway",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Add a second default route to each subnet table",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Add more IPv4 addresses to the NAT gateway",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Split the subnets across more NAT gateways",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "Move the instances to a larger instance type",
+          "correct": false
+        }
+      ],
+      "explanation": "Each NAT IPv4 address supports about 55,000 simultaneous connections to one destination, so adding addresses, or splitting instances over more NAT gateways, raises the ceiling.\n\"Loosen the security group on the NAT gateway\" is wrong: a NAT gateway takes no security group.\n\"Add a second default route to each subnet table\" is wrong: a route table picks one route for a destination, so a duplicate default route does not spread connections.\n\"Move the instances to a larger instance type\" is wrong: the limit is on the NAT gateway's addresses, not on instance size.",
+      "simpleExplanation": "Add more addresses or more gateways.\n\"Loosen the security group on the NAT gateway\" is wrong: It has no security group.\n\"Add a second default route to each subnet table\" is wrong: One destination uses one route.\n\"Move the instances to a larger instance type\" is wrong: Bigger servers do not add NAT ports.",
+      "simplePrompt": "Servers behind one NAT gateway open huge numbers of connections to one target, and new ones fail. Which two changes help?",
+      "sources": [
+        "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-basics.html",
+        "https://docs.aws.amazon.com/vpc/latest/userguide/route-tables-priority.html"
+      ]
+    },
+    {
+      "id": "cost-network-016",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Network cost"
+      ],
+      "compares": "saa3-cmp-endpoints",
+      "scenarioId": "saa3-sc-01",
+      "prompt": "Which change meets the need at the lowest cost and with little upkeep?",
+      "options": [
+        {
+          "id": "a",
+          "text": "One central NAT gateway behind a transit gateway",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Gateway endpoints for both services in each VPC",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Interface endpoints for both services in each AZ",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A NAT instance on a large EC2 type in each VPC",
+          "correct": false
+        }
+      ],
+      "explanation": "Gateway endpoints for S3 and DynamoDB are free route-table targets, so this traffic stops passing through the NAT gateways.\n\"One central NAT gateway behind a transit gateway\" is wrong: the data is still processed by NAT and now by the hub too.\n\"Interface endpoints for both services in each AZ\" is wrong: they bill per hour per AZ and per GB; they fit callers on premises or in other Regions.\n\"A NAT instance on a large EC2 type in each VPC\" is wrong: you pay for and maintain the instances; it fits needs such as port forwarding.",
+      "simpleExplanation": "Free endpoints take the traffic off the paid NAT path.\n\"One central NAT gateway behind a transit gateway\" is wrong: It adds hub charges.\n\"Interface endpoints for both services in each AZ\" is wrong: They cost money.\n\"A NAT instance on a large EC2 type in each VPC\" is wrong: You would run servers yourself.",
+      "simplePrompt": "What is the cheapest way to move this traffic?",
+      "sources": [
+        "https://docs.aws.amazon.com/vpc/latest/privatelink/gateway-endpoints.html",
+        "https://aws.amazon.com/privatelink/pricing/",
+        "https://aws.amazon.com/ec2/pricing/on-demand/",
+        "https://aws.amazon.com/vpc/pricing/",
+        "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-nat-comparison.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/privatelink-interface-endpoints.html",
+        "https://aws.amazon.com/transit-gateway/pricing/"
+      ]
+    },
+    {
+      "id": "saa3-022",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Private access"
+      ],
+      "compares": "saa3-cmp-endpoints",
+      "scenarioId": "saa3-sc-14",
+      "prompt": "What should be added?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A bucket policy on each of the company's buckets",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A security group on the interface endpoint",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "An endpoint policy that lists the allowed buckets",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "A DNS Firewall rule group that blocks other names",
+          "correct": false
+        }
+      ],
+      "explanation": "An endpoint policy is a resource policy on the endpoint that limits what can be reached through it; identity and resource policies still apply.\n\"A bucket policy on each of the company's buckets\" is wrong: it controls access to those buckets, not which buckets this path can reach.\n\"A security group on the interface endpoint\" is wrong: it filters connections by address and port, not by bucket; it fits limiting which callers reach the endpoint.\n\"A DNS Firewall rule group that blocks other names\" is wrong: it filters the domain names that VPCs look up, not what a request through the endpoint may access.",
+      "simpleExplanation": "Put a rule on the endpoint itself that lists what is allowed.\n\"A bucket policy on each of the company's buckets\" is wrong: It does not stop the path reaching other buckets.\n\"A security group on the interface endpoint\" is wrong: It cannot tell buckets apart.\n\"A DNS Firewall rule group that blocks other names\" is wrong: It only checks name lookups.",
+      "simplePrompt": "How do you limit what the endpoint can reach?",
+      "sources": [
+        "https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-access.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/privatelink-interface-endpoints.html",
+        "https://docs.aws.amazon.com/vpc/latest/userguide/security-group-rules.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-dns-firewall.html",
+        "https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-s3.html"
+      ]
+    },
+    {
+      "id": "perf-network-006",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Hybrid connectivity"
+      ],
+      "compares": "saa3-cmp-hybrid",
+      "scenarioId": "saa3-sc-02",
+      "prompt": "What should be set up in the meantime?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A public virtual interface that carries an IPsec VPN",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A Site-to-Site VPN connection over the internet",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "A hosted connection from a partner with MACsec",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "AWS Client VPN software on each sending server",
+          "correct": false
+        }
+      ],
+      "explanation": "A Site-to-Site VPN gives IPsec tunnels over the internet while the dedicated connection is being prepared.\n\"A public virtual interface that carries an IPsec VPN\" is wrong: a virtual interface needs the Direct Connect connection, which is not ready.\n\"A hosted connection from a partner with MACsec\" is wrong: MACsec is not supported on hosted connections, and it is still a Direct Connect order.\n\"AWS Client VPN software on each sending server\" is wrong: it is a client VPN for individual users, not a link between sites; it fits remote staff.",
+      "simpleExplanation": "A VPN over the internet is encrypted and works while you wait.\n\"A public virtual interface that carries an IPsec VPN\" is wrong: The line it needs is not there yet.\n\"A hosted connection from a partner with MACsec\" is wrong: Hosted links have no MACsec.\n\"AWS Client VPN software on each sending server\" is wrong: It is meant for people, not data centers.",
+      "simplePrompt": "What can you use until Direct Connect is ready?",
+      "sources": [
+        "https://docs.aws.amazon.com/vpn/latest/s2svpn/VPNTunnels.html",
+        "https://docs.aws.amazon.com/directconnect/latest/UserGuide/encryption-in-transit.html",
+        "https://docs.aws.amazon.com/directconnect/latest/UserGuide/MACsec.html",
+        "https://docs.aws.amazon.com/vpn/latest/clientvpn-admin/what-is.html",
+        "https://docs.aws.amazon.com/directconnect/latest/UserGuide/WorkingWithVirtualInterfaces.html"
+      ]
+    },
+    {
+      "id": "saa3-023",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Hybrid connectivity"
+      ],
+      "compares": "saa3-cmp-hybrid",
+      "scenarioId": "saa3-sc-15",
+      "prompt": "Which second path fits these needs?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A Direct Connect gateway attached to the VPC",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A Site-to-Site VPN connection to the same VPC",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "A second port bundled into a LAG on that endpoint",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A second virtual interface on the same connection",
+          "correct": false
+        }
+      ],
+      "explanation": "A Site-to-Site VPN can be configured as a backup for Direct Connect.\n\"A Direct Connect gateway attached to the VPC\" is wrong: it associates gateways across Regions and adds no second physical path.\n\"A second port bundled into a LAG on that endpoint\" is wrong: it pays for a second set of port-hours, and a LAG ends on a single endpoint, so losing that endpoint or location stops both; it fits adding bandwidth.\n\"A second virtual interface on the same connection\" is wrong: it rides on the same physical connection, which is the thing that fails.",
+      "simpleExplanation": "Add a VPN as the spare road.\n\"A Direct Connect gateway attached to the VPC\" is wrong: It does not add a second line.\n\"A second port bundled into a LAG on that endpoint\" is wrong: It costs a second port, and both ports share the same place.\n\"A second virtual interface on the same connection\" is wrong: It uses the same cable.",
+      "simplePrompt": "What is a cheap backup for Direct Connect?",
+      "sources": [
+        "https://aws.amazon.com/directconnect/faqs/",
+        "https://docs.aws.amazon.com/directconnect/latest/UserGuide/lags.html",
+        "https://docs.aws.amazon.com/directconnect/latest/UserGuide/direct-connect-gateways-intro.html",
+        "https://aws.amazon.com/directconnect/pricing/pay-as-you-go/"
+      ]
+    },
+    {
+      "id": "saa3-024",
+      "type": "scenario",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Addressing and routing"
+      ],
+      "compares": "saa3-cmp-egress",
+      "scenarioId": "saa3-sc-03",
+      "prompt": "Choose TWO: the design the course or exam may still expect, and the option AWS now offers for this.",
+      "options": [
+        {
+          "id": "a",
+          "text": "A second zonal NAT gateway in that same AZ",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A transit gateway that shares the current NAT gateway",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A zonal NAT gateway in each AZ with local routes",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "A single regional NAT gateway for the whole VPC",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "Extra Elastic IP addresses on the current gateway",
+          "correct": false
+        }
+      ],
+      "explanation": "One zonal NAT gateway per AZ is the answer the older course gives; a regional NAT gateway, which spreads across AZs by itself, is what AWS now says to consider for most uses. The course slides are older than the AWS pages.\n\"A second zonal NAT gateway in that same AZ\" is wrong: it does nothing for the other zones if that AZ fails.\n\"A transit gateway that shares the current NAT gateway\" is wrong: the one NAT gateway still lives in a single AZ.\n\"Extra Elastic IP addresses on the current gateway\" is wrong: more addresses raise connection capacity but the gateway still lives in one AZ.",
+      "simpleExplanation": "Old answer: one gateway per zone. New option: one gateway that covers all the zones.\n\"A second zonal NAT gateway in that same AZ\" is wrong: Both gateways would be in the same zone.\n\"A transit gateway that shares the current NAT gateway\" is wrong: The one gateway is still in one zone.\n\"Extra Elastic IP addresses on the current gateway\" is wrong: The gateway does not move.",
+      "simplePrompt": "What is the older answer and the newer option for NAT that survives a zone failure?",
+      "sources": [
+        "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-basics.html",
+        "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateways-regional.html",
+        "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-nat-comparison.html",
+        "https://docs.aws.amazon.com/vpc/latest/tgw/how-transit-gateways-work.html"
+      ]
+    },
+    {
+      "id": "saa3-025",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Addressing and routing"
+      ],
+      "compares": "saa3-cmp-egress",
+      "prompt": "Which NAT resource reaches an overlapping partner network over a transit gateway, yet cannot send traffic out through an internet gateway?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A NAT64 setting on the existing public gateway",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A zonal NAT gateway with a public Elastic IP",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A zonal NAT gateway of the private type",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "A regional NAT gateway of the private type",
+          "correct": false
+        }
+      ],
+      "explanation": "A private NAT gateway connects networks with overlapping ranges, and private NAT is available only in the zonal form.\n\"A NAT64 setting on the existing public gateway\" is wrong: NAT64 lets IPv6 clients reach IPv4 services and does not address overlapping IPv4 ranges.\n\"A zonal NAT gateway with a public Elastic IP\" is wrong: it can translate toward a transit gateway with its private address, but it is also an exit to the internet.\n\"A regional NAT gateway of the private type\" is wrong: regional NAT gateways do not support private NAT.",
+      "simpleExplanation": "Use a private NAT gateway of the zonal kind.\n\"A NAT64 setting on the existing public gateway\" is wrong: That is for IPv6 clients.\n\"A zonal NAT gateway with a public Elastic IP\" is wrong: It can translate, but it can also reach the internet.\n\"A regional NAT gateway of the private type\" is wrong: Regional ones cannot do private NAT.",
+      "simplePrompt": "Which NAT handles clashing ranges toward a partner through a transit gateway, but cannot send traffic out through an internet gateway?",
+      "sources": [
+        "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-nat-gateway.html",
+        "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateways-regional.html",
+        "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-scenarios.html",
+        "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-basics.html"
+      ]
+    },
+    {
+      "id": "saa3-026",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Addressing and routing"
+      ],
+      "compares": "saa3-cmp-egress",
+      "scenarioId": "saa3-sc-04",
+      "prompt": "What lets the fleet reach the provider?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A gateway endpoint in the subnet route table",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "An internet gateway and public IPv4 on each host",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "An egress-only internet gateway with a ::/0 route",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "DNS64 on the subnet with NAT64 on a NAT gateway",
+          "correct": true
+        }
+      ],
+      "explanation": "DNS64 on the subnet returns a synthesized IPv6 address, and a NAT gateway translates it to IPv4 with NAT64.\n\"A gateway endpoint in the subnet route table\" is wrong: gateway endpoints exist only for S3 and DynamoDB.\n\"An internet gateway and public IPv4 on each host\" is wrong: these subnets have no IPv4 CIDR, so their hosts cannot take such addresses.\n\"An egress-only internet gateway with a ::/0 route\" is wrong: it carries IPv6 only and does no translation to IPv4; it fits IPv6 destinations.",
+      "simpleExplanation": "DNS invents an IPv6 address and the NAT gateway turns it into IPv4.\n\"A gateway endpoint in the subnet route table\" is wrong: It only reaches two AWS services.\n\"An internet gateway and public IPv4 on each host\" is wrong: These subnets have no IPv4.\n\"An egress-only internet gateway with a ::/0 route\" is wrong: It cannot talk to IPv4.",
+      "simplePrompt": "How can IPv6-only servers call an IPv4 service?",
+      "sources": [
+        "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-nat64-dns64.html",
+        "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-basics.html",
+        "https://docs.aws.amazon.com/vpc/latest/userguide/egress-only-internet-gateway.html",
+        "https://docs.aws.amazon.com/vpc/latest/userguide/configure-subnets.html",
+        "https://docs.aws.amazon.com/vpc/latest/privatelink/gateway-endpoints.html"
+      ]
+    },
+    {
+      "id": "saa3-027",
+      "type": "scenario",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Addressing and routing"
+      ],
+      "compares": "saa3-cmp-egress",
+      "scenarioId": "saa3-sc-05",
+      "prompt": "Choose TWO: the setup the course or exam may expect, and what AWS advises today.",
+      "options": [
+        {
+          "id": "a",
+          "text": "An egress-only internet gateway for the subnet",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A private zonal NAT gateway in the same VPC",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A NAT instance from the pre-configured AWS NAT AMI",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "A NAT instance from your own Amazon Linux AMI",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "A public zonal NAT gateway with an Elastic IP",
+          "correct": false
+        }
+      ],
+      "explanation": "Port forwarding needs a NAT instance. The older course launches it from the AWS-provided NAT AMI; that AMI is past its end of maintenance, so AWS says to build your own from current Amazon Linux. The course slides are older than the AWS page.\n\"An egress-only internet gateway for the subnet\" is wrong: it only lets IPv6 connections start from inside and forwards no ports.\n\"A private zonal NAT gateway in the same VPC\" is wrong: it does no port forwarding either; it fits reaching other private networks.\n\"A public zonal NAT gateway with an Elastic IP\" is wrong: a NAT gateway does not do port forwarding; it fits outbound access with little upkeep.",
+      "simpleExplanation": "Old answer: the ready-made image. Today: make your own from a current Linux.\n\"An egress-only internet gateway for the subnet\" is wrong: It is for outbound IPv6.\n\"A private zonal NAT gateway in the same VPC\" is wrong: It cannot forward ports.\n\"A public zonal NAT gateway with an Elastic IP\" is wrong: It cannot forward ports.",
+      "simplePrompt": "How was the NAT device set up before, and now?",
+      "sources": [
+        "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-nat-comparison.html",
+        "https://docs.aws.amazon.com/vpc/latest/userguide/VPC_NAT_Instance.html",
+        "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-nat-gateway.html",
+        "https://docs.aws.amazon.com/vpc/latest/userguide/egress-only-internet-gateway.html"
+      ]
+    },
+    {
+      "id": "saa3-028",
+      "type": "scenario",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "VPC connectivity"
+      ],
+      "compares": "saa3-cmp-vpc-links",
+      "scenarioId": "saa3-sc-06",
+      "prompt": "Choose TWO: how the course or exam may expect this to be published, and a newer PrivateLink option.",
+      "options": [
+        {
+          "id": "a",
+          "text": "A private NAT gateway placed in front of the database",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A peering connection with a route to the database subnet",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "An endpoint service behind a Network Load Balancer",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "An endpoint service behind an Application Load Balancer",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "A resource endpoint that uses a resource gateway",
+          "correct": true
+        }
+      ],
+      "explanation": "The older course publishes an endpoint service behind a Network Load Balancer; PrivateLink now also offers resource endpoints that reach one database without a load balancer, and endpoint services also accept a Gateway Load Balancer. The course slides are older than the AWS pages.\n\"A private NAT gateway placed in front of the database\" is wrong: it carries connections started from inside its own VPC and publishes nothing to another VPC.\n\"A peering connection with a route to the database subnet\" is wrong: peering needs ranges that do not overlap.\n\"An endpoint service behind an Application Load Balancer\" is wrong: an endpoint service takes a Network or Gateway Load Balancer, not an Application one.",
+      "simpleExplanation": "Old answer: service behind a load balancer. Newer option: share the one resource directly.\n\"A private NAT gateway placed in front of the database\" is wrong: It only helps connections going out.\n\"A peering connection with a route to the database subnet\" is wrong: The ranges clash.\n\"An endpoint service behind an Application Load Balancer\" is wrong: That load balancer type is not accepted.",
+      "simplePrompt": "What is the older and the newer way to share one database privately?",
+      "sources": [
+        "https://docs.aws.amazon.com/vpc/latest/privatelink/create-endpoint-service.html",
+        "https://docs.aws.amazon.com/vpc/latest/privatelink/privatelink-access-resources.html",
+        "https://docs.aws.amazon.com/whitepapers/latest/aws-vpc-connectivity-options/aws-privatelink.html",
+        "https://docs.aws.amazon.com/vpc/latest/peering/vpc-peering-basics.html",
+        "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-nat-gateway.html"
+      ]
+    },
+    {
+      "id": "saa3-029",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "VPC connectivity"
+      ],
+      "compares": "saa3-cmp-vpc-links",
+      "scenarioId": "saa3-sc-07",
+      "prompt": "Which design provides this separation with the least routing effort?",
+      "options": [
+        {
+          "id": "a",
+          "text": "One transit gateway with a route table per group",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "One VPC shared to all teams through VPC sharing",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "An endpoint service in front of each shared tool",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Peering connections between the VPCs that may talk",
+          "correct": false
+        }
+      ],
+      "explanation": "A transit gateway with several route tables, using association and propagation, isolates groups of attachments while keeping one hub.\n\"One VPC shared to all teams through VPC sharing\" is wrong: it puts everyone inside one trust boundary with high interconnectivity, the opposite of separating these groups.\n\"An endpoint service in front of each shared tool\" is wrong: it publishes single services through a load balancer and is no routing hub for the data center.\n\"Peering connections between the VPCs that may talk\" is wrong: every allowed pair needs its own connection and routes on both sides; it suits a few VPCs.",
+      "simpleExplanation": "One hub with separate route tables keeps the groups apart.\n\"One VPC shared to all teams through VPC sharing\" is wrong: It puts everyone together.\n\"An endpoint service in front of each shared tool\" is wrong: It does not connect the networks.\n\"Peering connections between the VPCs that may talk\" is wrong: That is many links to manage.",
+      "simplePrompt": "Which design keeps prod and dev apart but lets both use shared services, with the least routing work?",
+      "sources": [
+        "https://docs.aws.amazon.com/vpc/latest/tgw/how-transit-gateways-work.html",
+        "https://docs.aws.amazon.com/vpc/latest/peering/vpc-peering-basics.html",
+        "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-sharing.html",
+        "https://docs.aws.amazon.com/vpc/latest/privatelink/create-endpoint-service.html",
+        "https://docs.aws.amazon.com/whitepapers/latest/building-scalable-secure-multi-vpc-network-infrastructure/vpc-peering.html"
+      ]
+    },
+    {
+      "id": "saa3-030",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 3,
+      "tags": [
+        "VPC connectivity"
+      ],
+      "compares": "saa3-cmp-vpc-links",
+      "scenarioId": "saa3-sc-16",
+      "prompt": "What should be enabled on the inspection VPC's attachment?",
+      "options": [
+        {
+          "id": "a",
+          "text": "ECMP support",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Appliance mode",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Security group referencing",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Route propagation",
+          "correct": false
+        }
+      ],
+      "explanation": "Appliance mode keeps a flow in the same AZ, so both directions reach the same stateful appliance.\n\"ECMP support\" is wrong: it spreads traffic over several VPN tunnels for more bandwidth and does not pin a flow to an appliance AZ.\n\"Security group referencing\" is wrong: it lets inbound rules name security groups in other VPCs and does not affect which AZ carries a flow.\n\"Route propagation\" is wrong: it adds routes to a route table and on its own does not keep both directions of a flow in one AZ.",
+      "simpleExplanation": "Appliance mode keeps both directions in the same zone.\n\"ECMP support\" is wrong: It adds bandwidth.\n\"Security group referencing\" is wrong: It is about firewall rules, not zones.\n\"Route propagation\" is wrong: Adding routes is not enough by itself.",
+      "simplePrompt": "How do you keep a flow on one firewall?",
+      "sources": [
+        "https://docs.aws.amazon.com/vpc/latest/tgw/tgw-vpc-attachments.html",
+        "https://docs.aws.amazon.com/vpn/latest/s2svpn/vpn-limits.html",
+        "https://docs.aws.amazon.com/vpc/latest/tgw/how-transit-gateways-work.html"
+      ]
+    },
+    {
+      "id": "saa3-031",
+      "type": "scenario",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Hybrid connectivity"
+      ],
+      "compares": "saa3-cmp-hybrid",
+      "scenarioId": "saa3-sc-17",
+      "prompt": "Choose TWO: how the course or exam may expect this throughput to grow, and what AWS has since added.",
+      "options": [
+        {
+          "id": "a",
+          "text": "Aggregate several BGP tunnels using ECMP",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Use Large Bandwidth Tunnels of up to 5 Gbps",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Move the sites to a VPN Concentrator attachment",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Add connections to a virtual private gateway",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Turn on acceleration for the current tunnels",
+          "correct": false
+        }
+      ],
+      "explanation": "The older course spreads 1.25 Gbps tunnels with ECMP on a transit gateway; AWS now also offers tunnels of up to 5 Gbps on transit gateway or Cloud WAN attachments. The course slides are older than the AWS page.\n\"Move the sites to a VPN Concentrator attachment\" is wrong: it is for many low-bandwidth sites, with up to 100 Mbps per site.\n\"Add connections to a virtual private gateway\" is wrong: all connections of a type on one virtual private gateway share a limit of up to 1.25 Gbps from AWS.\n\"Turn on acceleration for the current tunnels\" is wrong: acceleration changes the path through edge locations, cannot be switched on for an existing connection and is not a larger tunnel.",
+      "simpleExplanation": "Old answer: many tunnels together. New: bigger tunnels.\n\"Move the sites to a VPN Concentrator attachment\" is wrong: It is for small sites.\n\"Add connections to a virtual private gateway\" is wrong: They share one limit.\n\"Turn on acceleration for the current tunnels\" is wrong: It cannot be added to an existing one.",
+      "simplePrompt": "What is the old and the newer way to get more VPN speed?",
+      "sources": [
+        "https://docs.aws.amazon.com/vpn/latest/s2svpn/VPNTunnels.html",
+        "https://docs.aws.amazon.com/vpn/latest/s2svpn/vpn-limits.html",
+        "https://aws.amazon.com/vpn/faqs/",
+        "https://docs.aws.amazon.com/vpn/latest/s2svpn/accelerated-vpn.html",
+        "https://docs.aws.amazon.com/vpn/latest/s2svpn/vpn-concentrator.html"
+      ]
+    },
+    {
+      "id": "saa3-032",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "VPC connectivity"
+      ],
+      "compares": "saa3-cmp-vpc-links",
+      "scenarioId": "saa3-sc-08",
+      "prompt": "Which approach fits?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Give each account a VPC and peer them all",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Share the VPC's subnets with the accounts",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Give each account a VPC on a transit gateway",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Publish each team's app through PrivateLink",
+          "correct": false
+        }
+      ],
+      "explanation": "With VPC sharing the owner shares subnets with other accounts in the organization, and each participant manages only its own resources.\n\"Give each account a VPC and peer them all\" is wrong: each team would own a separate network, and pairwise peering grows quickly.\n\"Give each account a VPC on a transit gateway\" is wrong: it connects separate VPCs and adds attachment and processing charges; it fits networks that need isolation.\n\"Publish each team's app through PrivateLink\" is wrong: it exposes single services between VPCs and does not let accounts launch into one VPC.",
+      "simpleExplanation": "One team owns the network and others put their things in it.\n\"Give each account a VPC and peer them all\" is wrong: That is many VPCs to link.\n\"Give each account a VPC on a transit gateway\" is wrong: It keeps the VPCs separate.\n\"Publish each team's app through PrivateLink\" is wrong: It only shares services.",
+      "simplePrompt": "How can many accounts use one VPC?",
+      "sources": [
+        "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-sharing.html",
+        "https://docs.aws.amazon.com/vpc/latest/peering/vpc-peering-basics.html",
+        "https://docs.aws.amazon.com/vpc/latest/tgw/how-transit-gateways-work.html",
+        "https://aws.amazon.com/transit-gateway/pricing/",
+        "https://docs.aws.amazon.com/vpc/latest/privatelink/create-endpoint-service.html"
+      ]
+    },
+    {
+      "id": "saa3-033",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Security filtering"
+      ],
+      "compares": "saa3-cmp-filtering",
+      "scenarioId": "saa3-sc-09",
+      "prompt": "What fixes this?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Allow outbound TCP to the client port range in the ACL",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Add an outbound HTTPS rule to the servers' security group",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Allow outbound HTTPS on port 443 in the network ACL",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Add an inbound rule for the client ports to the ACL",
+          "correct": false
+        }
+      ],
+      "explanation": "Network ACLs are stateless, so replies need an outbound rule that allows the clients' ephemeral ports.\n\"Add an outbound HTTPS rule to the servers' security group\" is wrong: security groups are stateful, so replies to an allowed request pass already.\n\"Allow outbound HTTPS on port 443 in the network ACL\" is wrong: replies go to the client's ephemeral port, not to port 443; this rule would fit calls the servers make outward.\n\"Add an inbound rule for the client ports to the ACL\" is wrong: requests arrive already; it is the outbound reply that is rejected.",
+      "simpleExplanation": "The reply needs its own permission on the way out.\n\"Add an outbound HTTPS rule to the servers' security group\" is wrong: Security groups remember the connection.\n\"Allow outbound HTTPS on port 443 in the network ACL\" is wrong: Replies do not go to port 443.\n\"Add an inbound rule for the client ports to the ACL\" is wrong: Incoming traffic is already fine.",
+      "simplePrompt": "What rule is missing for replies?",
+      "sources": [
+        "https://docs.aws.amazon.com/vpc/latest/userguide/flow-logs-records-examples.html",
+        "https://docs.aws.amazon.com/vpc/latest/userguide/custom-network-acl.html",
+        "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-security-groups.html"
+      ]
+    },
+    {
+      "id": "saa3-034",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Visibility"
+      ],
+      "compares": "saa3-cmp-visibility",
+      "scenarioId": "saa3-sc-09",
+      "prompt": "Which tool could have named the blocking component from the configuration alone, without sending traffic?",
+      "options": [
+        {
+          "id": "a",
+          "text": "VPC Traffic Mirroring",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Reachability Analyzer",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "VPC Flow Logs",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Network Access Analyzer",
+          "correct": false
+        }
+      ],
+      "explanation": "Reachability Analyzer analyzes the configuration between a source and a destination and reports the path, or the component that blocks it.\n\"VPC Traffic Mirroring\" is wrong: it copies real packets to an appliance; it fits examining their contents.\n\"VPC Flow Logs\" is wrong: they record traffic that happened and do not name the blocking setting.\n\"Network Access Analyzer\" is wrong: it finds paths that break your access rules rather than the setting that blocks one path; it fits audits.",
+      "simpleExplanation": "It reads your settings and points at what blocks the way.\n\"VPC Traffic Mirroring\" is wrong: It needs real traffic.\n\"VPC Flow Logs\" is wrong: They only record traffic.\n\"Network Access Analyzer\" is wrong: It audits rules for the whole network.",
+      "simplePrompt": "Which tool finds the blocker without real traffic?",
+      "sources": [
+        "https://docs.aws.amazon.com/vpc/latest/reachability/what-is-reachability-analyzer.html",
+        "https://docs.aws.amazon.com/vpc/latest/mirroring/what-is-traffic-mirroring.html",
+        "https://docs.aws.amazon.com/vpc/latest/userguide/flow-logs.html",
+        "https://docs.aws.amazon.com/vpc/latest/network-access-analyzer/what-is-network-access-analyzer.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_NetworkInsightsAnalysis.html"
+      ]
+    },
+    {
+      "id": "saa3-036",
+      "type": "scenario",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Visibility"
+      ],
+      "compares": "saa3-cmp-visibility",
+      "scenarioId": "saa3-sc-10",
+      "prompt": "Choose TWO: a mirror target the course or exam may expect for a fleet, and one that AWS has since added.",
+      "options": [
+        {
+          "id": "a",
+          "text": "An Application Load Balancer",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A transit gateway attachment",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A Network Load Balancer",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "A Gateway Load Balancer endpoint",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "A CloudWatch log group",
+          "correct": false
+        }
+      ],
+      "explanation": "The older course sends the copies to a Network Load Balancer or an interface; a Gateway Load Balancer endpoint is now a target too. The course slides are older than the AWS page.\n\"An Application Load Balancer\" is wrong: it is not a mirror target; targets are a network interface, a Network Load Balancer or a Gateway Load Balancer endpoint.\n\"A transit gateway attachment\" is wrong: a mirror target is a network interface, a Network Load Balancer or a Gateway Load Balancer endpoint.\n\"A CloudWatch log group\" is wrong: it can receive flow logs, not mirrored packets.",
+      "simpleExplanation": "Old answer: a Network Load Balancer. Newer: a Gateway Load Balancer endpoint.\n\"An Application Load Balancer\" is wrong: It cannot receive mirrored packets.\n\"A transit gateway attachment\" is wrong: It cannot receive mirrored packets.\n\"A CloudWatch log group\" is wrong: It receives log records.",
+      "simplePrompt": "What can receive mirrored traffic, then and now?",
+      "sources": [
+        "https://docs.aws.amazon.com/vpc/latest/mirroring/traffic-mirroring-targets.html",
+        "https://docs.aws.amazon.com/vpc/latest/userguide/flow-logs.html",
+        "https://docs.aws.amazon.com/vpc/latest/tgw/how-transit-gateways-work.html"
+      ]
+    },
+    {
+      "id": "saa3-037",
+      "type": "scenario",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Hybrid connectivity"
+      ],
+      "compares": "saa3-cmp-hybrid",
+      "scenarioId": "saa3-sc-11",
+      "prompt": "Choose TWO: the method the course or exam may still expect, and a newer one AWS offers for this link.",
+      "options": [
+        {
+          "id": "a",
+          "text": "A private virtual interface with its default setup",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A link aggregation group with a second connection",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A public virtual interface with BGP MD5 keys",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A Site-to-Site VPN that runs over the connection",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "MACsec turned on for the dedicated connection",
+          "correct": true
+        }
+      ],
+      "explanation": "The older course runs a Site-to-Site VPN over Direct Connect; MACsec now encrypts the link itself on 10, 100 and 400 Gbps dedicated connections at selected locations, at Layer 2 and not end to end. The course slides are older than the AWS pages.\n\"A private virtual interface with its default setup\" is wrong: Direct Connect does not encrypt traffic by default.\n\"A link aggregation group with a second connection\" is wrong: it bundles connections for bandwidth and adds no encryption.\n\"A public virtual interface with BGP MD5 keys\" is wrong: MD5 authenticates the BGP session and does not encrypt the data.",
+      "simpleExplanation": "Old answer: a VPN on top. Newer: encryption on the link itself.\n\"A private virtual interface with its default setup\" is wrong: Nothing is encrypted by default.\n\"A link aggregation group with a second connection\" is wrong: It only adds speed.\n\"A public virtual interface with BGP MD5 keys\" is wrong: It checks the router's identity and hides nothing.",
+      "simplePrompt": "What is the older and the newer way to encrypt Direct Connect?",
+      "sources": [
+        "https://docs.aws.amazon.com/directconnect/latest/UserGuide/encryption-in-transit.html",
+        "https://docs.aws.amazon.com/directconnect/latest/UserGuide/MACsec.html",
+        "https://docs.aws.amazon.com/directconnect/latest/UserGuide/WorkingWithVirtualInterfaces.html",
+        "https://docs.aws.amazon.com/directconnect/latest/UserGuide/lags.html"
+      ]
+    },
+    {
+      "id": "saa3-038",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Hybrid connectivity"
+      ],
+      "compares": "saa3-cmp-hybrid",
+      "scenarioId": "saa3-sc-12",
+      "prompt": "What should be set up?",
+      "options": [
+        {
+          "id": "a",
+          "text": "VPN CloudHub on one virtual private gateway",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "A virtual private gateway for each branch",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Direct Connect SiteLink between the branches",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A Site-to-Site VPN from one branch to the VPC",
+          "correct": false
+        }
+      ],
+      "explanation": "VPN CloudHub connects several customer gateways with dynamic routing to one virtual private gateway, so the sites can also talk to each other.\n\"A virtual private gateway for each branch\" is wrong: a VPC can have only one virtual private gateway.\n\"Direct Connect SiteLink between the branches\" is wrong: it links Direct Connect locations and needs Direct Connect connections, not ordinary internet lines.\n\"A Site-to-Site VPN from one branch to the VPC\" is wrong: the other branches get no path.",
+      "simpleExplanation": "Each branch builds a VPN to the same AWS gateway, which also relays between them.\n\"A virtual private gateway for each branch\" is wrong: A VPC takes just one such gateway.\n\"Direct Connect SiteLink between the branches\" is wrong: It needs Direct Connect.\n\"A Site-to-Site VPN from one branch to the VPC\" is wrong: The other branches are left out.",
+      "simplePrompt": "How do branches reach AWS and each other cheaply?",
+      "sources": [
+        "https://docs.aws.amazon.com/vpn/latest/s2svpn/VPN_CloudHub.html",
+        "https://docs.aws.amazon.com/directconnect/latest/UserGuide/WorkingWithVirtualInterfaces.html",
+        "https://docs.aws.amazon.com/vpn/latest/s2svpn/VPNTunnels.html",
+        "https://docs.aws.amazon.com/vpn/latest/s2svpn/vpn-limits.html"
+      ]
+    },
+    {
+      "id": "cost-network-011",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Hybrid connectivity"
+      ],
+      "compares": "saa3-cmp-hybrid",
+      "scenarioId": "saa3-sc-13",
+      "prompt": "Which connection fits best?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A Site-to-Site VPN over the internet",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "A dedicated 10 Gbps port with MACsec enabled",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A dedicated Direct Connect port of 1 Gbps",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A hosted Direct Connect link of 100 Mbps",
+          "correct": false
+        }
+      ],
+      "explanation": "A Site-to-Site VPN encrypts traffic with IPsec over the existing internet line and is billed per connection-hour, with no port to order.\n\"A dedicated 10 Gbps port with MACsec enabled\" is wrong: the link is encrypted, but its port-hours cost far more than a 100 Mbps job of six weeks needs.\n\"A dedicated Direct Connect port of 1 Gbps\" is wrong: it costs port-hours, is far larger than needed and is not encrypted by default.\n\"A hosted Direct Connect link of 100 Mbps\" is wrong: it is not encrypted by default and means a partner order for a short job; it fits lasting steady traffic.",
+      "simpleExplanation": "A VPN is cheap, encrypted and uses the internet you already have.\n\"A dedicated 10 Gbps port with MACsec enabled\" is wrong: Encrypted, but much too costly.\n\"A dedicated Direct Connect port of 1 Gbps\" is wrong: Too big and not encrypted.\n\"A hosted Direct Connect link of 100 Mbps\" is wrong: It is not encrypted on its own.",
+      "simplePrompt": "What is the cheapest encrypted short-term link?",
+      "sources": [
+        "https://docs.aws.amazon.com/vpn/latest/s2svpn/VPNTunnels.html",
+        "https://aws.amazon.com/vpn/pricing/",
+        "https://docs.aws.amazon.com/directconnect/latest/UserGuide/encryption-in-transit.html",
+        "https://aws.amazon.com/directconnect/pricing/pay-as-you-go/",
+        "https://docs.aws.amazon.com/directconnect/latest/UserGuide/hosted_connection.html",
+        "https://docs.aws.amazon.com/directconnect/latest/UserGuide/MACsec.html"
+      ]
+    }
+  ]
+}
