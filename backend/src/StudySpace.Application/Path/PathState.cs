@@ -37,7 +37,7 @@ public sealed record StepView(string Slug, string Title, int PassMarkPercent, IR
 
 public sealed record NextPart(string StepId, string Part);
 
-/// StepsTotal is how many steps the pack has now; StepsExpected is the full path (11). OverallPercent is measured against the full path, and PercentToGo is what is left of it (100 - OverallPercent).
+/// StepsTotal is how many steps the pack has now; StepsExpected is the full path. OverallPercent is measured against the full path, and PercentToGo is what is left of it (100 - OverallPercent).
 public sealed record PathView(IReadOnlyList<StepView> Steps, int OverallPercent, NextPart? Next,
     int StepsDone, int StepsTotal, int StepsExpected, int PercentToGo, bool SaaReady);
 
@@ -47,23 +47,27 @@ public static class PathState
     public const int ExpectedSteps = 11;
     public const int MixReadyScore = 80;
 
-    /// The last step of the full path (position 11, counted from 0) is the final mix.
-    public const int MixStepIndex = ExpectedSteps - 1;
+    /// Steps of the full path of an exam, final mix included. A pack may hold only the first ones so far.
+    public static int ExpectedStepsFor(string examCode) =>
+        string.Equals(examCode, "SAA-PATH", StringComparison.OrdinalIgnoreCase) ? 14 : ExpectedSteps;
 
-    public static PathView Build(IReadOnlyList<StepInput> input)
+    /// The last step of the full path (counted from 0) is the final mix.
+    public static int MixStepIndex(int expectedSteps) => expectedSteps - 1;
+
+    public static PathView Build(IReadOnlyList<StepInput> input, int expected = ExpectedSteps)
     {
-        var steps = input.Select((s, i) => i == MixStepIndex ? s with { IsMix = true } : s).ToList();
+        var steps = input.Select((s, i) => i == MixStepIndex(expected) ? s with { IsMix = true } : s).ToList();
         var views = steps.Select(BuildStep).ToList();
         var next = steps
             .SelectMany(s => PathParts.RequiredFor(s).Where(p => !IsFinished(s, p)).Take(1).Select(p => new NextPart(s.Slug, p)))
             .FirstOrDefault();
         // Against the full path, not the steps the pack has so far, so a part-built pack never reads as finished.
-        var overall = (int)Math.Round(100.0 * steps.Sum(Share) / Math.Max(steps.Count, ExpectedSteps), MidpointRounding.AwayFromZero);
+        var overall = (int)Math.Round(100.0 * steps.Sum(Share) / Math.Max(steps.Count, expected), MidpointRounding.AwayFromZero);
         var done = views.Count(v => v.Complete);
-        // Ready only on the full path: steps 1 to 10 complete and the final mix step's best check at 80 or more.
-        var ready = views.Count == ExpectedSteps && views.Take(ExpectedSteps - 1).All(v => v.Complete)
+        // Ready only on the full path: every step before the mix complete and the mix step's best check at 80 or more.
+        var ready = views.Count == expected && views.Take(expected - 1).All(v => v.Complete)
             && views[^1].BestCheckScore is >= MixReadyScore;
-        return new PathView(views, overall, next, done, views.Count, ExpectedSteps, 100 - overall, ready);
+        return new PathView(views, overall, next, done, views.Count, expected, 100 - overall, ready);
     }
 
     /// A required part opens once every earlier required part is done or skipped. tryIt is never locked.

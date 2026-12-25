@@ -1,4 +1,5 @@
 import { IamCrossAccountBody } from './iamCrossAccount'
+import { SaaPermissionLayersBody } from './saaPermissionLayers'
 import { KmsEnvelopeBody } from './kmsEnvelope'
 import { MultiAzWebBody } from './multiAzWeb'
 import { StorageTypesBody } from './storageTypes'
@@ -90,6 +91,13 @@ export const diagramRegistry: Record<string, DiagramDef> = {
       'A lifecycle rule can move objects from S3 Standard to S3 Standard-IA and then to the Glacier archive classes as they age. Each step down lowers the storage price per GB but usually makes retrieval slower and adds per-GB retrieval fees, though Glacier Flexible Retrieval Bulk retrievals are free. A lifecycle rule cannot move objects back up the chain. This is simplified: S3 has more classes, such as Intelligent-Tiering and Glacier Instant Retrieval.',
     viewBox: '0 0 640 215',
     Body: S3StorageLifecycleBody,
+  },
+  'saa-permission-layers': {
+    title: 'How AWS decides if a request is allowed',
+    description:
+      'A simplified view for one account. An explicit deny in any policy ends the request. Service control policies, resource control policies and permissions boundaries limit what is possible without granting anything. An identity-based or resource-based policy must still allow the action.',
+    viewBox: '0 0 640 345',
+    Body: SaaPermissionLayersBody,
   },
   'iam-cross-account-role': {
     title: 'Cross-account access with an IAM role',

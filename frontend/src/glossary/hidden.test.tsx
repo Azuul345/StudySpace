@@ -76,7 +76,7 @@ describe('acronym meanings are held back until answered', () => {
 
   it('names only items the pack has, of a kind that can hold back', () => {
     type Item = { id: string; type?: string }
-    const files = import.meta.glob<{ questions?: Item[]; cards?: Item[] }>('../../../content/aws/clf-saa-foundations/*/**/*.json', { eager: true, import: 'default' })
+    const files = import.meta.glob<{ questions?: Item[]; cards?: Item[] }>('../../../content/aws/{clf-saa-foundations,saa-c03-path}/*/**/*.json', { eager: true, import: 'default' })
     const kinds = new Map(Object.values(files).flatMap((f) => [...(f.questions ?? []), ...(f.cards ?? [])]).map((i) => [i.id, i.type ?? 'card']))
     const unusable = [...HIDDEN_UNTIL_ANSWERED].filter((id) => !['card', 'mcq', 'multi', 'scenario', 'matching'].includes(kinds.get(id) ?? 'missing'))
     expect(HIDDEN_UNTIL_ANSWERED.size).toBe(109)

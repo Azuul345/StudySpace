@@ -1,0 +1,2450 @@
+{
+  "schemaVersion": 1,
+  "topicId": "iam-federation",
+  "domainId": "secure",
+  "name": "IAM, multi-account and federation",
+  "lesson": {
+    "summary": "With many accounts, access is decided in layers. Identity and resource policies grant. Permissions boundaries, SCPs and resource control policies set ceilings and grant nothing, and an explicit deny wins. Across accounts, both sides must allow. Roles give temporary credentials; a resource-based policy lets the caller keep their own permissions. Staff sign in through IAM Identity Center (formerly AWS Single Sign-On) or IAM federation, and application users through Amazon Cognito. Control Tower adds a landing zone and controls (formerly guardrails).",
+    "simpleSummary": "Some policies give permission. Others only set the most anyone can have. A clear no beats any yes. To reach another account, both accounts must agree. Use short-lived keys from roles. Staff use one central sign-in; app customers use Cognito.",
+    "mnemonic": "Grants give, ceilings cap, deny wins. Cross the account line with two yeses.",
+    "keyPoints": [
+      "SCPs cap principals in member accounts; resource control policies cap access to resources there, outsiders included. Neither grants.",
+      "SCPs do not affect the management account or service-linked roles, so keep workloads out of the management account.",
+      "A permissions boundary caps one IAM user or role: effective rights are its overlap with the identity policy.",
+      "Cross-account access needs an allow in the caller's identity policy and in the other account's resource policy (or a role trust policy).",
+      "Assuming a role replaces your permissions for that session; access through a resource-based policy keeps them.",
+      "For a third party assuming your role, require an external ID in the trust policy.",
+      "Identity Center assigns permission sets across accounts; IAM SAML or OIDC federation maps outside identities to roles.",
+      "Cognito user pools sign app users in; identity pools swap tokens for temporary AWS credentials.",
+      "Managed Microsoft AD is a real domain that supports trusts; AD Connector proxies your own; Simple AD is closed to new customers from July 30, 2026.",
+      "You secure what you put in the cloud; how much AWS runs for you depends on the service."
+    ],
+    "diagrams": [
+      "clf-identity-access",
+      "saa-permission-layers",
+      "iam-cross-account-role"
+    ],
+    "docLinks": [
+      "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html",
+      "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html",
+      "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html",
+      "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps.html",
+      "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies-cross-account-resource-access.html",
+      "https://docs.aws.amazon.com/singlesignon/latest/userguide/what-is.html",
+      "https://docs.aws.amazon.com/cognito/latest/developerguide/what-is-amazon-cognito.html",
+      "https://docs.aws.amazon.com/directoryservice/latest/admin-guide/what_is.html",
+      "https://docs.aws.amazon.com/controltower/latest/userguide/what-is-control-tower.html"
+    ]
+  },
+  "story": "Chapter 11: PhotoNest becomes a company. The app that began on one laptop now has teams for the gallery, printing, data and support, and each has its own AWS account. Maya wants a single place where a new hire signs in once. Tomas wants rules that hold even when a team writes its own policies too generously.\n\nThey group the accounts in an organization and keep the management account empty of workloads. Ceilings go on first: what no account may do, and what outsiders may never reach in their data. Then come the doors between accounts, such as a role for a print vendor with its own external ID, and a bucket that a data job can write to without giving up its own rights.\n\nLast come the people. Staff reach their accounts through one sign-in, members of the app sign in through a different door built for customers, and the old directory inherited from a studio PhotoNest bought has to fit somewhere. Each choice starts with the same two questions: who is asking, and how far may they go?",
+  "triggerWords": [
+    "all member accounts, even admins = SCP",
+    "stop outsiders on resources = RCP",
+    "developers create roles = boundary",
+    "keep own permissions = resource policy",
+    "third-party vendor = external ID",
+    "many accounts, one sign-in = Identity Center",
+    "no Identity Center, SAML IdP = IAM SAML provider",
+    "CI pipeline, no stored keys = OIDC role",
+    "app customers sign in = user pool",
+    "guests need AWS credentials = identity pool",
+    "keep users on premises = AD Connector",
+    "real AD with trust = Managed Microsoft AD",
+    "templated new accounts = Control Tower",
+    "block before provisioning = proactive",
+    "find outside sharing = Access Analyzer",
+    "all users credential CSV = credential report",
+    "unused services = last accessed",
+    "one trail for all accounts = organization trail"
+  ],
+  "decisionCards": [
+    {
+      "id": "saa1-cmp-limits",
+      "title": "SCP, resource control policy, boundary or identity policy",
+      "chooseWhen": [
+        "Ask who must be limited, and whether anything needs granting."
+      ],
+      "purpose": "Which layer limits or grants access.",
+      "options": [
+        {
+          "name": "Service control policy",
+          "what": "Maximum permissions for users and roles in member accounts.",
+          "chooseWhen": "One rule must bind principals in many accounts.",
+          "dontChooseWhen": "You need to grant access, or to stop outside principals."
+        },
+        {
+          "name": "Resource control policy",
+          "what": "Maximum permissions on supported resources in member accounts.",
+          "chooseWhen": "Access to resources must be limited even for outside principals.",
+          "dontChooseWhen": "The service is not supported or the resource is in the management account."
+        },
+        {
+          "name": "Permissions boundary",
+          "what": "Maximum permissions of one IAM user or role.",
+          "chooseWhen": "Delegating the creation of users or roles.",
+          "dontChooseWhen": "The limit belongs on a group or a whole account."
+        },
+        {
+          "name": "Identity-based policy",
+          "what": "Grants or denies for a user, group or role.",
+          "chooseWhen": "An identity needs permission to act.",
+          "dontChooseWhen": "You need a ceiling that account administrators cannot change."
+        }
+      ]
+    },
+    {
+      "id": "saa1-cmp-cross-account",
+      "title": "Role assumption, resource policy or Resource Access Manager",
+      "chooseWhen": [
+        "Check whether the resource has its own policy and whether the caller must keep their rights."
+      ],
+      "purpose": "How one account uses another's resources.",
+      "options": [
+        {
+          "name": "Role assumption",
+          "what": "The caller takes on a role in the other account.",
+          "chooseWhen": "The resource has no resource-based policy.",
+          "dontChooseWhen": "The caller needs their own permissions in the same session."
+        },
+        {
+          "name": "Resource-based policy",
+          "what": "The resource itself names who may use it.",
+          "chooseWhen": "The caller must keep their permissions, for example to copy data.",
+          "dontChooseWhen": "The service does not support such policies."
+        },
+        {
+          "name": "AWS Resource Access Manager",
+          "what": "Shares supported resources without copying them.",
+          "chooseWhen": "Other accounts must use items such as VPC subnets.",
+          "dontChooseWhen": "You need to grant general API access to an account."
+        }
+      ]
+    },
+    {
+      "id": "saa1-cmp-federation",
+      "title": "Identity Center, IAM federation or Cognito",
+      "chooseWhen": [
+        "Ask whether the people are staff or app customers, and how many accounts they reach."
+      ],
+      "purpose": "How outside identities get in.",
+      "options": [
+        {
+          "name": "IAM Identity Center",
+          "what": "Single sign-on for staff across accounts and applications.",
+          "chooseWhen": "Staff reach several accounts from one identity source.",
+          "dontChooseWhen": "The people are customers of your application."
+        },
+        {
+          "name": "IAM federation with SAML or OIDC",
+          "what": "An identity provider that IAM roles trust.",
+          "chooseWhen": "Direct role access for one account or for a pipeline.",
+          "dontChooseWhen": "Many accounts need centrally assigned access."
+        },
+        {
+          "name": "Amazon Cognito",
+          "what": "Sign-up, sign-in and credentials for application users.",
+          "chooseWhen": "Web or mobile app users need to sign in.",
+          "dontChooseWhen": "Employees need access to AWS accounts."
+        }
+      ]
+    },
+    {
+      "id": "saa1-cmp-cognito",
+      "title": "Cognito user pool or identity pool",
+      "chooseWhen": [
+        "Ask whether you need a sign-in directory or AWS credentials."
+      ],
+      "purpose": "Which half of Cognito does the job.",
+      "options": [
+        {
+          "name": "Cognito user pool",
+          "what": "A user directory that signs users in and issues tokens.",
+          "chooseWhen": "The app needs sign-up, sign-in or social federation.",
+          "dontChooseWhen": "You need AWS credentials; a user pool alone issues only tokens."
+        },
+        {
+          "name": "Cognito identity pool",
+          "what": "Exchanges tokens for temporary AWS credentials.",
+          "chooseWhen": "App users or guests must call AWS services.",
+          "dontChooseWhen": "You need somewhere to register and sign in users."
+        }
+      ]
+    },
+    {
+      "id": "saa1-cmp-directory",
+      "title": "Managed Microsoft AD, AD Connector or Simple AD",
+      "chooseWhen": [
+        "Ask where the users live and whether a real domain is needed in AWS."
+      ],
+      "purpose": "Which directory option to use.",
+      "options": [
+        {
+          "name": "AWS Managed Microsoft AD",
+          "what": "Real Microsoft Active Directory run by AWS.",
+          "chooseWhen": "Workloads need a domain in AWS, or a trust.",
+          "dontChooseWhen": "Users just need to be passed to an existing directory."
+        },
+        {
+          "name": "AD Connector",
+          "what": "A proxy to your on-premises directory.",
+          "chooseWhen": "Directory data must stay on premises.",
+          "dontChooseWhen": "You need RDS for SQL Server or a domain in AWS."
+        },
+        {
+          "name": "Simple AD",
+          "what": "Samba 4 directory, closed to new customers from July 30, 2026.",
+          "chooseWhen": "You already use it and have modest needs.",
+          "dontChooseWhen": "You are a new customer, or need trusts, MFA or Identity Center."
+        }
+      ]
+    },
+    {
+      "id": "saa1-cmp-controls",
+      "title": "Preventive, detective or proactive control",
+      "chooseWhen": [
+        "Ask whether to block, report or check before creation."
+      ],
+      "purpose": "Which Control Tower control behaviour fits.",
+      "options": [
+        {
+          "name": "Preventive control",
+          "what": "Disallows actions using organization policies.",
+          "chooseWhen": "An action must not happen.",
+          "dontChooseWhen": "You want to report on existing resources."
+        },
+        {
+          "name": "Detective control",
+          "what": "Uses AWS Config rules to find noncompliance.",
+          "chooseWhen": "You want to know which resources break a rule.",
+          "dontChooseWhen": "The violation must be stopped beforehand."
+        },
+        {
+          "name": "Proactive control",
+          "what": "CloudFormation hooks block noncompliant resources.",
+          "chooseWhen": "Stacks must be checked before provisioning.",
+          "dontChooseWhen": "Resources are made outside CloudFormation."
+        }
+      ]
+    },
+    {
+      "id": "saa1-cmp-orgs",
+      "title": "AWS Organizations on its own or AWS Control Tower",
+      "chooseWhen": [
+        "Ask how much of the multi-account setup you want built for you."
+      ],
+      "purpose": "How to run many accounts.",
+      "options": [
+        {
+          "name": "AWS Organizations on its own",
+          "what": "Groups accounts, joins billing and applies policies.",
+          "chooseWhen": "You want consolidated billing or your own design.",
+          "dontChooseWhen": "You want a ready landing zone with account templates."
+        },
+        {
+          "name": "AWS Control Tower",
+          "what": "Sets up and governs a landing zone on top of Organizations.",
+          "chooseWhen": "You want Account Factory and ready controls.",
+          "dontChooseWhen": "One bill is the whole requirement."
+        }
+      ]
+    },
+    {
+      "id": "saa1-cmp-review",
+      "title": "Credential report, last accessed information or IAM Access Analyzer",
+      "chooseWhen": [
+        "Ask whether the question is about credentials, use or sharing."
+      ],
+      "purpose": "Which review tool answers the question.",
+      "options": [
+        {
+          "name": "Credential report",
+          "what": "CSV of users and the status of their credentials.",
+          "chooseWhen": "Auditing passwords, access keys and MFA.",
+          "dontChooseWhen": "You want to know which services a role uses."
+        },
+        {
+          "name": "Last accessed information",
+          "what": "When identities last attempted services.",
+          "chooseWhen": "Trimming unused permissions.",
+          "dontChooseWhen": "You need proof that a call succeeded."
+        },
+        {
+          "name": "IAM Access Analyzer",
+          "what": "Finds external and unused access and checks policies.",
+          "chooseWhen": "Finding outside sharing or drafting policies.",
+          "dontChooseWhen": "You need a list of each user's MFA devices."
+        }
+      ]
+    }
+  ],
+  "tryIt": {
+    "title": "Read your own access reports",
+    "minutes": 10,
+    "steps": [
+      "Optional, and look without changing anything. Sign in to an account you control with rights to view IAM.",
+      "In IAM, open the credential report and download it. A new one can be generated at most once every four hours.",
+      "In the file, find which users have a password, access keys and an MFA device.",
+      "Open one role and look at its last accessed information. Note a service it has not tried.",
+      "Remember the list includes denied attempts, so use CloudTrail to confirm what succeeded.",
+      "Open the account password policy and note that it does not cover the root password or access keys. Leave it unchanged."
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "saa1-sc-01",
+      "text": "A company is building a mobile photo app for millions of consumers. Users sign in with their Google or Facebook accounts and upload photos straight to an Amazon S3 bucket. The security team forbids embedding long-lived AWS credentials in the app."
+    },
+    {
+      "id": "saa1-sc-02",
+      "text": "A company runs an on-premises Active Directory and has 40 AWS accounts in AWS Organizations. Employees must sign in once with their corporate credentials and reach the AWS accounts and permission levels assigned to their job role. The security team wants no individual IAM users and as little ongoing administration as possible."
+    },
+    {
+      "id": "saa1-sc-03",
+      "text": "An auditor finds that buckets across many member accounts have bucket policies written by different teams, some letting principals from outside the company read data. The security team wants one central limit that holds even when a team writes a generous bucket policy."
+    },
+    {
+      "id": "saa1-sc-04",
+      "text": "A role in a data team account must read records from a table in its own account and write the result into an S3 bucket owned by a second account, within the same job run and the same AWS partition."
+    },
+    {
+      "id": "saa1-sc-05",
+      "text": "A monitoring vendor serves many customers from its own AWS account and asks to read a company's resources. The company will not hand over access keys and is worried that another customer of the vendor could trick the vendor into reading the company's data."
+    },
+    {
+      "id": "saa1-sc-06",
+      "text": "A company with one AWS account already signs employees in through AD FS. They need the AWS console with their company identity. The company does not want IAM users and has decided not to use IAM Identity Center for this account."
+    },
+    {
+      "id": "saa1-sc-07",
+      "text": "A build pipeline on GitHub Actions deploys to an AWS account. Today an access key pair is saved in the pipeline settings, and the security team wants no stored long-term key."
+    },
+    {
+      "id": "saa1-sc-08",
+      "text": "A company keeps its users in an on-premises Active Directory and wants to assign AWS access to them. The security team forbids synchronizing or copying directory data into AWS, does not want to run another directory domain there, and requires the existing sign-in policies to keep applying."
+    },
+    {
+      "id": "saa1-sc-09",
+      "text": "A company is moving Windows workloads that need real Microsoft Active Directory in AWS. Users in the on-premises domain must use IAM Identity Center with that directory."
+    },
+    {
+      "id": "saa1-sc-10",
+      "text": "A small company with no Active Directory anywhere needs a low-scale directory in AWS for about 300 users on Linux servers. The architect is preparing for an exam whose course material is from about 2024 and is also building the real system as a new AWS customer."
+    },
+    {
+      "id": "saa1-sc-11",
+      "text": "A company is starting fresh with several AWS accounts. It wants a prepared multi-account landing zone, new accounts created from approved templates and ready-made governance rules, with little custom building."
+    },
+    {
+      "id": "saa1-sc-12",
+      "text": "Developers deploy their resources with CloudFormation. The platform team wants a stack that would create a noncompliant resource to be stopped before that resource exists."
+    },
+    {
+      "id": "saa1-sc-13",
+      "text": "A company has many accounts. Its auditors want to know which resources already running break the encryption rule, without blocking anyone's work."
+    },
+    {
+      "id": "saa1-sc-14",
+      "text": "Before an audit, an administrator must show which IAM users in one account have passwords, access keys and MFA devices, in a single file."
+    },
+    {
+      "id": "saa1-sc-15",
+      "text": "A role used by a reporting job was granted broad permissions two years ago. The team wants to trim the services it has not been trying to use."
+    }
+  ],
+  "questions": [
+    {
+      "id": "secure-access-002",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Policies and limits"
+      ],
+      "compares": "saa1-cmp-limits",
+      "prompt": "No principal in any member account of an organizational unit, administrators included, may launch resources outside two approved Regions. What should the architect use?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A service control policy attached to the organizational unit",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "A permissions boundary attached to each administrator role",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A resource control policy attached to the organizational unit",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A group policy in the management account that denies other Regions",
+          "correct": false
+        }
+      ],
+      "explanation": "An SCP sets the maximum permissions for users and roles in member accounts, and a Region condition in a Deny can enforce the rule.\n\"A permissions boundary attached to each administrator role\" is wrong: it limits the identities that carry it, not the rest of the accounts; it fits capping specific users or roles.\n\"A resource control policy attached to the organizational unit\" is wrong: it limits access to supported resources rather than setting the ceiling for principals; it fits protecting data from outside access.\n\"A group policy in the management account that denies other Regions\" is wrong: an IAM group policy reaches the users of that group in that account; it fits managing people in one account.",
+      "simpleExplanation": "This rule sits above the accounts and limits everyone in them.\n\"A permissions boundary attached to each administrator role\" is wrong: It limits just the people it is put on.\n\"A resource control policy attached to the organizational unit\" is wrong: It is about protecting resources, not about what people may do.\n\"A group policy in the management account that denies other Regions\" is wrong: It works on users in that one account.",
+      "simplePrompt": "How do you stop every account in a group from using other Regions?",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_examples_aws_deny-requested-region.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html",
+        "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html",
+        "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps.html"
+      ]
+    },
+    {
+      "id": "secure-access-006",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Policies and limits"
+      ],
+      "compares": "saa1-cmp-limits",
+      "statement": "An SCP that allows an action lets an IAM user with no policies perform that action.",
+      "answer": false,
+      "explanation": "False. An SCP sets the maximum permissions and grants nothing, so principals still need a policy that grants the action.",
+      "simpleExplanation": "False. An SCP is a ceiling. Someone still has to give the permission with another policy.",
+      "simplePrompt": "Is this true: an SCP that allows something gives people that permission?",
+      "sources": [
+        "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html"
+      ]
+    },
+    {
+      "id": "secure-access-012",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Cross-account access"
+      ],
+      "compares": "saa1-cmp-cross-account",
+      "prompt": "An application on an EC2 instance in account A must call an API in account B that has no resource-based policies. What avoids storing long-lived keys?",
+      "options": [
+        {
+          "id": "a",
+          "text": "An IAM user in account B whose access key sits on the instance",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "An instance profile role that assumes a role in account B",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "A resource-based policy on the account B resource naming the instance role",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "An AWS Resource Access Manager share of the account B API to account A",
+          "correct": false
+        }
+      ],
+      "explanation": "The instance role supplies rotating temporary credentials, and it can assume a role in account B whose trust policy allows it.\n\"An IAM user in account B whose access key sits on the instance\" is wrong: a stored access key is a long-term credential; a role would be the choice for code on an instance.\n\"A resource-based policy on the account B resource naming the instance role\" is wrong: the service here has no resource-based policies; it fits services such as S3, SNS or SQS.\n\"An AWS Resource Access Manager share of the account B API to account A\" is wrong: Resource Access Manager shares supported resources, which is not the same as granting a role the right to call an API; it fits sharing items such as subnets.",
+      "simpleExplanation": "The server gets short-lived keys from its role, then borrows a role in the other account.\n\"An IAM user in account B whose access key sits on the instance\" is wrong: The key stays on the server for a long time.\n\"A resource-based policy on the account B resource naming the instance role\" is wrong: This service cannot hold such a policy.\n\"An AWS Resource Access Manager share of the account B API to account A\" is wrong: Sharing a resource is a different job from letting a role call an API.",
+      "simplePrompt": "A program in one account needs to use something in another account. What is safe?",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_switch-role-ec2.html",
+        "https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRole.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies-cross-account-resource-access.html",
+        "https://docs.aws.amazon.com/ram/latest/userguide/what-is.html"
+      ]
+    },
+    {
+      "id": "secure-access-013",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Policies and limits"
+      ],
+      "compares": "saa1-cmp-limits",
+      "prompt": "An SCP on an OU denies actions outside one Region. A break-glass role in each account must be exempt. What is the simplest change?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Attach an IAM policy to the role that allows the other Regions as well",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Detach the SCP from the OU and ask each account team to add its own IAM policy",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Add a condition on the Deny that excludes the role using aws:PrincipalArn",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Set a permissions boundary on the role that allows every Region, which overrides the SCP",
+          "correct": false
+        }
+      ],
+      "explanation": "A condition on aws:PrincipalArn, which holds the role ARN, can leave that role out of the Deny.\n\"Attach an IAM policy to the role that allows the other Regions as well\" is wrong: an IAM allow cannot get past an explicit SCP Deny; it would work where nothing above denies the action.\n\"Detach the SCP from the OU and ask each account team to add its own IAM policy\" is wrong: this drops the central limit for everyone; per-account policies fit rules that account teams may own.\n\"Set a permissions boundary on the role that allows every Region, which overrides the SCP\" is wrong: a boundary is another ceiling and grants nothing; it fits capping what a role can do.",
+      "simpleExplanation": "The Deny can check who is calling and skip the emergency role.\n\"Attach an IAM policy to the role that allows the other Regions as well\" is wrong: A yes lower down does not beat a no from above.\n\"Detach the SCP from the OU and ask each account team to add its own IAM policy\" is wrong: Then nobody has the central rule any more.\n\"Set a permissions boundary on the role that allows every Region, which overrides the SCP\" is wrong: A boundary cannot give back what was denied.",
+      "simplePrompt": "One emergency role must not be blocked by the Region rule. What do you change?",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html",
+        "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html",
+        "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps_evaluation.html"
+      ]
+    },
+    {
+      "id": "secure-access-003",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Policies and limits"
+      ],
+      "compares": "saa1-cmp-limits",
+      "prompt": "Developers create their own IAM roles for Lambda functions, and those roles must not exceed a set maximum. Which design meets this?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Allow role creation and have a security engineer review the new roles each month",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Attach a permissions boundary to the developers' own user group",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Apply an SCP to the account that denies the IAM role actions to every principal",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Allow role creation on condition that a set permissions boundary is attached",
+          "correct": true
+        }
+      ],
+      "explanation": "A condition on iam:PermissionsBoundary lets developers create roles that carry the approved boundary, which caps what those roles can do.\n\"Allow role creation and have a security engineer review the new roles each month\" is wrong: a monthly review finds excess after it has been usable; it fits checking, not preventing.\n\"Attach a permissions boundary to the developers' own user group\" is wrong: a boundary applies to a user or role, not a group; a boundary on each developer's user or role would cap the developers themselves.\n\"Apply an SCP to the account that denies the IAM role actions to every principal\" is wrong: developers could then create no roles; it fits an account where role creation must stop.",
+      "simpleExplanation": "Developers may make roles if each role carries the agreed ceiling.\n\"Allow role creation and have a security engineer review the new roles each month\" is wrong: It finds the problem late.\n\"Attach a permissions boundary to the developers' own user group\" is wrong: Boundaries go on users or roles, not groups.\n\"Apply an SCP to the account that denies the IAM role actions to every principal\" is wrong: That blocks the developers completely.",
+      "simplePrompt": "Developers make roles. How do you cap what those roles can do?",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html",
+        "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html"
+      ]
+    },
+    {
+      "id": "secure-access-014",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Credentials and auditing"
+      ],
+      "compares": "saa1-cmp-review",
+      "prompt": "A company wants findings when a bucket policy or a role trust policy grants access to a principal outside the organization. What provides this?",
+      "options": [
+        {
+          "id": "a",
+          "text": "IAM Access Analyzer with the organization as the zone of trust",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "The IAM credential report, downloaded from each member account",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Last accessed information viewed from the organization management account",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A resource control policy attached to the root of the whole organization",
+          "correct": false
+        }
+      ],
+      "explanation": "An external access analyzer with the organization as its zone of trust reports resources shared outside it.\n\"The IAM credential report, downloaded from each member account\" is wrong: it lists users and the status of their credentials, not resource sharing; it fits credential audits.\n\"Last accessed information viewed from the organization management account\" is wrong: it shows when services were last tried, not who a resource is shared with; it fits removing unused permissions.\n\"A resource control policy attached to the root of the whole organization\" is wrong: it limits access rather than reporting it; it fits blocking outside access.",
+      "simpleExplanation": "This tool treats your organization as trusted and reports sharing beyond it.\n\"The IAM credential report, downloaded from each member account\" is wrong: It is a list of users and their keys and passwords.\n\"Last accessed information viewed from the organization management account\" is wrong: It shows usage, not sharing.\n\"A resource control policy attached to the root of the whole organization\" is wrong: It blocks things but does not give you a list of findings.",
+      "simplePrompt": "How can you find things shared with outsiders?",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_getting-report.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_last-accessed.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/what-is-access-analyzer.html",
+        "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps.html"
+      ]
+    },
+    {
+      "id": "secure-access-017",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Cross-account access"
+      ],
+      "compares": "saa1-cmp-cross-account",
+      "prompt": "A networking account owns subnets that other accounts in the organization must launch EC2 instances into, without duplicating the VPC. What should be used?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A cross-account role in the networking account that each team assumes",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A subnet share through AWS Resource Access Manager",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "A resource-based policy on each subnet that names the other accounts",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A permission set in the networking account that each team is assigned",
+          "correct": false
+        }
+      ],
+      "explanation": "Subnet sharing with Resource Access Manager lets accounts in the same organization launch resources into the owner's subnets.\n\"A cross-account role in the networking account that each team assumes\" is wrong: assuming a role means acting as that role and giving up the team's own permissions; it fits administering resources in the other account.\n\"A resource-based policy on each subnet that names the other accounts\" is wrong: subnets are shared through VPC sharing rather than a policy attached to them; such policies fit services like S3 or SQS.\n\"A permission set in the networking account that each team is assigned\" is wrong: it gives people a role in the networking account, so they would act in that account instead of placing their own resources in shared subnets; it fits administering that account.",
+      "simpleExplanation": "The owner keeps the network and the other accounts place their servers in it.\n\"A cross-account role in the networking account that each team assumes\" is wrong: The teams would be working as the network account, not as themselves.\n\"A resource-based policy on each subnet that names the other accounts\" is wrong: Subnets are shared in another way.\n\"A permission set in the networking account that each team is assigned\" is wrong: The teams would be working inside the network account.",
+      "simplePrompt": "Other accounts must use your subnets without copying the network. What do you use?",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies-cross-account-resource-access.html",
+        "https://docs.aws.amazon.com/ram/latest/userguide/what-is.html",
+        "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-sharing.html",
+        "https://docs.aws.amazon.com/singlesignon/latest/userguide/permissionsetsconcept.html"
+      ]
+    },
+    {
+      "id": "iam-federation-001",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Shared responsibility"
+      ],
+      "prompt": "A company runs its application on EC2 instances. Which task falls to the company under the shared responsibility model?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Maintaining the physical hosts that run the instances",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Patching the virtualization layer that hosts the instances",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Patching the guest operating system on the instances",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Controlling physical entry to the data centres that are used",
+          "correct": false
+        }
+      ],
+      "explanation": "For EC2 the customer patches the guest operating system and applications and configures security groups.\n\"Maintaining the physical hosts that run the instances\" is wrong: AWS secures the hardware; this would fall to you with servers you own on premises.\n\"Patching the virtualization layer that hosts the instances\" is wrong: AWS runs the software that runs the cloud services; it would fall to you with servers you run yourself.\n\"Controlling physical entry to the data centres that are used\" is wrong: physical and environmental controls are inherited from AWS; you would handle them in your own data centre.",
+      "simpleExplanation": "You look after the operating system inside your virtual server.\n\"Maintaining the physical hosts that run the instances\" is wrong: AWS takes care of the machines.\n\"Patching the virtualization layer that hosts the instances\" is wrong: That layer underneath is AWS's job.\n\"Controlling physical entry to the data centres that are used\" is wrong: AWS guards the doors.",
+      "simplePrompt": "On EC2, which job is yours and not AWS's?",
+      "sources": [
+        "https://aws.amazon.com/compliance/shared-responsibility-model/"
+      ]
+    },
+    {
+      "id": "iam-federation-002",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Shared responsibility"
+      ],
+      "prompt": "A team moves a database from EC2 to Amazon RDS. Which duty stays with the team?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Installing patches on the database engine software",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Patching the operating system under the database",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Setting up the machinery that takes the backups",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Tuning the queries that the application sends to the database",
+          "correct": true
+        }
+      ],
+      "explanation": "RDS handles the operating system, database patching and backups, while the customer handles application optimization and query tuning.\n\"Installing patches on the database engine software\" is wrong: RDS handles database installation and patching; it would be the team's job with the database on EC2.\n\"Patching the operating system under the database\" is wrong: RDS handles the operating system; on EC2 the team would patch it.\n\"Setting up the machinery that takes the backups\" is wrong: RDS handles backups; on EC2 the team would arrange them.",
+      "simpleExplanation": "AWS runs the database machine; you make your queries good.\n\"Installing patches on the database engine software\" is wrong: RDS does the patching.\n\"Patching the operating system under the database\" is wrong: RDS looks after that system.\n\"Setting up the machinery that takes the backups\" is wrong: RDS does backups for you.",
+      "simplePrompt": "With a managed database, what is still your job?",
+      "sources": [
+        "https://aws.amazon.com/compliance/shared-responsibility-model/",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Welcome.html"
+      ]
+    },
+    {
+      "id": "iam-federation-003",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Application identity"
+      ],
+      "compares": "saa1-cmp-cognito",
+      "prompt": "A game lets visitors who have not signed in read public files straight from Amazon S3 with temporary AWS credentials. What provides them?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A Cognito identity pool with guest access turned on for the game",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "A Cognito user pool with a hosted sign-up page",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A permission set in IAM Identity Center for visitors",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "An IAM SAML provider with a role for the game",
+          "correct": false
+        }
+      ],
+      "explanation": "Identity pools hand out temporary AWS credentials, including to unauthenticated guests.\n\"A Cognito user pool with a hosted sign-up page\" is wrong: a user pool is a user directory that issues tokens, not AWS credentials; it fits sign-up and sign-in.\n\"A permission set in IAM Identity Center for visitors\" is wrong: permission sets give workforce users access to AWS accounts; it fits employees.\n\"An IAM SAML provider with a role for the game\" is wrong: SAML federation needs an identity provider to authenticate the person; it fits company users.",
+      "simpleExplanation": "This part of Cognito gives AWS keys, even to guests.\n\"A Cognito user pool with a hosted sign-up page\" is wrong: It handles accounts and tokens, not AWS keys.\n\"A permission set in IAM Identity Center for visitors\" is wrong: That is for staff.\n\"An IAM SAML provider with a role for the game\" is wrong: Guests have no company sign-in.",
+      "simplePrompt": "Visitors without an account need short-lived AWS keys. What gives them?",
+      "sources": [
+        "https://docs.aws.amazon.com/singlesignon/latest/userguide/what-is.html",
+        "https://docs.aws.amazon.com/singlesignon/latest/userguide/permissionsetsconcept.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_providers_saml.html",
+        "https://docs.aws.amazon.com/cognito/latest/developerguide/what-is-amazon-cognito.html"
+      ]
+    },
+    {
+      "id": "iam-federation-004",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Multi-account governance"
+      ],
+      "compares": "saa1-cmp-orgs",
+      "prompt": "A company has several accounts and wants one bill with combined volume discounts. It has no need for account templates or governance rules. What is enough?",
+      "options": [
+        {
+          "id": "a",
+          "text": "AWS Control Tower with a full landing zone",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "AWS Organizations with consolidated billing",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "A cost and usage report set up separately in each account",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "IAM Identity Center with a shared permission set",
+          "correct": false
+        }
+      ],
+      "explanation": "Organizations with consolidated billing gives one bill and combines usage for volume discounts at no extra fee.\n\"AWS Control Tower with a full landing zone\" is wrong: it sets up and governs a multi-account environment, which is more than one bill; it fits when governance is wanted.\n\"A cost and usage report set up separately in each account\" is wrong: separate reports do not combine bills or discounts; they would fit looking at one account at a time.\n\"IAM Identity Center with a shared permission set\" is wrong: it gives single sign-on to accounts and does not merge billing; it fits workforce access.",
+      "simpleExplanation": "Organizations can join the bills by itself.\n\"AWS Control Tower with a full landing zone\" is wrong: That is a bigger setup than needed.\n\"A cost and usage report set up separately in each account\" is wrong: Separate reports stay separate.\n\"IAM Identity Center with a shared permission set\" is wrong: It is about signing in.",
+      "simplePrompt": "You want one bill for many accounts and nothing else. What do you need?",
+      "sources": [
+        "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/consolidated-billing.html",
+        "https://docs.aws.amazon.com/controltower/latest/userguide/what-is-control-tower.html",
+        "https://docs.aws.amazon.com/singlesignon/latest/userguide/what-is.html"
+      ]
+    },
+    {
+      "id": "iam-federation-005",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 3,
+      "tags": [
+        "Policies and limits"
+      ],
+      "compares": "saa1-cmp-limits",
+      "prompt": "An SCP denies an action for a whole organization, yet a principal in one account can still perform it. Which account is that?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A delegated administrator account for a service",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A member account placed in a nested organizational unit",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "The management account of the organization",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "A member account that was newly created in the organization",
+          "correct": false
+        }
+      ],
+      "explanation": "SCPs do not affect principals in the management account, which is one reason to keep workloads out of it.\n\"A delegated administrator account for a service\" is wrong: SCPs do apply to delegated administrator member accounts; it would be exempt if it were the management account.\n\"A member account placed in a nested organizational unit\" is wrong: a Deny at any level above an account blocks the action; it would be allowed if each level above permitted it.\n\"A member account that was newly created in the organization\" is wrong: it is a member account, so SCPs above it apply; the answer would be different for the management account.",
+      "simpleExplanation": "The management account is not limited by SCPs.\n\"A delegated administrator account for a service\" is wrong: Those are still member accounts.\n\"A member account placed in a nested organizational unit\" is wrong: The rule flows down to it.\n\"A member account that was newly created in the organization\" is wrong: New accounts are limited too.",
+      "simplePrompt": "Where does an SCP have no effect?",
+      "sources": [
+        "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_getting-started_concepts.html",
+        "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html",
+        "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps_evaluation.html"
+      ]
+    },
+    {
+      "id": "iam-federation-006",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Policies and limits"
+      ],
+      "compares": "saa1-cmp-limits",
+      "prompt": "An IAM role has a permissions boundary that allows Amazon S3 actions, and its identity policy allows S3 and DynamoDB. What can the role do?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Use both services, since the identity policy grants them",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Use DynamoDB alone, since the boundary replaces S3 grants",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Use neither service until a session policy is supplied",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Use the S3 permissions that both documents allow",
+          "correct": true
+        }
+      ],
+      "explanation": "Effective permissions are the overlap of the identity policy and the boundary, which is the S3 access.\n\"Use both services, since the identity policy grants them\" is wrong: the boundary caps what the identity policy can give; this would hold with no boundary.\n\"Use DynamoDB alone, since the boundary replaces S3 grants\" is wrong: a boundary grants and replaces nothing; DynamoDB would work if the boundary allowed it too.\n\"Use neither service until a session policy is supplied\" is wrong: a session policy is not required and can narrow access, not add it.",
+      "simpleExplanation": "You get what both allow.\n\"Use both services, since the identity policy grants them\" is wrong: The ceiling still counts.\n\"Use DynamoDB alone, since the boundary replaces S3 grants\" is wrong: A boundary does not swap permissions.\n\"Use neither service until a session policy is supplied\" is wrong: You do not need an extra policy to start.",
+      "simplePrompt": "A role has a ceiling of S3 and a grant of S3 and DynamoDB. What works?",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html",
+        "https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRole.html"
+      ]
+    },
+    {
+      "id": "iam-federation-008",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Credentials and auditing"
+      ],
+      "prompt": "A security team wants administrators to sign in with a second factor that resists phishing. Which MFA type should they choose?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A passkey or FIDO key",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "A virtual authenticator app",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A hardware TOTP code token",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A one-time code sent by SMS",
+          "correct": false
+        }
+      ],
+      "explanation": "Passkeys and security keys use FIDO and are phishing-resistant.\n\"A virtual authenticator app\" is wrong: it produces TOTP codes, which AWS does not list as phishing-resistant; it fits where a phone app is wanted.\n\"A hardware TOTP code token\" is wrong: it also produces one-time codes rather than using FIDO; it fits teams that want a separate code device.\n\"A one-time code sent by SMS\" is wrong: support for enabling SMS MFA has ended, so it cannot be chosen; a virtual authenticator app or a passkey can be chosen instead.",
+      "simpleExplanation": "Security keys and passkeys are built to beat fake sign-in pages.\n\"A virtual authenticator app\" is wrong: You type a code, so a fake page could ask for it.\n\"A hardware TOTP code token\" is wrong: It still shows a code to type.\n\"A one-time code sent by SMS\" is wrong: You cannot turn this on any more.",
+      "simplePrompt": "Which second sign-in step is hard to phish?",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_mfa.html"
+      ]
+    },
+    {
+      "id": "iam-federation-009",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Credentials and auditing"
+      ],
+      "prompt": "A company with many member accounts wants to remove their root user credentials and run privileged root tasks from one place. What should it enable?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A service control policy on the root of the organization",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Root access management for member accounts",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "An account password policy in each of the accounts",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A permission set with administrator rights for each account",
+          "correct": false
+        }
+      ],
+      "explanation": "Centralized root access lets the management account or the IAM delegated administrator remove member root credentials and perform privileged root tasks.\n\"A service control policy on the root of the organization\" is wrong: SCPs limit member root users but do not delete their credentials or perform tasks; it fits restricting actions.\n\"An account password policy in each of the accounts\" is wrong: the IAM password policy does not apply to the root user password; it fits IAM users.\n\"A permission set with administrator rights for each account\" is wrong: it gives a workforce role in the account, not control of root credentials; it fits daily administration.",
+      "simpleExplanation": "One central place can delete the other root logins and do root-only jobs.\n\"A service control policy on the root of the organization\" is wrong: It can block, but it does not remove the logins.\n\"An account password policy in each of the accounts\" is wrong: Password rules do not cover root.\n\"A permission set with administrator rights for each account\" is wrong: That is a role for people, not root.",
+      "simplePrompt": "How can one account handle root jobs for the other accounts?",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_passwords_account-policy.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_root-enable-root-access.html",
+        "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html",
+        "https://docs.aws.amazon.com/singlesignon/latest/userguide/permissionsetsconcept.html"
+      ]
+    },
+    {
+      "id": "iam-federation-010",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Credentials and auditing"
+      ],
+      "prompt": "A Deny statement must block requests made without MFA, including requests signed with long-term access keys. Which condition does this?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Bool on aws:MultiFactorAuthPresent set to false",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Bool on aws:MultiFactorAuthPresent set to true in the Deny",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "BoolIfExists on aws:MultiFactorAuthPresent set to false",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "StringEquals on aws:PrincipalTag naming an MFA tag value",
+          "correct": false
+        }
+      ],
+      "explanation": "The MFA key is absent from long-term key requests, and BoolIfExists makes the Deny match when the key is missing.\n\"Bool on aws:MultiFactorAuthPresent set to false\" is wrong: the key is absent for long-term access keys, so this Deny does not match them; it would catch temporary credentials issued without MFA.\n\"Bool on aws:MultiFactorAuthPresent set to true in the Deny\" is wrong: this would deny requests that did use MFA.\n\"StringEquals on aws:PrincipalTag naming an MFA tag value\" is wrong: it matches tags on the principal, not how the request was signed; it fits attribute-based access control.",
+      "simpleExplanation": "This test still says no when the MFA information is not there at all.\n\"Bool on aws:MultiFactorAuthPresent set to false\" is wrong: It misses calls made with permanent keys.\n\"Bool on aws:MultiFactorAuthPresent set to true in the Deny\" is wrong: It blocks the wrong people.\n\"StringEquals on aws:PrincipalTag naming an MFA tag value\" is wrong: A tag does not prove MFA was used.",
+      "simplePrompt": "Which rule also catches calls with permanent keys and no MFA?",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html"
+      ]
+    },
+    {
+      "id": "iam-federation-011",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Workforce federation"
+      ],
+      "prompt": "Staff sign in through IAM Identity Center. Access to project resources should follow the department recorded for each person, without a new policy per department. What fits?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A separate permission set written for each department",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A service control policy that matches a department tag on each account",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "IAM users tagged by department in each account",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Attribute-based access control with session tags",
+          "correct": true
+        }
+      ],
+      "explanation": "Identity Center can pass attributes as session tags, which policies match with aws:PrincipalTag.\n\"A separate permission set written for each department\" is wrong: it works but needs a new set for each team, which the requirement rules out; it fits a few fixed job roles.\n\"A service control policy that matches a department tag on each account\" is wrong: SCPs set maximum permissions and grant nothing; they fit guardrails on accounts.\n\"IAM users tagged by department in each account\" is wrong: this brings back IAM users, which these staff do not use; it fits small setups with IAM users.",
+      "simpleExplanation": "The department travels with the sign-in and policies check it.\n\"A separate permission set written for each department\" is wrong: You would keep writing new sets.\n\"A service control policy that matches a department tag on each account\" is wrong: It is a limit, so it gives nobody access.\n\"IAM users tagged by department in each account\" is wrong: Staff here do not use IAM users.",
+      "simplePrompt": "Access should follow a person's department. What do you use?",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html",
+        "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html",
+        "https://docs.aws.amazon.com/singlesignon/latest/userguide/permissionsetsconcept.html",
+        "https://docs.aws.amazon.com/singlesignon/latest/userguide/attributesforaccesscontrol.html"
+      ]
+    },
+    {
+      "id": "secure-access-005",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Credentials and auditing"
+      ],
+      "prompt": "Which TWO actions follow IAM best practices for securing access?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Require multi-factor authentication for human users",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Use the root user for daily administration and protect it with MFA",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Use IAM roles with temporary credentials for workloads",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Create a long-lived access key for each application that runs",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Attach AdministratorAccess to each developer to avoid blocked work",
+          "correct": false
+        }
+      ],
+      "explanation": "MFA protects human sign-ins, and roles give workloads temporary credentials.\n\"Use the root user for daily administration and protect it with MFA\" is wrong: the root user has complete access and is safeguarded, not used daily; it would fit a task that requires root.\n\"Create a long-lived access key for each application that runs\" is wrong: long-term keys can leak and last until removed; roles fit applications on AWS.\n\"Attach AdministratorAccess to each developer to avoid blocked work\" is wrong: this grants far more than the work needs; scoped permissions fit developers.",
+      "simpleExplanation": "Ask people for a second step, and give programs short-lived keys.\n\"Use the root user for daily administration and protect it with MFA\" is wrong: The master login is not for everyday work.\n\"Create a long-lived access key for each application that runs\" is wrong: Permanent keys are risky.\n\"Attach AdministratorAccess to each developer to avoid blocked work\" is wrong: It gives much more power than needed.",
+      "simplePrompt": "Pick TWO good security habits.",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_switch-role-ec2.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_mfa.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html"
+      ]
+    },
+    {
+      "id": "secure-access-007",
+      "type": "ordering",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Cross-account access"
+      ],
+      "compares": "saa1-cmp-cross-account",
+      "prompt": "Put these steps in order for a user in account A to use a resource in account B through a role.",
+      "steps": [
+        "The user calls sts:AssumeRole and receives temporary credentials",
+        "Account B creates a role with a trust policy and a permissions policy",
+        "The user calls the resource in account B with the temporary credentials",
+        "Account A, given the new role's ARN by account B, allows the user to call sts:AssumeRole on it"
+      ],
+      "correctOrder": [
+        1,
+        3,
+        0,
+        2
+      ],
+      "explanation": "Account B creates the role and gives its ARN to account A, which then allows its user to call sts:AssumeRole on it. The user calls AssumeRole and works with the temporary credentials, giving up their own permissions meanwhile.",
+      "simpleExplanation": "First the role is made, then the user is allowed to take it, then the user takes it, then uses it.",
+      "simplePrompt": "Order the steps for borrowing a role in another account.",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic-cross-account.html",
+        "https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRole.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies-cross-account-resource-access.html"
+      ]
+    },
+    {
+      "id": "secure-access-010",
+      "type": "matching",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Multi-account governance"
+      ],
+      "prompt": "Match each AWS feature to its main purpose.",
+      "pairs": [
+        {
+          "left": "IAM Identity Center",
+          "right": "Single sign-on for staff across AWS accounts"
+        },
+        {
+          "left": "Amazon Cognito",
+          "right": "Sign-up and sign-in for an application's customers"
+        },
+        {
+          "left": "Service control policy",
+          "right": "Organization-level maximum permissions"
+        },
+        {
+          "left": "IAM Access Analyzer",
+          "right": "Finds resources shared outside a zone of trust"
+        }
+      ],
+      "explanation": "Identity Center serves the workforce, Cognito serves application users, an SCP sets a ceiling and Access Analyzer reports outside sharing.",
+      "simpleExplanation": "Staff sign-in, app sign-in, a limit and a sharing check.",
+      "simplePrompt": "Match each item with its job.",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/what-is-access-analyzer.html",
+        "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html",
+        "https://docs.aws.amazon.com/singlesignon/latest/userguide/what-is.html",
+        "https://docs.aws.amazon.com/cognito/latest/developerguide/what-is-amazon-cognito.html"
+      ]
+    },
+    {
+      "id": "secure-access-018",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Workforce federation"
+      ],
+      "prompt": "Which TWO measures move engineers and their workloads from long-lived access keys to temporary credentials?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Rotate each engineer's IAM user access key on a regular schedule",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Give engineers access through Identity Center permission sets",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Require a strong IAM password policy that expires passwords yearly",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Give code on EC2 access through instance profile roles",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "Move each access key out of the code into an environment variable on the server",
+          "correct": false
+        }
+      ],
+      "explanation": "Federated sign-in through Identity Center gives people temporary role access, and instance roles give workloads rotating credentials.\n\"Rotate each engineer's IAM user access key on a regular schedule\" is wrong: a rotated key is still a long-term credential; rotation fits keys that cannot yet be removed.\n\"Require a strong IAM password policy that expires passwords yearly\" is wrong: password rules do not apply to access keys; they fit IAM user console sign-in.\n\"Move each access key out of the code into an environment variable on the server\" is wrong: the key is still long-term; a role on the instance would avoid a stored key.",
+      "simpleExplanation": "People sign in centrally and programs use roles.\n\"Rotate each engineer's IAM user access key on a regular schedule\" is wrong: A new permanent key is still permanent.\n\"Require a strong IAM password policy that expires passwords yearly\" is wrong: Password rules do not change keys.\n\"Move each access key out of the code into an environment variable on the server\" is wrong: The key has moved but it is still permanent.",
+      "simplePrompt": "Pick TWO ways to stop using permanent keys.",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_switch-role-ec2.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_passwords_account-policy.html",
+        "https://docs.aws.amazon.com/singlesignon/latest/userguide/what-is.html",
+        "https://docs.aws.amazon.com/singlesignon/latest/userguide/permissionsetsconcept.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html"
+      ]
+    },
+    {
+      "id": "secure-access-019",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Multi-account governance"
+      ],
+      "compares": "saa1-cmp-limits",
+      "prompt": "A company wants API activity from all accounts logged centrally, safe from member administrators, and wants those accounts kept to approved Regions. Which TWO steps should it take?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Ask each account to create its own trail and send logs to its own bucket",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Attach an IAM policy in each account that denies the other Regions to administrators",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Create an organization trail that delivers to one S3 bucket",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Apply a tag policy that requires a Region tag on the resources in every account",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Attach an SCP that denies other Regions, exempting global services",
+          "correct": true
+        }
+      ],
+      "explanation": "An organization trail logs each account to one bucket and members cannot change it, while an SCP with a Region condition limits where member principals act.\n\"Ask each account to create its own trail and send logs to its own bucket\" is wrong: member administrators could change their own trails, and new accounts would be missed.\n\"Attach an IAM policy in each account that denies the other Regions to administrators\" is wrong: account administrators could change that policy; it fits rules an account manages itself.\n\"Apply a tag policy that requires a Region tag on the resources in every account\" is wrong: tag policies standardize tags and do not restrict Regions; they fit consistent labelling.",
+      "simpleExplanation": "One organization log, plus one rule above the accounts for Regions.\n\"Ask each account to create its own trail and send logs to its own bucket\" is wrong: Each account could turn its own log off.\n\"Attach an IAM policy in each account that denies the other Regions to administrators\" is wrong: The people being limited could remove it.\n\"Apply a tag policy that requires a Region tag on the resources in every account\" is wrong: A tag does not stop anyone.",
+      "simplePrompt": "You want one safe log for all accounts and a Region limit. Pick TWO.",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_examples_aws_deny-requested-region.html",
+        "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html",
+        "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_tag-policies.html",
+        "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/creating-trail-organization.html"
+      ]
+    },
+    {
+      "id": "secure-access-021",
+      "type": "ordering",
+      "part": "multi",
+      "checkPool": true,
+      "difficulty": 3,
+      "tags": [
+        "Policies and limits"
+      ],
+      "compares": "saa1-cmp-limits",
+      "prompt": "Put these steps in order to restrict a test OU to approved services with an allow list.",
+      "steps": [
+        "Test the access from a sandbox account in the OU",
+        "Create an SCP that allows the approved services",
+        "Detach the default FullAWSAccess SCP from the OU",
+        "Attach the new SCP to the OU"
+      ],
+      "correctOrder": [
+        1,
+        3,
+        2,
+        0
+      ],
+      "explanation": "The new SCP is created and attached before FullAWSAccess is detached, because removing that default without a replacement blocks all actions below; testing comes last.",
+      "simpleExplanation": "Make the new list, attach it, remove the open default, then test.",
+      "simplePrompt": "Order the steps for limiting a test group of accounts.",
+      "sources": [
+        "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps_evaluation.html",
+        "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html"
+      ]
+    },
+    {
+      "id": "iam-federation-012",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Cross-account access"
+      ],
+      "compares": "saa1-cmp-cross-account",
+      "prompt": "A company lets a third-party service assume a role in its account. Which TWO statements about that role are correct?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Its trust policy states who may assume it",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "A session policy passed by the vendor can add actions the role lacks",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "The vendor keeps its own permissions while acting under the role",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Its permissions policy sets what the session may do",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "The session can be set to last a full day when the vendor asks",
+          "correct": false
+        }
+      ],
+      "explanation": "The trust policy says who may assume the role, and the permissions policy says what the role can do.\n\"A session policy passed by the vendor can add actions the role lacks\" is wrong: a session policy can narrow the role's permissions and never add to them.\n\"The vendor keeps its own permissions while acting under the role\" is wrong: assuming a role means giving up the original permissions; they would be kept with access through a resource-based policy.\n\"The session can be set to last a full day when the vendor asks\" is wrong: the maximum session duration of a role runs from 1 to 12 hours; a few hours would be possible.",
+      "simpleExplanation": "One policy says who may take the role and another says what it can do.\n\"A session policy passed by the vendor can add actions the role lacks\" is wrong: It can take away, not add.\n\"The vendor keeps its own permissions while acting under the role\" is wrong: While in the role it has the role's rights.\n\"The session can be set to last a full day when the vendor asks\" is wrong: A day is too long for a role session.",
+      "simplePrompt": "Pick TWO true things about a role for an outside company.",
+      "sources": [
+        "https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRole.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies-cross-account-resource-access.html"
+      ]
+    },
+    {
+      "id": "iam-federation-013",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Multi-account governance"
+      ],
+      "compares": "saa1-cmp-orgs",
+      "prompt": "Which TWO statements about AWS Organizations on its own are correct?",
+      "options": [
+        {
+          "id": "a",
+          "text": "An account can belong to two organizations if both invite it",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "SCPs and RCPs need the all features set turned on",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "The management account can be swapped for a member account later",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Member accounts get single sign-on without further setup",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Consolidated billing shares Savings Plans discounts",
+          "correct": true
+        }
+      ],
+      "explanation": "Policies such as SCPs need all features, and consolidated billing shares volume and commitment discounts.\n\"An account can belong to two organizations if both invite it\" is wrong: an account belongs to one organization at a time.\n\"The management account can be swapped for a member account later\" is wrong: the management account cannot be changed; choosing a different one would have to happen before the organization is set up.\n\"Member accounts get single sign-on without further setup\" is wrong: single sign-on comes from IAM Identity Center, which would need to be set up.",
+      "simpleExplanation": "You need the full feature set for rules, and billing is shared.\n\"An account can belong to two organizations if both invite it\" is wrong: One organization per account.\n\"The management account can be swapped for a member account later\" is wrong: That account is fixed.\n\"Member accounts get single sign-on without further setup\" is wrong: Sign-in is a separate service.",
+      "simplePrompt": "Pick TWO true things about AWS Organizations.",
+      "sources": [
+        "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_getting-started_concepts.html",
+        "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/consolidated-billing.html",
+        "https://docs.aws.amazon.com/singlesignon/latest/userguide/what-is.html"
+      ]
+    },
+    {
+      "id": "iam-federation-014",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": true,
+      "difficulty": 3,
+      "tags": [
+        "Directory services"
+      ],
+      "compares": "saa1-cmp-directory",
+      "prompt": "Which TWO statements describe AD Connector?",
+      "options": [
+        {
+          "id": "a",
+          "text": "It proxies requests to your directory without syncing it",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "It runs a new Microsoft Active Directory domain that AWS manages",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "It can add MFA through your existing RADIUS servers",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "It is built on Samba 4 and holds its own set of user accounts",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "It works with Amazon RDS for SQL Server for database sign-in",
+          "correct": false
+        }
+      ],
+      "explanation": "AD Connector forwards requests to the existing directory, so users keep their credentials and policies and MFA can use an existing RADIUS setup.\n\"It runs a new Microsoft Active Directory domain that AWS manages\" is wrong: that describes AWS Managed Microsoft AD, which fits workloads needing a domain in AWS.\n\"It is built on Samba 4 and holds its own set of user accounts\" is wrong: that describes Simple AD, which fits existing customers with modest needs.\n\"It works with Amazon RDS for SQL Server for database sign-in\" is wrong: AD Connector is not compatible with RDS for SQL Server; AWS Managed Microsoft AD can serve that.",
+      "simpleExplanation": "It passes sign-ins to your own directory.\n\"It runs a new Microsoft Active Directory domain that AWS manages\" is wrong: That is the managed directory service.\n\"It is built on Samba 4 and holds its own set of user accounts\" is wrong: That is Simple AD.\n\"It works with Amazon RDS for SQL Server for database sign-in\" is wrong: That database does not work with it.",
+      "simplePrompt": "Pick TWO true things about AD Connector.",
+      "sources": [
+        "https://docs.aws.amazon.com/directoryservice/latest/admin-guide/what_is.html",
+        "https://docs.aws.amazon.com/directoryservice/latest/admin-guide/directory_simple_ad.html"
+      ]
+    },
+    {
+      "id": "iam-federation-015",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Multi-account governance"
+      ],
+      "compares": "saa1-cmp-controls",
+      "prompt": "Which TWO statements about AWS Control Tower controls are correct?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Preventive ones report a violation and let the action go ahead",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "They are applied to an organizational unit as a whole",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Proactive ones check resources created by any tool or API call",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Detective ones use AWS Config rules to spot noncompliance",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "They restrict the management account the same way as members",
+          "correct": false
+        }
+      ],
+      "explanation": "Controls apply to whole OUs, and detective controls use AWS Config rules to find noncompliant resources.\n\"Preventive ones report a violation and let the action go ahead\" is wrong: preventive controls disallow actions; reporting would be a detective control.\n\"Proactive ones check resources created by any tool or API call\" is wrong: proactive controls use CloudFormation hooks, so they would catch resources provisioned that way and not other calls.\n\"They restrict the management account the same way as members\" is wrong: the management account is exempt from controls; they would apply to member accounts in the OU.",
+      "simpleExplanation": "You switch rules on for groups of accounts, and some rules just check.\n\"Preventive ones report a violation and let the action go ahead\" is wrong: Preventive rules block.\n\"Proactive ones check resources created by any tool or API call\" is wrong: They watch CloudFormation.\n\"They restrict the management account the same way as members\" is wrong: The management account is left out.",
+      "simplePrompt": "Pick TWO true things about Control Tower controls.",
+      "sources": [
+        "https://docs.aws.amazon.com/controltower/latest/controlreference/control-behavior.html",
+        "https://docs.aws.amazon.com/controltower/latest/controlreference/controls.html"
+      ]
+    },
+    {
+      "id": "iam-federation-016",
+      "type": "matching",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Cross-account access"
+      ],
+      "prompt": "Match each STS operation with the situation it serves.",
+      "pairs": [
+        {
+          "left": "AssumeRoleWithSAML",
+          "right": "A corporate identity provider has signed the employee in"
+        },
+        {
+          "left": "AssumeRoleWithWebIdentity",
+          "right": "An app presents an OIDC token"
+        },
+        {
+          "left": "GetSessionToken",
+          "right": "An IAM user wants MFA-backed temporary keys"
+        },
+        {
+          "left": "AssumeRole",
+          "right": "A principal with AWS credentials takes on a role"
+        }
+      ],
+      "explanation": "SAML responses go to AssumeRoleWithSAML, OIDC tokens to AssumeRoleWithWebIdentity, IAM users wanting MFA-backed credentials can call GetSessionToken and a role in another account is taken with AssumeRole.",
+      "simpleExplanation": "Each kind of proof has its own call.",
+      "simplePrompt": "Match each way of getting short-lived keys with its use.",
+      "sources": [
+        "https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRole.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_sts-comparison.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic-cross-account.html"
+      ]
+    },
+    {
+      "id": "secure-access-008",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Application identity"
+      ],
+      "compares": "saa1-cmp-cognito",
+      "scenarioId": "saa1-sc-01",
+      "prompt": "Which component should handle sign-up and sign-in for the app's users?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A Cognito user pool",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "A Cognito identity pool",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "IAM Identity Center",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "AWS Managed Microsoft AD",
+          "correct": false
+        }
+      ],
+      "explanation": "A user pool is the user directory for app sign-up and sign-in, federates with social providers and issues tokens.\n\"A Cognito identity pool\" is wrong: it exchanges tokens for AWS credentials rather than providing the sign-up directory; it fits the upload step.\n\"IAM Identity Center\" is wrong: it is for workforce access to accounts and applications; it fits employees.\n\"AWS Managed Microsoft AD\" is wrong: it is a managed Active Directory, not a consumer sign-in service; it fits Windows workloads.",
+      "simpleExplanation": "This is the app's list of users and its sign-in door.\n\"A Cognito identity pool\" is wrong: It gives AWS keys, not sign-up.\n\"IAM Identity Center\" is wrong: That is for staff.\n\"AWS Managed Microsoft AD\" is wrong: That is a company directory.",
+      "simplePrompt": "What should handle the app's sign-up and sign-in?",
+      "sources": [
+        "https://docs.aws.amazon.com/singlesignon/latest/userguide/what-is.html",
+        "https://docs.aws.amazon.com/cognito/latest/developerguide/what-is-amazon-cognito.html",
+        "https://docs.aws.amazon.com/directoryservice/latest/admin-guide/what_is.html"
+      ]
+    },
+    {
+      "id": "secure-access-009",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Application identity"
+      ],
+      "compares": "saa1-cmp-cognito",
+      "scenarioId": "saa1-sc-01",
+      "prompt": "How should a signed-in user get the right to upload?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Send the sign-in token to S3 as if it were an AWS access key",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Exchange the sign-in token for temporary credentials of an IAM role",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Ship one IAM user's access key in the app and replace it each release",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Create an IAM user for each person and download a key at first sign-in",
+          "correct": false
+        }
+      ],
+      "explanation": "An identity pool exchanges the sign-in token for temporary AWS credentials.\n\"Send the sign-in token to S3 as if it were an AWS access key\" is wrong: sign-in tokens are not AWS credentials; they serve to identify the user to the app.\n\"Ship one IAM user's access key in the app and replace it each release\" is wrong: a key inside the app is long-lived and can be extracted.\n\"Create an IAM user for each person and download a key at first sign-in\" is wrong: this stores long-term keys on devices for millions of people; temporary credentials would avoid that.",
+      "simpleExplanation": "The sign-in token is swapped for short-lived AWS keys.\n\"Send the sign-in token to S3 as if it were an AWS access key\" is wrong: A sign-in token is not an AWS key.\n\"Ship one IAM user's access key in the app and replace it each release\" is wrong: Anyone could pull the key out.\n\"Create an IAM user for each person and download a key at first sign-in\" is wrong: That puts a permanent key on every phone.",
+      "simplePrompt": "How does a signed-in user get to upload?",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_providers_oidc.html",
+        "https://docs.aws.amazon.com/cognito/latest/developerguide/what-is-amazon-cognito.html"
+      ]
+    },
+    {
+      "id": "secure-access-020",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Workforce federation"
+      ],
+      "compares": "saa1-cmp-federation",
+      "scenarioId": "saa1-sc-02",
+      "prompt": "Which solution has the least operational overhead?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A SAML provider and matching roles created and kept up to date in each of the 40 accounts",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A Cognito user pool federated to the directory, with an identity pool that hands out roles",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "IAM Identity Center connected to the directory, with permission sets assigned to groups",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "IAM users in each of the 40 accounts, created by a script that reads the directory each night",
+          "correct": false
+        }
+      ],
+      "explanation": "Identity Center connects to the Active Directory and assigns permission sets across the accounts from one place.\n\"A SAML provider and matching roles created and kept up to date in each of the 40 accounts\" is wrong: it works but the providers and roles are managed account by account; it fits a single account or a setup without Identity Center.\n\"A Cognito user pool federated to the directory, with an identity pool that hands out roles\" is wrong: Cognito is meant for application users rather than workforce access to many accounts; it would fit app customers.\n\"IAM users in each of the 40 accounts, created by a script that reads the directory each night\" is wrong: the requirement rules out individual IAM users, and the script needs upkeep; it would not meet this case.",
+      "simpleExplanation": "One central sign-in gives each group its roles in each account.\n\"A SAML provider and matching roles created and kept up to date in each of the 40 accounts\" is wrong: You would repeat the setup 40 times.\n\"A Cognito user pool federated to the directory, with an identity pool that hands out roles\" is wrong: That is meant for app customers.\n\"IAM users in each of the 40 accounts, created by a script that reads the directory each night\" is wrong: IAM users are not allowed here.",
+      "simplePrompt": "Which answer needs the least upkeep?",
+      "sources": [
+        "https://docs.aws.amazon.com/singlesignon/latest/userguide/what-is.html",
+        "https://docs.aws.amazon.com/singlesignon/latest/userguide/permissionsetsconcept.html",
+        "https://docs.aws.amazon.com/singlesignon/latest/userguide/manage-your-identity-source-ad.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_providers_saml.html",
+        "https://docs.aws.amazon.com/cognito/latest/developerguide/what-is-amazon-cognito.html"
+      ]
+    },
+    {
+      "id": "iam-federation-017",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Policies and limits"
+      ],
+      "compares": "saa1-cmp-limits",
+      "scenarioId": "saa1-sc-03",
+      "prompt": "What should the security team use?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A service control policy",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A permissions boundary",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "An identity-based IAM policy",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A resource control policy attached to the organization root",
+          "correct": true
+        }
+      ],
+      "explanation": "Resource control policies cap what can be done on resources in member accounts, even by principals from outside the organization.\n\"A service control policy\" is wrong: it does not affect principals from outside the organization who use resource policies; it fits limiting your own principals.\n\"A permissions boundary\" is wrong: it limits an IAM user or role that carries it, not what a bucket accepts; it fits delegated role creation.\n\"An identity-based IAM policy\" is wrong: it grants or denies for your own identities and cannot bind outside callers; it fits giving staff access.",
+      "simpleExplanation": "This rule sits over the resources and also stops outsiders.\n\"A service control policy\" is wrong: It does not stop outsiders.\n\"A permissions boundary\" is wrong: It is put on your own users and roles.\n\"An identity-based IAM policy\" is wrong: It only travels with your own identities.",
+      "simplePrompt": "What gives one central limit on the buckets?",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html",
+        "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html",
+        "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps.html"
+      ]
+    },
+    {
+      "id": "iam-federation-018",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Cross-account access"
+      ],
+      "compares": "saa1-cmp-cross-account",
+      "scenarioId": "saa1-sc-04",
+      "prompt": "What should the second account configure?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A bucket policy that allows the role to write objects",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "A role that the job assumes before it starts reading",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A trust policy on the job's role that names the second account",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A resource control policy that grants the role write access",
+          "correct": false
+        }
+      ],
+      "explanation": "A bucket policy grants the role access while it keeps the rights to read its own table.\n\"A role that the job assumes before it starts reading\" is wrong: once the role is assumed the job loses its own permissions, including the table read; it would suit a job working solely in the second account.\n\"A trust policy on the job's role that names the second account\" is wrong: a trust policy says who may assume a role; it grants nothing on the bucket, though it would control who takes on the role.\n\"A resource control policy that grants the role write access\" is wrong: resource control policies set limits and grant nothing; they fit restricting access.",
+      "simpleExplanation": "The role stays itself and the bucket lets it in.\n\"A role that the job assumes before it starts reading\" is wrong: The job could no longer read its own table.\n\"A trust policy on the job's role that names the second account\" is wrong: That says who can borrow the role, not what the bucket allows.\n\"A resource control policy that grants the role write access\" is wrong: That kind of policy cannot give access.",
+      "simplePrompt": "What should the other account set up?",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic-cross-account.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies-cross-account-resource-access.html",
+        "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps.html",
+        "https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRole.html"
+      ]
+    },
+    {
+      "id": "iam-federation-019",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Cross-account access"
+      ],
+      "compares": "saa1-cmp-cross-account",
+      "scenarioId": "saa1-sc-05",
+      "prompt": "How should the company grant the access?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A role for the vendor whose trust policy requires aws:SourceArn",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A role for the vendor whose trust policy requires an external ID value",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "An IAM user for the vendor, limited by a permissions boundary",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A resource control policy that permits the vendor account to read",
+          "correct": false
+        }
+      ],
+      "explanation": "A role with an sts:ExternalId condition avoids shared keys and prevents the confused deputy problem.\n\"A role for the vendor whose trust policy requires aws:SourceArn\" is wrong: that key protects grants to AWS service principals and would fit those; a third-party company is guarded with an external ID.\n\"An IAM user for the vendor, limited by a permissions boundary\" is wrong: it still hands over a long-term key; a boundary would fit capping what a user can do.\n\"A resource control policy that permits the vendor account to read\" is wrong: these policies grant nothing, so the vendor would gain no access.",
+      "simpleExplanation": "The vendor borrows a role and must quote your unique ID.\n\"A role for the vendor whose trust policy requires aws:SourceArn\" is wrong: That check is for AWS services.\n\"An IAM user for the vendor, limited by a permissions boundary\" is wrong: A limit does not stop the key being permanent.\n\"A resource control policy that permits the vendor account to read\" is wrong: It cannot let anyone in.",
+      "simplePrompt": "How should access be given safely?",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html",
+        "https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRole.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/confused-deputy.html",
+        "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps.html"
+      ]
+    },
+    {
+      "id": "iam-federation-020",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Cross-account access"
+      ],
+      "compares": "saa1-cmp-cross-account",
+      "scenarioId": "saa1-sc-05",
+      "prompt": "Who should generate the unique value placed in the condition?",
+      "options": [
+        {
+          "id": "a",
+          "text": "The vendor, as a single value shared by its customers",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "The company, reusing its own AWS account ID",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "The vendor, as a separate value for each customer",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "AWS STS, issuing it at the time of each request",
+          "correct": false
+        }
+      ],
+      "explanation": "The third party generates a unique external ID for each customer.\n\"The vendor, as a single value shared by its customers\" is wrong: a shared value cannot tell one customer's request from another's; each customer would need a separate one.\n\"The company, reusing its own AWS account ID\" is wrong: the guidance is that the third party generates the ID; the company would receive it rather than invent it.\n\"AWS STS, issuing it at the time of each request\" is wrong: STS would check the value in the request, but the third party creates it.",
+      "simpleExplanation": "The vendor gives each customer its own ID.\n\"The vendor, as a single value shared by its customers\" is wrong: If everyone has the same ID, it proves nothing.\n\"The company, reusing its own AWS account ID\" is wrong: The vendor should make it.\n\"AWS STS, issuing it at the time of each request\" is wrong: STS does not invent it.",
+      "simplePrompt": "Who makes the special ID?",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/confused-deputy.html"
+      ]
+    },
+    {
+      "id": "iam-federation-021",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Workforce federation"
+      ],
+      "compares": "saa1-cmp-federation",
+      "scenarioId": "saa1-sc-06",
+      "prompt": "What should the architect set up?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A Cognito identity pool that trusts AD FS",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A Cognito user pool federated with AD FS",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "AD Connector with IAM users mapped into groups",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "An IAM SAML provider and roles that trust it",
+          "correct": true
+        }
+      ],
+      "explanation": "An IAM SAML provider with roles that trust it lets the identity provider authenticate users, who get temporary console access without IAM users.\n\"A Cognito identity pool that trusts AD FS\" is wrong: identity pools supply AWS credentials for application users; it fits an app that calls AWS services.\n\"A Cognito user pool federated with AD FS\" is wrong: user pools sign people in to applications and would fit app users; console access for staff is not their job.\n\"AD Connector with IAM users mapped into groups\" is wrong: the company does not want IAM users; a connector proxies a directory and can let directory users reach the console without IAM users.",
+      "simpleExplanation": "AWS trusts your sign-in system and gives short-lived role access.\n\"A Cognito identity pool that trusts AD FS\" is wrong: That is for app users.\n\"A Cognito user pool federated with AD FS\" is wrong: That is for app sign-in.\n\"AD Connector with IAM users mapped into groups\" is wrong: This brings in IAM users.",
+      "simplePrompt": "What should be set up?",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_providers_saml.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_providers_oidc.html",
+        "https://docs.aws.amazon.com/cognito/latest/developerguide/what-is-amazon-cognito.html",
+        "https://docs.aws.amazon.com/directoryservice/latest/admin-guide/what_is.html"
+      ]
+    },
+    {
+      "id": "iam-federation-022",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Workforce federation"
+      ],
+      "compares": "saa1-cmp-federation",
+      "scenarioId": "saa1-sc-07",
+      "prompt": "What should replace the saved key?",
+      "options": [
+        {
+          "id": "a",
+          "text": "An IAM OIDC provider and a role that the build pipeline can assume",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "A permission set in IAM Identity Center for the pipeline",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A Cognito user pool account created for the pipeline",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "An IAM user whose key is rotated by a scheduled job",
+          "correct": false
+        }
+      ],
+      "explanation": "OIDC federation exchanges the pipeline's token for temporary role credentials.\n\"A permission set in IAM Identity Center for the pipeline\" is wrong: permission sets give workforce users access and fit employees; a pipeline is not a signed-in employee.\n\"A Cognito user pool account created for the pipeline\" is wrong: a user pool is for app sign-up and sign-in and does not give role credentials by itself.\n\"An IAM user whose key is rotated by a scheduled job\" is wrong: the key would still be a stored long-term credential.",
+      "simpleExplanation": "The pipeline shows a token and gets short-lived keys.\n\"A permission set in IAM Identity Center for the pipeline\" is wrong: That is for staff.\n\"A Cognito user pool account created for the pipeline\" is wrong: It does not hand out AWS keys.\n\"An IAM user whose key is rotated by a scheduled job\" is wrong: A rotated key is still stored.",
+      "simplePrompt": "What should replace the saved key?",
+      "sources": [
+        "https://docs.aws.amazon.com/singlesignon/latest/userguide/what-is.html",
+        "https://docs.aws.amazon.com/singlesignon/latest/userguide/permissionsetsconcept.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_providers_oidc.html",
+        "https://docs.aws.amazon.com/cognito/latest/developerguide/what-is-amazon-cognito.html"
+      ]
+    },
+    {
+      "id": "iam-federation-023",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Directory services"
+      ],
+      "compares": "saa1-cmp-directory",
+      "scenarioId": "saa1-sc-08",
+      "prompt": "Which directory option fits?",
+      "options": [
+        {
+          "id": "a",
+          "text": "AWS Managed Microsoft AD with a trust",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "AD Connector set up in AWS for the company's current directory",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Simple AD with accounts re-created",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "An Identity Center directory with imported users",
+          "correct": false
+        }
+      ],
+      "explanation": "AD Connector proxies to the on-premises directory without synchronization, so users keep their credentials and policies.\n\"AWS Managed Microsoft AD with a trust\" is wrong: it runs another domain in AWS, which the company does not want; it fits workloads that need a directory there.\n\"Simple AD with accounts re-created\" is wrong: it is its own directory without trusts and is closed to new customers; existing customers can keep using it.\n\"An Identity Center directory with imported users\" is wrong: it would hold users in AWS rather than leaving them in the on-premises directory.",
+      "simpleExplanation": "It asks your own directory and copies nothing.\n\"AWS Managed Microsoft AD with a trust\" is wrong: The company does not want another domain.\n\"Simple AD with accounts re-created\" is wrong: That means copying users into a new directory.\n\"An Identity Center directory with imported users\" is wrong: That stores users in AWS.",
+      "simplePrompt": "Which directory choice fits?",
+      "sources": [
+        "https://docs.aws.amazon.com/singlesignon/latest/userguide/manage-your-identity-source.html",
+        "https://docs.aws.amazon.com/directoryservice/latest/admin-guide/what_is.html",
+        "https://docs.aws.amazon.com/directoryservice/latest/admin-guide/directory_simple_ad.html",
+        "https://aws.amazon.com/about-aws/whats-new/2026/06/aws-service-availability/"
+      ]
+    },
+    {
+      "id": "iam-federation-024",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Directory services"
+      ],
+      "compares": "saa1-cmp-directory",
+      "scenarioId": "saa1-sc-09",
+      "prompt": "Which design meets the requirements?",
+      "options": [
+        {
+          "id": "a",
+          "text": "AWS Managed Microsoft AD with a one-way trust",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "AD Connector with a two-way trust to the domain",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "AWS Managed Microsoft AD with a two-way trust",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Simple AD with a two-way trust to the domain",
+          "correct": false
+        }
+      ],
+      "explanation": "Managed Microsoft AD supports trusts, and Identity Center needs a two-way trust.\n\"AWS Managed Microsoft AD with a one-way trust\" is wrong: Identity Center needs a two-way trust; one-way can serve EC2, RDS or FSx.\n\"AD Connector with a two-way trust to the domain\" is wrong: AD Connector is a proxy and does not run a domain that could trust another; it fits passing sign-ins to the existing one.\n\"Simple AD with a two-way trust to the domain\" is wrong: Simple AD does not support trusts or Identity Center; it would not meet either requirement.",
+      "simpleExplanation": "Real Active Directory in AWS with trust in both directions.\n\"AWS Managed Microsoft AD with a one-way trust\" is wrong: Trust in one direction is not enough for Identity Center.\n\"AD Connector with a two-way trust to the domain\" is wrong: It is a pass-through, not a domain.\n\"Simple AD with a two-way trust to the domain\" is wrong: Simple AD cannot do trusts.",
+      "simplePrompt": "Which design works?",
+      "sources": [
+        "https://docs.aws.amazon.com/singlesignon/latest/userguide/manage-your-identity-source-ad.html",
+        "https://docs.aws.amazon.com/directoryservice/latest/admin-guide/ms_ad_setup_trust.html",
+        "https://docs.aws.amazon.com/directoryservice/latest/admin-guide/what_is.html",
+        "https://docs.aws.amazon.com/directoryservice/latest/admin-guide/directory_simple_ad.html"
+      ]
+    },
+    {
+      "id": "iam-federation-025",
+      "type": "scenario",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Directory services"
+      ],
+      "compares": "saa1-cmp-directory",
+      "scenarioId": "saa1-sc-10",
+      "prompt": "Choose TWO: what the older course or exam may still expect, and what AWS recommends for a new customer today.",
+      "options": [
+        {
+          "id": "a",
+          "text": "AD Connector",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Cognito user pool",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Simple AD",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "IAM Identity Center directory",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "AWS Managed Microsoft AD",
+          "correct": true
+        }
+      ],
+      "explanation": "Simple AD is the older course answer for a small directory, and AWS Managed Microsoft AD is today's choice because Simple AD is closed to new customers from July 30, 2026; the course slides are older than the AWS page.\n\"AD Connector\" is wrong: it proxies an existing on-premises directory, and this company has none; it would fit a company that has one.\n\"Cognito user pool\" is wrong: it is a user directory for application sign-up and sign-in and would fit app users, not server domains.\n\"IAM Identity Center directory\" is wrong: it serves workforce single sign-on rather than acting as a directory for servers.",
+      "simpleExplanation": "Old answer: Simple AD. Today: AWS Managed Microsoft AD. New customers cannot start with Simple AD. The course slides are older than the AWS page.\n\"AD Connector\" is wrong: There is no directory for it to point to.\n\"Cognito user pool\" is wrong: That is for app users.\n\"IAM Identity Center directory\" is wrong: It is for signing in to AWS and apps.",
+      "simplePrompt": "Pick TWO: the old course answer and today's answer.",
+      "sources": [
+        "https://docs.aws.amazon.com/singlesignon/latest/userguide/what-is.html",
+        "https://docs.aws.amazon.com/cognito/latest/developerguide/what-is-amazon-cognito.html",
+        "https://docs.aws.amazon.com/directoryservice/latest/admin-guide/what_is.html",
+        "https://docs.aws.amazon.com/directoryservice/latest/admin-guide/directory_simple_ad.html",
+        "https://aws.amazon.com/about-aws/whats-new/2026/06/aws-service-availability/",
+        "https://docs.aws.amazon.com/directoryservice/latest/admin-guide/simple-ad-availability-change.html"
+      ]
+    },
+    {
+      "id": "iam-federation-026",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Multi-account governance"
+      ],
+      "compares": "saa1-cmp-orgs",
+      "scenarioId": "saa1-sc-11",
+      "prompt": "What should the company use?",
+      "options": [
+        {
+          "id": "a",
+          "text": "AWS Organizations on its own",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "AWS Resource Access Manager",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "IAM Identity Center",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "AWS Control Tower set up for the company",
+          "correct": true
+        }
+      ],
+      "explanation": "Control Tower sets up and governs a landing zone, and Account Factory provisions accounts from approved templates.\n\"AWS Organizations on its own\" is wrong: it groups accounts and applies policies but leaves the landing zone and templates for you to build; it would do for billing and your own design.\n\"AWS Resource Access Manager\" is wrong: it shares resources between accounts and does not create or govern them; it fits sharing items such as subnets.\n\"IAM Identity Center\" is wrong: it provides single sign-on to accounts, which is one piece of the setup; it would fit a sign-in requirement by itself.",
+      "simpleExplanation": "It builds the multi-account setup for you.\n\"AWS Organizations on its own\" is wrong: You would build the rest yourself.\n\"AWS Resource Access Manager\" is wrong: It shares things.\n\"IAM Identity Center\" is wrong: It handles sign-in.",
+      "simplePrompt": "What should they use?",
+      "sources": [
+        "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_getting-started_concepts.html",
+        "https://docs.aws.amazon.com/ram/latest/userguide/what-is.html",
+        "https://docs.aws.amazon.com/controltower/latest/userguide/what-is-control-tower.html",
+        "https://docs.aws.amazon.com/controltower/latest/controlreference/controls.html",
+        "https://docs.aws.amazon.com/singlesignon/latest/userguide/what-is.html"
+      ]
+    },
+    {
+      "id": "iam-federation-027",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Multi-account governance"
+      ],
+      "compares": "saa1-cmp-controls",
+      "scenarioId": "saa1-sc-12",
+      "prompt": "Which kind of Control Tower control fits?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A proactive control",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "A detective control",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A preventive control",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A drift detection check",
+          "correct": false
+        }
+      ],
+      "explanation": "Proactive controls use CloudFormation hooks to block noncompliant resources before provisioning.\n\"A detective control\" is wrong: it finds noncompliant resources with AWS Config rules after they exist; it would fit auditing what is running.\n\"A preventive control\" is wrong: it disallows actions through organization policies rather than inspecting stack resources with hooks; it fits forbidding an action outright.\n\"A drift detection check\" is wrong: drift is divergence from best practices that controls help to prevent, not a check of a stack before creation; it would fit spotting that divergence.",
+      "simpleExplanation": "This checks the template before anything is built.\n\"A detective control\" is wrong: It finds the problem afterwards.\n\"A preventive control\" is wrong: It blocks actions by policy, not by checking the stack.\n\"A drift detection check\" is wrong: Drift means moving away from good setup, which is another matter.",
+      "simplePrompt": "Which type of rule fits?",
+      "sources": [
+        "https://docs.aws.amazon.com/controltower/latest/userguide/what-is-control-tower.html",
+        "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_tag-policies.html",
+        "https://docs.aws.amazon.com/controltower/latest/controlreference/control-behavior.html"
+      ]
+    },
+    {
+      "id": "iam-federation-028",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Multi-account governance"
+      ],
+      "compares": "saa1-cmp-controls",
+      "scenarioId": "saa1-sc-13",
+      "prompt": "Which control behaviour should they pick?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A preventive control",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A detective control",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "A proactive control",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A drift detection check",
+          "correct": false
+        }
+      ],
+      "explanation": "Detective controls use AWS Config rules to detect noncompliant resources.\n\"A preventive control\" is wrong: it disallows actions, which would block work.\n\"A proactive control\" is wrong: it blocks resources before provisioning and does not report on those already running; it would fit checking new stacks.\n\"A drift detection check\" is wrong: drift is divergence from best practices that controls help to prevent, not a report of which resources break a rule; it would fit spotting that divergence.",
+      "simpleExplanation": "This looks and reports.\n\"A preventive control\" is wrong: It stops people.\n\"A proactive control\" is wrong: It works before things exist.\n\"A drift detection check\" is wrong: Drift means moving away from good setup, which is another matter.",
+      "simplePrompt": "Which type of rule only reports?",
+      "sources": [
+        "https://docs.aws.amazon.com/controltower/latest/userguide/what-is-control-tower.html",
+        "https://docs.aws.amazon.com/controltower/latest/controlreference/control-behavior.html",
+        "https://docs.aws.amazon.com/controltower/latest/controlreference/controls.html"
+      ]
+    },
+    {
+      "id": "iam-federation-029",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Credentials and auditing"
+      ],
+      "compares": "saa1-cmp-review",
+      "scenarioId": "saa1-sc-14",
+      "prompt": "What should the administrator download?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Service last accessed information",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "IAM Access Analyzer findings",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "The IAM credential report in CSV form",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "The account password policy",
+          "correct": false
+        }
+      ],
+      "explanation": "The credential report is a CSV of the users with the status of their passwords, access keys and MFA devices.\n\"Service last accessed information\" is wrong: it shows when services were last tried, not which credentials a user holds; it fits trimming permissions.\n\"IAM Access Analyzer findings\" is wrong: they describe shared or unused access rather than listing each user's credential status; they would fit finding outside sharing.\n\"The account password policy\" is wrong: it sets password rules and lists no users; it fits tightening IAM user passwords.",
+      "simpleExplanation": "One spreadsheet-style file lists every user and their sign-in items.\n\"Service last accessed information\" is wrong: It shows usage.\n\"IAM Access Analyzer findings\" is wrong: It reports access problems.\n\"The account password policy\" is wrong: It is a set of rules.",
+      "simplePrompt": "What file gives this?",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_getting-report.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_last-accessed.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/what-is-access-analyzer.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_passwords_account-policy.html"
+      ]
+    },
+    {
+      "id": "iam-federation-030",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Credentials and auditing"
+      ],
+      "compares": "saa1-cmp-review",
+      "scenarioId": "saa1-sc-15",
+      "prompt": "Which information helps most directly?",
+      "options": [
+        {
+          "id": "a",
+          "text": "The credential report for the account",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "External access findings from Access Analyzer",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A permissions boundary on the role",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Last accessed information for the role",
+          "correct": true
+        }
+      ],
+      "explanation": "Last accessed information shows when a role last attempted services, so unused permissions can be removed.\n\"The credential report for the account\" is wrong: it covers IAM users and their credentials, not services a role uses; it would fit a sign-in audit.\n\"External access findings from Access Analyzer\" is wrong: they show resources shared outside the zone of trust, not unused services of a role; they fit sharing reviews.\n\"A permissions boundary on the role\" is wrong: it caps permissions and reports nothing about use; it would fit limiting the role.",
+      "simpleExplanation": "It shows when each service was last tried.\n\"The credential report for the account\" is wrong: It is about users.\n\"External access findings from Access Analyzer\" is wrong: That is about outside sharing.\n\"A permissions boundary on the role\" is wrong: It limits; it does not report.",
+      "simplePrompt": "What tells you which services are not used?",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_getting-report.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_last-accessed.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/what-is-access-analyzer.html"
+      ]
+    },
+    {
+      "id": "iam-federation-031",
+      "type": "scenario",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Credentials and auditing"
+      ],
+      "compares": "saa1-cmp-review",
+      "scenarioId": "saa1-sc-15",
+      "prompt": "Which TWO further facts should the team keep in mind?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A listed attempt may have been denied, so check CloudTrail",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Actions allowed by a bucket policy are listed too",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A credential report shows which actions the role called",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Access Analyzer can draft a policy from CloudTrail activity",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "A validation check in Access Analyzer removes the actions that went unused",
+          "correct": false
+        }
+      ],
+      "explanation": "The data includes denied attempts, so CloudTrail is authoritative, and Access Analyzer can generate a policy from CloudTrail activity.\n\"Actions allowed by a bucket policy are listed too\" is wrong: access allowed by resource-based policies is not included; the report would reflect what identity policies allow.\n\"A credential report shows which actions the role called\" is wrong: the report covers users' credential status, not a role's actions; it would fit auditing sign-ins.\n\"A validation check in Access Analyzer removes the actions that went unused\" is wrong: validation checks policies and does not delete permissions for you; it fits reviewing a policy before use.",
+      "simpleExplanation": "A try is not a success, and a tool can draft a smaller policy.\n\"Actions allowed by a bucket policy are listed too\" is wrong: Bucket policy access is left out.\n\"A credential report shows which actions the role called\" is wrong: That report is about logins.\n\"A validation check in Access Analyzer removes the actions that went unused\" is wrong: Checking a policy does not edit it.",
+      "simplePrompt": "Pick TWO things to remember.",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_getting-report.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_last-accessed.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/what-is-access-analyzer.html"
+      ]
+    },
+    {
+      "id": "iam-federation-032",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 3,
+      "tags": [
+        "Directory services"
+      ],
+      "compares": "saa1-cmp-directory",
+      "scenarioId": "saa1-sc-09",
+      "prompt": "In which account must the directory sit for Identity Center to use it?",
+      "options": [
+        {
+          "id": "a",
+          "text": "The management account or the Identity Center delegated administrator account",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Any member account that shares it with the others through AWS Resource Access Manager",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "The member account where the Windows workloads are running",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A separate account outside the organization linked by a trust",
+          "correct": false
+        }
+      ],
+      "explanation": "The directory must be in the management account or the Identity Center delegated administrator account.\n\"Any member account that shares it with the others through AWS Resource Access Manager\" is wrong: the requirement is about where the directory sits, and sharing does not move it; sharing would fit other resources.\n\"The member account where the Windows workloads are running\" is wrong: a workload account is not one of the two that qualify; it would if it were the delegated administrator.\n\"A separate account outside the organization linked by a trust\" is wrong: the directory has to be in one of the two named accounts of the organization; a trust would link domains, not move the directory.",
+      "simpleExplanation": "It lives with the account that runs Identity Center.\n\"Any member account that shares it with the others through AWS Resource Access Manager\" is wrong: Sharing does not change where it lives.\n\"The member account where the Windows workloads are running\" is wrong: Servers' location does not decide it.\n\"A separate account outside the organization linked by a trust\" is wrong: It has to be inside.",
+      "simplePrompt": "Where must the directory be?",
+      "sources": [
+        "https://docs.aws.amazon.com/ram/latest/userguide/what-is.html",
+        "https://docs.aws.amazon.com/singlesignon/latest/userguide/manage-your-identity-source-ad.html"
+      ]
+    },
+    {
+      "id": "iam-federation-033",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Credentials and auditing"
+      ],
+      "statement": "By default, an account newly created in AWS Organizations has no root user credentials.",
+      "answer": true,
+      "explanation": "True. Accounts newly created in AWS Organizations have no root user credentials by default.",
+      "simpleExplanation": "True. A new member account starts with no root password or keys.",
+      "simplePrompt": "Is this true: a new account made inside an organization starts without root login details?",
+      "sources": [
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_root-enable-root-access.html"
+      ]
+    },
+    {
+      "id": "iam-federation-034",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Policies and limits"
+      ],
+      "prompt": "A role must list one bucket and download its objects, reaching no other bucket. Which TWO resource ARNs should its policy name?",
+      "options": [
+        {
+          "id": "a",
+          "text": "arn:aws:s3:::photos*",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "arn:aws:s3:::photos",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "arn:aws:s3:::*/photos",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "arn:aws:s3:::photos/list",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "arn:aws:s3:::photos/*",
+          "correct": true
+        }
+      ],
+      "explanation": "Listing is a bucket operation on the bucket ARN, and downloading is an object operation on the ARN with a slash and wildcard after the name.\n\"arn:aws:s3:::photos*\" is wrong: this is not the object form with the slash, and it would also reach other buckets whose names start the same way.\n\"arn:aws:s3:::*/photos\" is wrong: this puts the bucket name where an object key goes; it would fit an object key called photos.\n\"arn:aws:s3:::photos/list\" is wrong: it names one object called list, not the bucket or its objects; it would fit a single file with that key.",
+      "simpleExplanation": "One name is for the bucket itself and one is for the files in it.\n\"arn:aws:s3:::photos*\" is wrong: It can match other buckets too.\n\"arn:aws:s3:::*/photos\" is wrong: The bucket name is in the wrong place.\n\"arn:aws:s3:::photos/list\" is wrong: That is just one file named list.",
+      "simplePrompt": "To list a bucket and read its files, which TWO resource names do you use?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/security_iam_service-with-iam.html"
+      ]
+    },
+    {
+      "id": "iam-federation-035",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Workforce federation"
+      ],
+      "compares": "saa1-cmp-federation",
+      "prompt": "Which TWO statements about IAM Identity Center permission sets are correct?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Assigning one creates a managed IAM role in the target account",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Each account needs its own copy written by hand",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "One can include a permissions boundary for its role",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "A person can hold a single one of them across the whole organization",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Its session can be set to last as long as 24 hours",
+          "correct": false
+        }
+      ],
+      "explanation": "Assigning a permission set creates a managed role in each target account, and a permission set can include a permissions boundary.\n\"Each account needs its own copy written by hand\" is wrong: a permission set is a template that is assigned to accounts; hand copies would fit IAM policies managed per account.\n\"A person can hold a single one of them across the whole organization\" is wrong: a user can have several.\n\"Its session can be set to last as long as 24 hours\" is wrong: the session duration runs up to 12 hours; a working day would fit within that.",
+      "simpleExplanation": "Each assignment makes a role in the account, and you can cap it.\n\"Each account needs its own copy written by hand\" is wrong: You write it once and assign it.\n\"A person can hold a single one of them across the whole organization\" is wrong: People can have more than one.\n\"Its session can be set to last as long as 24 hours\" is wrong: Sessions are much shorter.",
+      "simplePrompt": "Pick TWO true things about permission sets.",
+      "sources": [
+        "https://docs.aws.amazon.com/singlesignon/latest/userguide/permissionsetsconcept.html"
+      ]
+    }
+  ]
+}

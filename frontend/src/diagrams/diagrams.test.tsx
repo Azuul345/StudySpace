@@ -39,7 +39,7 @@ const step3 = ['clf-vpc-filters', 'clf-hybrid-connectivity', 'clf-vpc-links', 'c
 
 describe('box labels', () => {
   // jsdom cannot measure SVG text, so estimate it at 0.55 em per character.
-  it.each(['clf-regions-azs', ...step2, ...step3])('%s keeps every box label inside its box', (id) => {
+  it.each(['clf-regions-azs', ...step2, ...step3, 'saa-permission-layers'])('%s keeps every box label inside its box', (id) => {
     expect(diagramRegistry).toHaveProperty(id)
     const { container } = render(<Diagram def={diagramRegistry[id]} />)
 
@@ -51,7 +51,7 @@ describe('box labels', () => {
     }
   })
 
-  it.each([...step2, ...step3])('%s keeps every free note inside the picture', (id) => {
+  it.each([...step2, ...step3, 'saa-permission-layers'])('%s keeps every free note inside the picture', (id) => {
     const def = diagramRegistry[id]
     const width = Number(def.viewBox.split(' ')[2])
     const { container } = render(<Diagram def={def} />)
