@@ -95,7 +95,7 @@ export const diagramRegistry: Record<string, DiagramDef> = {
   'saa-permission-layers': {
     title: 'How AWS decides if a request is allowed',
     description:
-      'A simplified view for one account. An explicit deny in any policy ends the request. Service control policies, resource control policies and permissions boundaries limit what is possible without granting anything. An identity-based or resource-based policy must still allow the action.',
+      'A simplified view for one account. An explicit deny in any policy ends the request. Service control policies, resource control policies and permissions boundaries limit what is possible without granting anything. An identity-based or resource-based policy must still allow the action, and some resource-based grants in the same account are not limited by a boundary.',
     viewBox: '0 0 640 345',
     Body: SaaPermissionLayersBody,
   },

@@ -161,6 +161,7 @@ export const GLOSSARY: Record<string, string | [string, string]> = {
   TOTP: ['Time-based One-Time Password', 'Time-based One-Time Passwords'],
   TTL: ['Time to Live', 'Times to Live'],
   UDP: 'User Datagram Protocol',
+  UI: 'User Interface',
   URL: 'Uniform Resource Locator',
   US: ['United States', 'United States'],
   vCPU: 'Virtual Central Processing Unit',

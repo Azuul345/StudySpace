@@ -12,7 +12,7 @@ export function SaaPermissionLayersBody() {
       <Box x={330} y={172} w={250} h={52} label="Permissions boundary" sub="cap on one user or role" />
       <Arrow from={[320, 240]} to={[320, 262]} />
       <Box x={140} y={262} w={360} h={48} label="A policy that allows it" sub="identity-based or resource-based" />
-      <Note x={320} y={332} anchor="middle">Simplified: one account. Cross-account needs an allow on both sides.</Note>
+      <Note x={320} y={332} anchor="middle">Simplified: one account, and some grants skip a boundary. Cross-account needs both sides.</Note>
     </>
   )
 }

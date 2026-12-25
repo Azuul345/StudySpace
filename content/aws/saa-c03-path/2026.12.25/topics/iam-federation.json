@@ -320,7 +320,7 @@
     },
     {
       "id": "saa1-sc-08",
-      "text": "A company keeps its users in an on-premises Active Directory and wants to assign AWS access to them. The security team forbids synchronizing or copying directory data into AWS, does not want to run another directory domain there, and requires the existing sign-in policies to keep applying."
+      "text": "A company keeps its users in an on-premises Active Directory and wants them to sign in to the AWS console with IAM roles. The security team forbids synchronizing or copying directory data into AWS, does not want to run another directory domain there, and requires the existing sign-in policies to keep applying."
     },
     {
       "id": "saa1-sc-09",
@@ -741,14 +741,15 @@
           "correct": false
         }
       ],
-      "explanation": "Identity pools hand out temporary AWS credentials, including to unauthenticated guests.\n\"A Cognito user pool with a hosted sign-up page\" is wrong: a user pool is a user directory that issues tokens, not AWS credentials; it fits sign-up and sign-in.\n\"A permission set in IAM Identity Center for visitors\" is wrong: permission sets give workforce users access to AWS accounts; it fits employees.\n\"An IAM SAML provider with a role for the game\" is wrong: SAML federation needs an identity provider to authenticate the person; it fits company users.",
+      "explanation": "Identity pools hand out temporary AWS credentials, including to unauthenticated guests.\n\"A Cognito user pool with a hosted sign-up page\" is wrong: a user pool is a user directory that issues tokens, not AWS credentials; it fits sign-up and sign-in. Its hosted pages are now called managed login (classic version: hosted UI).\n\"A permission set in IAM Identity Center for visitors\" is wrong: permission sets give workforce users access to AWS accounts; it fits employees.\n\"An IAM SAML provider with a role for the game\" is wrong: SAML federation needs an identity provider to authenticate the person; it fits company users.",
       "simpleExplanation": "This part of Cognito gives AWS keys, even to guests.\n\"A Cognito user pool with a hosted sign-up page\" is wrong: It handles accounts and tokens, not AWS keys.\n\"A permission set in IAM Identity Center for visitors\" is wrong: That is for staff.\n\"An IAM SAML provider with a role for the game\" is wrong: Guests have no company sign-in.",
       "simplePrompt": "Visitors without an account need short-lived AWS keys. What gives them?",
       "sources": [
         "https://docs.aws.amazon.com/singlesignon/latest/userguide/what-is.html",
         "https://docs.aws.amazon.com/singlesignon/latest/userguide/permissionsetsconcept.html",
         "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_providers_saml.html",
-        "https://docs.aws.amazon.com/cognito/latest/developerguide/what-is-amazon-cognito.html"
+        "https://docs.aws.amazon.com/cognito/latest/developerguide/what-is-amazon-cognito.html",
+        "https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-managed-login.html"
       ]
     },
     {
@@ -925,7 +926,7 @@
       "tags": [
         "Credentials and auditing"
       ],
-      "prompt": "A company with many member accounts wants to remove their root user credentials and run privileged root tasks from one place. What should it enable?",
+      "prompt": "A company with many accounts in an organization wants to remove the root user credentials from all but the management account and run privileged root tasks from one place. What should it enable?",
       "options": [
         {
           "id": "a",
@@ -1057,7 +1058,7 @@
         },
         {
           "id": "b",
-          "text": "Use the root user for daily administration and protect it with MFA",
+          "text": "Give each team one shared IAM user and protect it with MFA",
           "correct": false
         },
         {
@@ -1076,8 +1077,8 @@
           "correct": false
         }
       ],
-      "explanation": "MFA protects human sign-ins, and roles give workloads temporary credentials.\n\"Use the root user for daily administration and protect it with MFA\" is wrong: the root user has complete access and is safeguarded, not used daily; it would fit a task that requires root.\n\"Use permissions boundaries to grant each role the access it needs\" is wrong: a boundary grants nothing and only sets the maximum; it fits capping what a role can be given.\n\"Keep AWS managed policies as each workload's final permissions\" is wrong: managed policies are a starting point, and the guidance is to move from them toward least privilege; they fit getting started.",
-      "simpleExplanation": "Ask people for a second step, and give programs short-lived keys.\n\"Use the root user for daily administration and protect it with MFA\" is wrong: The master login is not for everyday work.\n\"Use permissions boundaries to grant each role the access it needs\" is wrong: A boundary is a ceiling and gives no access.\n\"Keep AWS managed policies as each workload's final permissions\" is wrong: They are a broad start to narrow down later.",
+      "explanation": "MFA protects human sign-ins, and roles give workloads temporary credentials.\n\"Give each team one shared IAM user and protect it with MFA\" is wrong: a shared user hides who did what and keeps long-term credentials; each person would sign in with their own identity.\n\"Use permissions boundaries to grant each role the access it needs\" is wrong: a boundary grants nothing and only sets the maximum; it fits capping what a role can be given.\n\"Keep AWS managed policies as each workload's final permissions\" is wrong: managed policies are a starting point, and the guidance is to move from them toward least privilege; they fit getting started.",
+      "simpleExplanation": "Ask people for a second step, and give programs short-lived keys.\n\"Give each team one shared IAM user and protect it with MFA\" is wrong: A shared login does not show who did what.\n\"Use permissions boundaries to grant each role the access it needs\" is wrong: A boundary is a ceiling and gives no access.\n\"Keep AWS managed policies as each workload's final permissions\" is wrong: They are a broad start to narrow down later.",
       "simplePrompt": "Pick TWO good security habits.",
       "sources": [
         "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_switch-role-ec2.html",
@@ -1184,7 +1185,7 @@
         },
         {
           "id": "d",
-          "text": "Give code on EC2 access through instance profile roles",
+          "text": "Attach instance profile roles to the servers that run code",
           "correct": true
         },
         {
@@ -2323,7 +2324,7 @@
       "options": [
         {
           "id": "a",
-          "text": "The management account or the Identity Center delegated administrator account",
+          "text": "The management account or the delegated administrator account",
           "correct": true
         },
         {
@@ -2361,11 +2362,12 @@
       ],
       "statement": "By default, an account newly created in AWS Organizations has no root user credentials.",
       "answer": true,
-      "explanation": "True. Accounts newly created in AWS Organizations have no root user credentials by default.",
+      "explanation": "True. Accounts newly created in AWS Organizations have no root user credentials by default. An account you sign up for yourself is different, because you set the root user email and password when you open it.",
       "simpleExplanation": "True. A new member account starts with no root password or keys.",
       "simplePrompt": "Is this true: a new account made inside an organization starts without root login details?",
       "sources": [
-        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_root-enable-root-access.html"
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_root-enable-root-access.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_root-user.html"
       ]
     },
     {
