@@ -70,7 +70,7 @@
         },
         {
           "name": "Network Load Balancer",
-          "what": "Layer 4: TCP, UDP, TLS, QUIC; millions of requests per second; one static or Elastic IP per AZ.",
+          "what": "Layer 4: TCP, UDP, TLS, QUIC; millions of requests per second; one static or Elastic IP per AZ. Attach security groups when creating it: one created without any can never get them.",
           "chooseWhen": "Non-HTTP traffic, very high volume or fixed addresses.",
           "dontChooseWhen": "You need to route by web request content."
         },
@@ -1304,7 +1304,7 @@
         },
         {
           "left": "Network Load Balancer",
-          "right": "Takes an Elastic IP in each subnet"
+          "right": "Can take one Elastic IP in each subnet"
         },
         {
           "left": "Gateway Load Balancer",
@@ -1312,7 +1312,7 @@
         },
         {
           "left": "Classic Load Balancer",
-          "right": "Needs one certificate listing every name"
+          "right": "Covers several domain names only with one shared certificate"
         }
       ],
       "explanation": "Only the Application Load Balancer authenticates users here, the Network Load Balancer takes Elastic IPs, the Gateway Load Balancer uses GENEVE, and the Classic one lacks SNI.",
@@ -1350,7 +1350,7 @@
           "right": "Termination lifecycle hook"
         },
         {
-          "left": "Swap a Spot server ahead of its interruption",
+          "left": "Replace a Spot server when its interruption risk rises",
           "right": "Capacity Rebalancing"
         }
       ],
@@ -2541,6 +2541,97 @@
       "sources": [
         "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-warm-pools.html",
         "https://docs.aws.amazon.com/autoscaling/ec2/userguide/asg-capacity-limits.html"
+      ]
+    },
+    {
+      "id": "saa4-048",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Load balancer features"
+      ],
+      "prompt": "Choose TWO about a new Classic Load Balancer: the cross-zone default that course material gives, and what AWS documents today when you create one in the Management Console.",
+      "options": [
+        {
+          "id": "a",
+          "text": "Cross-zone balancing stays off until someone turns it on",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Cross-zone balancing is enabled by default through the API and CLI",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Cross-zone balancing is already selected on the creation screen",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Cross-zone balancing is chosen separately for each target group",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Cross-zone balancing switches on once instances span two zones",
+          "correct": false
+        }
+      ],
+      "explanation": "Course slides give the default as disabled. AWS says the console selects the option by default, while the API and CLI leave it disabled, so the slide gives only part of the answer. The slides are older than the AWS page.\n\"Cross-zone balancing is enabled by default through the API and CLI\" is wrong: AWS documents it as disabled by default there.\n\"Cross-zone balancing is chosen separately for each target group\" is wrong: a Classic Load Balancer has no target groups; instances are registered with the load balancer itself.\n\"Cross-zone balancing switches on once instances span two zones\" is wrong: the setting does not depend on where instances are; you enable or disable it.",
+      "simpleExplanation": "Course: off by default. AWS console today: on by default. API and CLI: off.\n\"Cross-zone balancing is enabled by default through the API and CLI\" is wrong: There it starts off.\n\"Cross-zone balancing is chosen separately for each target group\" is wrong: Classic has no target groups.\n\"Cross-zone balancing switches on once instances span two zones\" is wrong: You choose the setting.",
+      "simplePrompt": "Pick two for Classic Load Balancer cross-zone balancing: the old course default, and what the AWS console does today.",
+      "sources": [
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/classic/enable-disable-crosszone-lb.html"
+      ]
+    },
+    {
+      "id": "saa4-049",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Elastic Beanstalk"
+      ],
+      "prompt": "Choose TWO: what course material may still list for building your own Elastic Beanstalk platform, and what AWS supports today for running your own container image there.",
+      "options": [
+        {
+          "id": "a",
+          "text": "A Docker platform branch on Amazon Linux 2023",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "A Multi-container Docker platform on the Amazon Linux AMI",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A custom platform made with Packer Builder",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Platform hook scripts added to a managed platform branch",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "A Preconfigured Docker platform such as GlassFish",
+          "correct": false
+        }
+      ],
+      "explanation": "Older course slides list Packer Builder and Preconfigured Docker among the platforms. AWS retired custom platforms, which were built with Packer, on July 18, 2022, and neither entry is on today's supported list. Today you bring a container image to a Docker platform branch. The slides are older than the AWS page.\n\"A Multi-container Docker platform on the Amazon Linux AMI\" is wrong: it ran several containers rather than building a platform, and AWS retired that branch on July 18, 2022.\n\"Platform hook scripts added to a managed platform branch\" is wrong: hooks extend a platform that AWS provides; they do not build your own platform or supply a container image.\n\"A Preconfigured Docker platform such as GlassFish\" is wrong: it was a ready-made server stack, not a way to build your own platform, and its Amazon Linux AMI branch is no longer supported.",
+      "simpleExplanation": "Course: Packer Builder. Today: Docker on Amazon Linux 2023. Custom platforms are retired.\n\"A Multi-container Docker platform on the Amazon Linux AMI\" is wrong: It is retired.\n\"Platform hook scripts added to a managed platform branch\" is wrong: They only add to an AWS platform.\n\"A Preconfigured Docker platform such as GlassFish\" is wrong: It was ready-made, and it is gone.",
+      "simplePrompt": "Pick two: the old course way to build your own Beanstalk platform, and today's way to run your own container.",
+      "sources": [
+        "https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/custom-platforms.html",
+        "https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/create_deploy_dockerpreconfig.html",
+        "https://docs.aws.amazon.com/elasticbeanstalk/latest/platforms/platforms-supported.html",
+        "https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/create_deploy_docker_ecs.html"
       ]
     }
   ]
