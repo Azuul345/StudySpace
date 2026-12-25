@@ -1,0 +1,2547 @@
+{
+  "schemaVersion": 1,
+  "topicId": "elastic-architectures",
+  "domainId": "resilient",
+  "name": "Load balancing, Auto Scaling and classic architectures",
+  "lesson": {
+    "summary": "A resilient web tier is several disposable servers in more than one Availability Zone behind a load balancer. The load balancer type follows the traffic, an Auto Scaling group keeps and changes the number of instances, and sessions and files live outside the servers. Health checks decide what gets replaced, scaling policies decide when capacity changes, and new versions are rolled out by replacing servers or deploying beside them.",
+    "simpleSummary": "Put a load balancer in front of several identical servers in different zones. Let a group add, remove and replace them. Keep logins and files somewhere shared, so losing a server loses nothing.",
+    "mnemonic": "Spread (balance), Replace (health), Resize (scaling), Remember elsewhere (state).",
+    "keyPoints": [
+      "ALB: layer 7 rules, SNI, user sign-in. NLB: layer 4, one static or Elastic IP per AZ. GWLB: virtual appliances, GENEVE. CLB: previous generation, migrate.",
+      "Cross-zone is on for ALB (can be turned off per target group), off by default for NLB and GWLB, which charge inter-AZ data when it is on.",
+      "A group replaces instances on EC2 checks by default; turn on ELB health checks to act on application failures. Give new instances a grace period.",
+      "Target tracking is AWS's strong recommendation for CPU or requests per target. Step scaling reacts by breach size, scheduled by the clock, predictive by forecast and only scales out.",
+      "Older courses describe the cooldown; AWS now advises against simple scaling and cooldowns. Use the default instance warmup.",
+      "Launch templates replace launch configurations, which new accounts cannot create. Savings Plans, not only Reserved Instances, discount group instances.",
+      "Faster scale-out: pre-baked AMI or warm pool. Safe removal: deregistration delay (CLB: connection draining) and termination hooks.",
+      "Stateless tiers keep sessions in ElastiCache, DynamoDB, EFS or MemoryDB and files in S3. Stickiness only pins a client; it does not protect data.",
+      "Static stability: run spare capacity in other AZs beforehand and leave quota headroom. Retry with backoff and jitter, throttle, and degrade gracefully. X-Ray traces requests; its SDKs and daemon are in maintenance.",
+      "Elastic Beanstalk now has Standard (EC2) and Cluster (EKS) modes. Standard mode offers all at once, rolling, rolling with batch, immutable and traffic splitting; blue/green swaps environment URLs."
+    ],
+    "docLinks": [
+      "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/introduction.html",
+      "https://docs.aws.amazon.com/elasticloadbalancing/latest/network/introduction.html",
+      "https://docs.aws.amazon.com/elasticloadbalancing/latest/gateway/introduction.html",
+      "https://docs.aws.amazon.com/autoscaling/ec2/userguide/asg-capacity-limits.html",
+      "https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-scaling-target-tracking.html",
+      "https://docs.aws.amazon.com/autoscaling/ec2/userguide/lifecycle-hooks.html",
+      "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_mitigate_interaction_failure_stateless.html",
+      "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_withstand_component_failures_static_stability.html",
+      "https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/Welcome.html",
+      "https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/using-features.rolling-version-deploy.html"
+    ],
+    "diagrams": [
+      "clf-elb-types",
+      "saa-instance-lifecycle",
+      "auto-scaling-target-tracking",
+      "multi-az-web-tier"
+    ]
+  },
+  "story": "Chapter 14: PhotoNest stops being one server.\n\nThe gallery began on a single instance that held the website, the uploaded photos and everyone's login. When it rebooted on a Saturday, members saw nothing at all.\n\nTomas puts an Application Load Balancer in front and runs copies of the server in two zones, inside an Auto Scaling group. The first test is a surprise: members are asked to sign in again and again, and half their photos seem to vanish. Each copy only knows what it stored itself. Maya moves the photos to S3 and the sessions to a shared store, and any server can now serve anyone.\n\nNext comes Monday's rush. A target tracking policy adds servers as requests climb, but each new one spends ten minutes installing software. They bake the software into the image.\n\nThen a release goes wrong on the live servers. From then on they never patch a running one: a new image rolls through the group in stages, pausing so someone can look.\n\nThe last change is small. The health check now asks the application itself, not just the machine, and a frozen server is replaced before anyone calls.",
+  "triggerWords": [
+    "UDP traffic, fixed address per AZ = Network Load Balancer",
+    "route by path, host or header = Application Load Balancer",
+    "fleet of third-party firewalls = Gateway Load Balancer",
+    "hold CPU or requests per target = target tracking",
+    "known time of the rush = scheduled action",
+    "repeating cycle, slow to start = predictive scaling",
+    "app hangs, EC2 checks pass = ELB health checks",
+    "save logs before removal = termination hook",
+    "one plan for tagged resources = scaling plan",
+    "upload code, AWS runs the stack = Elastic Beanstalk",
+    "users logged out on scale-in = shared session store",
+    "10% of users try the release = traffic splitting"
+  ],
+  "decisionCards": [
+    {
+      "id": "saa4-cmp-load-balancer",
+      "title": "Application, Network or Gateway Load Balancer",
+      "chooseWhen": [
+        "Ask what the traffic is and what must be done with it."
+      ],
+      "purpose": "Spreading traffic over healthy targets.",
+      "options": [
+        {
+          "name": "Application Load Balancer",
+          "what": "Layer 7: rules on host, path, header, method, query or source IP; SNI; user sign-in.",
+          "chooseWhen": "HTTP and HTTPS applications that route by request content or need sign-in.",
+          "dontChooseWhen": "Clients need fixed addresses or speak a non-HTTP protocol."
+        },
+        {
+          "name": "Network Load Balancer",
+          "what": "Layer 4: TCP, UDP, TLS, QUIC; millions of requests per second; one static or Elastic IP per AZ.",
+          "chooseWhen": "Non-HTTP traffic, very high volume or fixed addresses.",
+          "dontChooseWhen": "You need to route by web request content."
+        },
+        {
+          "name": "Gateway Load Balancer",
+          "what": "Layer 3 entry and exit point that scales virtual appliances, using GENEVE.",
+          "chooseWhen": "Traffic must pass third-party firewalls or inspection devices.",
+          "dontChooseWhen": "You are only spreading requests across application servers."
+        },
+        {
+          "name": "Classic Load Balancer",
+          "what": "Previous generation; no SNI.",
+          "chooseWhen": "Only an existing setup you have not migrated yet.",
+          "dontChooseWhen": "Anything new: AWS recommends a current type."
+        }
+      ]
+    },
+    {
+      "id": "saa4-cmp-scaling-policy",
+      "title": "Target tracking, step, scheduled or predictive scaling",
+      "chooseWhen": [
+        "Ask whether the change is measured, known by the clock or forecast."
+      ],
+      "purpose": "Deciding when an Auto Scaling group changes size.",
+      "options": [
+        {
+          "name": "Target tracking",
+          "what": "Holds a metric at a target and manages its own alarms.",
+          "chooseWhen": "A metric that moves with capacity, such as CPU or requests per target.",
+          "dontChooseWhen": "The metric does not change in proportion to the instance count."
+        },
+        {
+          "name": "Step scaling",
+          "what": "Your alarm; the adjustment grows with the size of the breach.",
+          "chooseWhen": "You want your own thresholds and bigger steps for bigger breaches.",
+          "dontChooseWhen": "A simple target value would do."
+        },
+        {
+          "name": "Scheduled",
+          "what": "Sets capacity once or on a cron schedule.",
+          "chooseWhen": "The time of the change is known in advance.",
+          "dontChooseWhen": "Load is unpredictable."
+        },
+        {
+          "name": "Predictive",
+          "what": "Forecasts from past load and scales out ahead.",
+          "chooseWhen": "Cyclical load and applications that are slow to start.",
+          "dontChooseWhen": "You need scale-in from it, or have under 24 hours of data."
+        }
+      ]
+    },
+    {
+      "id": "saa4-cmp-health-checks",
+      "title": "EC2 or ELB health checks",
+      "chooseWhen": [
+        "Ask whether a dead machine or a broken application must be caught."
+      ],
+      "purpose": "Deciding which instances an Auto Scaling group replaces.",
+      "options": [
+        {
+          "name": "EC2 health checks",
+          "what": "The default source; they watch the instance itself.",
+          "chooseWhen": "A failed instance or host is the concern.",
+          "dontChooseWhen": "The application can fail while the instance looks fine."
+        },
+        {
+          "name": "ELB health checks",
+          "what": "The group also acts on the load balancer's verdict; must be turned on.",
+          "chooseWhen": "The application can hang or return errors.",
+          "dontChooseWhen": "The check depends on a shared service whose outage would fail every instance."
+        },
+        {
+          "name": "Custom health checks",
+          "what": "Your own checks report an instance as unhealthy.",
+          "chooseWhen": "Only your tooling can tell that an instance is bad.",
+          "dontChooseWhen": "A load balancer check already answers the question."
+        }
+      ]
+    },
+    {
+      "id": "saa4-cmp-sessions",
+      "title": "Stickiness or a shared session store",
+      "chooseWhen": [
+        "Ask whether the session must survive losing a server."
+      ],
+      "purpose": "Keeping a user's session while servers come and go.",
+      "options": [
+        {
+          "name": "ALB cookie stickiness",
+          "what": "A cookie keeps a client on one target, for 1 second to 7 days.",
+          "chooseWhen": "A stopgap for an application that keeps state in memory.",
+          "dontChooseWhen": "Sessions must survive the loss of that target."
+        },
+        {
+          "name": "NLB source IP stickiness",
+          "what": "Keeps one source IP on one target.",
+          "chooseWhen": "TCP clients need the same target and have distinct addresses.",
+          "dontChooseWhen": "Many users share one NAT address, or the listener is TLS or QUIC."
+        },
+        {
+          "name": "Shared session store",
+          "what": "Sessions live in ElastiCache, DynamoDB, EFS or MemoryDB.",
+          "chooseWhen": "Instances must be replaceable without losing sessions.",
+          "dontChooseWhen": "The code cannot be changed yet."
+        }
+      ]
+    },
+    {
+      "id": "saa4-cmp-scaling-service",
+      "title": "EC2 Auto Scaling, Application Auto Scaling or scaling plans",
+      "chooseWhen": [
+        "Ask what is being scaled and how many resources at once."
+      ],
+      "purpose": "Picking the service that does the scaling.",
+      "options": [
+        {
+          "name": "Amazon EC2 Auto Scaling",
+          "what": "Keeps and changes the number of EC2 instances in a group.",
+          "chooseWhen": "Virtual servers behind a web or worker tier.",
+          "dontChooseWhen": "The thing to scale is not an EC2 group."
+        },
+        {
+          "name": "Application Auto Scaling",
+          "what": "Scales ECS services, DynamoDB, Aurora replicas, ElastiCache, Lambda and more.",
+          "chooseWhen": "One of those resources needs its own scaling policy.",
+          "dontChooseWhen": "You are scaling EC2 instances in a group."
+        },
+        {
+          "name": "AWS Auto Scaling plans",
+          "what": "One plan for tagged or CloudFormation-grouped resources across services.",
+          "chooseWhen": "Many related resources should be configured together.",
+          "dontChooseWhen": "You only need predictive scaling on one resource."
+        }
+      ]
+    },
+    {
+      "id": "saa4-cmp-deployments",
+      "title": "Elastic Beanstalk releases and instance refresh",
+      "chooseWhen": [
+        "Ask how much capacity and risk a release may cost."
+      ],
+      "purpose": "Rolling out a new version of a server tier.",
+      "options": [
+        {
+          "name": "All at once / rolling",
+          "what": "Update all together, or batch by batch with reduced capacity.",
+          "chooseWhen": "A short dip or outage is acceptable.",
+          "dontChooseWhen": "Full capacity must be kept."
+        },
+        {
+          "name": "Rolling with batch",
+          "what": "Adds a batch first, then rolls.",
+          "chooseWhen": "Full capacity is needed at little extra cost.",
+          "dontChooseWhen": "Running instances must not be changed."
+        },
+        {
+          "name": "Immutable / traffic splitting",
+          "what": "A full new set; splitting first sends it a share of traffic and needs an ALB.",
+          "chooseWhen": "Failures must be easy to undo.",
+          "dontChooseWhen": "Extra instances are not affordable."
+        },
+        {
+          "name": "Blue/green",
+          "what": "A second environment, then a URL swap.",
+          "chooseWhen": "You want to test the new version apart from the live one.",
+          "dontChooseWhen": "The database lives inside the environment."
+        },
+        {
+          "name": "Instance refresh",
+          "what": "Replaces instances of an Auto Scaling group, with checkpoints.",
+          "chooseWhen": "A new AMI must reach a group you manage yourself.",
+          "dontChooseWhen": "Only the number of instances must change."
+        }
+      ]
+    },
+    {
+      "id": "saa4-cmp-fast-start",
+      "title": "Pre-baked AMI, warm pool or predictive scaling",
+      "chooseWhen": [
+        "Ask whether to shorten the start, keep spares or start earlier."
+      ],
+      "purpose": "Coping with servers that take long to become ready.",
+      "options": [
+        {
+          "name": "Pre-baked AMI",
+          "what": "Software is installed in the image before launch.",
+          "chooseWhen": "Most of the start-up time is installation.",
+          "dontChooseWhen": "The slow part happens after the software is installed."
+        },
+        {
+          "name": "Warm pool",
+          "what": "Pre-initialized instances that are stopped, hibernated or running.",
+          "chooseWhen": "Start-up stays slow and demand is sudden.",
+          "dontChooseWhen": "The group mixes in Spot, or no spares may be kept."
+        },
+        {
+          "name": "Predictive scaling",
+          "what": "Launches ahead of a forecast rise.",
+          "chooseWhen": "Load repeats in a cycle.",
+          "dontChooseWhen": "Bursts do not follow a pattern."
+        }
+      ]
+    }
+  ],
+  "tryIt": {
+    "title": "Tour the parts of a web tier without building them",
+    "minutes": 10,
+    "steps": [
+      "Optional, and look only: create, change and save nothing. Sign in to an account you control with rights to view EC2 and Elastic Beanstalk.",
+      "In the EC2 console, open Load Balancers. If one exists, note its type, its Availability Zones and its listeners.",
+      "Open Target Groups. In any group, find the target type, the health check path and the deregistration delay.",
+      "Open Launch Templates and note that each template has numbered versions.",
+      "Open Auto Scaling Groups. In any group, compare minimum, desired and maximum, then see which health checks are turned on.",
+      "In the same group, look at the scaling policies and at instance refresh. Close without saving.",
+      "Open the Elastic Beanstalk console. If an environment exists, check whether it is load balanced or single instance."
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "saa4-sc-01",
+      "text": "Field sensors speak the vendor's own binary protocol, not HTTP, over long-lived TCP connections to a fleet of EC2 instances. The sensor firmware only accepts a short list of destination addresses that never change. The instances are registered with the load balancer by IP address."
+    },
+    {
+      "id": "saa4-sc-02",
+      "text": "A company inspects traffic with third-party firewall appliances behind a Gateway Load Balancer. The appliance vendor requires that every connection between the same two IP addresses is handled by the same appliance, whatever the ports or protocol."
+    },
+    {
+      "id": "saa4-sc-03",
+      "text": "An internal reporting site runs on EC2 behind an Application Load Balancer. Staff must sign in with the company's existing identity provider before any request reaches the application, and the developers cannot change the application's login code."
+    },
+    {
+      "id": "saa4-sc-04",
+      "text": "An online shop runs on an Auto Scaling group behind an Application Load Balancer, and each instance keeps shopping carts in its own memory. Visitors lose their carts when their next request lands on another instance. A sale starts in two days and no code can be changed before it."
+    },
+    {
+      "id": "saa4-sc-05",
+      "text": "A shop runs on an Auto Scaling group behind an Application Load Balancer and keeps carts in instance memory. Carts must survive when an instance is replaced or an AZ is lost, and the team can change the code."
+    },
+    {
+      "id": "saa4-sc-06",
+      "text": "A custom TCP service runs behind a Network Load Balancer with stickiness turned on. One large customer's hundreds of machines reach the internet through one shared gateway, and one target is overloaded while the others are idle."
+    },
+    {
+      "id": "saa4-sc-07",
+      "text": "A team followed older course notes and uses simple scaling with its default settings. During spikes the group adds one instance, does nothing for several minutes, then adds one more, still well below its maximum size."
+    },
+    {
+      "id": "saa4-sc-08",
+      "text": "A group has a minimum of 2 and a maximum of 6 instances. A target tracking policy aims for 50 percent CPU. During a campaign the group sits at 6 instances with CPU near 95 percent."
+    },
+    {
+      "id": "saa4-sc-09",
+      "text": "Traffic to a booking site repeats a clear weekly pattern, and the application is slow to initialize. Management wants to watch for a while what the group would do before it is allowed to act."
+    },
+    {
+      "id": "saa4-sc-10",
+      "text": "A web tier's health check page runs a database query. During a two-minute database pause every instance fails the check at once."
+    },
+    {
+      "id": "saa4-sc-11",
+      "text": "A company runs its API as containers in an Amazon ECS service on Fargate. The number of running tasks must follow average CPU use."
+    },
+    {
+      "id": "saa4-sc-12",
+      "text": "A platform team wants to define, in one place, the scaling setup for every resource carrying a given tag, across several AWS services."
+    },
+    {
+      "id": "saa4-sc-13",
+      "text": "A team needs nothing but predictive scaling, on a single Auto Scaling group that serves a daily office-hours pattern."
+    },
+    {
+      "id": "saa4-sc-14",
+      "text": "A load-balanced Elastic Beanstalk environment runs four instances, and all four are needed during releases. The team wants to update the existing fleet batch by batch and pay for as little extra as possible."
+    },
+    {
+      "id": "saa4-sc-15",
+      "text": "A team releasing on Elastic Beanstalk must never change the instances that are running. If the new version fails its health checks, the new servers should disappear and the old ones carry on in the same environment."
+    },
+    {
+      "id": "saa4-sc-16",
+      "text": "Before a full release, a team wants a tenth of real visitors to use the new version of its Elastic Beanstalk web app while the rest stay on the current one."
+    },
+    {
+      "id": "saa4-sc-17",
+      "text": "Every new web server spends 12 minutes installing packages from its user data script before it can serve. Releases happen weekly. The team wants launches to be much shorter without keeping any instances prepared in advance."
+    },
+    {
+      "id": "saa4-sc-18",
+      "text": "A group mixes On-Demand and Spot Instances across several instance types. Its application boots slowly, and the team now wants to add a warm pool."
+    },
+    {
+      "id": "saa4-sc-19",
+      "text": "An analytics web app takes many minutes to start and gets sudden, unplanned bursts. A warm pool will be added, and finance wants the waiting instances to cost as little on compute as possible."
+    }
+  ],
+  "questions": [
+    {
+      "id": "saa4-001",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Load balancer choice"
+      ],
+      "compares": "saa4-cmp-load-balancer",
+      "prompt": "A game sends player telemetry as UDP datagrams to a fleet of EC2 instances. Which load balancer accepts this traffic?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Network Load Balancer",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Classic Load Balancer",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Application Load Balancer",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Gateway Load Balancer",
+          "correct": false
+        }
+      ],
+      "explanation": "A Network Load Balancer works at layer 4 and offers UDP listeners.\n\"Classic Load Balancer\" is wrong: its listeners support HTTP, HTTPS, TCP and SSL, not UDP, and it is the previous generation.\n\"Application Load Balancer\" is wrong: it works at layer 7 and fits web requests over HTTP or HTTPS.\n\"Gateway Load Balancer\" is wrong: it sends traffic through virtual appliances such as firewalls.",
+      "simpleExplanation": "UDP needs the layer 4 balancer.\n\"Classic Load Balancer\" is wrong: It cannot take UDP.\n\"Application Load Balancer\" is wrong: It is for web requests.\n\"Gateway Load Balancer\" is wrong: It is for firewall devices.",
+      "simplePrompt": "Game data arrives over UDP. What should balance it?",
+      "sources": [
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/network/introduction.html",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/network/load-balancer-listeners.html",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/introduction.html",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/gateway/introduction.html",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/classic/introduction.html",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/classic/elb-listener-config.html"
+      ]
+    },
+    {
+      "id": "saa4-002",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Load balancer features"
+      ],
+      "compares": "saa4-cmp-load-balancer",
+      "prompt": "Requests for addresses such as /?version=beta must reach a separate group of servers under the same domain name. What should you configure?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A second NLB listener on a different port number",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A redirect action on the listener's default rule",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "An ALB listener rule with a query string condition",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "A weighted split between two target groups",
+          "correct": false
+        }
+      ],
+      "explanation": "Application Load Balancer listener rules can match on the query string and forward to another target group.\n\"A second NLB listener on a different port number\" is wrong: a Network Load Balancer works at layer 4, so it fits separating traffic by protocol and port rather than by web address contents.\n\"A redirect action on the listener's default rule\" is wrong: the default rule has no conditions, so it cannot pick requests out by their query string.\n\"A weighted split between two target groups\" is wrong: a weighted split shares requests by percentage, not by what each request contains.",
+      "simpleExplanation": "An ALB rule can read the query string.\n\"A second NLB listener on a different port number\" is wrong: Layer 4 does not sort by web address.\n\"A redirect action on the listener's default rule\" is wrong: The default rule picks nothing out.\n\"A weighted split between two target groups\" is wrong: Shares are not the same as sorting.",
+      "simplePrompt": "Addresses ending in /?version=beta must go to other servers. How?",
+      "sources": [
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/introduction.html",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/listener-rules.html",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/network/introduction.html",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-target-group-attributes.html"
+      ]
+    },
+    {
+      "id": "saa4-003",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 1,
+      "tags": [
+        "Load balancer features"
+      ],
+      "compares": "saa4-cmp-load-balancer",
+      "prompt": "Web servers behind an Application Load Balancer log the load balancer's address for every visitor. How can the application record the visitor's address?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Enable proxy protocol v2 on the ALB's target group",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Turn on client IP preservation for the target group",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Read the X-Forwarded-For header of each request",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Read the X-Forwarded-Proto header of each request",
+          "correct": false
+        }
+      ],
+      "explanation": "The Application Load Balancer passes the client address to targets in the X-Forwarded-For header.\n\"Enable proxy protocol v2 on the ALB's target group\" is wrong: proxy protocol v2 is a Network Load Balancer option for carrying client details.\n\"Turn on client IP preservation for the target group\" is wrong: client IP preservation is a Network Load Balancer target group attribute.\n\"Read the X-Forwarded-Proto header of each request\" is wrong: that header carries the protocol the client used, which helps when redirecting to HTTPS.",
+      "simpleExplanation": "The ALB puts the visitor address in a header.\n\"Enable proxy protocol v2 on the ALB's target group\" is wrong: That is an NLB option.\n\"Turn on client IP preservation for the target group\" is wrong: That is an NLB setting.\n\"Read the X-Forwarded-Proto header of each request\" is wrong: It carries the protocol.",
+      "simplePrompt": "Logs show the load balancer address. How do you get the visitor's address?",
+      "sources": [
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/x-forwarded-headers.html",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/network/edit-target-group-attributes.html"
+      ]
+    },
+    {
+      "id": "saa4-004",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Load balancer features"
+      ],
+      "compares": "saa4-cmp-load-balancer",
+      "prompt": "One Application Load Balancer must serve three domains over HTTPS, and each domain has its own certificate. What is the simplest setup?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Add the certificates to the HTTPS listener's certificate list",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Add one host header rule per domain that selects its certificate",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Serve the three domains through one Classic Load Balancer",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Replace the listener's default certificate for each domain",
+          "correct": false
+        }
+      ],
+      "explanation": "An HTTPS listener holds a certificate list, and the load balancer picks the right one by SNI.\n\"Add one host header rule per domain that selects its certificate\" is wrong: rules choose a target group for matching requests; certificates belong to the listener.\n\"Serve the three domains through one Classic Load Balancer\" is wrong: a Classic Load Balancer does not support SNI, so it needs one certificate that lists all the names.\n\"Replace the listener's default certificate for each domain\" is wrong: a listener has exactly one default certificate, so each change would remove the previous name.",
+      "simpleExplanation": "One listener can hold several certificates.\n\"Add one host header rule per domain that selects its certificate\" is wrong: Rules pick servers, not certificates.\n\"Serve the three domains through one Classic Load Balancer\" is wrong: It cannot pick between certificates.\n\"Replace the listener's default certificate for each domain\" is wrong: Only one default exists.",
+      "simplePrompt": "Three web names, three certificates, one ALB. What do you do?",
+      "sources": [
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/https-listener-certificates.html",
+        "https://aws.amazon.com/elasticloadbalancing/faqs/",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/classic/elb-https-load-balancers.html",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/introduction.html",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/listener-rules.html"
+      ]
+    },
+    {
+      "id": "saa4-005",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Load balancer features"
+      ],
+      "compares": "saa4-cmp-load-balancer",
+      "prompt": "Newly added targets have cold caches and fail when they receive a full share of requests at once. Which target group setting addresses this?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A longer deregistration delay on the target group",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Least outstanding requests as the routing algorithm",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A longer health check grace period on the server group",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Slow start mode with a ramp of a few minutes",
+          "correct": true
+        }
+      ],
+      "explanation": "Slow start raises a new target's share of requests gradually over the period you set.\n\"A longer deregistration delay on the target group\" is wrong: it gives leaving targets more time to finish requests.\n\"Least outstanding requests as the routing algorithm\" is wrong: it prefers targets with fewer requests in progress, which is not a timed ramp and cannot be combined with slow start.\n\"A longer health check grace period on the server group\" is wrong: it is an Auto Scaling group setting about health checks on new instances, not about their share of requests.",
+      "simpleExplanation": "Slow start gives a new server work little by little.\n\"A longer deregistration delay on the target group\" is wrong: It concerns servers that leave.\n\"Least outstanding requests as the routing algorithm\" is wrong: It is not a gradual ramp.\n\"A longer health check grace period on the server group\" is wrong: It concerns health checks.",
+      "simplePrompt": "New servers get too much work at first. Which setting helps?",
+      "sources": [
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-target-group-attributes.html",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/APIReference/API_TargetGroupAttribute.html",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/introduction.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/health-check-grace-period.html"
+      ]
+    },
+    {
+      "id": "saa4-006",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Auto Scaling groups"
+      ],
+      "compares": "saa4-cmp-health-checks",
+      "prompt": "A group created with the AWS CLI uses ELB health checks. New instances are terminated before the application finishes starting. What should you change?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Set a default instance warmup longer than the startup",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Set a default cooldown that is longer than the startup",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Set a health check grace period longer than the startup",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Set a slow start duration as long as the startup",
+          "correct": false
+        }
+      ],
+      "explanation": "A group created through the CLI has no grace period by default, so setting one gives the application time to start.\n\"Set a default instance warmup longer than the startup\" is wrong: warmup delays counting a new instance's metrics and does not delay health verdicts.\n\"Set a default cooldown that is longer than the startup\" is wrong: the cooldown holds back simple scaling actions, not health replacement.\n\"Set a slow start duration as long as the startup\" is wrong: slow start ramps a target's share of requests and does not stop the group from replacing it.",
+      "simpleExplanation": "Give new servers time before health checks count.\n\"Set a default instance warmup longer than the startup\" is wrong: Warmup is about metrics.\n\"Set a default cooldown that is longer than the startup\" is wrong: Cooldown is about simple scaling.\n\"Set a slow start duration as long as the startup\" is wrong: It only eases in traffic.",
+      "simplePrompt": "New servers are removed while still starting. What should you change?",
+      "sources": [
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/health-check-grace-period.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/attach-load-balancer-asg.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-scaling-cooldowns.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-default-instance-warmup.html",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-target-group-attributes.html",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/APIReference/API_TargetGroupAttribute.html"
+      ]
+    },
+    {
+      "id": "saa4-007",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Scaling policies"
+      ],
+      "compares": "saa4-cmp-scaling-policy",
+      "prompt": "You are creating a target tracking policy for web servers behind a load balancer. Which metric suits it?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Total bytes processed by the load balancer each minute",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Request count per target on the load balancer",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Total request count arriving at the load balancer",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Target response latency reported by the load balancer",
+          "correct": false
+        }
+      ],
+      "explanation": "Request count per target falls as instances are added, so it changes in proportion to capacity.\n\"Total bytes processed by the load balancer each minute\" is wrong: a total for the load balancer does not drop as instances are added.\n\"Total request count arriving at the load balancer\" is wrong: the total does not drop when instances are added; it describes demand on the whole group.\n\"Target response latency reported by the load balancer\" is wrong: latency does not change in proportion to the number of instances.",
+      "simpleExplanation": "The number per server goes down when you add servers.\n\"Total bytes processed by the load balancer each minute\" is wrong: A total does not change with more servers.\n\"Total request count arriving at the load balancer\" is wrong: The total does not change with more servers.\n\"Target response latency reported by the load balancer\" is wrong: Delay does not scale evenly.",
+      "simplePrompt": "Which number works for keeping a web group at a target?",
+      "sources": [
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-scaling-target-tracking.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-scaling-simple-step.html"
+      ]
+    },
+    {
+      "id": "saa4-008",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Scaling policies"
+      ],
+      "compares": "saa4-cmp-scaling-policy",
+      "prompt": "A group has two target tracking policies on two different metrics. The first calls for fewer instances while the second does not. What happens?",
+      "options": [
+        {
+          "id": "a",
+          "text": "The group removes instances because one policy is enough",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "The group keeps its instances until both policies agree",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "The group follows the policy that asks for the fewest",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "The group holds its size only until the cooldown has ended",
+          "correct": false
+        }
+      ],
+      "explanation": "With several target tracking policies, the group scales in only when all of them agree.\n\"The group removes instances because one policy is enough\" is wrong: one policy is enough for scaling out, not for scaling in.\n\"The group follows the policy that asks for the fewest\" is wrong: a scale-in happens only when every policy agrees, so the lowest request does not win.\n\"The group holds its size only until the cooldown has ended\" is wrong: the cooldown holds back simple scaling and does not settle a disagreement between target tracking policies.",
+      "simpleExplanation": "All rules must agree before servers are removed.\n\"The group removes instances because one policy is enough\" is wrong: One is enough only for adding.\n\"The group follows the policy that asks for the fewest\" is wrong: The lowest number does not win.\n\"The group holds its size only until the cooldown has ended\" is wrong: Cooldown does not decide this.",
+      "simplePrompt": "Two target rules disagree about removing servers. What happens?",
+      "sources": [
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-scaling-target-tracking.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-scaling-cooldowns.html"
+      ]
+    },
+    {
+      "id": "saa4-009",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Load balancer features"
+      ],
+      "compares": "saa4-cmp-load-balancer",
+      "prompt": "A Network Load Balancer has two targets in one AZ and eight in another. The two receive far more traffic each than the eight. What evens out the load?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Turn on cross-zone load balancing",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Switch the listener from TCP to TLS",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Turn on client IP preservation",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Attach an Elastic IP to each subnet",
+          "correct": false
+        }
+      ],
+      "explanation": "Without cross-zone balancing each node sends only to its own AZ; turning it on spreads traffic over all targets, with inter-AZ data charges on an NLB.\n\"Switch the listener from TCP to TLS\" is wrong: it changes who decrypts the traffic, not which AZ a node sends to.\n\"Turn on client IP preservation\" is wrong: it decides which source address targets see, not how traffic is shared between zones.\n\"Attach an Elastic IP to each subnet\" is wrong: it gives fixed addresses and does not change how targets share traffic.",
+      "simpleExplanation": "Let every node send to servers in both zones.\n\"Switch the listener from TCP to TLS\" is wrong: It only changes encryption.\n\"Turn on client IP preservation\" is wrong: It only changes the address seen.\n\"Attach an Elastic IP to each subnet\" is wrong: It only fixes addresses.",
+      "simplePrompt": "Two servers in one zone work much harder than eight in another. What helps?",
+      "sources": [
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/userguide/how-elastic-load-balancing-works.html",
+        "https://aws.amazon.com/elasticloadbalancing/faqs/",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/network/edit-target-group-attributes.html",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/network/network-load-balancers.html",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/network/load-balancer-listeners.html"
+      ]
+    },
+    {
+      "id": "saa4-010",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Auto Scaling groups"
+      ],
+      "statement": "During Availability Zone rebalancing, a group already at its maximum size can briefly run more instances than that maximum.",
+      "answer": true,
+      "explanation": "True. Rebalancing launches before it terminates, and by default may exceed the maximum by 10 percent or one instance, whichever is greater, to do so.",
+      "simpleExplanation": "True. It starts the new server before removing the old one.",
+      "simplePrompt": "A full group can go a bit over its limit while it rebalances.",
+      "sources": [
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/auto-scaling-benefits.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/asg-capacity-limits.html"
+      ]
+    },
+    {
+      "id": "saa4-011",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Instance lifecycle"
+      ],
+      "prompt": "A group with balanced AZs and the default termination policy must scale in. Its instances come from two launch template versions. Which instance is preferred for termination?",
+      "options": [
+        {
+          "id": "a",
+          "text": "The one that has been running for the longest time",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "One launched from the outdated template version",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "The one that was launched most recently in the group",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "The one that shows the lowest CPU use at that moment",
+          "correct": false
+        }
+      ],
+      "explanation": "After AZ balance, the default policy removes instances that use an outdated launch configuration or template.\n\"The one that has been running for the longest time\" is wrong: age is what the OldestInstance policy uses, which you must choose.\n\"The one that was launched most recently in the group\" is wrong: that is the NewestInstance policy, which you must choose.\n\"The one that shows the lowest CPU use at that moment\" is wrong: the default order looks at zone, template age and billing hour rather than load.",
+      "simpleExplanation": "Old setups are removed first.\n\"The one that has been running for the longest time\" is wrong: That is another policy.\n\"The one that was launched most recently in the group\" is wrong: That is another policy.\n\"The one that shows the lowest CPU use at that moment\" is wrong: Load is not part of the order.",
+      "simplePrompt": "A balanced group using the default rule removes one server. Old and new setups exist. Which goes first?",
+      "sources": [
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-termination-policies.html"
+      ]
+    },
+    {
+      "id": "saa4-012",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Resilient design"
+      ],
+      "prompt": "A licensed application runs on one instance and depends on that instance's private IP address. It must recover by itself from a hardware fault on the host. What fits?",
+      "options": [
+        {
+          "id": "a",
+          "text": "EC2 automatic recovery for a failed system status check",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Capacity Rebalancing on the group that runs the server",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A group of size one spanning several Availability Zones",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A load balancer health check on the one server",
+          "correct": false
+        }
+      ],
+      "explanation": "EC2 automatic recovery moves the instance to new hardware and keeps its ID, IP addresses, volumes and AZ.\n\"Capacity Rebalancing on the group that runs the server\" is wrong: it replaces Spot Instances on a rebalance recommendation, not hardware faults for this server.\n\"A group of size one spanning several Availability Zones\" is wrong: it replaces a failed instance with a different one, which fits when surviving an AZ loss matters more than the address.\n\"A load balancer health check on the one server\" is wrong: it only reports on the target for routing and does not repair the instance or its host.",
+      "simpleExplanation": "Recovery keeps the same server identity and address.\n\"Capacity Rebalancing on the group that runs the server\" is wrong: It is for Spot servers.\n\"A group of size one spanning several Availability Zones\" is wrong: You would get a different server.\n\"A load balancer health check on the one server\" is wrong: It repairs nothing.",
+      "simplePrompt": "One server must keep its address and repair itself after a host fault. What fits?",
+      "sources": [
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/introduction.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-recover.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/asg-capacity-limits.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-capacity-rebalancing.html"
+      ]
+    },
+    {
+      "id": "saa4-013",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Load balancer choice"
+      ],
+      "compares": "saa4-cmp-load-balancer",
+      "prompt": "An Application Load Balancer must send requests to servers in your data center, reached over Direct Connect at private addresses. Which target setup works?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A new target group of type lambda that calls the servers",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "The existing instance group, switched over to type ip",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A new target group of type instance holding their IDs",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A new target group of type ip holding their addresses",
+          "correct": true
+        }
+      ],
+      "explanation": "IP targets can be private addresses, which covers servers reached over a private connection.\n\"A new target group of type lambda that calls the servers\" is wrong: a lambda target sends requests to a function, adding code you do not need.\n\"The existing instance group, switched over to type ip\" is wrong: the target type of a group cannot be changed after creation.\n\"A new target group of type instance holding their IDs\" is wrong: instance targets are EC2 instances, not servers in your building.",
+      "simpleExplanation": "Register them by private IP address.\n\"A new target group of type lambda that calls the servers\" is wrong: It adds a function for nothing.\n\"The existing instance group, switched over to type ip\" is wrong: The type cannot change.\n\"A new target group of type instance holding their IDs\" is wrong: Those are only EC2 servers.",
+      "simplePrompt": "The ALB must reach office servers by private address. What target type?",
+      "sources": [
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-target-groups.html"
+      ]
+    },
+    {
+      "id": "saa4-014",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Load balancer features"
+      ],
+      "compares": "saa4-cmp-health-checks",
+      "statement": "Health checks for a Network Load Balancer target group can only be TCP connection checks.",
+      "answer": false,
+      "explanation": "False. TCP is the default, but Network Load Balancer health checks can also use HTTP or HTTPS.",
+      "simpleExplanation": "False. It can also use web checks.",
+      "simplePrompt": "An NLB can only check servers with TCP.",
+      "sources": [
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/network/target-group-health-checks.html"
+      ]
+    },
+    {
+      "id": "saa4-015",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Stateless design"
+      ],
+      "compares": "saa4-cmp-sessions",
+      "statement": "Stickiness keeps working on an Application Load Balancer target group after cross-zone balancing is turned off for that group.",
+      "answer": false,
+      "explanation": "False. Stickiness is not supported when cross-zone load balancing is off for the target group.",
+      "simpleExplanation": "False. The two settings do not work together.",
+      "simplePrompt": "On an ALB, stickiness still works with cross-zone off for the target group.",
+      "sources": [
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-target-group-attributes.html",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/userguide/how-elastic-load-balancing-works.html"
+      ]
+    },
+    {
+      "id": "saa4-016",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Load balancer features"
+      ],
+      "statement": "One EC2 instance can be registered in two Application Load Balancer target groups on different ports.",
+      "answer": true,
+      "explanation": "True. The same instance or IP address can be registered in several target groups on different ports.",
+      "simpleExplanation": "True. One server can serve two groups.",
+      "simplePrompt": "One server can be in two target groups on two ports.",
+      "sources": [
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/introduction.html"
+      ]
+    },
+    {
+      "id": "saa4-017",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Resilient design"
+      ],
+      "prompt": "A web tier needs four instances to carry its load across three AZs. It must keep that capacity if one AZ fails, without launching anything during the failure. What should you run?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Six instances, two in each of the three zones",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Five instances, spread as two, two and one",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Four instances, spread as two, one and one",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Four instances in one zone, replaced in another",
+          "correct": false
+        }
+      ],
+      "explanation": "With two instances in each of three AZs, four remain after any one AZ is lost, which is static stability.\n\"Five instances, spread as two, two and one\" is wrong: losing a zone with two leaves three, one short.\n\"Four instances, spread as two, one and one\" is wrong: losing the zone with two leaves only two until replacements launch.\n\"Four instances in one zone, replaced in another\" is wrong: that launches during the failure and loses all capacity at first.",
+      "simpleExplanation": "Six servers leave four when a zone goes.\n\"Five instances, spread as two, two and one\" is wrong: You could be left with three.\n\"Four instances, spread as two, one and one\" is wrong: You could be left with two.\n\"Four instances in one zone, replaced in another\" is wrong: Everything goes at once.",
+      "simplePrompt": "You need four servers even after one of three zones fails, with no new launches. How many?",
+      "sources": [
+        "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_withstand_component_failures_static_stability.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/auto-scaling-benefits.html"
+      ]
+    },
+    {
+      "id": "highly-available-018",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Resilient design"
+      ],
+      "prompt": "A legacy application can only run as a single instance, but it must recover automatically from instance or Availability Zone failure at the lowest cost. Which design fits?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Two instances in different AZs behind an ALB, both active",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "One larger instance that has termination protection enabled",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "An Auto Scaling group of exactly one across several AZs",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "EC2 automatic recovery on one instance in a single AZ",
+          "correct": false
+        }
+      ],
+      "explanation": "A group with a desired capacity of one replaces a failed instance and can launch it in another of its AZs.\n\"Two instances in different AZs behind an ALB, both active\" is wrong: the application can only run as one instance.\n\"One larger instance that has termination protection enabled\" is wrong: neither size nor protection brings the application back after a failure.\n\"EC2 automatic recovery on one instance in a single AZ\" is wrong: a recovered instance stays in the same AZ, so it does not cover losing that zone.",
+      "simpleExplanation": "A group of one puts a new server up, in another zone if needed.\n\"Two instances in different AZs behind an ALB, both active\" is wrong: It cannot run twice.\n\"One larger instance that has termination protection enabled\" is wrong: That does not repair anything.\n\"EC2 automatic recovery on one instance in a single AZ\" is wrong: It stays in the same zone.",
+      "simplePrompt": "An old app runs on one server only and must come back by itself, even if a zone fails. What fits cheaply?",
+      "sources": [
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/asg-capacity-limits.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/auto-scaling-benefits.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-recover.html"
+      ]
+    },
+    {
+      "id": "highly-available-008",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Auto Scaling groups"
+      ],
+      "compares": "saa4-cmp-health-checks",
+      "prompt": "The application process on some instances in an Auto Scaling group hangs while the EC2 status checks still pass, so users receive errors. Which TWO actions cause such instances to be replaced automatically?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Turn on an instance refresh for the group",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Point the target group health check at an application page",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Enable EC2 automatic recovery on each instance",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Turn on Capacity Rebalancing for the group",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Turn on ELB health checks for the Auto Scaling group",
+          "correct": true
+        }
+      ],
+      "explanation": "By default only EC2 health checks trigger replacement, so the group must use load balancer checks that actually test the application.\n\"Turn on an instance refresh for the group\" is wrong: a refresh replaces instances to roll out a change and does not watch for hung applications.\n\"Enable EC2 automatic recovery on each instance\" is wrong: recovery acts on a failed system status check, and the status checks pass here.\n\"Turn on Capacity Rebalancing for the group\" is wrong: it replaces Spot Instances on a rebalance recommendation and does not notice a hung application.",
+      "simpleExplanation": "Let the load balancer test the app, and let the group listen to it.\n\"Turn on an instance refresh for the group\" is wrong: It is for rollouts.\n\"Enable EC2 automatic recovery on each instance\" is wrong: The checks it needs already pass.\n\"Turn on Capacity Rebalancing for the group\" is wrong: It is for Spot warnings.",
+      "simplePrompt": "Apps freeze but the servers look fine. Which two steps get them replaced?",
+      "sources": [
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-health-checks.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/attach-load-balancer-asg.html",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/target-group-health-checks.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-capacity-rebalancing.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-recover.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/asg-instance-refresh.html"
+      ]
+    },
+    {
+      "id": "scalable-decoupled-008",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Stateless design"
+      ],
+      "compares": "saa4-cmp-sessions",
+      "prompt": "A web tier behind an Application Load Balancer runs in an Auto Scaling group. Instances currently keep user sessions and uploaded files on local disk, so scale-in loses data. Which TWO changes make the tier stateless?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Move the uploaded files to instance store volumes",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Store user sessions in Amazon ElastiCache",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Raise the group's minimum size to avoid scaling in",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Enable sticky sessions and keep the local state",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Store uploaded files in Amazon S3",
+          "correct": true
+        }
+      ],
+      "explanation": "A stateless tier keeps no needed data on the server, so sessions go to a shared store and large files to S3.\n\"Move the uploaded files to instance store volumes\" is wrong: that is still storage on the server that scale-in removes.\n\"Raise the group's minimum size to avoid scaling in\" is wrong: fewer removals do not protect data from failures, and the tier stays stateful.\n\"Enable sticky sessions and keep the local state\" is wrong: users stay on one instance, and its data is still lost when that instance goes.",
+      "simpleExplanation": "Move logins and files off the servers.\n\"Move the uploaded files to instance store volumes\" is wrong: It is still on the server.\n\"Raise the group's minimum size to avoid scaling in\" is wrong: Servers can still fail.\n\"Enable sticky sessions and keep the local state\" is wrong: The data is still on one server.",
+      "simplePrompt": "Servers keep logins and uploads on their own disks. Which two changes fix that?",
+      "sources": [
+        "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_mitigate_interaction_failure_stateless.html",
+        "https://aws.amazon.com/caching/"
+      ]
+    },
+    {
+      "id": "scalable-decoupled-022",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Instance lifecycle"
+      ],
+      "prompt": "An Auto Scaling group behind an Application Load Balancer is scaling in and users see failed requests on terminating instances. Which TWO actions reduce this?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Shorten the health check interval on the target group",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Set a deregistration delay that covers the longest request",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Add a launch lifecycle hook so new instances finish setup",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Change the termination policy to OldestInstance",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Add a termination lifecycle hook so instances can finish work",
+          "correct": true
+        }
+      ],
+      "explanation": "Deregistration delay lets requests in progress finish, and a termination hook pauses the instance before it is removed.\n\"Shorten the health check interval on the target group\" is wrong: faster checks find unhealthy targets sooner and do nothing for requests on instances being removed.\n\"Add a launch lifecycle hook so new instances finish setup\" is wrong: it holds instances while they launch and does nothing for ones being removed.\n\"Change the termination policy to OldestInstance\" is wrong: the policy decides which instance goes, not what happens to its requests.",
+      "simpleExplanation": "Let work finish before the server goes.\n\"Shorten the health check interval on the target group\" is wrong: Checks are not the cause.\n\"Add a launch lifecycle hook so new instances finish setup\" is wrong: It acts at launch.\n\"Change the termination policy to OldestInstance\" is wrong: It only picks which server.",
+      "simplePrompt": "Requests fail when servers are removed. Which two steps help?",
+      "sources": [
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/APIReference/API_TargetGroupAttribute.html",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-target-group-attributes.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/lifecycle-hooks.html",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/introduction.html",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/target-group-health-checks.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-termination-policies.html"
+      ]
+    },
+    {
+      "id": "scalable-decoupled-025",
+      "type": "ordering",
+      "part": "multi",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Scaling policies"
+      ],
+      "compares": "saa4-cmp-scaling-policy",
+      "prompt": "Put these events in the order they happen when a target tracking policy scales out an Auto Scaling group behind an Application Load Balancer.",
+      "steps": [
+        "The load balancer starts routing requests to the new instance",
+        "The group launches a new instance",
+        "A CloudWatch metric stays above the target value",
+        "The new instance passes the target group health checks"
+      ],
+      "correctOrder": [
+        2,
+        1,
+        3,
+        0
+      ],
+      "explanation": "The metric breaches first, the group launches, the new target must pass health checks, and then it receives requests.",
+      "simpleExplanation": "High load, new server, health check, traffic.",
+      "simplePrompt": "What happens, in order, when the group adds a server?",
+      "sources": [
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-scaling-target-tracking.html",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-target-groups.html",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/introduction.html",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/target-group-health-checks.html"
+      ]
+    },
+    {
+      "id": "perf-compute-004",
+      "type": "ordering",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Auto Scaling groups"
+      ],
+      "prompt": "Put the steps in the order you would perform them to set up an elastic EC2 fleet.",
+      "steps": [
+        "Add a target tracking scaling policy to the group",
+        "Create a launch template describing the instances",
+        "Create an Auto Scaling group that uses the launch template"
+      ],
+      "correctOrder": [
+        1,
+        2,
+        0
+      ],
+      "explanation": "The group needs a launch template to create instances from, and a scaling policy is attached to an existing group.",
+      "simpleExplanation": "Template first, then group, then policy.",
+      "simplePrompt": "In what order do you build a fleet that scales?",
+      "sources": [
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/launch-templates.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-scaling-target-tracking.html"
+      ]
+    },
+    {
+      "id": "saa4-018",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Auto Scaling groups"
+      ],
+      "prompt": "Choose TWO: what course material may still offer for defining a group's instances, and what a new AWS account must use today.",
+      "options": [
+        {
+          "id": "a",
+          "text": "A scaling plan that manages the Auto Scaling group",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A saved Elastic Beanstalk configuration",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A versioned launch template for the group",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "A launch configuration for the Auto Scaling group",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "A target group that names the AMI and instance type",
+          "correct": false
+        }
+      ],
+      "explanation": "Older course slides still list launch configurations as deprecated, but accounts created from 1 October 2024 cannot create them, so they use launch templates. The slides are older than the AWS page.\n\"A scaling plan that manages the Auto Scaling group\" is wrong: a scaling plan configures scaling and does not define how instances are launched.\n\"A saved Elastic Beanstalk configuration\" is wrong: it belongs to a Beanstalk application, not to a group that you define yourself.\n\"A target group that names the AMI and instance type\" is wrong: a target group is where the load balancer sends requests; it does not describe how to launch.",
+      "simpleExplanation": "Old slides: launch configuration. New accounts: launch template.\n\"A scaling plan that manages the Auto Scaling group\" is wrong: It is about scaling.\n\"A saved Elastic Beanstalk configuration\" is wrong: It is for Beanstalk.\n\"A target group that names the AMI and instance type\" is wrong: It only receives traffic.",
+      "simplePrompt": "Which two define a group's servers: the old course answer, and what new accounts use now?",
+      "sources": [
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/launch-templates.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/launch-configurations.html",
+        "https://docs.aws.amazon.com/autoscaling/plans/userguide/what-is-a-scaling-plan.html",
+        "https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/concepts.html",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/introduction.html"
+      ]
+    },
+    {
+      "id": "saa4-019",
+      "type": "matching",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Load balancer choice"
+      ],
+      "compares": "saa4-cmp-load-balancer",
+      "prompt": "Match each load balancer with a trait it has.",
+      "pairs": [
+        {
+          "left": "Application Load Balancer",
+          "right": "Signs users in before forwarding"
+        },
+        {
+          "left": "Network Load Balancer",
+          "right": "Takes an Elastic IP in each subnet"
+        },
+        {
+          "left": "Gateway Load Balancer",
+          "right": "Wraps traffic for appliances with GENEVE"
+        },
+        {
+          "left": "Classic Load Balancer",
+          "right": "Needs one certificate listing every name"
+        }
+      ],
+      "explanation": "Only the Application Load Balancer authenticates users here, the Network Load Balancer takes Elastic IPs, the Gateway Load Balancer uses GENEVE, and the Classic one lacks SNI.",
+      "simpleExplanation": "Sign-in, fixed address, appliance wrapping, and one certificate.",
+      "simplePrompt": "Which feature belongs to which load balancer?",
+      "sources": [
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/introduction.html",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/network/network-load-balancers.html",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/gateway/introduction.html",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/classic/elb-https-load-balancers.html"
+      ]
+    },
+    {
+      "id": "saa4-020",
+      "type": "matching",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Instance lifecycle"
+      ],
+      "compares": "saa4-cmp-fast-start",
+      "prompt": "Match each need with the Auto Scaling feature that meets it.",
+      "pairs": [
+        {
+          "left": "Roll a new AMI across the running servers",
+          "right": "Instance refresh"
+        },
+        {
+          "left": "Have prepared machines ready before demand",
+          "right": "Warm pool"
+        },
+        {
+          "left": "Copy files off a server before it is removed",
+          "right": "Termination lifecycle hook"
+        },
+        {
+          "left": "Swap a Spot server ahead of its interruption",
+          "right": "Capacity Rebalancing"
+        }
+      ],
+      "explanation": "Instance refresh rolls out changes, a warm pool shortens start-up, a termination hook pauses removal, and Capacity Rebalancing acts before a Spot interruption.",
+      "simpleExplanation": "Rollout, fast start, save before removal, early Spot swap.",
+      "simplePrompt": "Which group feature solves which problem?",
+      "sources": [
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/lifecycle-hooks.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-warm-pools.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/asg-instance-refresh.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-capacity-rebalancing.html"
+      ]
+    },
+    {
+      "id": "saa4-021",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Stateless design"
+      ],
+      "compares": "saa4-cmp-sessions",
+      "prompt": "Which TWO statements describe stickiness on a Network Load Balancer?",
+      "options": [
+        {
+          "id": "a",
+          "text": "It relies on an encrypted cookie that the balancer issues",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "It is limited to a set duration of one second to seven days",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "It can be switched on for listeners that terminate TLS",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "It decides the target from the client's source IP address",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "Clients behind one NAT address reach the same target",
+          "correct": true
+        }
+      ],
+      "explanation": "Network Load Balancer stickiness works from the source IP, so many clients behind one NAT address share a target.\n\"It relies on an encrypted cookie that the balancer issues\" is wrong: cookie-based stickiness belongs to the Application Load Balancer.\n\"It is limited to a set duration of one second to seven days\" is wrong: that duration range applies to Application Load Balancer stickiness.\n\"It can be switched on for listeners that terminate TLS\" is wrong: sticky sessions are not supported on TLS or QUIC listeners.",
+      "simpleExplanation": "It uses the caller's address.\n\"It relies on an encrypted cookie that the balancer issues\" is wrong: Cookies are used by the ALB.\n\"It is limited to a set duration of one second to seven days\" is wrong: That range is for the ALB.\n\"It can be switched on for listeners that terminate TLS\" is wrong: It does not work on TLS listeners.",
+      "simplePrompt": "Which two things are true about NLB stickiness?",
+      "sources": [
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/network/edit-target-group-attributes.html",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-target-group-attributes.html"
+      ]
+    },
+    {
+      "id": "saa4-022",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Load balancer features"
+      ],
+      "prompt": "Instances behind an Application Load Balancer must accept requests only from that load balancer. Which TWO security group rules are needed?",
+      "options": [
+        {
+          "id": "a",
+          "text": "On the instances, allow inbound from the visitors' address range",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "On the ALB, allow outbound to the instances on the needed ports",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "On the ALB, allow inbound from the instances' security group",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "On the instances, allow inbound from any address on the app port",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "On the instances, allow inbound from the ALB's security group",
+          "correct": true
+        }
+      ],
+      "explanation": "The targets allow the load balancer's security group as source, and the load balancer's group must allow the listener and health check ports towards the targets.\n\"On the instances, allow inbound from the visitors' address range\" is wrong: requests arrive from the load balancer, and this rule would open a direct path.\n\"On the ALB, allow inbound from the instances' security group\" is wrong: visitors start the connections to the load balancer, not the instances.\n\"On the instances, allow inbound from any address on the app port\" is wrong: that lets callers reach the instances without going through the load balancer.",
+      "simpleExplanation": "Servers trust the ALB group, and the ALB may send to them.\n\"On the instances, allow inbound from the visitors' address range\" is wrong: It opens a direct path.\n\"On the ALB, allow inbound from the instances' security group\" is wrong: Servers do not call the ALB here.\n\"On the instances, allow inbound from any address on the app port\" is wrong: Anyone could skip the ALB.",
+      "simplePrompt": "Only the ALB may reach the servers. Which two rules?",
+      "sources": [
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-update-security-groups.html"
+      ]
+    },
+    {
+      "id": "saa4-023",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Resilient design"
+      ],
+      "prompt": "Which TWO benefits does AWS give for replacing servers instead of changing them in place?",
+      "options": [
+        {
+          "id": "a",
+          "text": "The previous version remains for rollback",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Configuration drift between servers is reduced",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Every new server boots faster than the old one",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Releases need no extra capacity while they run",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Traffic can move without checking the new build",
+          "correct": false
+        }
+      ],
+      "explanation": "Immutable infrastructure reduces configuration drift and keeps the previous version available for rollback.\n\"Every new server boots faster than the old one\" is wrong: boot time depends on how the image is prepared, not on replacement itself.\n\"Releases need no extra capacity while they run\" is wrong: new resources are built beside the old ones, so more capacity is used for a while.\n\"Traffic can move without checking the new build\" is wrong: canary and blue/green releases exist to check a new version with limited risk.",
+      "simpleExplanation": "Servers stay alike and you can go back.\n\"Every new server boots faster than the old one\" is wrong: Replacing does not speed up boot.\n\"Releases need no extra capacity while they run\" is wrong: You run extra servers for a while.\n\"Traffic can move without checking the new build\" is wrong: You still check the new version.",
+      "simplePrompt": "Why build new servers instead of editing old ones? Pick two.",
+      "sources": [
+        "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_tracking_change_management_immutable_infrastructure.html"
+      ]
+    },
+    {
+      "id": "saa4-024",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Resilient design"
+      ],
+      "prompt": "A product page calls a recommendation service that is sometimes overloaded. Which TWO designs keep the site dependable?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Retry a few times with growing, randomized waits",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Send every call twice and use the first reply",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Lengthen the call timeout so that slow replies still arrive",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Show the product page without the suggestions",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "Queue page requests until the recommendations are back",
+          "correct": false
+        }
+      ],
+      "explanation": "Limited retries with backoff and jitter avoid piling on, and graceful degradation keeps the core page working.\n\"Send every call twice and use the first reply\" is wrong: doubling the calls adds load to a service that is already overloaded.\n\"Lengthen the call timeout so that slow replies still arrive\" is wrong: the page then waits longer on a service that is already struggling and still depends on it.\n\"Queue page requests until the recommendations are back\" is wrong: the core page then stops whenever the dependency does.",
+      "simpleExplanation": "Retry gently and show the page anyway.\n\"Send every call twice and use the first reply\" is wrong: It doubles the load.\n\"Lengthen the call timeout so that slow replies still arrive\" is wrong: The page still waits for it.\n\"Queue page requests until the recommendations are back\" is wrong: The page stops with it.",
+      "simplePrompt": "A helper service is often busy. Which two designs keep the site working?",
+      "sources": [
+        "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_mitigate_interaction_failure_graceful_degradation.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_mitigate_interaction_failure_limit_retries.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_mitigate_interaction_failure_throttle_requests.html"
+      ]
+    },
+    {
+      "id": "saa4-025",
+      "type": "ordering",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Elastic Beanstalk"
+      ],
+      "compares": "saa4-cmp-deployments",
+      "prompt": "Put the steps of an Elastic Beanstalk blue/green release in order.",
+      "steps": [
+        "Terminate the old environment",
+        "Deploy the new version to a second environment",
+        "Keep the old environment until DNS records expire",
+        "Swap the URLs of the two environments",
+        "Test the new version on its own environment URL"
+      ],
+      "correctOrder": [
+        1,
+        4,
+        3,
+        2,
+        0
+      ],
+      "explanation": "The new version is deployed and checked in a second environment before the URLs are swapped, and the old one stays until DNS records expire.",
+      "simpleExplanation": "Build the second, check it, swap, then remove the old one.",
+      "simplePrompt": "In what order do you do a two-environment release?",
+      "sources": [
+        "https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/using-features.CNAMESwap.html"
+      ]
+    },
+    {
+      "id": "saa4-026",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Load balancer choice"
+      ],
+      "compares": "saa4-cmp-load-balancer",
+      "scenarioId": "saa4-sc-01",
+      "prompt": "Which entry point fits?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A Network Load Balancer with an Elastic IP per subnet",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "An Application Load Balancer with an HTTPS listener",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A Gateway Load Balancer with an endpoint per subnet",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A Classic Load Balancer with a TCP listener per port",
+          "correct": false
+        }
+      ],
+      "explanation": "A Network Load Balancer works at layer 4 and can hold one Elastic IP per subnet, so the addresses stay fixed.\n\"An Application Load Balancer with an HTTPS listener\" is wrong: it works at layer 7 on web requests, not on a custom binary protocol.\n\"A Gateway Load Balancer with an endpoint per subnet\" is wrong: it is the entry and exit point for virtual appliances such as firewalls.\n\"A Classic Load Balancer with a TCP listener per port\" is wrong: it is reached by a DNS name that resolves to its addresses, so it gives no fixed list you control; it is also the previous generation.",
+      "simpleExplanation": "A layer 4 balancer with fixed addresses.\n\"An Application Load Balancer with an HTTPS listener\" is wrong: It is for web traffic.\n\"A Gateway Load Balancer with an endpoint per subnet\" is wrong: It is for firewall devices.\n\"A Classic Load Balancer with a TCP listener per port\" is wrong: Its addresses are not fixed.",
+      "simplePrompt": "What should the sensors connect to?",
+      "sources": [
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/network/introduction.html",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/network/network-load-balancers.html",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/introduction.html",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/gateway/introduction.html",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/classic/introduction.html",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/classic/elb-internet-facing-load-balancers.html"
+      ]
+    },
+    {
+      "id": "saa4-027",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Load balancer features"
+      ],
+      "compares": "saa4-cmp-load-balancer",
+      "scenarioId": "saa4-sc-01",
+      "prompt": "Which setting makes each sensor's own address the source of the connections the application receives?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Enable client IP preservation on the target group",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Read the X-Forwarded-For header on each instance",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Enable proxy protocol version 2 on the target group",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Switch the listener from TCP to TLS on the balancer",
+          "correct": false
+        }
+      ],
+      "explanation": "Client IP preservation is off by default for TCP IP targets; turning it on makes the target see the sensor's address.\n\"Read the X-Forwarded-For header on each instance\" is wrong: that header is added by an Application Load Balancer to web requests.\n\"Enable proxy protocol version 2 on the target group\" is wrong: it passes the client address in a header ahead of the data and does not change the source address of the connection.\n\"Switch the listener from TCP to TLS on the balancer\" is wrong: a TLS listener changes where traffic is decrypted and does not by itself reveal the sensor's address.",
+      "simpleExplanation": "Switch on the setting that keeps the sender's address.\n\"Read the X-Forwarded-For header on each instance\" is wrong: It is only for web requests on an ALB.\n\"Enable proxy protocol version 2 on the target group\" is wrong: It only adds a note with the address.\n\"Switch the listener from TCP to TLS on the balancer\" is wrong: It changes encryption only.",
+      "simplePrompt": "Which setting makes the sensor's address show as the sender of each connection to the app?",
+      "sources": [
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/network/edit-target-group-attributes.html",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/x-forwarded-headers.html",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/network/load-balancer-listeners.html"
+      ]
+    },
+    {
+      "id": "saa4-028",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Load balancer features"
+      ],
+      "compares": "saa4-cmp-load-balancer",
+      "scenarioId": "saa4-sc-02",
+      "prompt": "What satisfies the vendor?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Add a second Gateway Load Balancer endpoint for the traffic",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Keep the default 5-tuple flow stickiness on the target group",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Set flow stickiness to the 3-tuple on the target group",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Set flow stickiness to the 2-tuple on the target group",
+          "correct": true
+        }
+      ],
+      "explanation": "A Gateway Load Balancer target group can key flow stickiness on 2-tuple, the source and destination addresses, instead of the default 5-tuple.\n\"Add a second Gateway Load Balancer endpoint for the traffic\" is wrong: endpoints carry traffic to the balancer and do not decide which appliance handles a flow.\n\"Keep the default 5-tuple flow stickiness on the target group\" is wrong: it includes ports, so connections between the same pair can land on different appliances.\n\"Set flow stickiness to the 3-tuple on the target group\" is wrong: 3-tuple also keys on the transport protocol, so the same pair can be split by protocol.",
+      "simpleExplanation": "Group traffic by the two addresses only.\n\"Add a second Gateway Load Balancer endpoint for the traffic\" is wrong: Endpoints do not choose the appliance.\n\"Keep the default 5-tuple flow stickiness on the target group\" is wrong: Ports would split them up.\n\"Set flow stickiness to the 3-tuple on the target group\" is wrong: Protocol would split them up.",
+      "simplePrompt": "What setting keeps one address pair on one device?",
+      "sources": [
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/gateway/introduction.html",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/gateway/edit-target-group-attributes.html"
+      ]
+    },
+    {
+      "id": "saa4-029",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Load balancer features"
+      ],
+      "compares": "saa4-cmp-load-balancer",
+      "scenarioId": "saa4-sc-03",
+      "prompt": "What should you do?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Turn on mutual TLS on the HTTPS listener",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Attach an AWS WAF rule with an allowed IP set",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Add authentication to the ALB listener rule",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Add a listener rule that requires a custom request header",
+          "correct": false
+        }
+      ],
+      "explanation": "An Application Load Balancer can authenticate users with corporate identities before it routes a request.\n\"Turn on mutual TLS on the HTTPS listener\" is wrong: it verifies client certificates, not a sign-in with the company's identity provider.\n\"Attach an AWS WAF rule with an allowed IP set\" is wrong: it filters web requests by the address they come from and does not sign a person in.\n\"Add a listener rule that requires a custom request header\" is wrong: a header condition only chooses where a request goes and proves no identity.",
+      "simpleExplanation": "The ALB can do the sign-in itself.\n\"Turn on mutual TLS on the HTTPS listener\" is wrong: It checks certificates, not staff.\n\"Attach an AWS WAF rule with an allowed IP set\" is wrong: It checks addresses, not people.\n\"Add a listener rule that requires a custom request header\" is wrong: A header proves nothing.",
+      "simplePrompt": "How do staff sign in without changing the app?",
+      "sources": [
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/introduction.html",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/listener-rules.html",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/mutual-authentication.html",
+        "https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-ipset-match.html"
+      ]
+    },
+    {
+      "id": "saa4-030",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Stateless design"
+      ],
+      "compares": "saa4-cmp-sessions",
+      "scenarioId": "saa4-sc-04",
+      "prompt": "Which stopgap should you apply now?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Store the carts in a DynamoDB table instead of memory",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Turn on duration-based stickiness on the target group",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Raise the deregistration delay on the target group to an hour",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Turn on slow start mode for the shop's target group",
+          "correct": false
+        }
+      ],
+      "explanation": "Duration-based stickiness uses a load balancer cookie to keep a visitor on the same target, with no application change.\n\"Store the carts in a DynamoDB table instead of memory\" is wrong: it is the lasting design, but the application must be changed to use it.\n\"Raise the deregistration delay on the target group to an hour\" is wrong: it only gives leaving targets more time to finish requests.\n\"Turn on slow start mode for the shop's target group\" is wrong: slow start ramps a new target's share of requests and does not keep a visitor on one instance.",
+      "simpleExplanation": "The balancer keeps each visitor on one server.\n\"Store the carts in a DynamoDB table instead of memory\" is wrong: It needs code changes.\n\"Raise the deregistration delay on the target group to an hour\" is wrong: It is only for servers that leave.\n\"Turn on slow start mode for the shop's target group\" is wrong: It does not keep visitors in place.",
+      "simplePrompt": "What quick fix needs no code change?",
+      "sources": [
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-target-group-attributes.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_mitigate_interaction_failure_stateless.html",
+        "https://aws.amazon.com/caching/",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/APIReference/API_TargetGroupAttribute.html"
+      ]
+    },
+    {
+      "id": "saa4-031",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Stateless design"
+      ],
+      "compares": "saa4-cmp-sessions",
+      "scenarioId": "saa4-sc-05",
+      "prompt": "Which design meets this goal?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Write the carts to each instance's own EBS volume",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Keep the carts in a shared ElastiCache session store",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Add a termination hook that waits for carts to empty",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Extend the stickiness duration to the full seven days",
+          "correct": false
+        }
+      ],
+      "explanation": "A central session store keeps the data outside the web instances, so any of them can serve the visitor; to survive an AZ loss the store also needs a replica in another AZ.\n\"Write the carts to each instance's own EBS volume\" is wrong: other instances cannot use that data, and the tier stays stateful.\n\"Add a termination hook that waits for carts to empty\" is wrong: it delays planned removal and does not help when an instance or AZ fails.\n\"Extend the stickiness duration to the full seven days\" is wrong: a longer pin still loses the cart when that instance is replaced.",
+      "simpleExplanation": "Keep carts in a shared store.\n\"Write the carts to each instance's own EBS volume\" is wrong: The data stays with one server.\n\"Add a termination hook that waits for carts to empty\" is wrong: Failures do not wait.\n\"Extend the stickiness duration to the full seven days\" is wrong: The server can still be lost.",
+      "simplePrompt": "Carts must survive a lost server. What design?",
+      "sources": [
+        "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_mitigate_interaction_failure_stateless.html",
+        "https://aws.amazon.com/caching/",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-target-group-attributes.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/lifecycle-hooks.html",
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/AutoFailover.html"
+      ]
+    },
+    {
+      "id": "saa4-032",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Stateless design"
+      ],
+      "compares": "saa4-cmp-sessions",
+      "scenarioId": "saa4-sc-06",
+      "prompt": "Which change fixes the imbalance for good?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Move the listener to TLS and keep the stickiness turned on",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Register the same targets under a second port in the group",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Switch the load balancer to cookie stickiness for this service",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Turn off stickiness and share session state between targets",
+          "correct": true
+        }
+      ],
+      "explanation": "Source IP stickiness sends everyone behind that shared gateway to one target; removing it needs the session state to be shared.\n\"Move the listener to TLS and keep the stickiness turned on\" is wrong: sticky sessions are not supported on TLS listeners.\n\"Register the same targets under a second port in the group\" is wrong: the customer's address is still pinned by source IP, so adding entries does not split its traffic by machine.\n\"Switch the load balancer to cookie stickiness for this service\" is wrong: Network Load Balancer stickiness is by source IP, not by cookie.",
+      "simpleExplanation": "Stop pinning by address and share the session data.\n\"Move the listener to TLS and keep the stickiness turned on\" is wrong: That combination is not allowed.\n\"Register the same targets under a second port in the group\" is wrong: The pinning stays.\n\"Switch the load balancer to cookie stickiness for this service\" is wrong: An NLB does not use cookies.",
+      "simplePrompt": "One server gets a whole company's traffic. What fixes it?",
+      "sources": [
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/network/edit-target-group-attributes.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_mitigate_interaction_failure_stateless.html",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/introduction.html"
+      ]
+    },
+    {
+      "id": "saa4-033",
+      "type": "scenario",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Scaling policies"
+      ],
+      "compares": "saa4-cmp-scaling-policy",
+      "scenarioId": "saa4-sc-07",
+      "prompt": "Choose TWO: what the course may expect to be holding the group back, and what AWS recommends today.",
+      "options": [
+        {
+          "id": "a",
+          "text": "Scheduled scaling actions sized for each expected spike",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Target tracking or step scaling with instance warmup",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "The rule that all scaling policies must agree first",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Availability Zone rebalancing holding launches",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "The cooldown that follows each scaling activity",
+          "correct": true
+        }
+      ],
+      "explanation": "The 300 second default cooldown holds back simple scaling, and AWS now advises target tracking or step scaling with a default instance warmup instead. The slides are older than the AWS page.\n\"Scheduled scaling actions sized for each expected spike\" is wrong: scheduled actions fit changes whose time is known in advance, and nothing here says these are.\n\"The rule that all scaling policies must agree first\" is wrong: that rule governs scaling in with target tracking, not adding instances.\n\"Availability Zone rebalancing holding launches\" is wrong: rebalancing launches before it terminates and is not what pauses scaling here.",
+      "simpleExplanation": "Old notes: cooldown. Now: better policy types with warmup.\n\"Scheduled scaling actions sized for each expected spike\" is wrong: No spike times are known.\n\"The rule that all scaling policies must agree first\" is wrong: It is about removing servers.\n\"Availability Zone rebalancing holding launches\" is wrong: Zone balancing is not the cause.",
+      "simplePrompt": "Which two: the course answer for the wait, and the advice now?",
+      "sources": [
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-scaling-simple-step.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-scaling-cooldowns.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-default-instance-warmup.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-scheduled-scaling.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-scaling-target-tracking.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/auto-scaling-benefits.html"
+      ]
+    },
+    {
+      "id": "saa4-034",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Scaling policies"
+      ],
+      "compares": "saa4-cmp-scaling-policy",
+      "scenarioId": "saa4-sc-08",
+      "prompt": "What should you change to add capacity?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Lengthen the default instance warmup",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Raise the maximum capacity of the group",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Lower the CPU target value of the policy",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Add a step scaling policy for high CPU",
+          "correct": false
+        }
+      ],
+      "explanation": "Target tracking and step scaling policies cannot push desired capacity past the maximum, so the maximum has to be raised.\n\"Lengthen the default instance warmup\" is wrong: it delays counting a new instance's metrics and leaves the maximum where it is.\n\"Lower the CPU target value of the policy\" is wrong: the policy asks for more, but it cannot pass the maximum.\n\"Add a step scaling policy for high CPU\" is wrong: another policy is bound by the same maximum.",
+      "simpleExplanation": "Raise the upper limit.\n\"Lengthen the default instance warmup\" is wrong: The limit stays.\n\"Lower the CPU target value of the policy\" is wrong: The limit still applies.\n\"Add a step scaling policy for high CPU\" is wrong: The limit still applies.",
+      "simplePrompt": "The group is full and busy. What adds servers?",
+      "sources": [
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/asg-capacity-limits.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-scaling-simple-step.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-scaling-cooldowns.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-default-instance-warmup.html"
+      ]
+    },
+    {
+      "id": "saa4-035",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Scaling policies"
+      ],
+      "compares": "saa4-cmp-scaling-policy",
+      "scenarioId": "saa4-sc-09",
+      "prompt": "Which setup meets this?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Step scaling driven by a high CPU CloudWatch alarm",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Scheduled actions built from last week's timetable",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Predictive scaling set to forecast-and-scale mode",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Predictive scaling left in its forecast-only mode",
+          "correct": true
+        }
+      ],
+      "explanation": "Predictive scaling starts in forecast-only mode, which produces forecasts without scaling.\n\"Step scaling driven by a high CPU CloudWatch alarm\" is wrong: it reacts to a breach and changes capacity without forecasting.\n\"Scheduled actions built from last week's timetable\" is wrong: they change capacity and give no forecast to study.\n\"Predictive scaling set to forecast-and-scale mode\" is wrong: that mode acts on the forecasts straight away.",
+      "simpleExplanation": "Forecast only, do not act yet.\n\"Step scaling driven by a high CPU CloudWatch alarm\" is wrong: It only reacts.\n\"Scheduled actions built from last week's timetable\" is wrong: They change servers and forecast nothing.\n\"Predictive scaling set to forecast-and-scale mode\" is wrong: It acts on them.",
+      "simplePrompt": "They want to watch first and act later. What setup?",
+      "sources": [
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/predictive-scaling-policy-overview.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-predictive-scaling.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-scheduled-scaling.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-scaling-simple-step.html"
+      ]
+    },
+    {
+      "id": "saa4-036",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Load balancer features"
+      ],
+      "compares": "saa4-cmp-health-checks",
+      "scenarioId": "saa4-sc-10",
+      "prompt": "What does the Application Load Balancer do with incoming requests meanwhile?",
+      "options": [
+        {
+          "id": "a",
+          "text": "It moves them to targets in another target group",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "It returns errors to callers and forwards nothing",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "It holds them in a queue for the whole database pause",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "It sends them to all the targets despite the checks",
+          "correct": true
+        }
+      ],
+      "explanation": "When all targets in a group are unhealthy, an Application Load Balancer fails open and sends requests to all of them.\n\"It moves them to targets in another target group\" is wrong: the listener rule still chooses the same group.\n\"It returns errors to callers and forwards nothing\" is wrong: rejecting is not what happens when the whole group is unhealthy.\n\"It holds them in a queue for the whole database pause\" is wrong: it does not wait for the targets to recover; with all of them unhealthy it uses them all.",
+      "simpleExplanation": "It still sends requests to all servers.\n\"It moves them to targets in another target group\" is wrong: The rule does not switch groups.\n\"It returns errors to callers and forwards nothing\" is wrong: It does not reject them.\n\"It holds them in a queue for the whole database pause\" is wrong: It does not wait.",
+      "simplePrompt": "All targets fail checks. What happens to requests?",
+      "sources": [
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/target-group-health-checks.html",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/introduction.html"
+      ]
+    },
+    {
+      "id": "saa4-037",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Auto Scaling groups"
+      ],
+      "compares": "saa4-cmp-health-checks",
+      "scenarioId": "saa4-sc-10",
+      "prompt": "Which change stops ELB health checks from replacing healthy servers during such pauses?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Switch the check to HTTPS while keeping the database query",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Lengthen the grace period to cover a pause of two minutes",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Shorten the health check interval to spot recovery sooner",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Check a page that tests the web server without the database",
+          "correct": true
+        }
+      ],
+      "explanation": "A check that tests only the web server keeps a dependency fault from marking the instances unhealthy.\n\"Switch the check to HTTPS while keeping the database query\" is wrong: the protocol does not change what the page depends on.\n\"Lengthen the grace period to cover a pause of two minutes\" is wrong: the grace period applies to newly launched instances, not ones already in service.\n\"Shorten the health check interval to spot recovery sooner\" is wrong: the check still queries the database, so failures are just noticed faster.",
+      "simpleExplanation": "Do not test the database in the server's health check.\n\"Switch the check to HTTPS while keeping the database query\" is wrong: The page still depends on the database.\n\"Lengthen the grace period to cover a pause of two minutes\" is wrong: It is only for new servers.\n\"Shorten the health check interval to spot recovery sooner\" is wrong: The check would still fail.",
+      "simplePrompt": "How do you stop good servers being replaced when the database pauses?",
+      "sources": [
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/target-group-health-checks.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/attach-load-balancer-asg.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/health-check-grace-period.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_mitigate_interaction_failure_graceful_degradation.html"
+      ]
+    },
+    {
+      "id": "saa4-038",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Scaling policies"
+      ],
+      "compares": "saa4-cmp-scaling-service",
+      "scenarioId": "saa4-sc-11",
+      "prompt": "What should manage the task count?",
+      "options": [
+        {
+          "id": "a",
+          "text": "An ECS task placement strategy for the service",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "An Elastic Beanstalk load-balanced environment",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "An EC2 Auto Scaling group with target tracking",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Application Auto Scaling with target tracking",
+          "correct": true
+        }
+      ],
+      "explanation": "Application Auto Scaling scales ECS services and offers target tracking.\n\"An ECS task placement strategy for the service\" is wrong: strategies shape where tasks are placed and which are stopped, not how many run.\n\"An Elastic Beanstalk load-balanced environment\" is wrong: it deploys and scales an application that Beanstalk manages, not this existing service.\n\"An EC2 Auto Scaling group with target tracking\" is wrong: it adds and removes EC2 instances, not tasks in this service.",
+      "simpleExplanation": "The service for scaling things other than EC2 groups.\n\"An ECS task placement strategy for the service\" is wrong: It places tasks, it does not count them.\n\"An Elastic Beanstalk load-balanced environment\" is wrong: It is for Beanstalk apps.\n\"An EC2 Auto Scaling group with target tracking\" is wrong: It manages servers, not containers.",
+      "simplePrompt": "What adds and removes the containers?",
+      "sources": [
+        "https://docs.aws.amazon.com/autoscaling/application/userguide/what-is-application-auto-scaling.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/asg-capacity-limits.html",
+        "https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/Welcome.html",
+        "https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/using-features-managing-env-types.html",
+        "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task-placement-strategies.html"
+      ]
+    },
+    {
+      "id": "saa4-039",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Scaling policies"
+      ],
+      "compares": "saa4-cmp-scaling-service",
+      "scenarioId": "saa4-sc-12",
+      "prompt": "Which tool is built for this?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A scaling plan in AWS Auto Scaling",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "A target tracking policy on one group",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A tag-based group in AWS Resource Groups",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A launch template shared by the groups",
+          "correct": false
+        }
+      ],
+      "explanation": "AWS Auto Scaling scaling plans configure scaling for tagged or CloudFormation-grouped resources across services.\n\"A target tracking policy on one group\" is wrong: it acts on the resource it is attached to.\n\"A tag-based group in AWS Resource Groups\" is wrong: it collects resources that match a tag query and does not set up their scaling.\n\"A launch template shared by the groups\" is wrong: it describes how to launch EC2 instances, not scaling across services.",
+      "simpleExplanation": "A scaling plan covers many resources at once.\n\"A target tracking policy on one group\" is wrong: It covers one thing.\n\"A tag-based group in AWS Resource Groups\" is wrong: It only groups things.\n\"A launch template shared by the groups\" is wrong: It only describes servers.",
+      "simplePrompt": "One place to set scaling for all tagged resources. Which tool?",
+      "sources": [
+        "https://docs.aws.amazon.com/autoscaling/plans/userguide/what-is-a-scaling-plan.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/launch-templates.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-scaling-target-tracking.html",
+        "https://docs.aws.amazon.com/ARG/latest/userguide/resource-groups.html"
+      ]
+    },
+    {
+      "id": "saa4-040",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Scaling policies"
+      ],
+      "compares": "saa4-cmp-scaling-service",
+      "scenarioId": "saa4-sc-13",
+      "prompt": "Where should they configure it?",
+      "options": [
+        {
+          "id": "a",
+          "text": "In a scaling plan built from a CloudFormation stack",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "As a policy in Application Auto Scaling",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "As a policy attached directly to the group",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "As a scheduled action created on the group",
+          "correct": false
+        }
+      ],
+      "explanation": "For predictive scaling alone, AWS strongly recommends a policy set directly on the resource.\n\"In a scaling plan built from a CloudFormation stack\" is wrong: a plan built from a stack is for configuring many related resources together.\n\"As a policy in Application Auto Scaling\" is wrong: that service covers resources such as ECS services and DynamoDB, not instances of this group.\n\"As a scheduled action created on the group\" is wrong: it sets fixed capacity on a timetable and forecasts nothing.",
+      "simpleExplanation": "Put the rule on the group itself.\n\"In a scaling plan built from a CloudFormation stack\" is wrong: It is for many resources.\n\"As a policy in Application Auto Scaling\" is wrong: It is for other resources.\n\"As a scheduled action created on the group\" is wrong: It does not forecast.",
+      "simplePrompt": "Only predictive scaling is needed for one group. Where do you set it?",
+      "sources": [
+        "https://docs.aws.amazon.com/autoscaling/plans/userguide/what-is-a-scaling-plan.html",
+        "https://docs.aws.amazon.com/autoscaling/application/userguide/what-is-application-auto-scaling.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-scheduled-scaling.html"
+      ]
+    },
+    {
+      "id": "saa4-041",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Elastic Beanstalk"
+      ],
+      "compares": "saa4-cmp-deployments",
+      "scenarioId": "saa4-sc-14",
+      "prompt": "Which deployment policy fits?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Immutable with a second fleet",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Rolling with additional batch",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "All at once across the fleet",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Rolling without an extra batch",
+          "correct": false
+        }
+      ],
+      "explanation": "Rolling with an additional batch starts extra instances first, so full capacity is kept while batches are updated.\n\"Immutable with a second fleet\" is wrong: it keeps capacity but launches a full new set, which costs more.\n\"All at once across the fleet\" is wrong: the whole fleet is updated together rather than batch by batch.\n\"Rolling without an extra batch\" is wrong: capacity drops while each batch is out of service.",
+      "simpleExplanation": "Add one batch, then update in turns.\n\"Immutable with a second fleet\" is wrong: It doubles servers for a while.\n\"All at once across the fleet\" is wrong: Everything updates together.\n\"Rolling without an extra batch\" is wrong: Capacity drops.",
+      "simplePrompt": "Keep full capacity, update in steps, spend little. Which policy?",
+      "sources": [
+        "https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/using-features.rolling-version-deploy.html",
+        "https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/using-features.deploy-existing-version.html"
+      ]
+    },
+    {
+      "id": "saa4-042",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Elastic Beanstalk"
+      ],
+      "compares": "saa4-cmp-deployments",
+      "scenarioId": "saa4-sc-15",
+      "prompt": "Which deployment policy meets this?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Rolling with additional batch",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Immutable deployment",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Rolling deployment",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "All at once deployment",
+          "correct": false
+        }
+      ],
+      "explanation": "An immutable deployment launches a full new set in a second Auto Scaling group and removes it if health checks fail.\n\"Rolling with additional batch\" is wrong: it keeps capacity but still updates the existing instances.\n\"Rolling deployment\" is wrong: it deploys onto the existing instances batch by batch.\n\"All at once deployment\" is wrong: it updates every running instance together.",
+      "simpleExplanation": "A separate new set that is thrown away on failure.\n\"Rolling with additional batch\" is wrong: It still changes running servers.\n\"Rolling deployment\" is wrong: It changes running servers.\n\"All at once deployment\" is wrong: It changes running servers.",
+      "simplePrompt": "New version on new servers only, gone if it fails. Which policy?",
+      "sources": [
+        "https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/using-features.rolling-version-deploy.html",
+        "https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/using-features.deploy-existing-version.html"
+      ]
+    },
+    {
+      "id": "saa4-043",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Elastic Beanstalk"
+      ],
+      "compares": "saa4-cmp-deployments",
+      "scenarioId": "saa4-sc-16",
+      "prompt": "Which setup does this?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Traffic splitting with a Network Load Balancer",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Traffic splitting with an Application Load Balancer",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "An immutable release in a single-instance environment",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A rolling release with a batch size of one tenth",
+          "correct": false
+        }
+      ],
+      "explanation": "Traffic splitting sends a chosen percentage of traffic to the new version, and it needs an Application Load Balancer.\n\"Traffic splitting with a Network Load Balancer\" is wrong: traffic splitting needs an Application Load Balancer.\n\"An immutable release in a single-instance environment\" is wrong: it replaces the version for every visitor once healthy.\n\"A rolling release with a batch size of one tenth\" is wrong: batches set how many instances update at a time and the rollout continues without an evaluation share.",
+      "simpleExplanation": "A canary release with an ALB.\n\"Traffic splitting with a Network Load Balancer\" is wrong: It needs the other balancer type.\n\"An immutable release in a single-instance environment\" is wrong: Everyone moves at once.\n\"A rolling release with a batch size of one tenth\" is wrong: It just updates in steps.",
+      "simplePrompt": "Try the new version on a few visitors. What setup?",
+      "sources": [
+        "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_tracking_change_management_immutable_infrastructure.html",
+        "https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/using-features.rolling-version-deploy.html",
+        "https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/using-features.deploy-existing-version.html",
+        "https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/using-features-managing-env-types.html"
+      ]
+    },
+    {
+      "id": "saa4-044",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Instance lifecycle"
+      ],
+      "compares": "saa4-cmp-fast-start",
+      "scenarioId": "saa4-sc-17",
+      "prompt": "Which approach meets both wishes?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Add a warm pool of stopped instances to the group",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Run the same script from a launch lifecycle hook",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Build a pre-baked AMI with EC2 Image Builder",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Turn on predictive scaling for the server group",
+          "correct": false
+        }
+      ],
+      "explanation": "Installing the software into the image beforehand shortens every launch, and EC2 Image Builder can automate the builds.\n\"Add a warm pool of stopped instances to the group\" is wrong: it shortens scale-out but keeps prepared instances waiting.\n\"Run the same script from a launch lifecycle hook\" is wrong: the software is still installed during each launch.\n\"Turn on predictive scaling for the server group\" is wrong: it launches earlier before expected demand and does not shorten a launch.",
+      "simpleExplanation": "Put the software in the image.\n\"Add a warm pool of stopped instances to the group\" is wrong: It keeps spares ready.\n\"Run the same script from a launch lifecycle hook\" is wrong: It still installs every time.\n\"Turn on predictive scaling for the server group\" is wrong: Launches stay just as long.",
+      "simplePrompt": "New servers spend long installing software, and no spares may wait. What helps?",
+      "sources": [
+        "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_tracking_change_management_immutable_infrastructure.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-warm-pools.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/lifecycle-hooks.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-predictive-scaling.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/user-data.html"
+      ]
+    },
+    {
+      "id": "saa4-045",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Instance lifecycle"
+      ],
+      "compares": "saa4-cmp-deployments",
+      "scenarioId": "saa4-sc-17",
+      "prompt": "How should a new release reach the running servers in stages, with a pause to check partway?",
+      "options": [
+        {
+          "id": "a",
+          "text": "An instance refresh that has checkpoints",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "A warm pool kept in the running state",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A termination policy for oldest instances",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "An immutable Elastic Beanstalk deployment",
+          "correct": false
+        }
+      ],
+      "explanation": "An instance refresh replaces instances to roll out a new AMI, and checkpoints pause it after a set percentage.\n\"A warm pool kept in the running state\" is wrong: it holds prepared instances for scale-out and stages no rollout.\n\"A termination policy for oldest instances\" is wrong: it only decides what goes first when the group scales in.\n\"An immutable Elastic Beanstalk deployment\" is wrong: it launches a full new set for a Beanstalk environment, without a partway pause in a group you manage.",
+      "simpleExplanation": "Refresh in steps with pauses.\n\"A warm pool kept in the running state\" is wrong: It is not a rollout.\n\"A termination policy for oldest instances\" is wrong: It acts only on scale-in.\n\"An immutable Elastic Beanstalk deployment\" is wrong: It is a Beanstalk release, all new at once.",
+      "simplePrompt": "How do you roll a new release onto running servers with a check in the middle?",
+      "sources": [
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/asg-instance-refresh.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/instance-refresh-overview.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-termination-policies.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-warm-pools.html",
+        "https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/using-features.rolling-version-deploy.html"
+      ]
+    },
+    {
+      "id": "saa4-046",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Instance lifecycle"
+      ],
+      "compares": "saa4-cmp-fast-start",
+      "scenarioId": "saa4-sc-18",
+      "prompt": "What must change before the pool can be added?",
+      "options": [
+        {
+          "id": "a",
+          "text": "The pool needs the group to stop using Spot",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "The pool must keep its instances running",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "The pool needs the group to use one instance type",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "The pool needs Capacity Rebalancing turned on",
+          "correct": false
+        }
+      ],
+      "explanation": "Warm pools do not support Spot Instances in mixed instances groups, so keeping the pool means giving up Spot in this group.\n\"The pool must keep its instances running\" is wrong: the pool can be stopped, hibernated or running; the state does not lift the Spot limit.\n\"The pool needs the group to use one instance type\" is wrong: several On-Demand types can be used with a warm pool if they are not weighted, so the limit concerns Spot.\n\"The pool needs Capacity Rebalancing turned on\" is wrong: it replaces Spot Instances before interruption and does not lift the warm pool limit.",
+      "simpleExplanation": "A warm pool and mixed Spot do not go together.\n\"The pool must keep its instances running\" is wrong: State does not matter here.\n\"The pool needs the group to use one instance type\" is wrong: Several types are fine if they are not weighted and use no Spot.\n\"The pool needs Capacity Rebalancing turned on\" is wrong: It does not remove the limit.",
+      "simplePrompt": "What must change before the pool can be added?",
+      "sources": [
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-warm-pools.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/launch-templates.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-capacity-rebalancing.html"
+      ]
+    },
+    {
+      "id": "saa4-047",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Instance lifecycle"
+      ],
+      "compares": "saa4-cmp-fast-start",
+      "scenarioId": "saa4-sc-19",
+      "prompt": "How should the pool be configured?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Keep the pool's instances in the Stopped state",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Keep the pool's instances in the Running state",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Keep the pool's instances as Spot requests",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Raise the group's minimum size instead of a pool",
+          "correct": false
+        }
+      ],
+      "explanation": "Stopped instances in a warm pool are already initialized while cutting instance cost.\n\"Keep the pool's instances in the Running state\" is wrong: running instances are ready but cost more while they wait.\n\"Keep the pool's instances as Spot requests\" is wrong: warm pools are about instance states, and do not support Spot in mixed groups.\n\"Raise the group's minimum size instead of a pool\" is wrong: extra in-service instances are billed as running servers.",
+      "simpleExplanation": "Keep them prepared but switched off.\n\"Keep the pool's instances in the Running state\" is wrong: Running costs more.\n\"Keep the pool's instances as Spot requests\" is wrong: Spot is not a pool state.\n\"Raise the group's minimum size instead of a pool\" is wrong: Those servers run all the time.",
+      "simplePrompt": "Which pool state is cheap to keep?",
+      "sources": [
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-warm-pools.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/asg-capacity-limits.html"
+      ]
+    }
+  ]
+}

@@ -412,6 +412,230 @@
         "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-overview-DSN-queries-to-vpc.html",
         "https://docs.aws.amazon.com/vpc/latest/privatelink/privatelink-access-aws-services.html"
       ]
+    },
+    {
+      "id": "saa4-fc-01",
+      "term": "Sticky sessions",
+      "definition": "Sending the requests of one client to the same target each time.",
+      "distractors": [
+        "Spreading the requests that each node receives over targets in all zones.",
+        "Letting requests in progress finish before a target is removed."
+      ],
+      "topicId": "elastic-architectures",
+      "sources": [
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-target-group-attributes.html",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/userguide/how-elastic-load-balancing-works.html"
+      ]
+    },
+    {
+      "id": "saa4-fc-02",
+      "term": "Cross-zone load balancing",
+      "definition": "Each load balancer node can send to targets in every enabled zone.",
+      "distractors": [
+        "Moving load balancer traffic away from a zone that is currently impaired.",
+        "Launching instances so that each zone holds a similar number."
+      ],
+      "topicId": "elastic-architectures",
+      "sources": [
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/userguide/how-elastic-load-balancing-works.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/auto-scaling-benefits.html"
+      ]
+    },
+    {
+      "id": "saa4-fc-03",
+      "term": "Server Name Indication",
+      "definition": "The client names the host, so the right certificate is sent.",
+      "distractors": [
+        "One certificate lists many host names that are all served together.",
+        "A header tells the server the client's address."
+      ],
+      "topicId": "elastic-architectures",
+      "sources": [
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/https-listener-certificates.html",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/classic/elb-https-load-balancers.html",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/x-forwarded-headers.html"
+      ]
+    },
+    {
+      "id": "saa4-fc-04",
+      "term": "Slow start mode",
+      "definition": "The share of requests for a new target rises step by step over a set time.",
+      "distractors": [
+        "A new instance's metrics are left out of the group until it has had time to settle.",
+        "A new instance is not judged by health checks for a set time."
+      ],
+      "topicId": "elastic-architectures",
+      "sources": [
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-target-group-attributes.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-default-instance-warmup.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/health-check-grace-period.html"
+      ]
+    },
+    {
+      "id": "saa4-fc-05",
+      "term": "Health check grace period",
+      "definition": "Time a new instance gets before failed checks count.",
+      "distractors": [
+        "Time a leaving target gets to finish the requests it holds.",
+        "Time simple scaling waits to act again."
+      ],
+      "topicId": "elastic-architectures",
+      "sources": [
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/health-check-grace-period.html",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-target-group-attributes.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-scaling-cooldowns.html"
+      ]
+    },
+    {
+      "id": "saa4-fc-06",
+      "term": "Lifecycle hook",
+      "definition": "A pause during instance launch or termination so that work can be done.",
+      "distractors": [
+        "A schedule that changes the capacity of the group at a time that you have chosen.",
+        "A rule choosing which instance is removed when scaling in."
+      ],
+      "topicId": "elastic-architectures",
+      "sources": [
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/lifecycle-hooks.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-scheduled-scaling.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-termination-policies.html"
+      ]
+    },
+    {
+      "id": "saa4-fc-07",
+      "term": "Warm pool",
+      "definition": "Prepared instances held aside to shorten scale-out.",
+      "distractors": [
+        "Extra in-service instances spread over other zones beforehand.",
+        "Spot replacements started on a warning."
+      ],
+      "topicId": "elastic-architectures",
+      "sources": [
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-warm-pools.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_withstand_component_failures_static_stability.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-capacity-rebalancing.html"
+      ]
+    },
+    {
+      "id": "saa4-fc-08",
+      "term": "Instance refresh",
+      "definition": "Replacing the running instances of a group to roll out a new change.",
+      "distractors": [
+        "Moving an instance with failed hardware to a new host while keeping its ID.",
+        "Spreading a group's instances evenly over its zones again."
+      ],
+      "topicId": "elastic-architectures",
+      "sources": [
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/asg-instance-refresh.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-recover.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/auto-scaling-benefits.html"
+      ]
+    },
+    {
+      "id": "saa4-fc-09",
+      "term": "Default instance warmup",
+      "definition": "Wait before a new instance's metrics are counted.",
+      "distractors": [
+        "Wait before a new target gets its full share of requests.",
+        "Wait before checks can replace it."
+      ],
+      "topicId": "elastic-architectures",
+      "sources": [
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-default-instance-warmup.html",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-target-group-attributes.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/health-check-grace-period.html"
+      ]
+    },
+    {
+      "id": "saa4-fc-10",
+      "term": "Stateless application",
+      "definition": "Its servers keep no needed data between requests.",
+      "distractors": [
+        "Its servers are changed only by building new ones.",
+        "Its servers can lose a zone without new launches."
+      ],
+      "topicId": "elastic-architectures",
+      "sources": [
+        "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_mitigate_interaction_failure_stateless.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_tracking_change_management_immutable_infrastructure.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_withstand_component_failures_static_stability.html"
+      ]
+    },
+    {
+      "id": "saa4-fc-11",
+      "term": "Immutable infrastructure",
+      "definition": "Servers are never changed where they run; new ones replace them.",
+      "distractors": [
+        "Running servers are updated a batch at a time while others stay in service.",
+        "Servers are resized upward as demand on them grows."
+      ],
+      "topicId": "elastic-architectures",
+      "sources": [
+        "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_tracking_change_management_immutable_infrastructure.html",
+        "https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/using-features.deploy-existing-version.html"
+      ]
+    },
+    {
+      "id": "saa4-fc-12",
+      "term": "Static stability",
+      "definition": "Spare capacity is running before any failure happens.",
+      "distractors": [
+        "Failed capacity is relaunched after a fault is detected.",
+        "Capacity is added ahead of a forecast daily rise."
+      ],
+      "topicId": "elastic-architectures",
+      "sources": [
+        "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_withstand_component_failures_static_stability.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/predictive-scaling-policy-overview.html"
+      ]
+    },
+    {
+      "id": "saa4-svc-aws-auto-scaling",
+      "term": "AWS Auto Scaling",
+      "definition": "Configures scaling for whole groups of related resources with one plan.",
+      "distractors": [
+        "Scales tables, container services and database replicas one resource at a time.",
+        "Keeps a chosen number of EC2 instances running in a group."
+      ],
+      "topicId": "elastic-architectures",
+      "deck": "services",
+      "sources": [
+        "https://docs.aws.amazon.com/autoscaling/plans/userguide/what-is-a-scaling-plan.html",
+        "https://docs.aws.amazon.com/autoscaling/application/userguide/what-is-application-auto-scaling.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/asg-capacity-limits.html"
+      ]
+    },
+    {
+      "id": "saa4-svc-application-auto-scaling",
+      "term": "Application Auto Scaling",
+      "definition": "Scales resources such as ECS services and DynamoDB.",
+      "distractors": [
+        "Scales only the EC2 instances that are held in an Auto Scaling group.",
+        "Plans scaling for tagged resources as one set."
+      ],
+      "topicId": "elastic-architectures",
+      "deck": "services",
+      "sources": [
+        "https://docs.aws.amazon.com/autoscaling/application/userguide/what-is-application-auto-scaling.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/what-is-amazon-ec2-auto-scaling.html",
+        "https://docs.aws.amazon.com/autoscaling/plans/userguide/what-is-a-scaling-plan.html"
+      ]
+    },
+    {
+      "id": "saa4-svc-image-builder",
+      "term": "EC2 Image Builder",
+      "definition": "Automates the building of pre-baked machine images.",
+      "distractors": [
+        "Stores versioned settings used to launch new instances.",
+        "Holds spare instances ready to go."
+      ],
+      "topicId": "elastic-architectures",
+      "deck": "services",
+      "sources": [
+        "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_tracking_change_management_immutable_infrastructure.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/launch-templates.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-warm-pools.html"
+      ]
     }
   ]
 }
