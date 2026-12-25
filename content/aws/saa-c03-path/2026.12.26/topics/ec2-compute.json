@@ -1,0 +1,2639 @@
+{
+  "schemaVersion": 1,
+  "topicId": "ec2-compute",
+  "domainId": "cost",
+  "name": "EC2 and purchasing options",
+  "lesson": {
+    "summary": "EC2 choices are two questions: which machine and how to pay. Pick the family by the resource the work runs out of, then size it from real metrics. Pay On-Demand for irregular work, commit with Savings Plans or Reserved Instances for the steady part, and use Spot for work that can be interrupted. A Savings Plan or regional Reserved Instance does not hold capacity: use a Capacity Reservation or zonal Reserved Instance for that. Placement groups, stop or hibernate, and the way you connect complete the design.",
+    "simpleSummary": "First choose the kind of server, then how to pay for it. Pay as you go for uneven work. Promise to spend for the part that always runs. Use cheap spare capacity for work that can restart. A discount alone usually does not save you a place; a reservation does.",
+    "mnemonic": "Fit the machine, commit the steady, Spot the restartable, reserve what must launch.",
+    "keyPoints": [
+      "Spot is up to 90% off; be flexible across at least 10 instance types and all AZs where possible.",
+      "Compute Savings Plans reach Fargate and Lambda; EC2 Instance Savings Plans fix a family and Region.",
+      "Regional Reserved Instances discount without reserving; zonal ones reserve in one AZ.",
+      "Capacity Reservations are billed used or not; Capacity Blocks are paid up front for ML.",
+      "Dedicated Host: sockets and cores for licences. Dedicated Instance: isolation, billed per instance.",
+      "Cluster for speed, spread for a few critical servers, partition for large data stores.",
+      "Stop loses memory; hibernate saves it; terminate deletes the root volume by default.",
+      "Public IPv4 addresses that AWS provides are charged, in use or idle.",
+      "Compute Optimizer suggests sizes from 14 days of metrics by default, after you opt in.",
+      "For non-production, Instance Scheduler on AWS (formerly AWS Instance Scheduler) can stop servers outside working hours."
+    ],
+    "docLinks": [
+      "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/capacity-blocks-pricing-billing.html",
+      "https://docs.aws.amazon.com/savingsplans/latest/userguide/plan-types.html",
+      "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/spot-best-practices.html",
+      "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-capacity-reservations.html",
+      "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/placement-strategies.html",
+      "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instance-hibernate-overview.html",
+      "https://docs.aws.amazon.com/ec2/latest/instancetypes/instance-type-names.html",
+      "https://aws.amazon.com/ec2/instance-types/",
+      "https://aws.amazon.com/vpc/pricing/",
+      "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-free-tier-usage.html"
+    ],
+    "diagrams": [
+      "ec2-purchase-options"
+    ]
+  },
+  "story": "Chapter 12: PhotoNest opens the bill. With many accounts came many servers, and finance asks why each one is there. The web servers never sleep, so the team looks at a commitment, but wonders whether next year's move to Fargate would waste it. Photo processing can simply run again if cut off, so it looks like a job for Spot. The test servers idle all night. A new image-matching feature keeps everything in memory on a machine chosen in a hurry. And a partner insists on one fixed address. Before buying anything, PhotoNest writes down for every server: what it runs out of first, whether it may be interrupted, and how long it will be needed.",
+  "triggerWords": [
+    "can be interrupted and restarted = Spot",
+    "steady use, may move to Lambda = Compute plan",
+    "per-core licence you own = physical server",
+    "must launch, no term = hold capacity",
+    "MPI, lowest latency = cluster plus EFA",
+    "Cassandra racks = partition groups",
+    "few critical servers apart = spread",
+    "no inbound ports, no keys = Session Manager",
+    "resume with memory = hibernate",
+    "test servers idle at night = schedule stops",
+    "fixed public address to remap = Elastic IP",
+    "licence tied to MAC = move the network card",
+    "large data in memory = R family",
+    "underused fleet = Compute Optimizer"
+  ],
+  "decisionCards": [
+    {
+      "id": "saa2-cmp-buying",
+      "title": "On-Demand, Reserved, Savings Plans or Spot",
+      "chooseWhen": [
+        "Ask whether the work can be interrupted.",
+        "Then ask how steady the usage is and for how long."
+      ],
+      "purpose": "How to pay for EC2 capacity.",
+      "options": [
+        {
+          "name": "On-Demand",
+          "what": "Pay with no commitment.",
+          "chooseWhen": "Short-term or irregular work that cannot be interrupted.",
+          "dontChooseWhen": "Usage is steady for a year or more."
+        },
+        {
+          "name": "Reserved Instances",
+          "what": "A 1 or 3 year billing discount.",
+          "chooseWhen": "Steady use; AWS recommends Savings Plans over them.",
+          "dontChooseWhen": "Usage is short or may stop."
+        },
+        {
+          "name": "Savings Plans",
+          "what": "A 1 or 3 year commitment to hourly spend.",
+          "chooseWhen": "Steady spend you want discounted.",
+          "dontChooseWhen": "The usage is Spot, which the plans do not cover."
+        },
+        {
+          "name": "Spot",
+          "what": "Spare capacity, up to 90% off.",
+          "chooseWhen": "Flexible work that can be interrupted.",
+          "dontChooseWhen": "The work is stateful, fault-intolerant or tightly coupled."
+        }
+      ]
+    },
+    {
+      "id": "saa2-cmp-commit",
+      "title": "Savings Plans or Reserved Instance classes",
+      "chooseWhen": [
+        "Ask what may change: family, Region, or a move to Fargate or Lambda.",
+        "Ask whether you may need to sell the commitment."
+      ],
+      "purpose": "Which long commitment to make.",
+      "options": [
+        {
+          "name": "Compute Savings Plan",
+          "what": "Covers any EC2 family and Region, plus Fargate and Lambda.",
+          "chooseWhen": "The mix of compute may change.",
+          "dontChooseWhen": "The family is fixed and the deepest discount matters."
+        },
+        {
+          "name": "EC2 Instance Savings Plan",
+          "what": "Fixes one family in one Region; any size, OS or tenancy.",
+          "chooseWhen": "The family and Region will stay.",
+          "dontChooseWhen": "You may change family or Region."
+        },
+        {
+          "name": "Standard Reserved Instance",
+          "what": "Bigger RI discount; can be modified or sold.",
+          "chooseWhen": "Usage is predictable and resale may help.",
+          "dontChooseWhen": "You may need another family."
+        },
+        {
+          "name": "Convertible Reserved Instance",
+          "what": "Can be exchanged for another family, type, platform, scope or tenancy.",
+          "chooseWhen": "You want an RI that can change.",
+          "dontChooseWhen": "You want to sell it in the Marketplace."
+        }
+      ]
+    },
+    {
+      "id": "saa2-cmp-capacity",
+      "title": "Capacity Reservation, zonal RI or Savings Plan",
+      "chooseWhen": [
+        "Ask whether you need capacity held, a discount, or both.",
+        "Ask how long the need lasts."
+      ],
+      "purpose": "Being sure an instance can launch, versus paying less.",
+      "options": [
+        {
+          "name": "On-Demand Capacity Reservation",
+          "what": "Holds capacity in one AZ, billed used or not.",
+          "chooseWhen": "You must be sure of capacity; an immediate one has no term.",
+          "dontChooseWhen": "You only want a lower price."
+        },
+        {
+          "name": "Zonal Reserved Instance",
+          "what": "A term discount that reserves capacity in one AZ.",
+          "chooseWhen": "Long, steady use in a known AZ.",
+          "dontChooseWhen": "You need size or AZ flexibility, or a short need."
+        },
+        {
+          "name": "Savings Plan",
+          "what": "A discount for committed hourly spend.",
+          "chooseWhen": "You want to pay less, also on reservation charges.",
+          "dontChooseWhen": "You need capacity held."
+        }
+      ]
+    },
+    {
+      "id": "saa2-cmp-dedicated",
+      "title": "Dedicated Host or Dedicated Instance",
+      "chooseWhen": [
+        "Ask whether a licence counts sockets or cores."
+      ],
+      "purpose": "Hardware dedicated to your use.",
+      "options": [
+        {
+          "name": "Dedicated Host",
+          "what": "A whole physical server, billed per host, with sockets and cores visible.",
+          "chooseWhen": "Per-core or per-socket licences you bring.",
+          "dontChooseWhen": "You only need isolation."
+        },
+        {
+          "name": "Dedicated Instance",
+          "what": "Instances on single-account hardware, billed per instance.",
+          "chooseWhen": "Hardware must not be shared and no licence needs the cores.",
+          "dontChooseWhen": "You need placement control or core visibility."
+        }
+      ]
+    },
+    {
+      "id": "saa2-cmp-placement",
+      "title": "Cluster, spread or partition",
+      "chooseWhen": [
+        "Ask whether instances should be close together or apart.",
+        "Ask how many instances need separating."
+      ],
+      "purpose": "Where instances sit on the hardware.",
+      "options": [
+        {
+          "name": "Cluster",
+          "what": "Packs instances in one AZ; low latency, high throughput.",
+          "chooseWhen": "Tightly coupled work.",
+          "dontChooseWhen": "You want failures kept apart."
+        },
+        {
+          "name": "Spread",
+          "what": "Each instance on distinct hardware; 7 running per AZ per group.",
+          "chooseWhen": "A few critical instances.",
+          "dontChooseWhen": "There are many nodes."
+        },
+        {
+          "name": "Partition",
+          "what": "Partitions on separate racks, up to 7 per AZ.",
+          "chooseWhen": "HDFS, HBase or Cassandra.",
+          "dontChooseWhen": "Every instance needs its own hardware."
+        },
+        {
+          "name": "Elastic Fabric Adapter",
+          "what": "A network device with OS-bypass, added to instances; not a placement group.",
+          "chooseWhen": "HPC or ML traffic using MPI or NCCL.",
+          "dontChooseWhen": "The traffic must cross AZs or VPCs."
+        }
+      ]
+    },
+    {
+      "id": "saa2-cmp-state",
+      "title": "Stop, hibernate or terminate",
+      "chooseWhen": [
+        "Ask what must survive: memory, disks, addresses.",
+        "Ask whether the server will be used again."
+      ],
+      "purpose": "What happens when an instance is not running.",
+      "options": [
+        {
+          "name": "Stop",
+          "what": "Keeps EBS and private IP; memory and instance store are lost.",
+          "chooseWhen": "The server returns later, perhaps with another type.",
+          "dontChooseWhen": "Memory must survive."
+        },
+        {
+          "name": "Hibernate",
+          "what": "Saves memory to the encrypted EBS root volume.",
+          "chooseWhen": "A slow warm-up should not be repeated.",
+          "dontChooseWhen": "It was not enabled at launch, or memory is too large."
+        },
+        {
+          "name": "Terminate",
+          "what": "Ends the instance; the root volume is deleted by default.",
+          "chooseWhen": "The server is no longer needed.",
+          "dontChooseWhen": "You want to start the same server again."
+        }
+      ]
+    },
+    {
+      "id": "saa2-cmp-family",
+      "title": "Choosing an instance family",
+      "chooseWhen": [
+        "Ask which resource the work runs out of first."
+      ],
+      "purpose": "Match the hardware to the work.",
+      "options": [
+        {
+          "name": "General purpose",
+          "what": "Balanced; includes web and small databases.",
+          "chooseWhen": "No single resource dominates.",
+          "dontChooseWhen": "One resource is clearly the limit."
+        },
+        {
+          "name": "Compute optimized",
+          "what": "Processor-focused.",
+          "chooseWhen": "Batch, transcoding and game servers.",
+          "dontChooseWhen": "Memory is the limit."
+        },
+        {
+          "name": "Memory optimized",
+          "what": "For large datasets in memory.",
+          "chooseWhen": "In-memory databases and analytics.",
+          "dontChooseWhen": "Processing is the limit."
+        },
+        {
+          "name": "Storage optimized",
+          "what": "For heavy local I/O.",
+          "chooseWhen": "Heavy random or sequential reads and writes on local storage.",
+          "dontChooseWhen": "Data lives mainly in memory."
+        },
+        {
+          "name": "Accelerated computing",
+          "what": "Uses co-processors.",
+          "chooseWhen": "Graphics and floating-point heavy work.",
+          "dontChooseWhen": "Ordinary processors are enough."
+        }
+      ]
+    },
+    {
+      "id": "saa2-cmp-spot",
+      "title": "Spot fleets and allocation",
+      "chooseWhen": [
+        "Ask how costly an interruption is.",
+        "Allow many instance types and AZs."
+      ],
+      "purpose": "Getting Spot capacity that lasts.",
+      "options": [
+        {
+          "name": "price-capacity-optimized",
+          "what": "Pools with most capacity, then lowest price.",
+          "chooseWhen": "The general choice AWS recommends.",
+          "dontChooseWhen": "You must follow a fixed type order."
+        },
+        {
+          "name": "capacity-optimized",
+          "what": "Favors pools with the most capacity.",
+          "chooseWhen": "Interruption is costly.",
+          "dontChooseWhen": "Price matters most after capacity."
+        },
+        {
+          "name": "lowest-price",
+          "what": "Takes the cheapest pools.",
+          "chooseWhen": "Rarely: it is not recommended.",
+          "dontChooseWhen": "You care about interruptions."
+        },
+        {
+          "name": "Mixed instances group",
+          "what": "Auto Scaling group with On-Demand and Spot.",
+          "chooseWhen": "A safe base plus cheap extra capacity.",
+          "dontChooseWhen": "All work must be uninterruptible."
+        }
+      ]
+    },
+    {
+      "id": "saa2-cmp-access",
+      "title": "SSH, Instance Connect or Session Manager",
+      "chooseWhen": [
+        "Ask whether inbound ports and keys are allowed.",
+        "Ask whether the server has a public address."
+      ],
+      "purpose": "How people reach a server.",
+      "options": [
+        {
+          "name": "SSH with a key pair",
+          "what": "Ordinary SSH on port 22.",
+          "chooseWhen": "You manage keys and can open the port.",
+          "dontChooseWhen": "Keys or open ports are forbidden."
+        },
+        {
+          "name": "EC2 Instance Connect",
+          "what": "SSH access controlled with IAM; an Endpoint reaches private instances.",
+          "chooseWhen": "You want SSH managed with IAM.",
+          "dontChooseWhen": "No inbound port at all may be open on the server."
+        },
+        {
+          "name": "Session Manager",
+          "what": "IAM-controlled shell with no inbound ports or keys.",
+          "chooseWhen": "Locked-down EC2 or on-premises machines.",
+          "dontChooseWhen": "The machine lacks the agent or a path to Systems Manager."
+        }
+      ]
+    },
+    {
+      "id": "saa2-cmp-ip",
+      "title": "Public, Elastic or private address",
+      "chooseWhen": [
+        "Ask who connects and whether the address must stay."
+      ],
+      "purpose": "Which address a server is reached on.",
+      "options": [
+        {
+          "name": "Auto-assigned public IPv4",
+          "what": "Released on stop, hibernate or terminate.",
+          "chooseWhen": "A temporary public server.",
+          "dontChooseWhen": "Clients must keep one address."
+        },
+        {
+          "name": "Elastic IP",
+          "what": "Static public address, charged used or idle.",
+          "chooseWhen": "A fixed public address that can be remapped.",
+          "dontChooseWhen": "Only private clients connect."
+        },
+        {
+          "name": "Private IPv4",
+          "what": "Stays through stop and start.",
+          "chooseWhen": "Traffic inside the network.",
+          "dontChooseWhen": "Clients come over the internet."
+        }
+      ]
+    }
+  ],
+  "tryIt": {
+    "title": "Read the price and type pages",
+    "minutes": 10,
+    "steps": [
+      "Nothing to launch or buy: read public AWS pages. Open the EC2 instance types naming page and decode c7gn.xlarge into series, generation, options and size.",
+      "On the EC2 instance types page, look at the instance categories and pick one for a web server, a transcoder and an in-memory database.",
+      "Open the Savings Plans types page. Note which plan type covers Fargate and Lambda, and which fixes a family and a Region.",
+      "Open the VPC pricing page and find the hourly price of a public IPv4 address. Multiply it by 730 hours.",
+      "Open the Spot best practices page and write down two kinds of workload it says Spot is not suited for.",
+      "Open the Free Tier page for EC2 and see which instance types are eligible before you ever launch one."
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "saa2-sc-01",
+      "text": "A company runs a web application on 10 EC2 instances that must run 24 hours a day for at least the next three years. Traffic spikes during campaigns, when the Auto Scaling group adds up to 20 more instances for a few hours. The company also runs a nightly video transcoding job that reads from and writes to S3, can be split into small independent tasks, and can safely retry a task that fails. The engineering team expects to move some of the web tier to different instance families and possibly to AWS Fargate during the next year."
+    },
+    {
+      "id": "saa2-sc-02",
+      "text": "A company is moving a commercial database to AWS. It already owns the licences, which are counted per physical CPU core, and the vendor audits the number of cores the software can use."
+    },
+    {
+      "id": "saa2-sc-03",
+      "text": "A retailer has a product launch in one Availability Zone that starts today and lasts three days. It must be certain that 20 instances of one type can start during those days, wants no long commitment for the extra capacity, and already holds a Compute Savings Plan."
+    },
+    {
+      "id": "saa2-sc-04",
+      "text": "A company runs a self-managed Cassandra cluster of 60 nodes on EC2. A single rack failure must not take out every copy of a piece of data. Three small coordinator servers that manage the cluster are especially critical."
+    },
+    {
+      "id": "saa2-sc-05",
+      "text": "An engineering firm runs a fluid simulation with MPI across many EC2 instances. The instances already sit close together in one Availability Zone, but the job still spends much of its time passing messages through the operating system network stack."
+    },
+    {
+      "id": "saa2-sc-06",
+      "text": "A company has a live system that runs all day, all year, and must not be interrupted, and a second copy where developers try changes on weekdays from 9 to 17. The servers of that copy are labelled so they can be picked out, and their disks hold the developers' set-up. One analyst's server spends an hour each morning loading a large dataset into memory, and should cost less overnight without repeating that hour."
+    },
+    {
+      "id": "saa2-sc-07",
+      "text": "A media company renders frames on Spot Instances. A frame takes a while, partial results are kept on the instance's EBS volume, and the team wants to react early when capacity is about to be taken back."
+    },
+    {
+      "id": "saa2-sc-08",
+      "text": "A company's operations team administers EC2 instances and on-premises servers. New security rules forbid open inbound ports and SSH keys, require access to be granted through IAM, and want to be able to audit who did what."
+    },
+    {
+      "id": "saa2-sc-09",
+      "text": "A licensed appliance runs on one EC2 instance with a standby in the same Availability Zone. The licence MAC address and the private IP address that clients use both belong to an extra network interface added after launch."
+    },
+    {
+      "id": "saa2-sc-10",
+      "text": "A team runs a Linux reporting server with 256 GiB of memory on an On-Demand instance. It takes an hour to warm its cache, so the team plans to pause it every night and keep what is in memory."
+    }
+  ],
+  "questions": [
+    {
+      "id": "cost-compute-003",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Purchasing options",
+        "EC2"
+      ],
+      "compares": "saa2-cmp-commit",
+      "scenarioId": "saa2-sc-01",
+      "prompt": "Which commitment for the always-on web tier saves money while allowing the expected changes?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A Compute Savings Plan",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "An EC2 Instance Savings Plan",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Standard Reserved Instances",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Convertible Reserved Instances",
+          "correct": false
+        }
+      ],
+      "explanation": "A Compute Savings Plan follows the spend across instance families and into Fargate, so the discount survives the planned moves.\n\"An EC2 Instance Savings Plan\" is wrong: it is fixed to one family in one Region and does not cover Fargate; it fits a fleet that stays in its family.\n\"Standard Reserved Instances\" is wrong: they cannot be exchanged for another family; they fit usage that will not change.\n\"Convertible Reserved Instances\" is wrong: they can be exchanged within EC2 but do not discount Fargate; they fit a team that stays on EC2 and may change family.",
+      "simpleExplanation": "This plan keeps its discount when the team changes server family or moves to Fargate.\n\"An EC2 Instance Savings Plan\" is wrong: It stays with one family and skips Fargate.\n\"Standard Reserved Instances\" is wrong: They cannot be swapped for another family.\n\"Convertible Reserved Instances\" is wrong: They can be swapped, but give no Fargate discount.",
+      "simplePrompt": "Which discount still works if the servers change?",
+      "sources": [
+        "https://docs.aws.amazon.com/savingsplans/latest/userguide/what-is-savings-plans.html",
+        "https://docs.aws.amazon.com/savingsplans/latest/userguide/plan-types.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/reserved-instances-types.html"
+      ]
+    },
+    {
+      "id": "cost-compute-004",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Spot design",
+        "EC2"
+      ],
+      "compares": "saa2-cmp-buying",
+      "scenarioId": "saa2-sc-01",
+      "prompt": "Which design runs the nightly transcoding job at the lowest cost?",
+      "options": [
+        {
+          "id": "a",
+          "text": "On-Demand Instances started for each nightly run and stopped afterwards",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Spot Instances started for each nightly run, with failed tasks retried",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "An EC2 Instance Savings Plan sized to the peak of the nightly run",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A Capacity Reservation for the servers, used during each nightly run",
+          "correct": false
+        }
+      ],
+      "explanation": "Spot Instances are cheap spare capacity, and small tasks that can be retried cope well with interruption.\n\"On-Demand Instances started for each nightly run and stopped afterwards\" is wrong: it pays the full rate for work that could accept interruption; it fits a job that must not be interrupted.\n\"An EC2 Instance Savings Plan sized to the peak of the nightly run\" is wrong: the hourly commitment also runs through the hours when the job is idle; it fits steady usage.\n\"A Capacity Reservation for the servers, used during each nightly run\" is wrong: it is charged whether used or not and gives no discount of its own.",
+      "simpleExplanation": "Spare capacity is cheap, and a task that gets cut off can just run again.\n\"On-Demand Instances started for each nightly run and stopped afterwards\" is wrong: It pays full price although the job can be interrupted.\n\"An EC2 Instance Savings Plan sized to the peak of the nightly run\" is wrong: You would pay for hours with no work.\n\"A Capacity Reservation for the servers, used during each nightly run\" is wrong: Holding room does not make it cheaper.",
+      "simplePrompt": "Which cheap way runs the night job?",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-on-demand-instances.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-reserved-instances.html",
+        "https://docs.aws.amazon.com/savingsplans/latest/userguide/plan-types.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/using-spot-instances.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/capacity-reservations-pricing-billing.html"
+      ]
+    },
+    {
+      "id": "ec2-compute-001",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Capacity and tenancy",
+        "EC2"
+      ],
+      "compares": "saa2-cmp-dedicated",
+      "scenarioId": "saa2-sc-02",
+      "prompt": "Which EC2 option fits this licence?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Dedicated Instances",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A zonal Reserved Instance",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Dedicated Hosts",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "An On-Demand Capacity Reservation",
+          "correct": false
+        }
+      ],
+      "explanation": "A Dedicated Host shows the physical sockets and cores, which is what a per-core licence is counted against.\n\"Dedicated Instances\" is wrong: they are isolated per account but give no view of sockets and cores; they fit a rule about not sharing hardware.\n\"A zonal Reserved Instance\" is wrong: it is a discount with a capacity hold on ordinary instances; it fits steady use in one AZ.\n\"An On-Demand Capacity Reservation\" is wrong: it holds capacity but does not expose the physical server; it fits a need to be sure instances can launch.",
+      "simpleExplanation": "You can see the real cores of the server, which the licence counts.\n\"Dedicated Instances\" is wrong: They do not show the physical cores.\n\"A zonal Reserved Instance\" is wrong: It is a discount and a capacity hold, not a physical server.\n\"An On-Demand Capacity Reservation\" is wrong: It holds room, but does not show the server.",
+      "simplePrompt": "Where can this per-core licence be used?",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/dedicated-hosts-overview.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/dedicated-instance.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/reserved-instances-scope.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-capacity-reservations.html"
+      ]
+    },
+    {
+      "id": "ec2-compute-002",
+      "type": "scenario",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Capacity and tenancy",
+        "EC2"
+      ],
+      "compares": "saa2-cmp-dedicated",
+      "scenarioId": "saa2-sc-02",
+      "prompt": "Choose TWO statements about the option that suits this licence.",
+      "options": [
+        {
+          "id": "a",
+          "text": "It is billed for the physical server as a whole",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "It is billed for each instance that runs on it",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "It shows the number of sockets and physical cores",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "It hides where on the hardware each instance lands",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "It can hold an On-Demand Capacity Reservation",
+          "correct": false
+        }
+      ],
+      "explanation": "A Dedicated Host is billed for the whole server and gives visibility of its sockets and cores.\n\"It is billed for each instance that runs on it\" is wrong: per-instance billing describes Dedicated Instances.\n\"It hides where on the hardware each instance lands\" is wrong: giving no placement control describes Dedicated Instances.\n\"It can hold an On-Demand Capacity Reservation\" is wrong: Capacity Reservations do not work with Dedicated Hosts.",
+      "simpleExplanation": "You pay for the whole server and can see its parts.\n\"It is billed for each instance that runs on it\" is wrong: That is how Dedicated Instances are billed.\n\"It hides where on the hardware each instance lands\" is wrong: That describes Dedicated Instances.\n\"It can hold an On-Demand Capacity Reservation\" is wrong: Capacity Reservations do not work with these servers.",
+      "simplePrompt": "What is true of the right choice here?",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/dedicated-hosts-overview.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/dedicated-instance.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-capacity-reservations.html"
+      ]
+    },
+    {
+      "id": "ec2-compute-003",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Capacity and tenancy",
+        "EC2"
+      ],
+      "compares": "saa2-cmp-capacity",
+      "scenarioId": "saa2-sc-03",
+      "prompt": "What should the company create?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A future-dated On-Demand Capacity Reservation",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A zonal Standard Reserved Instance",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A regional Standard Reserved Instance",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "An immediate On-Demand Capacity Reservation",
+          "correct": true
+        }
+      ],
+      "explanation": "An immediate On-Demand Capacity Reservation holds capacity in the chosen AZ with no term and can be cancelled after the event.\n\"A future-dated On-Demand Capacity Reservation\" is wrong: it requires a commitment period, at least 32 vCPUs and certain families; it fits large, planned needs.\n\"A zonal Standard Reserved Instance\" is wrong: it reserves capacity but commits to 1 or 3 years; it fits long, steady use in one AZ.\n\"A regional Standard Reserved Instance\" is wrong: it discounts usage but reserves no capacity; it fits steady use that may move between AZs.",
+      "simpleExplanation": "It holds room in one zone now and you can cancel it after the launch.\n\"A future-dated On-Demand Capacity Reservation\" is wrong: It needs a commitment and a large size.\n\"A zonal Standard Reserved Instance\" is wrong: It ties you in for years.\n\"A regional Standard Reserved Instance\" is wrong: It gives a discount but holds no room.",
+      "simplePrompt": "How do you hold room for a few days only?",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-capacity-reservations.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/reserved-instances-scope.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-reserved-instances.html"
+      ]
+    },
+    {
+      "id": "ec2-compute-004",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Capacity and tenancy",
+        "EC2"
+      ],
+      "compares": "saa2-cmp-capacity",
+      "scenarioId": "saa2-sc-03",
+      "prompt": "How will the held capacity appear on the bill during the launch?",
+      "options": [
+        {
+          "id": "a",
+          "text": "At the On-Demand rate, which the existing Savings Plan can discount",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "At the On-Demand rate, with charges starting when an instance launches into it",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "At the Spot rate until instances are launched into the held capacity",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "At a discounted rate that the reservation itself grants for booking ahead",
+          "correct": false
+        }
+      ],
+      "explanation": "Savings Plans discounts apply to Capacity Reservation charges, so the existing commitment can lower this cost.\n\"At the On-Demand rate, with charges starting when an instance launches into it\" is wrong: the reservation is charged whether it is used or not.\n\"At the Spot rate until instances are launched into the held capacity\" is wrong: a reservation is charged at the On-Demand rate, not the Spot rate.\n\"At a discounted rate that the reservation itself grants for booking ahead\" is wrong: a reservation gives no discount of its own; it is charged at the On-Demand rate.",
+      "simpleExplanation": "The plan the company already has also lowers the price of held room.\n\"At the On-Demand rate, with charges starting when an instance launches into it\" is wrong: You pay even while it is empty.\n\"At the Spot rate until instances are launched into the held capacity\" is wrong: It is charged at the normal rate, not the spare-capacity rate.\n\"At a discounted rate that the reservation itself grants for booking ahead\" is wrong: Booking ahead gives no discount.",
+      "simplePrompt": "How is the held capacity billed?",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/capacity-reservations-pricing-billing.html"
+      ]
+    },
+    {
+      "id": "ec2-compute-005",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Placement and addresses",
+        "EC2"
+      ],
+      "compares": "saa2-cmp-placement",
+      "scenarioId": "saa2-sc-04",
+      "prompt": "Which placement group should the storage nodes use?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A partition placement group",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "A spread placement group",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A cluster placement group",
+          "correct": false
+        }
+      ],
+      "explanation": "A partition placement group keeps each partition on separate racks, so replicas in different partitions do not share a rack.\n\"A spread placement group\" is wrong: it allows only 7 running instances per AZ per group; it fits a few critical instances.\n\"A cluster placement group\" is wrong: it packs instances together in one AZ for fast networking rather than separating racks; it fits tightly coupled work.",
+      "simpleExplanation": "Each part of the group sits on its own racks.\n\"A spread placement group\" is wrong: It allows only a few instances in each zone.\n\"A cluster placement group\" is wrong: It packs servers close, which is the opposite of what is needed.",
+      "simplePrompt": "How do you keep copies of data on different racks?",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/placement-strategies.html"
+      ]
+    },
+    {
+      "id": "ec2-compute-006",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Placement and addresses",
+        "EC2"
+      ],
+      "compares": "saa2-cmp-placement",
+      "scenarioId": "saa2-sc-04",
+      "prompt": "Which placement choice best protects the three coordinator servers from sharing hardware?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A cluster placement group for all three",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A spread placement group for all three",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "One partition of a partition placement group",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Three cluster placement groups, with one coordinator server in each",
+          "correct": false
+        }
+      ],
+      "explanation": "A spread placement group puts each instance on distinct hardware and suits a small number of critical instances.\n\"A cluster placement group for all three\" is wrong: it packs instances close together for throughput; it fits work that talks constantly between nodes.\n\"One partition of a partition placement group\" is wrong: separation is between partitions, so servers in one partition can share a rack; partitions suit large distributed data stores.\n\"Three cluster placement groups, with one coordinator server in each\" is wrong: cluster groups are built to pack instances together, whereas spread is the strategy that puts instances on distinct hardware.",
+      "simpleExplanation": "Each of the few servers gets its own hardware.\n\"A cluster placement group for all three\" is wrong: It puts servers close together.\n\"One partition of a partition placement group\" is wrong: Servers inside one part can share a rack.\n\"Three cluster placement groups, with one coordinator server in each\" is wrong: That kind of group is for keeping servers close.",
+      "simplePrompt": "How do you keep a few key servers apart?",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/placement-strategies.html"
+      ]
+    },
+    {
+      "id": "ec2-compute-007",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Placement and addresses",
+        "EC2"
+      ],
+      "compares": "saa2-cmp-placement",
+      "scenarioId": "saa2-sc-05",
+      "prompt": "What should be added to the instances?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A second elastic network interface",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "An Elastic Fabric Adapter on each one",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "An Elastic Network Adapter on each one",
+          "correct": false
+        }
+      ],
+      "explanation": "An Elastic Fabric Adapter adds OS-bypass networking for MPI and NCCL workloads at no extra cost.\n\"A second elastic network interface\" is wrong: it is a virtual network card that can move between instances and does not add OS-bypass.\n\"An Elastic Network Adapter on each one\" is wrong: it is not the device AWS names for OS-bypass with MPI; the Elastic Fabric Adapter is.",
+      "simpleExplanation": "It lets the job talk over the network much more directly.\n\"A second elastic network interface\" is wrong: It is an extra network card, not a fast path.\n\"An Elastic Network Adapter on each one\" is wrong: It is not the one that skips the operating system.",
+      "simplePrompt": "What speeds up talk between the servers?",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/efa.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/using-eni.html"
+      ]
+    },
+    {
+      "id": "ec2-compute-008",
+      "type": "scenario",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Purchasing options",
+        "EC2"
+      ],
+      "compares": "saa2-cmp-buying",
+      "scenarioId": "saa2-sc-06",
+      "prompt": "Choose TWO actions that lower cost and respect each environment.",
+      "options": [
+        {
+          "id": "a",
+          "text": "Buy three-year Reserved Instances for the test servers",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Cover the steady production servers with a Savings Plan",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Cover the production servers with On-Demand Capacity Reservations",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Terminate test servers each evening and relaunch them from the base AMI",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Stop tagged test servers out of hours with Instance Scheduler on AWS",
+          "correct": true
+        }
+      ],
+      "explanation": "Stopping non-production servers outside working hours removes instance charges, and a Savings Plan discounts the steady production spend. Instance Scheduler on AWS was formerly called AWS Instance Scheduler.\n\"Buy three-year Reserved Instances for the test servers\" is wrong: a long commitment is billed around servers needed only in working hours.\n\"Cover the production servers with On-Demand Capacity Reservations\" is wrong: they hold capacity but give no discount.\n\"Terminate test servers each evening and relaunch them from the base AMI\" is wrong: the developers' set-up on the disks is not in the base AMI, and terminate deletes the root volume by default.",
+      "simpleExplanation": "Turn test servers off at night, and commit for the servers that always run.\n\"Buy three-year Reserved Instances for the test servers\" is wrong: You would commit for hours when they are off.\n\"Cover the production servers with On-Demand Capacity Reservations\" is wrong: They hold room and do not lower the price.\n\"Terminate test servers each evening and relaunch them from the base AMI\" is wrong: Their work on the disk would be lost.",
+      "simplePrompt": "How do you save on both kinds of server?",
+      "sources": [
+        "https://docs.aws.amazon.com/wellarchitected/latest/microsoft-workloads-lens/msftcost02-bp02.html",
+        "https://docs.aws.amazon.com/savingsplans/latest/userguide/what-is-savings-plans.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-on-demand-instances.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-reserved-instances.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/spot-best-practices.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-lifecycle.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/capacity-reservations-pricing-billing.html",
+        "https://aws.amazon.com/about-aws/whats-new/2018/02/introducing-the-aws-instance-scheduler/"
+      ]
+    },
+    {
+      "id": "ec2-compute-009",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Instance lifecycle",
+        "EC2"
+      ],
+      "compares": "saa2-cmp-state",
+      "scenarioId": "saa2-sc-06",
+      "prompt": "Which item will be different after the analyst's server is paused overnight with its memory saved, then started again?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Its primary private IPv4 address",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "The data on its attached EBS volumes",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Its auto-assigned public IPv4 address",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "The dataset it had loaded into memory",
+          "correct": false
+        }
+      ],
+      "explanation": "The public IPv4 address changes, while private addresses, EBS volumes and the saved memory come back.\n\"Its primary private IPv4 address\" is wrong: private IPv4 addresses are kept through hibernation.\n\"The data on its attached EBS volumes\" is wrong: attached EBS volumes are kept.\n\"The dataset it had loaded into memory\" is wrong: memory is saved to the root volume and restored.",
+      "simpleExplanation": "The public address is new; the rest comes back.\n\"Its primary private IPv4 address\" is wrong: The private address stays.\n\"The data on its attached EBS volumes\" is wrong: The extra disks stay as they were.\n\"The dataset it had loaded into memory\" is wrong: Memory comes back.",
+      "simplePrompt": "What changes after a pause?",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instance-hibernate-overview.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-lifecycle.html"
+      ]
+    },
+    {
+      "id": "ec2-compute-010",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Spot design",
+        "EC2"
+      ],
+      "compares": "saa2-cmp-spot",
+      "scenarioId": "saa2-sc-07",
+      "prompt": "Which signal can give the workers the most warning?",
+      "options": [
+        {
+          "id": "a",
+          "text": "The interruption notice in instance metadata",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A rise in the current Spot price",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "The rebalance recommendation from EC2",
+          "correct": true
+        }
+      ],
+      "explanation": "A rebalance recommendation signals raised interruption risk and can arrive before the two-minute notice.\n\"The interruption notice in instance metadata\" is wrong: it arrives two minutes ahead; the earlier signal can come first.\n\"A rise in the current Spot price\" is wrong: Spot prices move gradually with long-term supply and demand, so the price is not the signal of interruption risk.",
+      "simpleExplanation": "It is an early warning that can come before the final notice.\n\"The interruption notice in instance metadata\" is wrong: It comes very late.\n\"A rise in the current Spot price\" is wrong: The price changes slowly and is not the warning.",
+      "simplePrompt": "What warns you earliest?",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/rebalance-recommendations.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/spot-instance-termination-notices.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/using-spot-instances.html"
+      ]
+    },
+    {
+      "id": "ec2-compute-011",
+      "type": "scenario",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Spot design",
+        "EC2"
+      ],
+      "compares": "saa2-cmp-spot",
+      "scenarioId": "saa2-sc-07",
+      "prompt": "Choose TWO settings that make an interrupted worker resume with its disk.",
+      "options": [
+        {
+          "id": "a",
+          "text": "Stop as the interruption behavior",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "The capacity-optimized allocation strategy",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Terminate as the interruption behavior",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A high maximum price on the request",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "A persistent Spot request",
+          "correct": true
+        }
+      ],
+      "explanation": "A persistent request with stop behavior keeps the EBS volumes and starts the instance again in the same AZ and type.\n\"The capacity-optimized allocation strategy\" is wrong: it affects which Spot pools are used, not what happens after an interruption.\n\"Terminate as the interruption behavior\" is wrong: this default ends the instance rather than pausing it.\n\"A high maximum price on the request\" is wrong: price does not decide whether an interrupted instance resumes with its disk.",
+      "simpleExplanation": "The server is paused, keeps its disk and comes back later.\n\"The capacity-optimized allocation strategy\" is wrong: It chooses where the server comes from, not how it comes back.\n\"Terminate as the interruption behavior\" is wrong: The server is ended.\n\"A high maximum price on the request\" is wrong: A price setting does not bring the server back.",
+      "simplePrompt": "How do you make a Spot server pause and return?",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/interruption-behavior.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/spot-requests.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-fleet-allocation-strategy.html"
+      ]
+    },
+    {
+      "id": "ec2-compute-012",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Spot design",
+        "EC2"
+      ],
+      "compares": "saa2-cmp-spot",
+      "prompt": "A Spot worker was launched by a persistent request. How should the team remove it permanently?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Terminate the instance, then wait for the request to expire",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Cancel the Spot request and leave the instance to end itself",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Terminate the instance, then cancel the Spot request",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Cancel the Spot request, then terminate the instance",
+          "correct": true
+        }
+      ],
+      "explanation": "Terminating an instance from a persistent request reopens the request, so the request has to be cancelled first.\n\"Terminate the instance, then wait for the request to expire\" is wrong: terminating it reopens the request, which can launch a replacement.\n\"Cancel the Spot request and leave the instance to end itself\" is wrong: cancelling an active request leaves its running instance running.\n\"Terminate the instance, then cancel the Spot request\" is wrong: terminating reopens the request, so a replacement can launch before the cancel and keep running.",
+      "simpleExplanation": "Cancel the order first, or a new server appears.\n\"Terminate the instance, then wait for the request to expire\" is wrong: The open request can start another one.\n\"Cancel the Spot request and leave the instance to end itself\" is wrong: The server keeps running.\n\"Terminate the instance, then cancel the Spot request\" is wrong: A new server can start before you cancel, and it keeps running.",
+      "simplePrompt": "How do you remove it for good?",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/using-spot-instances-request.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/spot-requests.html"
+      ]
+    },
+    {
+      "id": "ec2-compute-013",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Access and setup",
+        "EC2"
+      ],
+      "compares": "saa2-cmp-access",
+      "scenarioId": "saa2-sc-08",
+      "prompt": "Which way of connecting meets these rules?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Session Manager in AWS Systems Manager",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "EC2 Instance Connect from the console",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "An EC2 Instance Connect Endpoint",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A bastion host in a public subnet",
+          "correct": false
+        }
+      ],
+      "explanation": "Session Manager needs no inbound ports or SSH keys, is controlled with IAM and also reaches on-premises machines.\n\"EC2 Instance Connect from the console\" is wrong: it needs inbound port 22 from a managed prefix list; it fits EC2 servers where that port may be open.\n\"An EC2 Instance Connect Endpoint\" is wrong: the instance must still allow inbound traffic from the endpoint, and it does not reach the on-premises machines; it fits private EC2 servers.\n\"A bastion host in a public subnet\" is wrong: it is one more server with an open inbound port and keys to manage.",
+      "simpleExplanation": "It needs no open ports or keys and works on your own servers too.\n\"EC2 Instance Connect from the console\" is wrong: It needs port 22 open.\n\"An EC2 Instance Connect Endpoint\" is wrong: The server still needs a port open, and it is only for EC2 servers.\n\"A bastion host in a public subnet\" is wrong: It needs an open port and keys.",
+      "simplePrompt": "How do staff log in with no open ports?",
+      "sources": [
+        "https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-connect-prerequisites.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-connect-set-up.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/eice-security-groups.html"
+      ]
+    },
+    {
+      "id": "ec2-compute-014",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Access and setup",
+        "EC2"
+      ],
+      "compares": "saa2-cmp-access",
+      "prompt": "Which TWO things does a machine need before Session Manager can reach it?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Inbound port 22 open to the administrators' address range",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A public IPv4 address that stays the same",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A recent enough version of SSM Agent",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "A shared SSH key pair held by the operations team",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Outbound HTTPS to the Systems Manager endpoints or VPC endpoints",
+          "correct": true
+        }
+      ],
+      "explanation": "Session Manager relies on SSM Agent on each machine and outbound HTTPS to Systems Manager.\n\"Inbound port 22 open to the administrators' address range\" is wrong: no inbound port is needed.\n\"A public IPv4 address that stays the same\" is wrong: outbound access, including through VPC endpoints, is what is required.\n\"A shared SSH key pair held by the operations team\" is wrong: no SSH keys are needed.",
+      "simpleExplanation": "The machine needs a helper program and a way out to the service.\n\"Inbound port 22 open to the administrators' address range\" is wrong: No port has to be open inward.\n\"A public IPv4 address that stays the same\" is wrong: A public address is not required.\n\"A shared SSH key pair held by the operations team\" is wrong: No keys are needed.",
+      "simplePrompt": "What must each server have?",
+      "sources": [
+        "https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-prerequisites.html",
+        "https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-connect-set-up.html"
+      ]
+    },
+    {
+      "id": "ec2-compute-015",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Placement and addresses",
+        "EC2"
+      ],
+      "compares": "saa2-cmp-ip",
+      "scenarioId": "saa2-sc-09",
+      "prompt": "How should the standby take over?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Put both servers behind a Network Load Balancer with health checks",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Move a secondary network interface from the failed server to the standby",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Remap an Elastic IP address from the failed server to the standby",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Reassign the failed server's private IP address to the standby's interface",
+          "correct": false
+        }
+      ],
+      "explanation": "Moving a secondary network interface carries its private IP, MAC address and security groups to the standby in the same AZ.\n\"Put both servers behind a Network Load Balancer with health checks\" is wrong: it leaves the licence MAC address on the failed server's interface.\n\"Remap an Elastic IP address from the failed server to the standby\" is wrong: it moves a public address, not the private IP and MAC address the licence needs.\n\"Reassign the failed server's private IP address to the standby's interface\" is wrong: an IP address alone does not carry the MAC address the licence needs.",
+      "simpleExplanation": "Move the network card and the addresses go with it.\n\"Put both servers behind a Network Load Balancer with health checks\" is wrong: The MAC address does not move.\n\"Remap an Elastic IP address from the failed server to the standby\" is wrong: It moves only the public address.\n\"Reassign the failed server's private IP address to the standby's interface\" is wrong: The MAC address does not move.",
+      "simplePrompt": "How does the spare take over the identity?",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/using-eni.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/elastic-ip-addresses-eip.html"
+      ]
+    },
+    {
+      "id": "ec2-compute-016",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Instance lifecycle",
+        "EC2"
+      ],
+      "compares": "saa2-cmp-state",
+      "scenarioId": "saa2-sc-10",
+      "prompt": "Which fact rules out the team's plan?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A Linux instance must have at most 16 GiB of memory to hibernate",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "An instance with extra EBS volumes attached cannot be hibernated",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A Linux instance must have less than 150 GiB of memory to hibernate",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "An On-Demand instance cannot hibernate; only a Spot Instance can",
+          "correct": false
+        }
+      ],
+      "explanation": "Hibernation on Linux requires memory under 150 GiB, and this server has more.\n\"A Linux instance must have at most 16 GiB of memory to hibernate\" is wrong: that limit is the Windows one.\n\"An instance with extra EBS volumes attached cannot be hibernated\" is wrong: attached EBS volumes are kept through hibernation.\n\"An On-Demand instance cannot hibernate; only a Spot Instance can\" is wrong: hibernation is available for On-Demand and for persistent Spot requests.",
+      "simpleExplanation": "The server has too much memory to hibernate.\n\"A Linux instance must have at most 16 GiB of memory to hibernate\" is wrong: That is the Windows limit.\n\"An instance with extra EBS volumes attached cannot be hibernated\" is wrong: Extra disks are kept.\n\"An On-Demand instance cannot hibernate; only a Spot Instance can\" is wrong: Normal servers can hibernate too.",
+      "simplePrompt": "Why can this server not hibernate?",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/hibernating-prerequisites.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-lifecycle.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instance-hibernate-overview.html"
+      ]
+    },
+    {
+      "id": "cost-compute-001",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Spot design",
+        "EC2"
+      ],
+      "compares": "saa2-cmp-buying",
+      "prompt": "A research team runs independent simulations a few days a month, and any of them can be restarted if cut off. Which way of buying EC2 costs least?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A one-year Compute Savings Plan",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Convertible Reserved Instances",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "On-Demand Capacity Reservations",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Spot Instances for each run",
+          "correct": true
+        }
+      ],
+      "explanation": "Spot Instances are the cheap choice for flexible work that can be interrupted and restarted.\n\"A one-year Compute Savings Plan\" is wrong: its hourly commitment runs all month although the work does not; it fits steady spend.\n\"Convertible Reserved Instances\" is wrong: they commit for 1 or 3 years; they fit steady use whose family may change.\n\"On-Demand Capacity Reservations\" is wrong: they are charged at the On-Demand rate and buy assurance, not a lower price.",
+      "simpleExplanation": "Work that can restart is a good fit for cheap spare capacity.\n\"A one-year Compute Savings Plan\" is wrong: You would pay all month for a few days of work.\n\"Convertible Reserved Instances\" is wrong: They tie you in for years.\n\"On-Demand Capacity Reservations\" is wrong: They hold room and do not make it cheaper.",
+      "simplePrompt": "Which is cheapest for work that can restart?",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/using-spot-instances.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/spot-best-practices.html",
+        "https://docs.aws.amazon.com/savingsplans/latest/userguide/what-is-savings-plans.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-capacity-reservations.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/reserved-instances-types.html"
+      ]
+    },
+    {
+      "id": "cost-compute-007",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Instance choice",
+        "EC2"
+      ],
+      "prompt": "A team runs a stateless Linux web service written in a language with full Arm support and wants the best price performance. What should they do?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Test the service on Graviton-based instances and move to them",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Move to larger x86 instances and run fewer of them behind the service",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Move to the newest x86 generation at the same instance size",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Move to memory optimized x86 instances with the same vCPU count",
+          "correct": false
+        }
+      ],
+      "explanation": "Graviton processors use Arm and can cost up to 20% less than comparable x86 instances, and this service already supports Arm.\n\"Move to larger x86 instances and run fewer of them behind the service\" is wrong: the fleet stays on x86, so the Arm price advantage is not gained.\n\"Move to the newest x86 generation at the same instance size\" is wrong: it keeps x86 processors, so the Arm price advantage is not gained.\n\"Move to memory optimized x86 instances with the same vCPU count\" is wrong: that family suits large datasets held in memory, which this web service has not shown.",
+      "simpleExplanation": "AWS Arm chips give more for the money, and this app can run on them.\n\"Move to larger x86 instances and run fewer of them behind the service\" is wrong: It stays on the same kind of chip.\n\"Move to the newest x86 generation at the same instance size\" is wrong: It stays on the same kind of chip.\n\"Move to memory optimized x86 instances with the same vCPU count\" is wrong: That is for apps that need lots of memory.",
+      "simplePrompt": "How do you get more for the money on this app?",
+      "sources": [
+        "https://aws.amazon.com/ec2/graviton/",
+        "https://docs.aws.amazon.com/ec2/latest/instancetypes/instance-types.html",
+        "https://aws.amazon.com/ec2/instance-types/",
+        "https://docs.aws.amazon.com/ec2/latest/instancetypes/instance-type-names.html"
+      ]
+    },
+    {
+      "id": "cost-compute-008",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Spot design",
+        "EC2"
+      ],
+      "compares": "saa2-cmp-spot",
+      "prompt": "A stateless web tier needs a few servers that are always there, and the traffic above that can run on whatever is available. Which Auto Scaling group setup fits?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Spot for all capacity, using one instance type and a high maximum size",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "An On-Demand base, then Spot above it across several instance types",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "On-Demand for all capacity, using one instance type sized for the peak",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "An On-Demand base, then Spot above it with one instance type",
+          "correct": false
+        }
+      ],
+      "explanation": "A mixed instances group keeps an On-Demand base and fills the rest with Spot from several instance types, which spreads the interruption risk.\n\"Spot for all capacity, using one instance type and a high maximum size\" is wrong: the guaranteed base is missing and one type gives few capacity pools.\n\"On-Demand for all capacity, using one instance type sized for the peak\" is wrong: it pays the full rate for traffic that could run on Spot.\n\"An On-Demand base, then Spot above it with one instance type\" is wrong: a single type limits the Spot pools, against the advice to be flexible across types.",
+      "simpleExplanation": "A safe base of normal servers, plus cheap ones of many types.\n\"Spot for all capacity, using one instance type and a high maximum size\" is wrong: Nothing is sure, and one type limits the choice.\n\"On-Demand for all capacity, using one instance type sized for the peak\" is wrong: It costs more than needed.\n\"An On-Demand base, then Spot above it with one instance type\" is wrong: One type gives too little choice.",
+      "simplePrompt": "How do you mix safe and cheap servers?",
+      "sources": [
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-mixed-instances-groups.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-fleet-allocation-strategy.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/spot-best-practices.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/allocation-strategies.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/mixed-instances-groups-set-up-overview.html"
+      ]
+    },
+    {
+      "id": "cost-compute-009",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Instance choice",
+        "EC2"
+      ],
+      "compares": "saa2-cmp-family",
+      "prompt": "An analytics application keeps hundreds of gigabytes of data loaded, answers every query without reading disks, and uses little CPU. It runs on a very large general purpose instance picked only to hold that data. Which change lowers cost?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Move to a memory optimized instance",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Move to a smaller general purpose instance",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Add faster EBS volumes and downsize",
+          "correct": false
+        }
+      ],
+      "explanation": "Memory optimized instances are built for large datasets held in memory, so memory is bought without surplus processors.\n\"Move to a smaller general purpose instance\" is wrong: it has less memory, and the large size was picked to hold the data.\n\"Add faster EBS volumes and downsize\" is wrong: the data no longer fits in memory, and queries would depend on disks.",
+      "simpleExplanation": "This family gives lots of memory, which is what the app needs.\n\"Move to a smaller general purpose instance\" is wrong: A smaller one cannot hold the data.\n\"Add faster EBS volumes and downsize\" is wrong: The data would no longer fit in memory.",
+      "simplePrompt": "Which change saves money for this app?",
+      "sources": [
+        "https://aws.amazon.com/ec2/instance-types/"
+      ]
+    },
+    {
+      "id": "cost-compute-011",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Purchasing options",
+        "EC2"
+      ],
+      "compares": "saa2-cmp-commit",
+      "prompt": "A fleet will stay on one instance family in one Region for three years, though sizes will change and Windows servers will move to Linux. Which commitment allows this with the highest maximum discount?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A Compute Savings Plan",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A regional Convertible Reserved Instance",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "An EC2 Instance Savings Plan",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "A zonal Standard Reserved Instance",
+          "correct": false
+        }
+      ],
+      "explanation": "An EC2 Instance Savings Plan allows any size and operating system within one family in one Region, with a higher maximum discount than a Compute plan.\n\"A Compute Savings Plan\" is wrong: it allows the changes but has a lower maximum discount; it fits fleets that may change family or Region.\n\"A regional Convertible Reserved Instance\" is wrong: its maximum discount is lower, up to 66% against up to 72% for an EC2 Instance Savings Plan; it fits usage that may need to change family.\n\"A zonal Standard Reserved Instance\" is wrong: it has no size flexibility, and the sizes will change; it fits a fixed size in a known AZ.",
+      "simpleExplanation": "Same family and Region, any size or system, and a bigger possible discount.\n\"A Compute Savings Plan\" is wrong: It is flexible, but the top discount is lower.\n\"A regional Convertible Reserved Instance\" is wrong: Its top discount is lower.\n\"A zonal Standard Reserved Instance\" is wrong: It does not follow size changes.",
+      "simplePrompt": "Which plan fits a fixed family?",
+      "sources": [
+        "https://docs.aws.amazon.com/savingsplans/latest/userguide/plan-types.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/reserved-instances-types.html",
+        "https://docs.aws.amazon.com/savingsplans/latest/userguide/sp-ris.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/reserved-instances-scope.html"
+      ]
+    },
+    {
+      "id": "perf-compute-002",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Placement and addresses",
+        "EC2"
+      ],
+      "compares": "saa2-cmp-placement",
+      "prompt": "A tightly coupled simulation needs the lowest possible network latency between its EC2 instances. What should the architect configure?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A spread placement group",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A cluster placement group",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "A partition placement group",
+          "correct": false
+        }
+      ],
+      "explanation": "A cluster placement group packs instances close together in one AZ for low latency and high throughput.\n\"A spread placement group\" is wrong: it separates instances onto distinct hardware; it fits a few critical servers.\n\"A partition placement group\" is wrong: it separates groups of instances by rack; it fits large distributed data stores.",
+      "simpleExplanation": "It puts the servers close together so they talk fast.\n\"A spread placement group\" is wrong: It keeps servers apart.\n\"A partition placement group\" is wrong: It is for keeping data copies apart.",
+      "simplePrompt": "How do you make servers talk fastest?",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/placement-strategies.html"
+      ]
+    },
+    {
+      "id": "perf-compute-012",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Instance choice",
+        "EC2"
+      ],
+      "compares": "saa2-cmp-family",
+      "prompt": "A team will train deep learning models and needs co-processors for the floating-point work. Which instance category should they choose?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Compute optimized",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Memory optimized",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "General purpose",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Accelerated computing",
+          "correct": true
+        }
+      ],
+      "explanation": "Accelerated computing instances use co-processors for heavy floating-point work such as model training.\n\"Compute optimized\" is wrong: it suits processor-bound work such as batch processing and transcoding.\n\"Memory optimized\" is wrong: it suits large datasets held in memory.\n\"General purpose\" is wrong: it suits web servers and small or medium databases.",
+      "simpleExplanation": "These have extra chips made for this kind of maths.\n\"Compute optimized\" is wrong: It is for ordinary processor-heavy work.\n\"Memory optimized\" is wrong: It is for lots of memory.\n\"General purpose\" is wrong: It is for everyday servers.",
+      "simplePrompt": "Which family has extra chips for training?",
+      "sources": [
+        "https://aws.amazon.com/ec2/instance-types/"
+      ]
+    },
+    {
+      "id": "ec2-compute-017",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Capacity and tenancy",
+        "EC2"
+      ],
+      "compares": "saa2-cmp-capacity",
+      "prompt": "A steady server must run in one AZ for three years, and the company wants one purchase that both discounts it and reserves its capacity. Which fits?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A zonal Reserved Instance",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "A regional Reserved Instance",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A Compute Savings Plan for three years",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "An On-Demand Capacity Reservation kept for three years",
+          "correct": false
+        }
+      ],
+      "explanation": "A zonal Reserved Instance gives a term discount and reserves capacity in its AZ.\n\"A regional Reserved Instance\" is wrong: it has AZ and size flexibility but reserves no capacity.\n\"A Compute Savings Plan for three years\" is wrong: it is a spend commitment that gives a discount across usage, with no capacity held in the zone.\n\"An On-Demand Capacity Reservation kept for three years\" is wrong: it holds capacity but gives no discount; it is charged at the On-Demand rate.",
+      "simpleExplanation": "It saves money and holds room in one zone.\n\"A regional Reserved Instance\" is wrong: It holds no room.\n\"A Compute Savings Plan for three years\" is wrong: It only gives a discount.\n\"An On-Demand Capacity Reservation kept for three years\" is wrong: It holds room but does not lower the price.",
+      "simplePrompt": "Which purchase saves and holds room?",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/reserved-instances-scope.html",
+        "https://docs.aws.amazon.com/savingsplans/latest/userguide/what-is-savings-plans.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/capacity-reservations-pricing-billing.html"
+      ]
+    },
+    {
+      "id": "ec2-compute-018",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Purchasing options",
+        "EC2"
+      ],
+      "compares": "saa2-cmp-buying",
+      "prompt": "A new application will be trialled for two months with unknown demand, and interruptions are not acceptable. Which way of buying EC2 fits?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Spot Instances",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "On-Demand Instances",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Standard Reserved Instances",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A Compute Savings Plan for one year",
+          "correct": false
+        }
+      ],
+      "explanation": "On-Demand has no commitment and suits irregular work that cannot be interrupted.\n\"Spot Instances\" is wrong: they can be interrupted; they fit flexible work.\n\"Standard Reserved Instances\" is wrong: AWS sells them for one or three year terms; they fit steady use.\n\"A Compute Savings Plan for one year\" is wrong: it commits to hourly spend for at least one year; it fits known, steady spend.",
+      "simpleExplanation": "No promise to keep, and the server is not taken back.\n\"Spot Instances\" is wrong: They can be taken back.\n\"Standard Reserved Instances\" is wrong: AWS sells them for one or three years.\n\"A Compute Savings Plan for one year\" is wrong: It ties you in for at least a year.",
+      "simplePrompt": "What fits when you know little about demand?",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-on-demand-instances.html",
+        "https://docs.aws.amazon.com/savingsplans/latest/userguide/what-is-savings-plans.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-reserved-instances.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/spot-best-practices.html"
+      ]
+    },
+    {
+      "id": "ec2-compute-019",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Purchasing options",
+        "EC2"
+      ],
+      "compares": "saa2-cmp-commit",
+      "statement": "A Convertible Reserved Instance that is no longer needed can be sold in the Reserved Instance Marketplace.",
+      "answer": false,
+      "explanation": "False. Only EC2 Standard Reserved Instances can be sold in the Marketplace; Convertible ones can be exchanged instead.",
+      "simpleExplanation": "False. Only the Standard kind can be sold. The Convertible kind can be swapped.",
+      "simplePrompt": "Can you sell the swappable kind?",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/reserved-instances-types.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ri-market-general.html"
+      ]
+    },
+    {
+      "id": "ec2-compute-020",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Access and setup",
+        "EC2"
+      ],
+      "statement": "Requiring IMDSv2 by default for an account in a Region leaves the instances that already exist unchanged.",
+      "answer": true,
+      "explanation": "True. The account-level default applies to new instances in that Region and leaves existing ones unchanged.",
+      "simpleExplanation": "True. The setting only affects servers created later.",
+      "simplePrompt": "Does the new default change old servers?",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-IMDS-new-instances.html"
+      ]
+    },
+    {
+      "id": "ec2-compute-021",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Instance lifecycle",
+        "EC2"
+      ],
+      "statement": "By default, after you stop an EBS-backed instance, edit its user data and start it, the new script runs automatically.",
+      "answer": false,
+      "explanation": "False. User data is edited while the instance is stopped, and by default it runs only on the first boot, so the edit does not run by itself.",
+      "simpleExplanation": "False. A changed start script does not run again on its own.",
+      "simplePrompt": "Does an edited start script run again?",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/user-data.html"
+      ]
+    },
+    {
+      "id": "ec2-compute-022",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Placement and addresses",
+        "EC2"
+      ],
+      "compares": "saa2-cmp-placement",
+      "statement": "One spread placement group can have no more than seven running instances in a single Availability Zone.",
+      "answer": true,
+      "explanation": "True. A spread placement group allows 7 running instances per AZ per group.",
+      "simpleExplanation": "True. Seven is the limit in one zone for one group.",
+      "simplePrompt": "Is there a small limit per zone?",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/placement-strategies.html"
+      ]
+    },
+    {
+      "id": "ec2-compute-023",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Instance lifecycle",
+        "EC2"
+      ],
+      "compares": "saa2-cmp-state",
+      "prompt": "A server is the wrong type for its load. Its EBS data and private IP must survive the change, and memory contents do not matter. What should happen first?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Reboot the instance",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Terminate the instance",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Stop the instance",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Hibernate the instance",
+          "correct": false
+        }
+      ],
+      "explanation": "Stop keeps the EBS volumes and private IP, ends the instance charge and allows the type to be changed.\n\"Reboot the instance\" is wrong: it stays on the same host and keeps running, which is not the state for changing type.\n\"Terminate the instance\" is wrong: it releases the private IP and deletes the root volume by default.\n\"Hibernate the instance\" is wrong: the type of a hibernated instance cannot be changed, and the memory it saves is not needed here.",
+      "simpleExplanation": "Stopping keeps the disk and lets you pick another size.\n\"Reboot the instance\" is wrong: It keeps running.\n\"Terminate the instance\" is wrong: The address and main disk are lost.\n\"Hibernate the instance\" is wrong: You cannot change the size while it is hibernated.",
+      "simplePrompt": "How do you change a server's type?",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-lifecycle.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instance-hibernate-overview.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/using-instance-addressing.html"
+      ]
+    },
+    {
+      "id": "ec2-compute-024",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Placement and addresses",
+        "EC2"
+      ],
+      "compares": "saa2-cmp-ip",
+      "prompt": "Partners allow one public IPv4 address through their firewalls, and it must be able to move to a replacement server. What should the server use?",
+      "options": [
+        {
+          "id": "a",
+          "text": "An auto-assigned public IPv4 address",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "An Application Load Balancer",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A public DNS hostname",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "An Elastic IP address",
+          "correct": true
+        }
+      ],
+      "explanation": "An Elastic IP is a static public address that can be remapped to a replacement server after a failure.\n\"An auto-assigned public IPv4 address\" is wrong: it is released on stop or terminate and a new one is assigned.\n\"An Application Load Balancer\" is wrong: it is not the static, remappable public address that an Elastic IP provides.\n\"A public DNS hostname\" is wrong: partners allow an IP address, not a name.",
+      "simpleExplanation": "It is a fixed public address that you can move.\n\"An auto-assigned public IPv4 address\" is wrong: It changes.\n\"An Application Load Balancer\" is wrong: It is not one fixed address that you can move.\n\"A public DNS hostname\" is wrong: They need an address, not a name.",
+      "simplePrompt": "Which public address stays the same?",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/elastic-ip-addresses-eip.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/using-instance-addressing.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/using-eni.html"
+      ]
+    },
+    {
+      "id": "ec2-compute-025",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Instance choice",
+        "EC2"
+      ],
+      "compares": "saa2-cmp-family",
+      "prompt": "A database keeps its data on local disks and performs very heavy random reads and writes. Which instance category fits best?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Storage optimized",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Memory optimized",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Compute optimized",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "General purpose",
+          "correct": false
+        }
+      ],
+      "explanation": "Storage optimized instances suit heavy random or sequential I/O on local storage.\n\"Memory optimized\" is wrong: it suits datasets worked on in memory rather than on local disks.\n\"Compute optimized\" is wrong: it suits processor-bound work such as game servers.\n\"General purpose\" is wrong: it suits web servers and small or medium databases, not very heavy local I/O.",
+      "simpleExplanation": "This family is built for lots of disk work.\n\"Memory optimized\" is wrong: It is for data held in memory.\n\"Compute optimized\" is wrong: It is for processor work.\n\"General purpose\" is wrong: It is for everyday work.",
+      "simplePrompt": "Which family suits heavy disk work?",
+      "sources": [
+        "https://aws.amazon.com/ec2/instance-types/"
+      ]
+    },
+    {
+      "id": "ec2-compute-026",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Instance choice",
+        "EC2"
+      ],
+      "compares": "saa2-cmp-family",
+      "prompt": "A small internal tool is idle most of the day with short CPU spikes. Which kind of instance matches this pattern at low cost?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A fixed-performance compute optimized instance",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A burstable performance instance",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "A memory optimized instance",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A fixed-performance general purpose instance sized for the spikes",
+          "correct": false
+        }
+      ],
+      "explanation": "Burstable instances earn credits below a CPU baseline and spend them during short peaks.\n\"A fixed-performance compute optimized instance\" is wrong: it suits sustained high processor use.\n\"A memory optimized instance\" is wrong: it is meant for large datasets in memory.\n\"A fixed-performance general purpose instance sized for the spikes\" is wrong: it pays for peak processor power all day.",
+      "simpleExplanation": "It saves up power while quiet and uses it when busy.\n\"A fixed-performance compute optimized instance\" is wrong: It is for constantly busy work.\n\"A memory optimized instance\" is wrong: It is for lots of memory.\n\"A fixed-performance general purpose instance sized for the spikes\" is wrong: You pay for full power even when idle.",
+      "simplePrompt": "What suits a server that is mostly quiet?",
+      "sources": [
+        "https://docs.aws.amazon.com/ec2/latest/instancetypes/instance-types.html",
+        "https://aws.amazon.com/ec2/instance-types/"
+      ]
+    },
+    {
+      "id": "ec2-compute-027",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Access and setup",
+        "EC2"
+      ],
+      "compares": "saa2-cmp-access",
+      "prompt": "Administrators working from outside the VPC must keep using SSH with their own client tools to instances that have no public IP address. Which option fits?",
+      "options": [
+        {
+          "id": "a",
+          "text": "EC2 Instance Connect console access",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "An Elastic IP address added per session",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "An EC2 Instance Connect Endpoint in the VPC",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "A bastion host in a private subnet of the same VPC",
+          "correct": false
+        }
+      ],
+      "explanation": "An EC2 Instance Connect Endpoint reaches instances with no public IP over SSH or RDP.\n\"EC2 Instance Connect console access\" is wrong: it opens a session in the browser, not in the administrators' own SSH client.\n\"An Elastic IP address added per session\" is wrong: it gives the server a public address, which the design avoids and pays for by the hour.\n\"A bastion host in a private subnet of the same VPC\" is wrong: the bastion has no public path either, so administrators outside cannot reach it.",
+      "simpleExplanation": "It lets you log in to a server that has no public address.\n\"EC2 Instance Connect console access\" is wrong: It works in the browser, not in their own tools.\n\"An Elastic IP address added per session\" is wrong: It makes the server public.\n\"A bastion host in a private subnet of the same VPC\" is wrong: The helper server cannot be reached from outside either.",
+      "simplePrompt": "How do you use SSH on a private server?",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-connect-prerequisites.html",
+        "https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/elastic-ip-addresses-eip.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/connect-using-eice.html",
+        "https://aws.amazon.com/vpc/pricing/"
+      ]
+    },
+    {
+      "id": "ec2-compute-028",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Spot design",
+        "EC2"
+      ],
+      "compares": "saa2-cmp-spot",
+      "prompt": "Restarting one of a company's Spot rendering jobs is very costly, and the jobs cannot save checkpoints. Which Spot allocation strategy suits this priority?",
+      "options": [
+        {
+          "id": "a",
+          "text": "lowest-price",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "diversified",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "price-capacity-optimized",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "capacity-optimized",
+          "correct": true
+        }
+      ],
+      "explanation": "capacity-optimized takes Spot capacity from the pools with the most room, which suits work where an interruption is expensive.\n\"lowest-price\" is wrong: it has the highest interruption risk and is not recommended.\n\"diversified\" is wrong: it spreads across pools without choosing the ones with the most capacity.\n\"price-capacity-optimized\" is wrong: it also weighs price and is the general recommendation; AWS names another strategy for costly interruption.",
+      "simpleExplanation": "It picks the places with the most spare room.\n\"lowest-price\" is wrong: It is interrupted most often.\n\"diversified\" is wrong: It spreads out but does not look for spare room.\n\"price-capacity-optimized\" is wrong: It is the all-round choice, which also looks at price.",
+      "simplePrompt": "Which choice cuts interruptions most?",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-fleet-allocation-strategy.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/allocation-strategies.html"
+      ]
+    },
+    {
+      "id": "ec2-compute-029",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Access and setup",
+        "EC2"
+      ],
+      "prompt": "A start-up script on a new Linux instance must copy files from S3. What gives the script permission to call AWS?",
+      "options": [
+        {
+          "id": "a",
+          "text": "An instance profile attached to the instance",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "The root account that runs user data on Linux",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "An EC2 key pair chosen when the instance is launched",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A security group that allows outbound HTTPS",
+          "correct": false
+        }
+      ],
+      "explanation": "A script that calls AWS APIs gets its permissions from an instance profile.\n\"The root account that runs user data on Linux\" is wrong: root is a user of the operating system and grants nothing in AWS.\n\"An EC2 key pair chosen when the instance is launched\" is wrong: it is used for SSH logins, whereas scripts calling AWS APIs need an instance profile.\n\"A security group that allows outbound HTTPS\" is wrong: it lets traffic leave but authorizes no API call.",
+      "simpleExplanation": "The server gets rights through a role, not stored keys.\n\"The root account that runs user data on Linux\" is wrong: Root on the server has no AWS rights.\n\"An EC2 key pair chosen when the instance is launched\" is wrong: That is for logging in, not for calling AWS.\n\"A security group that allows outbound HTTPS\" is wrong: It opens a path but gives no rights.",
+      "simplePrompt": "How does a start script get permission?",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/user-data.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-security-groups.html"
+      ]
+    },
+    {
+      "id": "ec2-compute-041",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Instance lifecycle",
+        "EC2"
+      ],
+      "compares": "saa2-cmp-state",
+      "prompt": "A server was launched with every option this plan needs. It takes 40 minutes to fill an in-memory cache and sits unused all weekend. Which action stops the instance charge and keeps the cache?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Stop the instance",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Hibernate the instance",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Create an AMI, then terminate the instance",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Reboot the instance",
+          "correct": false
+        }
+      ],
+      "explanation": "Hibernation saves memory to the root volume and ends the instance charge, so the cache is there at the next start.\n\"Stop the instance\" is wrong: memory contents are lost.\n\"Create an AMI, then terminate the instance\" is wrong: terminating ends the instance, and nothing in this step saves what is in memory.\n\"Reboot the instance\" is wrong: the instance keeps running and is still charged.",
+      "simpleExplanation": "Hibernating saves the memory and stops the server bill.\n\"Stop the instance\" is wrong: What is in memory is lost.\n\"Create an AMI, then terminate the instance\" is wrong: The memory is not saved and the server is gone.\n\"Reboot the instance\" is wrong: It keeps running and keeps costing.",
+      "simplePrompt": "Which action pauses the bill and keeps the cache?",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instance-hibernate-overview.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-on-demand-instances.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-lifecycle.html"
+      ]
+    },
+    {
+      "id": "ec2-compute-042",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Placement and addresses",
+        "EC2"
+      ],
+      "compares": "saa2-cmp-ip",
+      "prompt": "Application servers in one VPC connect to a database server that is stopped every weekend and started on Monday; which of its addresses should they use?",
+      "options": [
+        {
+          "id": "a",
+          "text": "An Elastic IP address",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Its auto-assigned public IPv4 address",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Its primary private IPv4 address",
+          "correct": true
+        }
+      ],
+      "explanation": "The private address stays through stop and start and serves traffic inside the network.\n\"An Elastic IP address\" is wrong: it is a public address with an hourly charge, not needed for traffic inside the VPC.\n\"Its auto-assigned public IPv4 address\" is wrong: it is released on stop and a new one is assigned.",
+      "simpleExplanation": "The private address does not change and works inside your network.\n\"An Elastic IP address\" is wrong: It is a paid public address you do not need here.\n\"Its auto-assigned public IPv4 address\" is wrong: It changes after a stop.",
+      "simplePrompt": "Which address should nearby servers use?",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/using-instance-addressing.html",
+        "https://aws.amazon.com/vpc/pricing/",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/elastic-ip-addresses-eip.html"
+      ]
+    },
+    {
+      "id": "cost-compute-002",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Instance choice",
+        "EC2"
+      ],
+      "prompt": "Many EC2 instances average under 10 percent CPU with brief peaks. Which TWO actions cut the waste without any long-term commitment?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Turn on enhanced infrastructure metrics for a 93-day history",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Opt in to Compute Optimizer and apply its rightsizing advice",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Put the fleet in an Auto Scaling group with a minimum equal to today's count",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Move suitable servers to T family instance types",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "Replace each instance with two of half its size in the same family",
+          "correct": false
+        }
+      ],
+      "explanation": "Compute Optimizer recommends better-sized instances from real metrics, and burstable types suit low average CPU with spikes.\n\"Turn on enhanced infrastructure metrics for a 93-day history\" is wrong: it is a paid option that lengthens the analysis, and the servers stay the same size.\n\"Put the fleet in an Auto Scaling group with a minimum equal to today's count\" is wrong: at least as many servers keep running, so the idle capacity stays.\n\"Replace each instance with two of half its size in the same family\" is wrong: the fleet keeps the same total capacity, so the idle share stays.",
+      "simpleExplanation": "Ask the tool for better sizes, and use burstable types for quiet servers with spikes.\n\"Turn on enhanced infrastructure metrics for a 93-day history\" is wrong: It costs money and does not shrink anything.\n\"Put the fleet in an Auto Scaling group with a minimum equal to today's count\" is wrong: Just as many servers keep running.\n\"Replace each instance with two of half its size in the same family\" is wrong: The total size stays the same.",
+      "simplePrompt": "How do you stop paying for idle power?",
+      "sources": [
+        "https://docs.aws.amazon.com/compute-optimizer/latest/ug/what-is-compute-optimizer.html",
+        "https://docs.aws.amazon.com/ec2/latest/instancetypes/instance-types.html",
+        "https://aws.amazon.com/ec2/instance-types/",
+        "https://docs.aws.amazon.com/ec2/latest/instancetypes/instance-type-names.html"
+      ]
+    },
+    {
+      "id": "perf-compute-014",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Spot design",
+        "EC2"
+      ],
+      "compares": "saa2-cmp-spot",
+      "prompt": "A stateless batch fleet mixes On-Demand and Spot. Which TWO settings limit the effect of Spot interruptions?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Allow several instance types and sizes in the group",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Keep the group to the single cheapest instance type",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Use the price-capacity-optimized allocation strategy",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Use the lowest-price Spot allocation strategy",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Set a low maximum price on the Spot capacity",
+          "correct": false
+        }
+      ],
+      "explanation": "Several instance types and a capacity-aware strategy give Spot more pools to draw from and pick the ones with most room.\n\"Keep the group to the single cheapest instance type\" is wrong: one type leaves few capacity pools.\n\"Use the lowest-price Spot allocation strategy\" is wrong: it is not recommended because of interruption risk.\n\"Set a low maximum price on the Spot capacity\" is wrong: a maximum price raises interruptions.",
+      "simpleExplanation": "More kinds of server and a smart choice mean fewer cut-offs.\n\"Keep the group to the single cheapest instance type\" is wrong: One type gives little choice.\n\"Use the lowest-price Spot allocation strategy\" is wrong: It is cut off more often.\n\"Set a low maximum price on the Spot capacity\" is wrong: A price limit causes more cut-offs.",
+      "simplePrompt": "How do you make Spot use safer?",
+      "sources": [
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-mixed-instances-groups.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-fleet-allocation-strategy.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/spot-best-practices.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/allocation-strategies.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-reserved-instances.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/spot-requests.html"
+      ]
+    },
+    {
+      "id": "ec2-compute-030",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Capacity and tenancy",
+        "EC2"
+      ],
+      "compares": "saa2-cmp-dedicated",
+      "prompt": "Which TWO statements about the two dedicated hardware options in EC2 are correct?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Dedicated Instances show the sockets and cores they use",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Dedicated Instances run on hardware used by one account",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "A Dedicated Host is billed for every instance placed on it",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Dedicated Instances let you choose the server each one lands on",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Dedicated Instances are billed for each instance",
+          "correct": true
+        }
+      ],
+      "explanation": "Dedicated Instances run on single-account hardware and are billed per instance.\n\"Dedicated Instances show the sockets and cores they use\" is wrong: that visibility belongs to the Dedicated Host.\n\"A Dedicated Host is billed for every instance placed on it\" is wrong: a Dedicated Host is billed per host.\n\"Dedicated Instances let you choose the server each one lands on\" is wrong: they give no placement control.",
+      "simpleExplanation": "Dedicated Instances use hardware that no other account shares, and you pay for each instance.\n\"Dedicated Instances show the sockets and cores they use\" is wrong: Only the whole-server option shows this.\n\"A Dedicated Host is billed for every instance placed on it\" is wrong: You pay for the server, not each instance.\n\"Dedicated Instances let you choose the server each one lands on\" is wrong: You cannot choose the server.",
+      "simplePrompt": "How do the two private hardware options differ?",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/dedicated-instance.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/dedicated-hosts-overview.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/reserved-instances-scope.html"
+      ]
+    },
+    {
+      "id": "ec2-compute-031",
+      "type": "matching",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Purchasing options",
+        "EC2"
+      ],
+      "compares": "saa2-cmp-buying",
+      "prompt": "Match each workload with the option that fits it best.",
+      "pairs": [
+        {
+          "left": "A render job that may stop and restart",
+          "right": "Spot Instances"
+        },
+        {
+          "left": "A two-week test that must not be cut off",
+          "right": "On-Demand Instances"
+        },
+        {
+          "left": "Steady use over three years across changing families",
+          "right": "Compute Savings Plan"
+        },
+        {
+          "left": "Software licensed by physical core",
+          "right": "Dedicated Host"
+        }
+      ],
+      "explanation": "Interruptible work goes to Spot, short uninterruptible work to On-Demand, steady spend to a Savings Plan and per-core licences to a Dedicated Host.",
+      "simpleExplanation": "Match cheap spare, pay as you go, commit and whole server to their jobs.",
+      "simplePrompt": "Match each job with a way to pay.",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/using-spot-instances.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-on-demand-instances.html",
+        "https://docs.aws.amazon.com/savingsplans/latest/userguide/what-is-savings-plans.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/dedicated-hosts-overview.html",
+        "https://docs.aws.amazon.com/savingsplans/latest/userguide/plan-types.html"
+      ]
+    },
+    {
+      "id": "ec2-compute-032",
+      "type": "matching",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Placement and addresses",
+        "EC2"
+      ],
+      "compares": "saa2-cmp-placement",
+      "prompt": "Match each placement group to the need it serves.",
+      "pairs": [
+        {
+          "left": "Cluster",
+          "right": "Fast traffic between tightly coupled nodes"
+        },
+        {
+          "left": "Partition",
+          "right": "Large data stores kept on separate racks by group"
+        },
+        {
+          "left": "Spread",
+          "right": "A few critical servers on distinct hardware"
+        }
+      ],
+      "explanation": "Cluster is for speed between nodes, partition for rack-separated groups and spread for a few separate servers.",
+      "simpleExplanation": "Close together, separate groups and separate servers.",
+      "simplePrompt": "Match each placement group with its job.",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/placement-strategies.html"
+      ]
+    },
+    {
+      "id": "ec2-compute-033",
+      "type": "ordering",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Instance lifecycle",
+        "EC2"
+      ],
+      "compares": "saa2-cmp-state",
+      "prompt": "Put the steps for hibernating a server in order.",
+      "steps": [
+        "Hibernate the running instance",
+        "Launch it with hibernation enabled and an encrypted EBS root volume",
+        "Start the instance again when it is needed",
+        "Choose an instance type and AMI that support hibernation"
+      ],
+      "correctOrder": [
+        3,
+        1,
+        0,
+        2
+      ],
+      "explanation": "Support is checked first, hibernation is enabled at launch with an encrypted root volume, and only then can the instance be hibernated and later started.",
+      "simpleExplanation": "Check, launch with it turned on, hibernate, then start.",
+      "simplePrompt": "Put the hibernation steps in order.",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/hibernating-prerequisites.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instance-hibernate-overview.html"
+      ]
+    },
+    {
+      "id": "ec2-compute-034",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Spot design",
+        "EC2"
+      ],
+      "compares": "saa2-cmp-spot",
+      "prompt": "A team wants Spot and On-Demand capacity of many types from one request. Choose TWO: what the course or exam may still expect, and what AWS recommends today.",
+      "options": [
+        {
+          "id": "a",
+          "text": "An EC2 Fleet",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "A persistent Spot request",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A launch template with Spot options",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A Spot Fleet request",
+          "correct": true
+        }
+      ],
+      "explanation": "Older material points to a Spot Fleet request, while AWS now calls that API legacy and points to EC2 Fleet or Auto Scaling groups. The course slides are older than the AWS page.\n\"A persistent Spot request\" is wrong: it asks for Spot capacity only, with no On-Demand part.\n\"A launch template with Spot options\" is wrong: AWS names EC2 Fleet or Auto Scaling groups for launching this mix, not a template on its own.",
+      "simpleExplanation": "The old answer is Spot Fleet; today AWS says to use EC2 Fleet. The slides are older than the page.\n\"A persistent Spot request\" is wrong: It gets only spare capacity.\n\"A launch template with Spot options\" is wrong: A template alone is not the way to get the mix.",
+      "simplePrompt": "What was used before and what is used now?",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/spot-best-practices.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-fleet.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/spot-requests.html"
+      ]
+    },
+    {
+      "id": "ec2-compute-035",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Spot design",
+        "EC2"
+      ],
+      "compares": "saa2-cmp-spot",
+      "prompt": "Choose TWO Spot allocation strategies: the cost answer the course or exam may still expect, and the one AWS recommends today.",
+      "options": [
+        {
+          "id": "a",
+          "text": "price-capacity-optimized",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "capacity-optimized",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "diversified",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "prioritized",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "lowest-price",
+          "correct": true
+        }
+      ],
+      "explanation": "lowest-price is the older cost answer and is still the CLI default, while AWS recommends price-capacity-optimized today. The course slides are older than the AWS page.\n\"capacity-optimized\" is wrong: it suits costly interruptions and is not the general recommendation.\n\"diversified\" is wrong: it spreads capacity across pools rather than choosing by price.\n\"prioritized\" is wrong: it orders On-Demand types in Auto Scaling.",
+      "simpleExplanation": "Old answer: lowest price. Today: price and spare room together. The slides are older than the page.\n\"capacity-optimized\" is wrong: It is for special cases where cut-offs hurt.\n\"diversified\" is wrong: It spreads out instead of choosing by price.\n\"prioritized\" is wrong: It is for normal servers.",
+      "simplePrompt": "What was advised before and what is advised now?",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-fleet-allocation-strategy.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/allocation-strategies.html"
+      ]
+    },
+    {
+      "id": "ec2-compute-036",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Purchasing options",
+        "EC2"
+      ],
+      "compares": "saa2-cmp-buying",
+      "prompt": "A short job runs every week and must not be interrupted. Choose TWO: what the course or exam may still offer for a recurring window, and what you would use today.",
+      "options": [
+        {
+          "id": "a",
+          "text": "Spot Instances",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Zonal Reserved Instances",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Scheduled Reserved Instances",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "A future-dated Capacity Reservation",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "On-Demand Instances",
+          "correct": true
+        }
+      ],
+      "explanation": "Older material offers Scheduled Reserved Instances for recurring windows, but they can no longer be purchased, so today the run uses On-Demand. The course slides are older than the AWS page.\n\"Spot Instances\" is wrong: they can be interrupted, which the job does not allow.\n\"Zonal Reserved Instances\" is wrong: they are billed around a whole term for a job that runs briefly.\n\"A future-dated Capacity Reservation\" is wrong: it requires a commitment period and at least 32 vCPUs, which suits large planned needs rather than a short weekly job.",
+      "simpleExplanation": "The old answer can no longer be bought. Today you pay as you go for each run. The slides are older than the page.\n\"Spot Instances\" is wrong: They can be cut off.\n\"Zonal Reserved Instances\" is wrong: You would commit for much more time than needed.\n\"A future-dated Capacity Reservation\" is wrong: It is for big planned needs.",
+      "simplePrompt": "What was offered before and what works now?",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-on-demand-instances.html",
+        "https://docs.aws.amazon.com/cli/latest/reference/ec2/purchase-scheduled-instances.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/spot-best-practices.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-capacity-reservations.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/reserved-instances-scope.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-reserved-instances.html"
+      ]
+    },
+    {
+      "id": "ec2-compute-037",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Placement and addresses",
+        "EC2"
+      ],
+      "compares": "saa2-cmp-ip",
+      "prompt": "Choose TWO statements about the price of a public IPv4 address on a running instance: what the course or exam may still expect, and what AWS charges today.",
+      "options": [
+        {
+          "id": "a",
+          "text": "It is billed only when the address is an Elastic IP",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "It costs nothing while the instance is running",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "It is billed once, when the address is assigned",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "It is billed by the hour while it is in use",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "It is billed for the data it carries instead of by time",
+          "correct": false
+        }
+      ],
+      "explanation": "Older material treats an address on a running instance as free, but AWS now charges for the public IPv4 addresses it provides, in use or idle. The course slides are older than the AWS page.\n\"It is billed only when the address is an Elastic IP\" is wrong: auto-assigned public IPv4 addresses are charged too, not just Elastic IPs.\n\"It is billed once, when the address is assigned\" is wrong: the price is per hour.\n\"It is billed for the data it carries instead of by time\" is wrong: the address itself is priced per hour.",
+      "simpleExplanation": "Old answer: free while used. Today: public addresses from AWS cost money, used or not. The slides are older than the page.\n\"It is billed only when the address is an Elastic IP\" is wrong: Other public addresses from AWS cost money too.\n\"It is billed once, when the address is assigned\" is wrong: You pay by the hour.\n\"It is billed for the data it carries instead of by time\" is wrong: The address is priced by time.",
+      "simplePrompt": "What did it cost before and now?",
+      "sources": [
+        "https://aws.amazon.com/vpc/pricing/",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/using-instance-addressing.html"
+      ]
+    },
+    {
+      "id": "ec2-compute-038",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Access and setup",
+        "EC2"
+      ],
+      "prompt": "Choose TWO statements about instance metadata on Amazon Linux: what the course or exam may still expect, and the default on Amazon Linux 2023 AMIs today.",
+      "options": [
+        {
+          "id": "a",
+          "text": "Both IMDSv1 and IMDSv2 requests are answered",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "IMDSv1 requests are answered and IMDSv2 requests are refused",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "IMDSv2 requests are answered and IMDSv1 requests are refused",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "IMDSv2 requests are answered only after a role is attached",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "IMDSv1 requests are refused only when containers send them",
+          "correct": false
+        }
+      ],
+      "explanation": "Older material expects both versions to answer, while Amazon Linux 2023 AMIs now require IMDSv2. The course slides are older than the AWS page.\n\"IMDSv1 requests are answered and IMDSv2 requests are refused\" is wrong: it is the token version that those AMIs require.\n\"IMDSv2 requests are answered only after a role is attached\" is wrong: IMDSv2 needs a session token, not a role.\n\"IMDSv1 requests are refused only when containers send them\" is wrong: IMDSv1 is disabled by default on those AMIs, not only for containers.",
+      "simpleExplanation": "Old answer: both versions work. Today on the newest Amazon Linux only the token version works by default. The slides are older than the page.\n\"IMDSv1 requests are answered and IMDSv2 requests are refused\" is wrong: It is the other way round.\n\"IMDSv2 requests are answered only after a role is attached\" is wrong: A role is not what decides this.\n\"IMDSv1 requests are refused only when containers send them\" is wrong: It is not only for containers.",
+      "simplePrompt": "How did metadata behave before and now?",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instance-metadata-transition-to-version-2.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-instance-metadata-service.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-IMDS-new-instances.html"
+      ]
+    },
+    {
+      "id": "ec2-compute-039",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Access and setup",
+        "EC2"
+      ],
+      "compares": "saa2-cmp-access",
+      "prompt": "A team wants EC2 Instance Connect ready without installing it. Choose TWO images: the one the course or exam may still expect, and the Amazon Linux to use today.",
+      "options": [
+        {
+          "id": "a",
+          "text": "Amazon Linux 2023 minimal",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Amazon Linux 2023 standard",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Red Hat Enterprise Linux 9",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Amazon Linux AMI 2018.03",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Amazon Linux 2",
+          "correct": true
+        }
+      ],
+      "explanation": "Older material names Amazon Linux 2, which has reached end of support, and today the Amazon Linux choice is AL2023, which has the feature preinstalled. The course slides are older than the AWS pages.\n\"Amazon Linux 2023 minimal\" is wrong: the feature has to be installed on it by hand.\n\"Red Hat Enterprise Linux 9\" is wrong: it needs a manual installation.\n\"Amazon Linux AMI 2018.03\" is wrong: it is not among the images AWS lists as having the feature preinstalled.",
+      "simpleExplanation": "Old answer: Amazon Linux 2, now out of support. Today: Amazon Linux 2023. The slides are older than the pages.\n\"Amazon Linux 2023 minimal\" is wrong: You must add it yourself.\n\"Red Hat Enterprise Linux 9\" is wrong: You must add it yourself.\n\"Amazon Linux AMI 2018.03\" is wrong: It is not on the list of ready images.",
+      "simplePrompt": "Which image was used before and now?",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-connect-set-up.html",
+        "https://aws.amazon.com/amazon-linux-2/faqs/"
+      ]
+    },
+    {
+      "id": "ec2-compute-040",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Instance lifecycle",
+        "EC2"
+      ],
+      "compares": "saa2-cmp-state",
+      "prompt": "Choose TWO statements about instance families that can hibernate: what the course or exam may still expect, and what AWS supports today.",
+      "options": [
+        {
+          "id": "a",
+          "text": "A wide list that reaches much newer generations",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Bare metal sizes of the newest generations",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Any family, whatever amount of memory it has",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Families whose root volume is an instance store",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "A short list of early ones such as C4, M4 and R4",
+          "correct": true
+        }
+      ],
+      "explanation": "Older material lists a few early generations, while AWS now supports a much wider list reaching newer generations. The course slides are older than the AWS page.\n\"Bare metal sizes of the newest generations\" is wrong: bare metal instances cannot hibernate.\n\"Any family, whatever amount of memory it has\" is wrong: there are memory limits.\n\"Families whose root volume is an instance store\" is wrong: the root volume must be an encrypted EBS volume.",
+      "simpleExplanation": "The old list was short. Today many newer types work too. The slides are older than the page.\n\"Bare metal sizes of the newest generations\" is wrong: Bare metal cannot do it.\n\"Any family, whatever amount of memory it has\" is wrong: Memory size has a limit.\n\"Families whose root volume is an instance store\" is wrong: The main disk must be an EBS disk.",
+      "simplePrompt": "Which server types could pause before and now?",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/hibernating-prerequisites.html"
+      ]
+    }
+  ]
+}
