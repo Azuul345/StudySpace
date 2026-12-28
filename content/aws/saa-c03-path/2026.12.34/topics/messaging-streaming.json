@@ -1,0 +1,2180 @@
+{
+  "schemaVersion": 1,
+  "topicId": "messaging-streaming",
+  "domainId": "resilient",
+  "name": "SQS, SNS, Kinesis and Amazon MQ",
+  "lesson": {
+    "summary": "Queues, topics, event buses and streams let parts of a system work without waiting for each other. SQS holds work until a consumer deletes it, SNS pushes one message to many, EventBridge routes by rule, Kinesis Data Streams keeps ordered records to read again, Firehose delivers them, and Amazon MQ keeps existing broker code working. Ingest as a stream to act on records as they arrive, or let Firehose batch them by size or time. Workflows belong to Step Functions: Standard up to a year, Express up to five minutes.",
+    "simpleSummary": "A queue is a to-do list, a topic is a loudspeaker, a stream is a recording you can replay, and Firehose is the delivery van. Pick by how messages must leave.",
+    "mnemonic": "Queue to hold, topic to tell, bus to route, stream to reread, Firehose to deliver, MQ to keep old code.",
+    "keyPoints": [
+      "Standard queues: at least once, best-effort order. FIFO: order inside a message group and deduplication of retried sends for 5 minutes. High throughput mode raises FIFO limits by Region. FIFO topics: 300 msg/s per group, topic default 3,000.",
+      "Visibility timeout (30 s default, 12 h cap) hides received messages; long polling (up to 20 s) cuts empty replies; delay queues and timers hold new ones up to 15 minutes.",
+      "After maxReceiveCount receives a message moves to the DLQ; redrive sends it back. Lambda: report batch item failures, and set visibility at least six times the function timeout.",
+      "SNS fans out to queues; filter policies choose messages. Topic messages: 256 KiB by default, up to 1 MiB by opt-in. SQS messages: up to 1 MiB.",
+      "Kinesis shard: 1 MB/s or 1,000 records/s in, 2 MB/s out. Keep data 24 hours (default) to 365 days. Records: 1 MiB by default, up to 10 MiB by opt-in for occasional large ones.",
+      "Capacity modes: Provisioned, On-demand Standard and On-demand Advantage (up to 50 enhanced fan-out consumers in supported Regions, otherwise 20). On-demand streams scale to as much as 10 GB/s of writes in top Regions and offer queue consumers.",
+      "Firehose (formerly Kinesis Data Firehose) buffers and delivers, can transform with Lambda and convert JSON to Parquet or ORC. Its Snowflake destination closes to new customers on January 14, 2027.",
+      "Amazon MQ: managed ActiveMQ or RabbitMQ for existing broker code. Recommended: ActiveMQ 5.19 and RabbitMQ 4.3. New brokers cannot use t2.micro or m4.large.",
+      "Managed Service for Apache Flink was formerly Kinesis Data Analytics; the SQL variant is discontinued. KCL 1.x and KPL 0.x reached end of support on January 30, 2026.",
+      "EventBridge now recommends its Custom Event Bus for new applications; the older rule-based custom bus is called Custom Event Bus - Classic. Private access: interface VPC endpoints with endpoint policies."
+    ],
+    "docLinks": [
+      "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html",
+      "https://docs.aws.amazon.com/sns/latest/dg/welcome.html",
+      "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-event-bus.html",
+      "https://docs.aws.amazon.com/streams/latest/dev/introduction.html",
+      "https://docs.aws.amazon.com/firehose/latest/dev/what-is-this-service.html",
+      "https://docs.aws.amazon.com/amazon-mq/latest/developer-guide/welcome.html",
+      "https://docs.aws.amazon.com/managed-flink/latest/java/what-is.html",
+      "https://docs.aws.amazon.com/msk/latest/developerguide/what-is-msk.html",
+      "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-internetwork-traffic-privacy.html",
+      "https://aws.amazon.com/about-aws/whats-new/2026/11/kinesis-data-streams-queues/"
+    ],
+    "diagrams": [
+      "sqs-decoupling",
+      "clf-queue-topic-bus",
+      "streaming-ingestion-pipeline"
+    ]
+  },
+  "story": "Chapter 18: The upload pile-up.\n\nA holiday weekend ends and PhotoNest members upload everything at once. The preview workers cannot keep up, so Tomas lets uploads wait in a queue, where nothing is lost while the workers catch up and more of them start as the backlog grows.\n\nOne file crashes a worker over and over. After a few tries it is set aside in a second queue, and Maya inspects it on Monday.\n\nThen three teams want to hear about every new album. Tomas stops calling them one by one: the app announces the event once, and each team gets its own queue to work through at its own pace.\n\nProduct asks for live activity: every tap, in order for each member, read by a dashboard and a recommender, and re-read after a bug fix. That calls for a stream, while a delivery service drops the same taps into storage for the analysts.\n\nFinally, a printing partner arrives with old software that speaks to a standard message broker and will not be rewritten. A managed broker lets them connect as they are.",
+  "triggerWords": [
+    "one event, several independent copies = topic plus queues",
+    "match content, reshape, send to targets = EventBridge",
+    "reread records, many applications = data stream",
+    "load into storage, no consumer code = Amazon Data Firehose",
+    "OpenWire or STOMP app, no rewrite = managed ActiveMQ",
+    "empty receive replies = wait up to 20 seconds",
+    "job done twice while still running = hide it for longer",
+    "poison item keeps returning = cap the receive count",
+    "ordered per account, no resent copies = FIFO queue",
+    "loud customer starves others = group ID, standard queue",
+    "stream analytics code, no cluster = Managed Flink"
+  ],
+  "decisionCards": [
+    {
+      "id": "saa9-cmp-queue-type",
+      "title": "SQS standard or FIFO queue",
+      "chooseWhen": [
+        "Ask whether order or repeated sends matter."
+      ],
+      "purpose": "Picking the queue type.",
+      "options": [
+        {
+          "name": "Standard queue",
+          "what": "Nearly unlimited throughput, at-least-once delivery, best-effort order.",
+          "chooseWhen": "Speed matters and the code copes with repeats and reordering.",
+          "dontChooseWhen": "Each group of messages must be handled in order."
+        },
+        {
+          "name": "FIFO queue",
+          "what": "Ordered within a message group, with deduplication of retried sends.",
+          "chooseWhen": "Order per entity matters and groups can run side by side.",
+          "dontChooseWhen": "Order is irrelevant and you want the simplest high rate."
+        }
+      ]
+    },
+    {
+      "id": "saa9-cmp-messaging",
+      "title": "SQS, SNS or EventBridge",
+      "chooseWhen": [
+        "Ask whether work waits, everyone is told or events are routed."
+      ],
+      "purpose": "Moving a message from producer to receivers.",
+      "options": [
+        {
+          "name": "Amazon SQS",
+          "what": "A queue that keeps messages until a consumer deletes them.",
+          "chooseWhen": "One group of workers shares the work and may lag behind.",
+          "dontChooseWhen": "Several services each need every message."
+        },
+        {
+          "name": "Amazon SNS",
+          "what": "A topic that pushes each message to all subscribers, with filtering.",
+          "chooseWhen": "One publish must reach many receivers, often queues.",
+          "dontChooseWhen": "A receiver must fetch messages later on its own."
+        },
+        {
+          "name": "Amazon EventBridge",
+          "what": "Routes events by their content, with optional transformation. Rules run on the default and Classic buses; the newer Custom Event Bus uses subscribers.",
+          "chooseWhen": "Targets depend on what the event says, or it needs reshaping.",
+          "dontChooseWhen": "You only need one queue of work."
+        }
+      ]
+    },
+    {
+      "id": "saa9-cmp-timing",
+      "title": "Visibility timeout, delay queue or long polling",
+      "chooseWhen": [
+        "Ask whether the message is new, being processed or awaited."
+      ],
+      "purpose": "Three different kinds of waiting in SQS.",
+      "options": [
+        {
+          "name": "Visibility timeout",
+          "what": "Hides a message after a consumer receives it.",
+          "chooseWhen": "Processing takes time and nobody else should pick it up.",
+          "dontChooseWhen": "A new message must be held back before anyone sees it."
+        },
+        {
+          "name": "Delay queue or message timer",
+          "what": "Hides a new message for up to 15 minutes.",
+          "chooseWhen": "Work must start a little later.",
+          "dontChooseWhen": "The delay is longer than 15 minutes; use a scheduler."
+        },
+        {
+          "name": "Long polling",
+          "what": "A receive call waits up to 20 seconds for messages.",
+          "chooseWhen": "Consumers get many empty replies.",
+          "dontChooseWhen": "You want to hide or postpone messages."
+        }
+      ]
+    },
+    {
+      "id": "saa9-cmp-queue-stream",
+      "title": "SQS queue or Kinesis data stream",
+      "chooseWhen": [
+        "Ask whether a message is finished once handled or kept to read again."
+      ],
+      "purpose": "Work queues against ordered, replayable streams.",
+      "options": [
+        {
+          "name": "Amazon SQS",
+          "what": "Consumers take messages and delete them when done.",
+          "chooseWhen": "Independent jobs shared by a pool of workers.",
+          "dontChooseWhen": "Several applications must reread the same records."
+        },
+        {
+          "name": "Amazon Kinesis Data Streams",
+          "what": "Records stay in shards for a retention period.",
+          "chooseWhen": "Several readers, order per key and replay.",
+          "dontChooseWhen": "A pool of workers shares independent jobs and nothing is reread; SQS is the usual answer, though on-demand streams now also offer queue consumers."
+        }
+      ]
+    },
+    {
+      "id": "saa9-cmp-delivery",
+      "title": "Kinesis Data Streams or Data Firehose",
+      "chooseWhen": [
+        "Ask whether your code reads the data or it only has to arrive."
+      ],
+      "purpose": "Holding a stream against delivering it.",
+      "options": [
+        {
+          "name": "Amazon Kinesis Data Streams",
+          "what": "A stream your applications read, with retention.",
+          "chooseWhen": "Custom consumers process records and may reread them.",
+          "dontChooseWhen": "You only need the data in a destination."
+        },
+        {
+          "name": "Amazon Data Firehose",
+          "what": "Managed delivery with buffering, transforms and format conversion.",
+          "chooseWhen": "Data must land in S3, Redshift, OpenSearch or another supported target.",
+          "dontChooseWhen": "Applications must read the records again later."
+        }
+      ]
+    },
+    {
+      "id": "saa9-cmp-broker",
+      "title": "Amazon MQ or SQS and SNS",
+      "chooseWhen": [
+        "Ask whether existing code already speaks a broker protocol."
+      ],
+      "purpose": "Keeping a broker against adopting AWS messaging.",
+      "options": [
+        {
+          "name": "Amazon MQ",
+          "what": "Managed ActiveMQ or RabbitMQ brokers with standard protocols.",
+          "chooseWhen": "You migrate applications without rewriting messaging code.",
+          "dontChooseWhen": "A new application has no broker protocol to keep."
+        },
+        {
+          "name": "Amazon SQS and Amazon SNS",
+          "what": "AWS queues and topics used through AWS APIs.",
+          "chooseWhen": "New applications, with no broker to keep.",
+          "dontChooseWhen": "Code relies on protocols such as AMQP or OpenWire."
+        }
+      ]
+    }
+  ],
+  "tryIt": {
+    "title": "Look around queues, topics and streams",
+    "minutes": 10,
+    "steps": [
+      "Optional, and look only: create, change, send and delete nothing. Sign in to an account you control with rights to view these services.",
+      "In the SQS console, open a queue if one exists. Note visibility timeout, retention period, delivery delay and receive wait time.",
+      "On the same queue, look at the dead-letter queue setting, the encryption setting and the access policy.",
+      "In SNS, open a topic if one exists. Look at its subscriptions and whether any has a filter policy or raw delivery.",
+      "In Kinesis, open a data stream if one exists and note its capacity mode, shard count and retention period.",
+      "In Data Firehose, look at a stream's source, destination, buffer settings and transform or format conversion.",
+      "In Amazon MQ, look at the broker list and, for a broker, its engine, version and deployment mode.",
+      "In the VPC console, open Endpoints and see whether any interface endpoint serves SQS, SNS or Kinesis, and what its policy allows."
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "saa9-sc-01",
+      "text": "A retail company collects point-of-sale events from 2,000 stores. A fraud-detection application must process them within seconds, and the same events must also land in Amazon S3 as columnar files for analysts."
+    },
+    {
+      "id": "saa9-sc-02",
+      "text": "A payroll platform has an internal system that emits events about hires and pay changes. Several AWS targets need different kinds of them, and the DynamoDB stream of an audit table must reach one single target, with each change enriched on the way."
+    },
+    {
+      "id": "saa9-sc-03",
+      "text": "A payments company processes account transactions from a queue in us-east-1. Changes to one account must be applied in the order sent, many accounts can be worked on at once, the peak is 20,000 messages a second, and senders retry after network errors."
+    },
+    {
+      "id": "saa9-sc-04",
+      "text": "A game studio takes in events from players and sizes capacity itself. Several independent applications must each read every event, events of one player must stay in order, and a new application must be able to start from three days ago."
+    },
+    {
+      "id": "saa9-sc-09",
+      "text": "A utility sends meter readings into a provisioned Kinesis data stream, and a Lambda function processes them."
+    },
+    {
+      "id": "saa9-sc-05",
+      "text": "A logistics firm runs Java applications that talk to an on-premises ActiveMQ broker over OpenWire. It is moving to AWS, wants a managed service and will not rewrite the messaging code."
+    },
+    {
+      "id": "saa9-sc-10",
+      "text": "A bank runs a managed ActiveMQ broker on AWS. Accounts for its applications are kept in a company directory, which should stay the single place to manage them."
+    },
+    {
+      "id": "saa9-sc-06",
+      "text": "A media firm sends website logs through a Firehose stream to S3. Source applications now write comma-separated lines, analysts want Parquet, and the bucket is filling with very many tiny objects."
+    },
+    {
+      "id": "saa9-sc-07",
+      "text": "An on-premises system that routes courier jobs uses RabbitMQ over AMQP 0-9-1. The company is moving it to AWS and the broker must survive the loss of an Availability Zone."
+    },
+    {
+      "id": "saa9-sc-08",
+      "text": "A ticket seller publishes every sale to an SNS standard topic. A finance system behind its own web address is often down for hours, and no sale may be lost."
+    }
+  ],
+  "questions": [
+    {
+      "id": "saa9-001",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 3,
+      "tags": [
+        "Queues"
+      ],
+      "compares": "saa9-cmp-queue-type",
+      "prompt": "Many customers share one SQS standard queue, and one large customer's bursts make the others wait. Which change helps without giving up standard-queue throughput?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Cap the consumer function with a maximum concurrency setting",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Shorten the visibility timeout on the shared standard queue",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Send each message with the customer as its MessageGroupId",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Move to a FIFO queue with a message group for each customer",
+          "correct": false
+        }
+      ],
+      "explanation": "Fair queues use the message group ID as a tenant ID on a standard queue, so SQS favours quieter tenants without capping throughput.\n\"Cap the consumer function with a maximum concurrency setting\" is wrong: it limits how far the whole event source scales and does not favour one customer over another.\n\"Shorten the visibility timeout on the shared standard queue\" is wrong: it changes when unfinished messages reappear and gives no customer a fairer turn.\n\"Move to a FIFO queue with a message group for each customer\" is wrong: it changes the queue type and brings FIFO throughput limits, which this case does not ask for; it fits when each customer's order matters.",
+      "simpleExplanation": "Label each message with the customer. SQS then gives quiet customers a fair turn.\n\"Cap the consumer function with a maximum concurrency setting\" is wrong: It slows everyone.\n\"Shorten the visibility timeout on the shared standard queue\" is wrong: It only changes when messages come back.\n\"Move to a FIFO queue with a message group for each customer\" is wrong: A FIFO queue has lower limits. Use it when order matters.",
+      "simplePrompt": "Customers share one SQS standard queue. One big customer makes the others wait. What helps and keeps the queue's high speed?",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-fair-queues.html",
+        "https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-scaling.html",
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html",
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/quotas-messages.html"
+      ]
+    },
+    {
+      "id": "saa9-002",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Queues"
+      ],
+      "prompt": "Failed messages disappear from a standard dead-letter queue sooner than the team can inspect them. Which change fixes this?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Lengthen the visibility timeout of the dead-letter queue itself",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Give the dead-letter queue a longer retention period than the source",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Raise maxReceiveCount in the redrive policy of the source queue",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Set a redrive allow policy on the dead-letter queue",
+          "correct": false
+        }
+      ],
+      "explanation": "In a standard queue the original send time still counts after the move, so the dead-letter queue needs a longer retention than the source queue.\n\"Lengthen the visibility timeout of the dead-letter queue itself\" is wrong: it hides a received message for a while and does not change when the message expires.\n\"Raise maxReceiveCount in the redrive policy of the source queue\" is wrong: it allows more attempts before the move and does not extend how long messages are kept afterwards.\n\"Set a redrive allow policy on the dead-letter queue\" is wrong: it controls which source queues may use that dead-letter queue and does not extend how long messages are kept.",
+      "simpleExplanation": "The message keeps its old age. Let the failure queue keep messages longer.\n\"Lengthen the visibility timeout of the dead-letter queue itself\" is wrong: Hiding is not keeping.\n\"Raise maxReceiveCount in the redrive policy of the source queue\" is wrong: It only adds retries.\n\"Set a redrive allow policy on the dead-letter queue\" is wrong: It only says who may use the queue.",
+      "simplePrompt": "Failed messages vanish from the dead-letter queue before the team looks at them. What fixes it?",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html",
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html",
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/quotas-messages.html"
+      ]
+    },
+    {
+      "id": "saa9-003",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Queues"
+      ],
+      "prompt": "A bug is fixed, and thousands of failed messages in a dead-letter queue now need to be processed again. What should the team use?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Raise maxReceiveCount so the messages return",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Start a dead-letter queue redrive to the source queue",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Extend the retention period of the source queue",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Shorten the dead-letter queue's visibility timeout",
+          "correct": false
+        }
+      ],
+      "explanation": "Dead-letter queue redrive moves messages back to the source queue, or another queue of the same type, at a chosen speed.\n\"Raise maxReceiveCount so the messages return\" is wrong: the setting decides when future messages are moved out and does not move any back.\n\"Extend the retention period of the source queue\" is wrong: it keeps messages longer in that queue and brings nothing over from the other one.\n\"Shorten the dead-letter queue's visibility timeout\" is wrong: it changes how soon a received message reappears in that same queue and moves nothing back.",
+      "simpleExplanation": "SQS has a built-in move-back feature.\n\"Raise maxReceiveCount so the messages return\" is wrong: It moves nothing back.\n\"Extend the retention period of the source queue\" is wrong: It moves nothing.\n\"Shorten the dead-letter queue's visibility timeout\" is wrong: The messages stay where they are.",
+      "simplePrompt": "The bug is fixed. Failed messages wait in a dead-letter queue. How do you process them again?",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-configure-dead-letter-queue-redrive.html",
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html",
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/quotas-messages.html",
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html"
+      ]
+    },
+    {
+      "id": "saa9-005",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Message timing"
+      ],
+      "compares": "saa9-cmp-timing",
+      "prompt": "Only some orders sent to a standard queue must stay unseen by workers for 10 minutes; the rest must be available at once. What should the producer use?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A 10-minute visibility timeout on the queue",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Long polling with a longer wait on each request",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A message timer on each order that must wait",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "A delivery delay configured on the whole queue",
+          "correct": false
+        }
+      ],
+      "explanation": "A message timer sets the delay for one message, up to 15 minutes, while the other messages are unaffected.\n\"A 10-minute visibility timeout on the queue\" is wrong: it starts when a consumer receives a message, so a new message is still handed out at once.\n\"Long polling with a longer wait on each request\" is wrong: the wait is how long a receive call stays open, at most 20 seconds, and holds no message back.\n\"A delivery delay configured on the whole queue\" is wrong: a delay queue holds back every new message, not only the chosen ones.",
+      "simpleExplanation": "A timer is a delay for one message only.\n\"A 10-minute visibility timeout on the queue\" is wrong: It starts after receiving.\n\"Long polling with a longer wait on each request\" is wrong: It only changes how reading waits.\n\"A delivery delay configured on the whole queue\" is wrong: It delays them all.",
+      "simplePrompt": "Some messages must wait 10 minutes. Others must not wait. What does the sender use?",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-delay-queues.html",
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html",
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-short-and-long-polling.html"
+      ]
+    },
+    {
+      "id": "saa9-004",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Message timing"
+      ],
+      "compares": "saa9-cmp-timing",
+      "statement": "A consumer can keep extending a message's visibility timeout for as long as the work takes, even for more than a day.",
+      "answer": false,
+      "explanation": "False. The timeout can be extended while processing, but never beyond 12 hours from the first receipt.",
+      "simpleExplanation": "False. The limit is 12 hours from the first time it was received.",
+      "simplePrompt": "A worker can hide a message for more than a day by extending the timeout again and again.",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html"
+      ]
+    },
+    {
+      "id": "saa9-006",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Scaling consumers"
+      ],
+      "prompt": "An SQS queue feeds a Lambda function that writes to a small database. Spikes start too many copies of the function. What limits this for that queue alone?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Add a longer batching window to the mapping",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Set maximum concurrency on the event source mapping",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Lower the batch size for the event source mapping",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Turn on long polling for the source queue",
+          "correct": false
+        }
+      ],
+      "explanation": "Maximum concurrency on the event source mapping caps how far that one queue can scale the function, without reserving concurrency.\n\"Add a longer batching window to the mapping\" is wrong: it waits to gather larger batches and sets no ceiling on concurrent invocations.\n\"Lower the batch size for the event source mapping\" is wrong: it changes how many messages each invocation gets and sets no cap on how many run at once.\n\"Turn on long polling for the source queue\" is wrong: it reduces empty replies and sets no ceiling on how many function copies run.",
+      "simpleExplanation": "A per-queue cap on how many copies run.\n\"Add a longer batching window to the mapping\" is wrong: It only waits.\n\"Lower the batch size for the event source mapping\" is wrong: It does not cap the copies.\n\"Turn on long polling for the source queue\" is wrong: It only changes how reading waits.",
+      "simplePrompt": "Too many function copies overload a database. What limits this for one queue?",
+      "sources": [
+        "https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-scaling.html",
+        "https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-parameters.html",
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-short-and-long-polling.html"
+      ]
+    },
+    {
+      "id": "saa9-007",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Scaling consumers"
+      ],
+      "prompt": "A Lambda function gets 10 SQS messages per batch. One bad message makes all 10 be processed again. Which change returns only the failed one?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Report batch item failures from the function",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Add a batching window to the event source mapping",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Raise the visibility timeout of the source queue",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Lower maxReceiveCount on the queue's redrive policy",
+          "correct": false
+        }
+      ],
+      "explanation": "With ReportBatchItemFailures the function reports which messages failed, so only those become visible again; the code must still cope with repeats.\n\"Add a batching window to the event source mapping\" is wrong: it gathers messages for longer before invoking and does not change what a failure returns.\n\"Raise the visibility timeout of the source queue\" is wrong: it delays the retry and still brings back the whole batch.\n\"Lower maxReceiveCount on the queue's redrive policy\" is wrong: it moves messages to a dead-letter queue sooner, including good ones that share the failed batch.",
+      "simpleExplanation": "The function says which messages failed.\n\"Add a batching window to the event source mapping\" is wrong: It changes nothing about failures.\n\"Raise the visibility timeout of the source queue\" is wrong: All ten still return.\n\"Lower maxReceiveCount on the queue's redrive policy\" is wrong: Good messages would be moved too.",
+      "simplePrompt": "One bad message makes the whole batch run again. How can only that one return?",
+      "sources": [
+        "https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-errorhandling.html",
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html",
+        "https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-parameters.html"
+      ]
+    },
+    {
+      "id": "scalable-decoupled-004",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Message timing"
+      ],
+      "compares": "saa9-cmp-timing",
+      "prompt": "A Lambda function with a 60-second timeout processes messages from an SQS queue. Messages are being processed more than once while the function is still running. What is the best fix?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Convert the queue to a FIFO queue with deduplication",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Set a delivery delay of 60 seconds on the queue",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Lower the batch size of the mapping to a single message",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Set the visibility timeout to six times the function timeout",
+          "correct": true
+        }
+      ],
+      "explanation": "AWS advises a visibility timeout of at least six times the function timeout, so a message stays hidden while the function works and retries.\n\"Convert the queue to a FIFO queue with deduplication\" is wrong: deduplication covers repeated sends, not a received message whose visibility timeout ends.\n\"Set a delivery delay of 60 seconds on the queue\" is wrong: a delay postpones new messages before they can first be received and does not keep a received message hidden longer.\n\"Lower the batch size of the mapping to a single message\" is wrong: each message still reappears if its visibility timeout ends while the function runs.",
+      "simpleExplanation": "Hide the message for much longer than the function can run.\n\"Convert the queue to a FIFO queue with deduplication\" is wrong: It stops repeat sends, not early return.\n\"Set a delivery delay of 60 seconds on the queue\" is wrong: A delay only postpones the first delivery.\n\"Lower the batch size of the mapping to a single message\" is wrong: One message can still come back too soon.",
+      "simplePrompt": "A function has a 60-second limit. Queue messages get processed twice while it still runs. What fixes it?",
+      "sources": [
+        "https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-configure.html",
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html",
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html",
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/FIFO-queues-exactly-once-processing.html",
+        "https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-parameters.html",
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-delay-queues.html"
+      ]
+    },
+    {
+      "id": "saa9-008",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Publish and subscribe"
+      ],
+      "prompt": "A queue subscribed to an SNS topic must receive exactly the body the publisher sent, without the SNS JSON envelope. What should you enable?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A dead-letter queue on the subscription",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A FIFO topic with deduplication turned on",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A filter policy on the subscription",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Raw message delivery on the subscription",
+          "correct": true
+        }
+      ],
+      "explanation": "Raw message delivery strips the SNS JSON wrapper and metadata for SQS, HTTP/S and Firehose subscriptions.\n\"A dead-letter queue on the subscription\" is wrong: it keeps messages that cannot be delivered and does not change the delivered ones.\n\"A FIFO topic with deduplication turned on\" is wrong: a FIFO topic is about order and duplicates, not about the wrapper.\n\"A filter policy on the subscription\" is wrong: it decides which messages arrive and does not change their format.",
+      "simpleExplanation": "This option delivers the message with no wrapper.\n\"A dead-letter queue on the subscription\" is wrong: It is for failures.\n\"A FIFO topic with deduplication turned on\" is wrong: It is about order.\n\"A filter policy on the subscription\" is wrong: It chooses messages only.",
+      "simplePrompt": "A queue must get only the publisher's text, without the SNS wrapper. What do you turn on?",
+      "sources": [
+        "https://docs.aws.amazon.com/sns/latest/dg/sns-large-payload-raw-message-delivery.html",
+        "https://docs.aws.amazon.com/sns/latest/dg/sns-message-filtering.html",
+        "https://docs.aws.amazon.com/sns/latest/dg/sns-dead-letter-queues.html",
+        "https://docs.aws.amazon.com/sns/latest/dg/fifo-message-delivery.html"
+      ]
+    },
+    {
+      "id": "saa9-009",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Publish and subscribe"
+      ],
+      "prompt": "An SNS topic must deliver 600 KiB messages to SQS queues. Which solution needs the least change to the applications and infrastructure?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Publish with the Extended Client Library for SNS",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Enable raw message delivery on each subscription",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Switch to a FIFO topic with FIFO queues behind it",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Raise the MaximumMessageSize attribute of the topic",
+          "correct": true
+        }
+      ],
+      "explanation": "A topic takes 256 KiB by default, and the MaximumMessageSize attribute raises this to 1 MiB for SQS, Lambda and Firehose subscribers.\n\"Publish with the Extended Client Library for SNS\" is wrong: it works for payloads up to 2 GB but means adding the library to the code and storing payloads elsewhere, more change than one topic attribute.\n\"Enable raw message delivery on each subscription\" is wrong: it removes the JSON wrapper and does not change the topic's size limit.\n\"Switch to a FIFO topic with FIFO queues behind it\" is wrong: FIFO is about order and duplicates and is not the size setting.",
+      "simpleExplanation": "Turn up the topic's size limit. It can go to 1 MiB.\n\"Publish with the Extended Client Library for SNS\" is wrong: It needs new code and storage.\n\"Enable raw message delivery on each subscription\" is wrong: The limit stays the same.\n\"Switch to a FIFO topic with FIFO queues behind it\" is wrong: It is about order.",
+      "simplePrompt": "A topic must send 600 KiB messages to queues. Which fix changes the apps and setup the least?",
+      "sources": [
+        "https://docs.aws.amazon.com/sns/latest/dg/large-message-payloads.html",
+        "https://docs.aws.amazon.com/sns/latest/dg/sns-large-payload-raw-message-delivery.html",
+        "https://docs.aws.amazon.com/sns/latest/dg/fifo-message-delivery.html",
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/quotas-messages.html"
+      ]
+    },
+    {
+      "id": "saa9-010",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Data streams"
+      ],
+      "prompt": "One new stream will have unpredictable traffic, and the team wants neither shard planning nor a change to account-wide settings. Which capacity choice fits?",
+      "options": [
+        {
+          "id": "a",
+          "text": "On-demand Standard mode for the stream",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Provisioned mode with generous shards",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Enhanced fan-out on a provisioned stream",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "On-demand Advantage for this workload",
+          "correct": false
+        }
+      ],
+      "explanation": "On-demand Standard scales the stream automatically, while On-demand Advantage is switched on for the whole account in a Region.\n\"Provisioned mode with generous shards\" is wrong: you set the shard count yourself, which is the planning to be avoided.\n\"Enhanced fan-out on a provisioned stream\" is wrong: it gives readers their own throughput and does not set write capacity.\n\"On-demand Advantage for this workload\" is wrong: it is an account-level setting per Region, useful when its pricing, warm throughput or higher consumer limit are wanted.",
+      "simpleExplanation": "Plain on-demand scales by itself and changes only this stream.\n\"Provisioned mode with generous shards\" is wrong: You must choose the shard count.\n\"Enhanced fan-out on a provisioned stream\" is wrong: It is about reading.\n\"On-demand Advantage for this workload\" is wrong: It applies to the whole account.",
+      "simplePrompt": "A new stream has traffic you cannot predict. No shard planning, no account-wide change. Which mode?",
+      "sources": [
+        "https://docs.aws.amazon.com/streams/latest/dev/how-do-i-size-a-stream.html",
+        "https://docs.aws.amazon.com/streams/latest/dev/key-concepts.html",
+        "https://docs.aws.amazon.com/streams/latest/dev/service-sizes-and-limits.html",
+        "https://docs.aws.amazon.com/streams/latest/dev/enhanced-consumers.html"
+      ]
+    },
+    {
+      "id": "saa9-011",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Secure ingestion"
+      ],
+      "prompt": "Producers in private subnets must write to one Kinesis data stream without traffic crossing the internet, and the path itself must allow only that stream. What fits?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A NAT gateway plus an IAM policy on the producers",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "An interface VPC endpoint with an endpoint policy",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Server-side encryption of the stream with a KMS key",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A gateway VPC endpoint with an endpoint policy",
+          "correct": false
+        }
+      ],
+      "explanation": "An interface VPC endpoint reaches Kinesis Data Streams without an internet gateway or NAT, and an endpoint policy can limit access through it.\n\"A NAT gateway plus an IAM policy on the producers\" is wrong: the traffic then leaves through NAT, and the IAM policy is not a control on the network path.\n\"Server-side encryption of the stream with a KMS key\" is wrong: it protects records at rest and does not change the route they take.\n\"A gateway VPC endpoint with an endpoint policy\" is wrong: gateway endpoints connect to Amazon S3 and DynamoDB, not to Kinesis Data Streams.",
+      "simpleExplanation": "A private door to Kinesis with its own rules.\n\"A NAT gateway plus an IAM policy on the producers\" is wrong: It goes out through NAT.\n\"Server-side encryption of the stream with a KMS key\" is wrong: It does not change the path.\n\"A gateway VPC endpoint with an endpoint policy\" is wrong: Gateway endpoints are for S3 and DynamoDB only.",
+      "simplePrompt": "Private servers must send to one stream without the internet. The network path must allow only that stream. What fits?",
+      "sources": [
+        "https://docs.aws.amazon.com/streams/latest/dev/vpc.html",
+        "https://docs.aws.amazon.com/streams/latest/dev/what-is-sse.html",
+        "https://docs.aws.amazon.com/streams/latest/dev/controlling-access.html",
+        "https://docs.aws.amazon.com/vpc/latest/privatelink/gateway-endpoints.html"
+      ]
+    },
+    {
+      "id": "saa9-012",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Secure ingestion"
+      ],
+      "statement": "Records already in a Kinesis data stream before server-side encryption is turned on stay unencrypted.",
+      "answer": true,
+      "explanation": "True. Encryption applies from then on; data already in the stream before it was enabled stays unencrypted.",
+      "simpleExplanation": "True. Only new records are encrypted.",
+      "simplePrompt": "Old records already in the stream are not encrypted when you switch encryption on.",
+      "sources": [
+        "https://docs.aws.amazon.com/streams/latest/dev/what-is-sse.html"
+      ]
+    },
+    {
+      "id": "saa9-013",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Data streams"
+      ],
+      "prompt": "A fraud team must be able to re-run its model over any event from the past 30 days in a Kinesis data stream. What should you change?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Have the consumer checkpoint with the KCL",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Add shards so that the stream can hold more records",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Extend the data retention period of the stream",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Register the model as an enhanced fan-out consumer",
+          "correct": false
+        }
+      ],
+      "explanation": "Records are kept 24 hours by default, and the retention period can be raised up to 365 days so consumers can read them again.\n\"Have the consumer checkpoint with the KCL\" is wrong: a checkpoint records progress and cannot bring back expired records.\n\"Add shards so that the stream can hold more records\" is wrong: shards set read and write throughput, not how long records are kept.\n\"Register the model as an enhanced fan-out consumer\" is wrong: it gives dedicated read throughput and keeps records no longer than before.",
+      "simpleExplanation": "Keep the records longer. The default is one day.\n\"Have the consumer checkpoint with the KCL\" is wrong: It only notes where you are.\n\"Add shards so that the stream can hold more records\" is wrong: Shards are about speed.\n\"Register the model as an enhanced fan-out consumer\" is wrong: It speeds reading only.",
+      "simplePrompt": "A team must reread 30 days of events in a stream. What do you change?",
+      "sources": [
+        "https://docs.aws.amazon.com/streams/latest/dev/kinesis-extended-retention.html",
+        "https://docs.aws.amazon.com/streams/latest/dev/enhanced-consumers.html",
+        "https://docs.aws.amazon.com/streams/latest/dev/service-sizes-and-limits.html",
+        "https://docs.aws.amazon.com/streams/latest/dev/kcl.html"
+      ]
+    },
+    {
+      "id": "perf-ingestion-007",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Data streams"
+      ],
+      "prompt": "A Kinesis data stream has two consumers that each call GetRecords. Both are slowed down because they share the 2 MB per second per-shard read throughput. What change gives each consumer its own dedicated read throughput?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Increase the retention period of the stream to 7 days",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Add a second stream and write every record into both",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Register the consumers as enhanced fan-out consumers",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Run each consumer on more KCL workers per application",
+          "correct": false
+        }
+      ],
+      "explanation": "Enhanced fan-out gives every registered consumer its own 2 MB per second per shard, pushed without polling.\n\"Increase the retention period of the stream to 7 days\" is wrong: retention controls how long records are kept, not how fast they are read.\n\"Add a second stream and write every record into both\" is wrong: it duplicates writes and producer code when one stream can already serve both.\n\"Run each consumer on more KCL workers per application\" is wrong: workers of one application share the shards between them and get no extra per-shard read limit.",
+      "simpleExplanation": "Each registered reader gets its own lane.\n\"Increase the retention period of the stream to 7 days\" is wrong: It does not add speed.\n\"Add a second stream and write every record into both\" is wrong: You would write everything twice.\n\"Run each consumer on more KCL workers per application\" is wrong: The shard limit stays.",
+      "simplePrompt": "Two readers share one shard's 2 MB per second and are slow. What gives each its own share?",
+      "sources": [
+        "https://docs.aws.amazon.com/streams/latest/dev/enhanced-consumers.html",
+        "https://docs.aws.amazon.com/streams/latest/dev/service-sizes-and-limits.html",
+        "https://docs.aws.amazon.com/streams/latest/dev/kinesis-extended-retention.html",
+        "https://docs.aws.amazon.com/streams/latest/dev/kcl.html"
+      ]
+    },
+    {
+      "id": "perf-ingestion-011",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Data streams"
+      ],
+      "prompt": "A Kinesis data stream with provisioned shards shows throttled writes on one shard while others are idle. All records use the same partition key, the device type. What is the best fix?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Raise the maximum record size that the stream accepts",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Add more shards while keeping the device type as key",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Use a key with many values, such as the device ID",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Raise the Lambda parallelization factor for the readers",
+          "correct": false
+        }
+      ],
+      "explanation": "A hash of the partition key picks the shard, so a key with many different values spreads records across shards.\n\"Raise the maximum record size that the stream accepts\" is wrong: it is meant for occasional large records and does not spread the load.\n\"Add more shards while keeping the device type as key\" is wrong: records with one key value still hash to one shard, so the new shards do not take that load.\n\"Raise the Lambda parallelization factor for the readers\" is wrong: it speeds up reading, while the throttling is on writes.",
+      "simpleExplanation": "Use a key with many values so records spread out.\n\"Raise the maximum record size that the stream accepts\" is wrong: It is about size.\n\"Add more shards while keeping the device type as key\" is wrong: The same key still lands in one place.\n\"Raise the Lambda parallelization factor for the readers\" is wrong: The problem is writing.",
+      "simplePrompt": "One shard is overloaded and the others are idle. All records share one key. What fixes it?",
+      "sources": [
+        "https://docs.aws.amazon.com/streams/latest/dev/key-concepts.html",
+        "https://docs.aws.amazon.com/streams/latest/dev/service-sizes-and-limits.html",
+        "https://docs.aws.amazon.com/streams/latest/dev/large-records.html",
+        "https://docs.aws.amazon.com/lambda/latest/dg/services-kinesis-parameters.html"
+      ]
+    },
+    {
+      "id": "perf-ingestion-008",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Delivery and analytics"
+      ],
+      "prompt": "A company streams JSON events into Amazon Data Firehose and delivers them to S3. Athena queries on this data are slow and expensive. What is the simplest way to improve query performance and cost?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Turn on record format conversion to write Parquet files",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Deliver the events to Amazon Redshift in place of S3",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Make the buffer size larger and keep delivering JSON",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Insert a Kinesis data stream in front of the Firehose stream",
+          "correct": false
+        }
+      ],
+      "explanation": "Firehose record format conversion turns JSON into Parquet or ORC, column-based formats, before writing to S3.\n\"Deliver the events to Amazon Redshift in place of S3\" is wrong: it changes the analytics platform, which is far more than this needs.\n\"Make the buffer size larger and keep delivering JSON\" is wrong: it changes how much is written at once and leaves the format as JSON.\n\"Insert a Kinesis data stream in front of the Firehose stream\" is wrong: it changes the source, and the stored format stays the same.",
+      "simpleExplanation": "Firehose can save the data in a query-friendly format.\n\"Deliver the events to Amazon Redshift in place of S3\" is wrong: It is a much bigger change.\n\"Make the buffer size larger and keep delivering JSON\" is wrong: The format stays JSON.\n\"Insert a Kinesis data stream in front of the Firehose stream\" is wrong: The files stay the same.",
+      "simplePrompt": "JSON data in S3 is slow and costly to query. What is the easiest fix in Firehose?",
+      "sources": [
+        "https://docs.aws.amazon.com/firehose/latest/dev/record-format-conversion.html",
+        "https://aws.amazon.com/firehose/faqs/",
+        "https://docs.aws.amazon.com/firehose/latest/dev/what-is-this-service.html",
+        "https://docs.aws.amazon.com/firehose/latest/dev/create-name.html"
+      ]
+    },
+    {
+      "id": "perf-ingestion-012",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Delivery and analytics"
+      ],
+      "prompt": "A company needs rolling one-minute aggregates over a Kinesis data stream, written in Java or SQL and kept running without managing a cluster. Which service fits?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Amazon Managed Service for Apache Flink",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Amazon Data Firehose with a Lambda transform",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Amazon MSK with a serverless cluster",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A Lambda event source on the stream with larger batches",
+          "correct": false
+        }
+      ],
+      "explanation": "Amazon Managed Service for Apache Flink runs Flink applications in Java, Scala, Python or SQL for stream analytics and handles scaling and checkpoints.\n\"Amazon Data Firehose with a Lambda transform\" is wrong: it transforms buffered batches on the way to a destination and is not a stream analytics application.\n\"Amazon MSK with a serverless cluster\" is wrong: it is managed Kafka, a place to hold the stream, not where the calculation code runs.\n\"A Lambda event source on the stream with larger batches\" is wrong: it hands records to a function in batches and is not a managed stream analytics application.",
+      "simpleExplanation": "It is the managed service for stream analytics code.\n\"Amazon Data Firehose with a Lambda transform\" is wrong: It delivers data.\n\"Amazon MSK with a serverless cluster\" is wrong: It stores streams.\n\"A Lambda event source on the stream with larger batches\" is wrong: It only passes batches.",
+      "simplePrompt": "You need running one-minute totals from a stream, in Java or SQL, with no cluster to manage. Which service?",
+      "sources": [
+        "https://docs.aws.amazon.com/managed-flink/latest/java/what-is.html",
+        "https://docs.aws.amazon.com/firehose/latest/dev/data-transformation.html",
+        "https://docs.aws.amazon.com/msk/latest/developerguide/what-is-msk.html",
+        "https://docs.aws.amazon.com/lambda/latest/dg/services-kinesis-parameters.html"
+      ]
+    },
+    {
+      "id": "saa9-014",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Queues"
+      ],
+      "compares": "saa9-cmp-queue-type",
+      "prompt": "Choose TWO: what the course or exam may still expect about SQS FIFO throughput, and what AWS says today.",
+      "options": [
+        {
+          "id": "a",
+          "text": "The same nearly unlimited rate that standard queues offer",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A high throughput mode with a far higher message rate",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "A higher rate that requires giving up message groups",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A limit of 300 messages a second, or 3,000 when batched",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "A rate that grows only when you add more FIFO queues",
+          "correct": false
+        }
+      ],
+      "explanation": "The course answer is a ceiling of 300 messages per second, or 3,000 with batching. AWS now states that figure per partition, and high throughput mode goes far higher in some Regions. The slides are older than the AWS page.\n\"The same nearly unlimited rate that standard queues offer\" is wrong: FIFO queues still have limits, which depend on the mode and the Region.\n\"A higher rate that requires giving up message groups\" is wrong: more message groups help a high throughput queue scale.\n\"A rate that grows only when you add more FIFO queues\" is wrong: one queue can go much higher through high throughput mode and more message groups.",
+      "simpleExplanation": "Older answer: 300, or 3,000 with batches. Today: a special mode goes much higher. The slides are older than the AWS page.\n\"The same nearly unlimited rate that standard queues offer\" is wrong: FIFO still has limits.\n\"A higher rate that requires giving up message groups\" is wrong: Groups help speed.\n\"A rate that grows only when you add more FIFO queues\" is wrong: One queue can do much more.",
+      "simplePrompt": "About FIFO queue speed, choose the older course answer and today's AWS statement.",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/quotas-messages.html",
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/high-throughput-fifo.html",
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/standard-queues.html"
+      ]
+    },
+    {
+      "id": "saa9-015",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Delivery and analytics"
+      ],
+      "prompt": "Choose TWO: what older material may name for querying live event data, and what AWS offers today.",
+      "options": [
+        {
+          "id": "a",
+          "text": "Amazon MSK serverless clusters",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Kinesis Client Library applications",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Kinesis Data Analytics for SQL applications",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Amazon Data Firehose record conversion",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Amazon Managed Service for Apache Flink",
+          "correct": true
+        }
+      ],
+      "explanation": "Older material names Kinesis Data Analytics for SQL, which is discontinued, with applications deleted from January 27, 2026. Today the service to use is Amazon Managed Service for Apache Flink. The slides are older than the AWS page.\n\"Amazon MSK serverless clusters\" is wrong: they are managed Kafka, which holds streams rather than running SQL over them.\n\"Kinesis Client Library applications\" is wrong: the library shares shards among workers and checkpoints them; it offers no SQL.\n\"Amazon Data Firehose record conversion\" is wrong: it changes the file format of records and runs no SQL analysis.",
+      "simpleExplanation": "Older: Data Analytics for SQL, now closed. Today: Managed Service for Apache Flink. The slides are older than the AWS page.\n\"Amazon MSK serverless clusters\" is wrong: It is for Kafka.\n\"Kinesis Client Library applications\" is wrong: It is a Java library.\n\"Amazon Data Firehose record conversion\" is wrong: It only changes format.",
+      "simplePrompt": "To query live event data, choose the older service and today's one.",
+      "sources": [
+        "https://docs.aws.amazon.com/managed-flink/latest/java/what-is.html",
+        "https://docs.aws.amazon.com/firehose/latest/dev/record-format-conversion.html",
+        "https://docs.aws.amazon.com/streams/latest/dev/kcl.html",
+        "https://docs.aws.amazon.com/msk/latest/developerguide/what-is-msk.html",
+        "https://docs.aws.amazon.com/kinesisanalytics/latest/dev/discontinuation.html"
+      ]
+    },
+    {
+      "id": "saa9-016",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Data streams"
+      ],
+      "compares": "saa9-cmp-queue-stream",
+      "prompt": "Choose TWO: for work where each event is handled on its own, what would the course answer, and what can a Kinesis stream also do today?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Give every worker its own shard through the KCL",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Attach queue consumers to an on-demand data stream",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Deliver the events to the workers through Data Firehose",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Send the events to an SQS queue for a pool of workers",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "Register each worker as an enhanced fan-out consumer",
+          "correct": false
+        }
+      ],
+      "explanation": "The course answer is an SQS queue, because shard consumers read in order. Since November 2026, on-demand streams also offer queue consumers that receive records independently. The slides are older than the AWS page.\n\"Give every worker its own shard through the KCL\" is wrong: that still reads a shard's records in order, one after another.\n\"Deliver the events to the workers through Data Firehose\" is wrong: it delivers buffered data to destinations such as S3 and is not a work queue.\n\"Register each worker as an enhanced fan-out consumer\" is wrong: each registered consumer gets its own full copy of the shard data rather than a share of the work.",
+      "simpleExplanation": "Older answer: use SQS. Today: on-demand streams also have queue consumers. The slides are older than the AWS page.\n\"Give every worker its own shard through the KCL\" is wrong: It still reads in order.\n\"Deliver the events to the workers through Data Firehose\" is wrong: It delivers to storage, not to workers.\n\"Register each worker as an enhanced fan-out consumer\" is wrong: Every reader gets everything.",
+      "simplePrompt": "Each event is handled alone. Choose the older course answer and the newer stream feature.",
+      "sources": [
+        "https://docs.aws.amazon.com/streams/latest/dev/introduction.html",
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/standard-queues.html",
+        "https://docs.aws.amazon.com/streams/latest/dev/enhanced-consumers.html",
+        "https://docs.aws.amazon.com/streams/latest/dev/kcl.html",
+        "https://docs.aws.amazon.com/firehose/latest/dev/what-is-this-service.html",
+        "https://aws.amazon.com/about-aws/whats-new/2026/11/kinesis-data-streams-queues/"
+      ]
+    },
+    {
+      "id": "saa9-017",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Data streams"
+      ],
+      "prompt": "Choose TWO: the enhanced fan-out consumer limit the course may expect, and the higher one AWS offers today.",
+      "options": [
+        {
+          "id": "a",
+          "text": "50 per stream in provisioned mode",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "20 registered consumers for each stream",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "5 registered consumers for each stream",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "10 per stream with parallelization",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "50 per stream with On-demand Advantage",
+          "correct": true
+        }
+      ],
+      "explanation": "The course figure is 20 registered consumers, which still applies to provisioned and On-demand Standard streams. On-demand Advantage allows 50 in supported Regions. The slides are older than the AWS page.\n\"50 per stream in provisioned mode\" is wrong: provisioned streams keep the limit of 20.\n\"5 registered consumers for each stream\" is wrong: 5 is the number of read transactions per second per shard for GetRecords.\n\"10 per stream with parallelization\" is wrong: 10 is the most batches Lambda runs at once per shard, not a consumer limit.",
+      "simpleExplanation": "Older figure: 20. Today, with On-demand Advantage in supported Regions: 50. The slides are older than the AWS page.\n\"50 per stream in provisioned mode\" is wrong: Provisioned stays at 20.\n\"5 registered consumers for each stream\" is wrong: That number is about reads per second.\n\"10 per stream with parallelization\" is wrong: That is a Lambda setting.",
+      "simplePrompt": "Choose the older limit and today's higher limit for enhanced fan-out readers.",
+      "sources": [
+        "https://docs.aws.amazon.com/streams/latest/dev/service-sizes-and-limits.html",
+        "https://docs.aws.amazon.com/streams/latest/dev/key-concepts.html",
+        "https://docs.aws.amazon.com/lambda/latest/dg/services-kinesis-parameters.html",
+        "https://docs.aws.amazon.com/streams/latest/dev/enhanced-consumers.html"
+      ]
+    },
+    {
+      "id": "saa9-018",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": true,
+      "difficulty": 3,
+      "tags": [
+        "Publish and subscribe"
+      ],
+      "compares": "saa9-cmp-queue-type",
+      "prompt": "Choose TWO steps so that several services each get every ledger event in the order published.",
+      "options": [
+        {
+          "id": "a",
+          "text": "Publish the events to an SNS FIFO topic",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Subscribe one SQS FIFO queue for each service",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Subscribe each service's HTTPS endpoint to it",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Let all the services poll one shared FIFO queue",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Subscribe one SQS standard queue for each service",
+          "correct": false
+        }
+      ],
+      "explanation": "An SNS FIFO topic keeps order, and SQS FIFO queues subscribed to it receive the messages ordered and without duplicates.\n\"Subscribe each service's HTTPS endpoint to it\" is wrong: FIFO topics cannot deliver to HTTP or HTTPS endpoints.\n\"Let all the services poll one shared FIFO queue\" is wrong: consumers of one queue share the messages, so each service would miss some.\n\"Subscribe one SQS standard queue for each service\" is wrong: a standard queue gets best-effort order only, even behind a FIFO topic.",
+      "simpleExplanation": "Use a FIFO topic and give each service its own FIFO queue.\n\"Subscribe each service's HTTPS endpoint to it\" is wrong: FIFO topics cannot call web addresses.\n\"Let all the services poll one shared FIFO queue\" is wrong: They would split the events.\n\"Subscribe one SQS standard queue for each service\" is wrong: Standard queues may reorder.",
+      "simplePrompt": "Several services must each get all events, in order. Which two steps?",
+      "sources": [
+        "https://docs.aws.amazon.com/sns/latest/dg/fifo-message-delivery.html",
+        "https://docs.aws.amazon.com/sns/latest/dg/sns-sqs-as-subscriber.html",
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html",
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/standard-queues.html"
+      ]
+    },
+    {
+      "id": "saa9-019",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Secure ingestion"
+      ],
+      "prompt": "Choose TWO parts of an SQS access policy that let one SNS topic, and no other, send to a queue.",
+      "options": [
+        {
+          "id": "a",
+          "text": "Allow sns.amazonaws.com the sqs:SendMessage action",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Grant the topic owner's users sqs:DeleteMessage",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Require an aws:SourceArn condition naming the queue",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Allow sns.amazonaws.com the sqs:ReceiveMessage action",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Add an aws:SourceArn condition naming the topic",
+          "correct": true
+        }
+      ],
+      "explanation": "The queue's policy allows the SNS service principal to send, and an aws:SourceArn condition narrows that to the one topic.\n\"Grant the topic owner's users sqs:DeleteMessage\" is wrong: deleting is what a consumer does after processing.\n\"Require an aws:SourceArn condition naming the queue\" is wrong: the queue is the resource being protected, so naming it does not restrict which topic sends.\n\"Allow sns.amazonaws.com the sqs:ReceiveMessage action\" is wrong: SNS pushes messages into the queue, which needs the send action rather than the receive one.",
+      "simpleExplanation": "Allow SNS to send, but only for this topic.\n\"Grant the topic owner's users sqs:DeleteMessage\" is wrong: Only readers delete.\n\"Require an aws:SourceArn condition naming the queue\" is wrong: It must name the sender.\n\"Allow sns.amazonaws.com the sqs:ReceiveMessage action\" is wrong: SNS sends, it does not read.",
+      "simplePrompt": "A queue should accept messages from one topic only. Which two policy parts?",
+      "sources": [
+        "https://docs.aws.amazon.com/sns/latest/dg/sns-access-policy-use-cases.html",
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html",
+        "https://docs.aws.amazon.com/sns/latest/dg/welcome.html"
+      ]
+    },
+    {
+      "id": "saa9-020",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Secure ingestion"
+      ],
+      "prompt": "A role in account A must read a queue owned by account B. Which TWO are needed?",
+      "options": [
+        {
+          "id": "a",
+          "text": "An AddPermission call made by the role in account A",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A queue policy on the queue in account B",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "A service control policy that grants the role access",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "An identity policy on the role in account A",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "An interface endpoint for SQS in account B",
+          "correct": false
+        }
+      ],
+      "explanation": "Cross-account access through a role needs both an identity policy on the role and a resource-based policy on the queue.\n\"An AddPermission call made by the role in account A\" is wrong: AddPermission is one of the actions that never work across accounts.\n\"A service control policy that grants the role access\" is wrong: service control policies do not grant permissions.\n\"An interface endpoint for SQS in account B\" is wrong: an endpoint gives a private network path and grants no permission to another account.",
+      "simpleExplanation": "Both sides must allow it.\n\"An AddPermission call made by the role in account A\" is wrong: That call cannot cross accounts.\n\"A service control policy that grants the role access\" is wrong: Those policies never give access.\n\"An interface endpoint for SQS in account B\" is wrong: A network path is not permission.",
+      "simplePrompt": "A role in one account must read a queue in another. Which two things are needed?",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-overview-of-managing-access.html",
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-internetwork-traffic-privacy.html",
+        "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html"
+      ]
+    },
+    {
+      "id": "saa9-021",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Brokers"
+      ],
+      "compares": "saa9-cmp-broker",
+      "prompt": "An Amazon MQ for ActiveMQ broker must fail over automatically if an Availability Zone is lost. Which TWO choices does this need?",
+      "options": [
+        {
+          "id": "a",
+          "text": "The single-instance deployment mode",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Amazon EBS as the broker storage type",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A three-node RabbitMQ cluster layout",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Amazon EFS as the broker storage type",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "The active/standby deployment mode",
+          "correct": true
+        }
+      ],
+      "explanation": "Active/standby deployment spans two Availability Zones with automatic failover, and it uses shared EFS storage.\n\"The single-instance deployment mode\" is wrong: one broker has no standby to take over.\n\"Amazon EBS as the broker storage type\" is wrong: it is tied to one zone and does not support active/standby.\n\"A three-node RabbitMQ cluster layout\" is wrong: that is a RabbitMQ deployment, so the broker engine would change.",
+      "simpleExplanation": "A standby broker in another zone plus shared storage.\n\"The single-instance deployment mode\" is wrong: There is no spare.\n\"Amazon EBS as the broker storage type\" is wrong: It works in one zone only.\n\"A three-node RabbitMQ cluster layout\" is wrong: It is a different broker.",
+      "simplePrompt": "An ActiveMQ broker must switch over by itself if a zone fails. Which two choices?",
+      "sources": [
+        "https://docs.aws.amazon.com/amazon-mq/latest/developer-guide/amazon-mq-broker-architecture.html",
+        "https://docs.aws.amazon.com/amazon-mq/latest/developer-guide/broker-storage.html",
+        "https://docs.aws.amazon.com/amazon-mq/latest/developer-guide/rabbitmq-broker-architecture.html"
+      ]
+    },
+    {
+      "id": "saa9-023",
+      "type": "ordering",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Queues"
+      ],
+      "prompt": "Put the life of a message that keeps failing into order, with a redrive policy in place.",
+      "steps": [
+        "It leaves the dead-letter queue and is processed successfully",
+        "A consumer receives it and the processing fails",
+        "The message passes maxReceiveCount and is moved aside",
+        "The visibility timeout ends and it can be received again",
+        "The team repairs the fault"
+      ],
+      "correctOrder": [
+        1,
+        3,
+        2,
+        4,
+        0
+      ],
+      "explanation": "The message is received and fails, reappears when the timeout ends, moves to the dead-letter queue after too many receives, and after the fault is repaired a redrive sends it back to be processed successfully.",
+      "simpleExplanation": "Try, come back, give up, then send back after the fix.",
+      "simplePrompt": "Put the steps for a message that always fails in order.",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html",
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html",
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-configure-dead-letter-queue-redrive.html"
+      ]
+    },
+    {
+      "id": "saa9-024",
+      "type": "matching",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Delivery and analytics"
+      ],
+      "compares": "saa9-cmp-delivery",
+      "prompt": "Match each need to the service.",
+      "pairs": [
+        {
+          "left": "Load events into a warehouse with no consumer code",
+          "right": "Amazon Data Firehose"
+        },
+        {
+          "left": "Let several custom applications read events again",
+          "right": "Amazon Kinesis Data Streams"
+        },
+        {
+          "left": "Run windowed calculations written in Java",
+          "right": "Amazon Managed Service for Apache Flink"
+        },
+        {
+          "left": "Keep existing Kafka clients and tools unchanged",
+          "right": "Amazon MSK"
+        }
+      ],
+      "explanation": "Firehose delivers without consumer code, Data Streams keeps records for your own readers, Flink runs analytics code, and MSK is managed Kafka.",
+      "simpleExplanation": "One delivers, one keeps, one computes and one is Kafka.",
+      "simplePrompt": "Match each need with the right service.",
+      "sources": [
+        "https://docs.aws.amazon.com/firehose/latest/dev/what-is-this-service.html",
+        "https://docs.aws.amazon.com/streams/latest/dev/introduction.html",
+        "https://docs.aws.amazon.com/streams/latest/dev/kinesis-extended-retention.html",
+        "https://docs.aws.amazon.com/managed-flink/latest/java/what-is.html",
+        "https://docs.aws.amazon.com/msk/latest/developerguide/what-is-msk.html"
+      ]
+    },
+    {
+      "id": "scalable-decoupled-023",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Scaling consumers"
+      ],
+      "prompt": "Which TWO services can be polled by AWS Lambda through an event source mapping?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Amazon EventBridge rules",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Amazon Kinesis data streams",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Amazon SQS queues",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Amazon Data Firehose streams",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Amazon SNS topics",
+          "correct": false
+        }
+      ],
+      "explanation": "Lambda polls SQS queues and reads Kinesis data stream shards through event source mappings.\n\"Amazon EventBridge rules\" is wrong: rules route matching events to targets rather than waiting to be polled.\n\"Amazon Data Firehose streams\" is wrong: Firehose invokes a function itself to transform batches before delivery.\n\"Amazon SNS topics\" is wrong: SNS pushes each message to its subscribers, so nothing polls it.",
+      "simpleExplanation": "Lambda fetches from queues and streams.\n\"Amazon EventBridge rules\" is wrong: Rules send events out.\n\"Amazon Data Firehose streams\" is wrong: Firehose calls the function.\n\"Amazon SNS topics\" is wrong: SNS pushes.",
+      "simplePrompt": "Which two services does Lambda poll with an event source mapping?",
+      "sources": [
+        "https://docs.aws.amazon.com/lambda/latest/dg/with-sqs.html",
+        "https://docs.aws.amazon.com/lambda/latest/dg/services-kinesis-parameters.html",
+        "https://docs.aws.amazon.com/sns/latest/dg/welcome.html",
+        "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-event-bus.html",
+        "https://docs.aws.amazon.com/firehose/latest/dev/data-transformation.html"
+      ]
+    },
+    {
+      "id": "scalable-decoupled-013",
+      "type": "matching",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Publish and subscribe"
+      ],
+      "compares": "saa9-cmp-queue-stream",
+      "prompt": "Match each service to how work or events leave it.",
+      "pairs": [
+        {
+          "left": "Amazon SQS",
+          "right": "Consumers fetch a message, then delete it when done"
+        },
+        {
+          "left": "Amazon SNS",
+          "right": "Every subscriber is sent its own copy at once"
+        },
+        {
+          "left": "Amazon EventBridge",
+          "right": "Rules compare the content and pick the targets"
+        },
+        {
+          "left": "Amazon Kinesis Data Streams",
+          "right": "Readers go through each shard and may re-read it"
+        }
+      ],
+      "explanation": "SQS is polled, SNS pushes to every subscriber, EventBridge routes by rule, and a data stream is read shard by shard.",
+      "simpleExplanation": "Pull, push to all, route by rule, and read in order.",
+      "simplePrompt": "Match each service with how messages or events come out of it.",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html",
+        "https://docs.aws.amazon.com/sns/latest/dg/welcome.html",
+        "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-event-bus.html",
+        "https://docs.aws.amazon.com/streams/latest/dev/introduction.html"
+      ]
+    },
+    {
+      "id": "perf-ingestion-016",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Delivery and analytics"
+      ],
+      "compares": "saa9-cmp-delivery",
+      "scenarioId": "saa9-sc-01",
+      "prompt": "Which design meets this with the least operational overhead?",
+      "options": [
+        {
+          "id": "a",
+          "text": "One SQS standard queue that the fraud application and an archiver both poll",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Direct PUT to a Firehose stream that calls a fraud Lambda transform and writes Parquet",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "An Amazon MSK cluster with self-written consumers for fraud checks and for S3",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A Kinesis data stream read by Lambda and by a Firehose stream that writes Parquet",
+          "correct": true
+        }
+      ],
+      "explanation": "One stream serves both needs: a Lambda function reads it for fraud detection, and Firehose reads it, converts to Parquet and writes to S3.\n\"One SQS standard queue that the fraud application and an archiver both poll\" is wrong: consumers of one queue share the messages, so neither gets every event.\n\"Direct PUT to a Firehose stream that calls a fraud Lambda transform and writes Parquet\" is wrong: Firehose buffers before delivering, and its Lambda step is for transforming records on the way to a destination rather than serving a separate application.\n\"An Amazon MSK cluster with self-written consumers for fraud checks and for S3\" is wrong: it can work but means writing and running the delivery code yourself.",
+      "simpleExplanation": "One stream, two readers: a function for fraud and Firehose for the files.\n\"One SQS standard queue that the fraud application and an archiver both poll\" is wrong: Each would miss events.\n\"Direct PUT to a Firehose stream that calls a fraud Lambda transform and writes Parquet\" is wrong: That function is only for reshaping.\n\"An Amazon MSK cluster with self-written consumers for fraud checks and for S3\" is wrong: More code to run.",
+      "simplePrompt": "Which design does this with the least work to run?",
+      "sources": [
+        "https://docs.aws.amazon.com/streams/latest/dev/introduction.html",
+        "https://docs.aws.amazon.com/lambda/latest/dg/services-kinesis-parameters.html",
+        "https://docs.aws.amazon.com/firehose/latest/dev/create-name.html",
+        "https://docs.aws.amazon.com/firehose/latest/dev/record-format-conversion.html",
+        "https://aws.amazon.com/firehose/faqs/",
+        "https://docs.aws.amazon.com/firehose/latest/dev/data-transformation.html",
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html",
+        "https://docs.aws.amazon.com/msk/latest/developerguide/what-is-msk.html"
+      ]
+    },
+    {
+      "id": "saa9-026",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Publish and subscribe"
+      ],
+      "compares": "saa9-cmp-messaging",
+      "scenarioId": "saa9-sc-02",
+      "prompt": "Which choice sends each kind of event to its targets and reshapes it on the way?",
+      "options": [
+        {
+          "id": "a",
+          "text": "One SQS queue per target, filled by the producer",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "EventBridge rules with input transformation",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Kinesis data stream with one consumer per target",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "SNS topic with a filter policy on each subscription",
+          "correct": false
+        }
+      ],
+      "explanation": "EventBridge rules match event content, send matches to targets and can transform the event first. Rules run on the default bus and on Custom Event Bus - Classic; for new applications AWS now says to start with the Custom Event Bus, which uses subscribers.\n\"One SQS queue per target, filled by the producer\" is wrong: the producer would have to know every target and build each shape itself.\n\"Kinesis data stream with one consumer per target\" is wrong: each consumer would read everything and need its own filtering and reshaping code.\n\"SNS topic with a filter policy on each subscription\" is wrong: filter policies pick which messages a subscriber gets and do not reshape them into another form.",
+      "simpleExplanation": "Rules can both choose and reshape.\n\"One SQS queue per target, filled by the producer\" is wrong: The sender does all the work.\n\"Kinesis data stream with one consumer per target\" is wrong: You write the logic.\n\"SNS topic with a filter policy on each subscription\" is wrong: They only choose.",
+      "simplePrompt": "What routes each event type and changes its shape before sending?",
+      "sources": [
+        "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-event-bus.html",
+        "https://docs.aws.amazon.com/sns/latest/dg/sns-message-filtering.html",
+        "https://docs.aws.amazon.com/streams/latest/dev/introduction.html",
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html"
+      ]
+    },
+    {
+      "id": "saa9-027",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Publish and subscribe"
+      ],
+      "compares": "saa9-cmp-messaging",
+      "scenarioId": "saa9-sc-02",
+      "prompt": "What links the audit table's changes to their one target with the least integration code?",
+      "options": [
+        {
+          "id": "a",
+          "text": "An EventBridge bus rule that reads the table",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "An EventBridge Scheduler job scanning the table",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "An SNS topic that subscribes to the stream",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "An EventBridge pipe between the two",
+          "correct": true
+        }
+      ],
+      "explanation": "EventBridge Pipes is meant for point-to-point links from a single source to a single target, and can enrich events on the way.\n\"An EventBridge bus rule that reads the table\" is wrong: a rule applies to events received by its event bus, while a pipe is what reads from a single source.\n\"An EventBridge Scheduler job scanning the table\" is wrong: schedules run tasks at set times and are not a link that passes each change along.\n\"An SNS topic that subscribes to the stream\" is wrong: SNS pushes what is published to it and does not fetch changes from a source.",
+      "simpleExplanation": "Pipes joins one source to one target and can add data.\n\"An EventBridge bus rule that reads the table\" is wrong: Rules watch a bus.\n\"An EventBridge Scheduler job scanning the table\" is wrong: It runs on a timer.\n\"An SNS topic that subscribes to the stream\" is wrong: SNS does not go and read.",
+      "simplePrompt": "One source feeds one target. What links them with the least code of your own?",
+      "sources": [
+        "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-event-bus.html",
+        "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-what-is.html",
+        "https://docs.aws.amazon.com/sns/latest/dg/welcome.html",
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-delay-queues.html",
+        "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-pipes.html"
+      ]
+    },
+    {
+      "id": "saa9-029",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 3,
+      "tags": [
+        "Queues"
+      ],
+      "compares": "saa9-cmp-queue-type",
+      "scenarioId": "saa9-sc-03",
+      "prompt": "Which queue design meets these requirements?",
+      "options": [
+        {
+          "id": "a",
+          "text": "FIFO with one shared message group and deduplication enabled",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "High throughput FIFO, grouped by account, with deduplication",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "FIFO without high throughput mode, grouped by account",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Standard queue with the account as its message group ID",
+          "correct": false
+        }
+      ],
+      "explanation": "A FIFO queue keeps order within each message group, deduplication absorbs retries inside its 5-minute interval, and high throughput mode reaches the peak with many groups.\n\"FIFO with one shared message group and deduplication enabled\" is wrong: one group is processed one message at a time, so accounts cannot proceed in parallel.\n\"FIFO without high throughput mode, grouped by account\" is wrong: without that mode the queue's call limit is too low for this peak.\n\"Standard queue with the account as its message group ID\" is wrong: on a standard queue the group ID is for fairness between tenants and gives no order.",
+      "simpleExplanation": "FIFO, one group per account, deduplication, and the fast mode.\n\"FIFO with one shared message group and deduplication enabled\" is wrong: Everything waits in one line.\n\"FIFO without high throughput mode, grouped by account\" is wrong: Too slow for the peak.\n\"Standard queue with the account as its message group ID\" is wrong: It does not keep order.",
+      "simplePrompt": "Which queue setup works?",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html",
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/quotas-fifo.html",
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/FIFO-queues-exactly-once-processing.html",
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/quotas-messages.html",
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/high-throughput-fifo.html",
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-fair-queues.html"
+      ]
+    },
+    {
+      "id": "saa9-030",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Queues"
+      ],
+      "compares": "saa9-cmp-queue-type",
+      "scenarioId": "saa9-sc-03",
+      "prompt": "What happens to an account's later messages while one of its messages keeps failing every time?",
+      "options": [
+        {
+          "id": "a",
+          "text": "They are processed ahead of it, and it is retried last",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "They wait behind it, while other accounts carry on",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Every account in the queue waits until it succeeds",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "They move with it straight to the dead-letter queue",
+          "correct": false
+        }
+      ],
+      "explanation": "While a message of a group is in flight, later messages in that group wait, and other groups carry on.\n\"They are processed ahead of it, and it is retried last\" is wrong: that would break the order that a message group guarantees.\n\"Every account in the queue waits until it succeeds\" is wrong: the wait applies to one message group, not to the whole queue.\n\"They move with it straight to the dead-letter queue\" is wrong: a redrive policy moves a message according to its own receive count, not its whole group.",
+      "simpleExplanation": "That account waits. Other accounts carry on.\n\"They are processed ahead of it, and it is retried last\" is wrong: Order would be lost.\n\"Every account in the queue waits until it succeeds\" is wrong: Only one group waits.\n\"They move with it straight to the dead-letter queue\" is wrong: Only the failing one moves.",
+      "simplePrompt": "One message keeps failing. What happens to the later ones of that account?",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html",
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/quotas-fifo.html",
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html"
+      ]
+    },
+    {
+      "id": "saa9-032",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Data streams"
+      ],
+      "compares": "saa9-cmp-queue-stream",
+      "scenarioId": "saa9-sc-04",
+      "prompt": "Which ingestion service fits?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Amazon Data Firehose delivering the player events to S3",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Amazon SNS standard topic with one queue per application",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Amazon SQS FIFO queue with the player as the message group",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Amazon Kinesis Data Streams with the player as partition key",
+          "correct": true
+        }
+      ],
+      "explanation": "A data stream keeps order per partition key, lets many applications read the same records and can retain them for days.\n\"Amazon Data Firehose delivering the player events to S3\" is wrong: it delivers to destinations and is not a stream that applications read again in order.\n\"Amazon SNS standard topic with one queue per application\" is wrong: standard topics keep no archive for a newcomer, and order is not guaranteed.\n\"Amazon SQS FIFO queue with the player as the message group\" is wrong: consumers delete what they process, so several applications cannot each read it all or start in the past.",
+      "simpleExplanation": "A stream is kept, ordered by key and read by many.\n\"Amazon Data Firehose delivering the player events to S3\" is wrong: It only delivers.\n\"Amazon SNS standard topic with one queue per application\" is wrong: No history for newcomers.\n\"Amazon SQS FIFO queue with the player as the message group\" is wrong: Messages are removed after use.",
+      "simplePrompt": "Which service should take in the events?",
+      "sources": [
+        "https://docs.aws.amazon.com/streams/latest/dev/introduction.html",
+        "https://docs.aws.amazon.com/streams/latest/dev/key-concepts.html",
+        "https://docs.aws.amazon.com/streams/latest/dev/kinesis-extended-retention.html",
+        "https://docs.aws.amazon.com/sns/latest/dg/message-archiving-and-replay-topic-owner.html",
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html",
+        "https://docs.aws.amazon.com/firehose/latest/dev/what-is-this-service.html"
+      ]
+    },
+    {
+      "id": "saa9-033",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Data streams"
+      ],
+      "compares": "saa9-cmp-queue-stream",
+      "scenarioId": "saa9-sc-09",
+      "prompt": "Writes peak at 9 MB and 4,500 records a second, spread evenly by key. What is the smallest number of shards?",
+      "options": [
+        {
+          "id": "a",
+          "text": "5 shards",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "9 shards",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "4 shards",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "14 shards",
+          "correct": false
+        }
+      ],
+      "explanation": "A provisioned shard accepts up to 1 MB or 1,000 records a second, so the data volume needs 9 shards while the record count alone would need 5.\n\"5 shards\" is wrong: it covers the record rate but only 5 MB of the 9 MB a second.\n\"4 shards\" is wrong: 4 shards take at most 4 MB a second of the 9 MB.\n\"14 shards\" is wrong: it adds the data count to the record count, while one set of shards has to meet both limits.",
+      "simpleExplanation": "Check both limits. The size limit needs 9.\n\"5 shards\" is wrong: Too small for the data volume.\n\"4 shards\" is wrong: Too small for the data volume.\n\"14 shards\" is wrong: The two limits are not added.",
+      "simplePrompt": "Writes peak at 9 MB and 4,500 records per second, evenly spread. How few shards are enough?",
+      "sources": [
+        "https://docs.aws.amazon.com/streams/latest/dev/service-sizes-and-limits.html"
+      ]
+    },
+    {
+      "id": "saa9-034",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Scaling consumers"
+      ],
+      "compares": "saa9-cmp-queue-stream",
+      "scenarioId": "saa9-sc-09",
+      "prompt": "Which setting speeds up a Lambda consumer that lags on busy shards, without adding shards?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A longer data retention period on the stream",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A higher parallelization factor on the event source",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Batch bisecting turned on for function errors",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A higher maximum concurrency on the event source",
+          "correct": false
+        }
+      ],
+      "explanation": "ParallelizationFactor lets Lambda run up to 10 batches from each shard at the same time.\n\"A longer data retention period on the stream\" is wrong: it gives more time before records expire and does not process them faster.\n\"Batch bisecting turned on for function errors\" is wrong: it splits a failed batch in two and retries the parts, which handles errors and does not add parallel work.\n\"A higher maximum concurrency on the event source\" is wrong: that cap belongs to SQS event sources.",
+      "simpleExplanation": "More batches per shard run at once.\n\"A longer data retention period on the stream\" is wrong: It only buys time.\n\"Batch bisecting turned on for function errors\" is wrong: It is for errors, not speed.\n\"A higher maximum concurrency on the event source\" is wrong: That is for queues.",
+      "simplePrompt": "A function cannot keep up with the shards. What setting helps without more shards?",
+      "sources": [
+        "https://docs.aws.amazon.com/lambda/latest/dg/services-kinesis-parameters.html",
+        "https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-scaling.html",
+        "https://docs.aws.amazon.com/streams/latest/dev/kinesis-extended-retention.html",
+        "https://docs.aws.amazon.com/lambda/latest/dg/kinesis-on-failure-destination.html"
+      ]
+    },
+    {
+      "id": "saa9-035",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Brokers"
+      ],
+      "compares": "saa9-cmp-broker",
+      "scenarioId": "saa9-sc-05",
+      "prompt": "Where should the messaging move?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Amazon SQS with a FIFO queue per topic",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Amazon MSK with one topic per queue",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Amazon MQ with the RabbitMQ engine",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Amazon MQ with the ActiveMQ engine",
+          "correct": true
+        }
+      ],
+      "explanation": "Amazon MQ runs ActiveMQ with its industry-standard protocols, so existing code can move without rewriting.\n\"Amazon SQS with a FIFO queue per topic\" is wrong: the code would have to be rewritten to the SQS API.\n\"Amazon MSK with one topic per queue\" is wrong: it is managed Kafka, which suits existing Kafka applications.\n\"Amazon MQ with the RabbitMQ engine\" is wrong: RabbitMQ brokers use AMQP 0-9-1, not OpenWire.",
+      "simpleExplanation": "It is a managed version of the same broker.\n\"Amazon SQS with a FIFO queue per topic\" is wrong: The code must change.\n\"Amazon MSK with one topic per queue\" is wrong: It is for Kafka apps.\n\"Amazon MQ with the RabbitMQ engine\" is wrong: It speaks another protocol.",
+      "simplePrompt": "Where should the messaging go?",
+      "sources": [
+        "https://docs.aws.amazon.com/amazon-mq/latest/developer-guide/welcome.html",
+        "https://docs.aws.amazon.com/amazon-mq/latest/developer-guide/security-authentication-authorization.html",
+        "https://docs.aws.amazon.com/amazon-mq/latest/developer-guide/rabbitmq-broker-architecture.html",
+        "https://docs.aws.amazon.com/msk/latest/developerguide/what-is-msk.html"
+      ]
+    },
+    {
+      "id": "saa9-037",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Brokers"
+      ],
+      "compares": "saa9-cmp-broker",
+      "scenarioId": "saa9-sc-05",
+      "prompt": "Which service should hand jobs from a new app to a pool of workers, with no old protocol to keep and no broker to run?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Amazon MSK provisioned cluster",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Amazon Kinesis provisioned stream",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Amazon MQ single-instance broker",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Amazon SQS standard queue",
+          "correct": true
+        }
+      ],
+      "explanation": "Amazon MQ suits moving existing brokers; with no broker code or protocol to keep, an SQS queue is the plain choice.\n\"Amazon MSK provisioned cluster\" is wrong: it is a Kafka cluster, far more than a simple task queue needs.\n\"Amazon Kinesis provisioned stream\" is wrong: you would set a shard count and read in shard order, which a task queue does not need.\n\"Amazon MQ single-instance broker\" is wrong: it is still a broker whose instance type you pick, useful when existing protocols must be kept.",
+      "simpleExplanation": "No old broker to keep, so use a plain SQS queue.\n\"Amazon MSK provisioned cluster\" is wrong: Too much for this.\n\"Amazon Kinesis provisioned stream\" is wrong: It is a stream.\n\"Amazon MQ single-instance broker\" is wrong: You still choose a server.",
+      "simplePrompt": "A new app gives jobs to workers, with no old code and no broker. Which service?",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/standard-queues.html",
+        "https://docs.aws.amazon.com/amazon-mq/latest/developer-guide/welcome.html",
+        "https://docs.aws.amazon.com/msk/latest/developerguide/what-is-msk.html",
+        "https://docs.aws.amazon.com/streams/latest/dev/how-do-i-size-a-stream.html",
+        "https://docs.aws.amazon.com/streams/latest/dev/introduction.html"
+      ]
+    },
+    {
+      "id": "saa9-036",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Secure ingestion"
+      ],
+      "compares": "saa9-cmp-broker",
+      "scenarioId": "saa9-sc-10",
+      "prompt": "How should the broker authenticate those applications?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Attach a queue access policy with each user",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Add an endpoint policy naming every user",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Connect the broker to the directory with LDAP",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Give each application an IAM role for the broker",
+          "correct": false
+        }
+      ],
+      "explanation": "ActiveMQ brokers authenticate with their own users or with LDAP; IAM controls actions on the broker resources.\n\"Attach a queue access policy with each user\" is wrong: access policies of that kind belong to SQS queues.\n\"Add an endpoint policy naming every user\" is wrong: endpoint policies limit access through a VPC endpoint and do not sign users in to a broker.\n\"Give each application an IAM role for the broker\" is wrong: IAM controls actions on broker resources and is not how messaging clients sign in here.",
+      "simpleExplanation": "The broker can use the company's directory.\n\"Attach a queue access policy with each user\" is wrong: That is for SQS.\n\"Add an endpoint policy naming every user\" is wrong: It is for network endpoints.\n\"Give each application an IAM role for the broker\" is wrong: IAM manages the broker itself.",
+      "simplePrompt": "How should the broker check who the applications are?",
+      "sources": [
+        "https://docs.aws.amazon.com/amazon-mq/latest/developer-guide/security-authentication-authorization.html",
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-internetwork-traffic-privacy.html",
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-overview-of-managing-access.html"
+      ]
+    },
+    {
+      "id": "saa9-038",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Delivery and analytics"
+      ],
+      "compares": "saa9-cmp-delivery",
+      "scenarioId": "saa9-sc-06",
+      "prompt": "Which change makes the delivered objects larger?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Invoke a Lambda transform on each batch",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Add shards to a new source data stream",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Raise the buffer size and buffer interval",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Send the records to Firehose with Direct PUT",
+          "correct": false
+        }
+      ],
+      "explanation": "Firehose writes when either the buffer size or the buffer interval is reached, so raising both lets more data collect.\n\"Invoke a Lambda transform on each batch\" is wrong: a transform changes records and is not the setting for object size.\n\"Add shards to a new source data stream\" is wrong: shards add throughput and do not set how much Firehose collects before writing.\n\"Send the records to Firehose with Direct PUT\" is wrong: it changes how records reach Firehose, while the buffer settings still decide when a file is written.",
+      "simpleExplanation": "Let Firehose collect more before writing.\n\"Invoke a Lambda transform on each batch\" is wrong: It edits records.\n\"Add shards to a new source data stream\" is wrong: Shards are about speed.\n\"Send the records to Firehose with Direct PUT\" is wrong: The source does not set the file size.",
+      "simplePrompt": "What makes the files bigger?",
+      "sources": [
+        "https://aws.amazon.com/firehose/faqs/",
+        "https://docs.aws.amazon.com/firehose/latest/APIReference/API_BufferingHints.html",
+        "https://docs.aws.amazon.com/firehose/latest/dev/record-format-conversion.html",
+        "https://docs.aws.amazon.com/firehose/latest/dev/data-transformation.html",
+        "https://docs.aws.amazon.com/firehose/latest/dev/create-name.html"
+      ]
+    },
+    {
+      "id": "saa9-039",
+      "type": "scenario",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 3,
+      "tags": [
+        "Delivery and analytics"
+      ],
+      "compares": "saa9-cmp-delivery",
+      "scenarioId": "saa9-sc-06",
+      "prompt": "Choose TWO steps that give the analysts Parquet from this input.",
+      "options": [
+        {
+          "id": "a",
+          "text": "Turn on GZIP compression for the delivered objects",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Transform the lines to JSON with a Lambda function",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Enable record format conversion to Parquet",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Feed the lines in through a Kinesis data stream",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Raise the buffer interval to 900 seconds",
+          "correct": false
+        }
+      ],
+      "explanation": "Format conversion reads JSON, so a Lambda transform first turns the comma-separated lines into JSON, and conversion then writes Parquet.\n\"Turn on GZIP compression for the delivered objects\" is wrong: compression makes objects smaller and does not turn them into Parquet.\n\"Feed the lines in through a Kinesis data stream\" is wrong: a different source changes nothing about the format of the records.\n\"Raise the buffer interval to 900 seconds\" is wrong: it changes how often objects are written, not their format.",
+      "simpleExplanation": "First make JSON, then convert to Parquet.\n\"Turn on GZIP compression for the delivered objects\" is wrong: Compressed text is still not Parquet.\n\"Feed the lines in through a Kinesis data stream\" is wrong: The lines stay the same.\n\"Raise the buffer interval to 900 seconds\" is wrong: It changes timing only.",
+      "simplePrompt": "Choose two steps that turn these lines into Parquet.",
+      "sources": [
+        "https://docs.aws.amazon.com/firehose/latest/dev/record-format-conversion.html",
+        "https://docs.aws.amazon.com/firehose/latest/dev/data-transformation.html",
+        "https://aws.amazon.com/firehose/faqs/",
+        "https://docs.aws.amazon.com/firehose/latest/dev/create-name.html",
+        "https://docs.aws.amazon.com/firehose/latest/dev/create-destination.html"
+      ]
+    },
+    {
+      "id": "saa9-045",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Brokers"
+      ],
+      "compares": "saa9-cmp-broker",
+      "scenarioId": "saa9-sc-07",
+      "prompt": "Which deployment fits?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Amazon MQ for RabbitMQ as a single instance",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Amazon MQ for RabbitMQ as a three-node cluster",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Amazon MQ for ActiveMQ as active and standby",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Amazon SQS queues replacing each broker queue",
+          "correct": false
+        }
+      ],
+      "explanation": "Amazon MQ for RabbitMQ keeps the same protocol, and its three-node cluster spreads brokers across Availability Zones.\n\"Amazon MQ for RabbitMQ as a single instance\" is wrong: it runs in one Availability Zone.\n\"Amazon MQ for ActiveMQ as active and standby\" is wrong: it swaps the broker engine, while the existing system is built on RabbitMQ.\n\"Amazon SQS queues replacing each broker queue\" is wrong: the applications would have to be rewritten for the SQS API.",
+      "simpleExplanation": "Managed RabbitMQ with three nodes in several zones.\n\"Amazon MQ for RabbitMQ as a single instance\" is wrong: One zone only.\n\"Amazon MQ for ActiveMQ as active and standby\" is wrong: It is a different broker.\n\"Amazon SQS queues replacing each broker queue\" is wrong: The code must change.",
+      "simplePrompt": "Which setup fits?",
+      "sources": [
+        "https://docs.aws.amazon.com/amazon-mq/latest/developer-guide/rabbitmq-broker-architecture.html",
+        "https://docs.aws.amazon.com/amazon-mq/latest/developer-guide/security-authentication-authorization.html",
+        "https://docs.aws.amazon.com/amazon-mq/latest/developer-guide/amazon-mq-broker-architecture.html",
+        "https://docs.aws.amazon.com/amazon-mq/latest/developer-guide/welcome.html"
+      ]
+    },
+    {
+      "id": "saa9-051",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 3,
+      "tags": [
+        "Publish and subscribe"
+      ],
+      "compares": "saa9-cmp-messaging",
+      "scenarioId": "saa9-sc-08",
+      "prompt": "How should the finance system's long outages be handled?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Set its HTTPS retry policy to cover a full day",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Rely on the 23 days of retries that SNS performs",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Subscribe a queue for finance and forward from it",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Archive the topic and replay it after each outage",
+          "correct": false
+        }
+      ],
+      "explanation": "HTTP/S retries stop within an hour at most, while a subscribed queue holds each message for days until a relay or the finance side can process it.\n\"Set its HTTPS retry policy to cover a full day\" is wrong: the total retry time of an HTTP/S policy is capped at 3,600 seconds.\n\"Rely on the 23 days of retries that SNS performs\" is wrong: that long schedule applies to SQS and Lambda endpoints, not to web endpoints.\n\"Archive the topic and replay it after each outage\" is wrong: archiving and replay exist for FIFO topics, which cannot deliver to HTTP(S) at all.",
+      "simpleExplanation": "A queue can wait much longer than web retries.\n\"Set its HTTPS retry policy to cover a full day\" is wrong: The cap is one hour.\n\"Rely on the 23 days of retries that SNS performs\" is wrong: That is for queues and functions.\n\"Archive the topic and replay it after each outage\" is wrong: FIFO topics cannot call web addresses.",
+      "simplePrompt": "The finance system is down for hours. How do you handle it?",
+      "sources": [
+        "https://docs.aws.amazon.com/sns/latest/dg/sns-message-delivery-retries.html",
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/quotas-messages.html",
+        "https://docs.aws.amazon.com/sns/latest/dg/message-archiving-and-replay-topic-owner.html",
+        "https://docs.aws.amazon.com/sns/latest/dg/fifo-message-delivery.html",
+        "https://docs.aws.amazon.com/sns/latest/dg/sns-sqs-as-subscriber.html"
+      ]
+    }
+  ]
+}

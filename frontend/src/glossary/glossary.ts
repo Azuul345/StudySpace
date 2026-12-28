@@ -35,6 +35,8 @@ export const HIDDEN_UNTIL_ANSWERED = new Set([
   'saa6-033',
   'saa7-018', 'saa7-020', 'saa7-026',
   'perf-storage-011', 'data-security-015',
+  'saa9-018', 'saa9-024', 'saa9-029', 'saa9-036', 'saa9-037', 'saa9-svc-02',
+  'perf-ingestion-012', 'scalable-decoupled-013',
 ])
 
 /// A string is the full words (plural: add s). A pair gives [singular, plural].
@@ -221,6 +223,14 @@ export const GLOSSARY: Record<string, string | [string, string]> = {
   PC: ['Personal Computer', 'Personal Computers'],
   NVMe: 'Non-Volatile Memory Express',
   NAS: 'Network Attached Storage',
+  AMQP: 'Advanced Message Queuing Protocol',
+  DLQ: ['Dead-Letter Queue', 'Dead-Letter Queues'],
+  KCL: 'Kinesis Client Library',
+  KPL: 'Kinesis Producer Library',
+  MSK: 'Managed Streaming for Apache Kafka',
+  ORC: 'Optimized Row Columnar',
+  STOMP: 'Simple Text Oriented Messaging Protocol',
+  GZIP: 'GNU Zip',
   IOPS: 'Input/Output Operations Per Second',
   OLTP: 'Online Transaction Processing',
   ACU: 'Aurora Capacity Unit',
@@ -239,7 +249,7 @@ export const NOT_ACRONYMS = new Set([
   // IPv6 translation features: AWS gives no expansion for these names.
   'DNS64', 'NAT64',
   // HTTP methods, a unit and EC2 instance family names.
-  'GET', 'PUT', 'HEAD', 'OPTIONS', 'GiB', 'MiB', 'TiB', 'C4', 'M4', 'R4',
+  'GET', 'PUT', 'HEAD', 'OPTIONS', 'GiB', 'KiB', 'MiB', 'TiB', 'C4', 'M4', 'R4',
   // A protocol name; its specification gives no expansion.
   'QUIC',
   // Size units, and the made-up employee number format in one S3 question.
