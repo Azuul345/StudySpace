@@ -198,6 +198,7 @@ export const GLOSSARY: Record<string, string | [string, string]> = {
   MD5: 'Message-Digest Algorithm 5',
   VIF: 'Virtual Interface',
   WAN: 'Wide Area Network',
+  XML: 'Extensible Markup Language',
 }
 
 /// Capitals that are not acronyms: emphasis, product names, identifiers. Add a word here only if it stands for nothing a learner needs.
