@@ -182,4 +182,33 @@ public class StepCheckTests : ApiTestBase
 
         Assert.Equal(q.GetProperty("prompt").GetString(), bank.GetProperty("questions")[0].GetProperty("prompt").GetString());
     }
+
+    [Fact]
+    public async Task An_unfinished_check_reads_back_with_its_saved_answers_only()
+    {
+        var started = await StartCheck();
+        var id = started.GetProperty("attemptId").GetInt32();
+        var questions = started.GetProperty("questions");
+        var first = questions[0];
+        var questionId = first.GetProperty("id").GetInt32();
+        var answer = first.GetProperty("type").GetString() switch
+        {
+            "truefalse" => (object)new { value = true },
+            "typed" => new { text = "something" },
+            _ => new { selected = new[] { first.GetProperty("options")[0].GetProperty("id").GetString() } },
+        };
+        var posted = await Client.PostAsJsonAsync($"/api/v1/attempts/{id}/answers", new { questionId, answer });
+        Assert.Equal(HttpStatusCode.OK, posted.StatusCode);
+
+        var read = await Client.GetFromJsonAsync<JsonElement>($"/api/v1/attempts/{id}");
+
+        // Same questions in the same order, with the same option order.
+        Assert.Equal(questions.GetRawText(), read.GetProperty("questions").GetRawText());
+        Assert.Equal(JsonValueKind.Null, read.GetProperty("finishedAt").ValueKind);
+        var saved = Assert.Single(read.GetProperty("answers").EnumerateArray());
+        Assert.Equal(questionId, saved.GetProperty("questionId").GetInt32());
+        Assert.Equal(JsonSerializer.Serialize(answer), saved.GetProperty("given").GetRawText());
+
+        Assert.Equal(HttpStatusCode.NotFound, (await Client.GetAsync("/api/v1/attempts/99999")).StatusCode);
+    }
 }

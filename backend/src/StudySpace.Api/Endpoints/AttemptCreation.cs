@@ -53,7 +53,7 @@ internal static class AttemptCreation
         }
 
         var now = clock.GetUtcNow();
-        var seed = (int)(now.UtcTicks % int.MaxValue); // decides every random choice of this attempt
+        var seed = Seed(now);
         var rows = await LoadVerified(db, exam.Id, ct);
         List<int> ids;
 
@@ -120,20 +120,65 @@ internal static class AttemptCreation
         db.Attempts.Add(attempt);
         await db.SaveChangesAsync(ct);
 
-        var questions = await db.Questions.Include(q => q.Options).Where(q => ids.Contains(q.Id)).ToDictionaryAsync(q => q.Id, ct);
-        var scenarios = await db.Scenarios.ToDictionaryAsync(s => s.Id, ct);
-
-        // Older packs refer to options by position ("the first option"), so only guided-path exams are shuffled.
-        var shuffleOptions = await db.PathSteps.AnyAsync(s => s.ExamId == exam.Id, ct);
-
         return Results.Json(new
         {
             AttemptId = attempt.Id,
             attempt.Form,
             attempt.StartedAt,
             attempt.TimeLimitSeconds,
-            Questions = ids.Select(id => QuestionViews.ForAnswering(questions[id], questions[id].ScenarioId is { } s ? scenarios[s] : null, shuffleOptions ? new Random(unchecked(seed * 397 ^ id)) : null)),
+            Questions = await Views(db, exam.Id, ids, seed, ct),
         }, statusCode: 201);
+    }
+
+    /// Decides every random choice of an attempt, so reading it back gives the same option order.
+    private static int Seed(DateTimeOffset startedAt) => (int)(startedAt.UtcTicks % int.MaxValue);
+
+    /// The attempt's questions as served while answering, in order. Includes questions retired since the attempt started.
+    private static async Task<List<QuestionView>> Views(StudySpaceDbContext db, int examId, List<int> ids, int seed, CancellationToken ct)
+    {
+        var questions = await db.Questions.IgnoreQueryFilters().Include(q => q.Options).Where(q => ids.Contains(q.Id)).ToDictionaryAsync(q => q.Id, ct);
+        var scenarios = await db.Scenarios.IgnoreQueryFilters().ToDictionaryAsync(s => s.Id, ct);
+
+        // Older packs refer to options by position ("the first option"), so only guided-path exams are shuffled.
+        var shuffleOptions = await db.PathSteps.AnyAsync(s => s.ExamId == examId, ct);
+        return ids.Select(id => QuestionViews.ForAnswering(questions[id], questions[id].ScenarioId is { } s ? scenarios[s] : null, shuffleOptions ? new Random(unchecked(seed * 397 ^ id)) : null)).ToList();
+    }
+
+    /// A practice attempt read back with the answers saved so far, so it can be continued after leaving the page.
+    /// Correct answers are only sent for answered questions. The timed exam is not readable.
+    public static async Task<IResult> Read(int id, StudySpaceDbContext db, CancellationToken ct)
+    {
+        var attempt = await db.Attempts.Include(a => a.Questions).FirstOrDefaultAsync(a => a.Id == id, ct);
+        if (attempt is null || attempt.TimeLimitSeconds is not null)
+        {
+            return Results.Problem(statusCode: 404, title: "Attempt not found.");
+        }
+
+        var ids = attempt.Questions.OrderBy(q => q.Position).Select(q => q.QuestionId).ToList();
+        var records = await db.AnswerRecords.Where(a => a.AttemptId == id).ToListAsync(ct);
+        var answered = await db.Questions.IgnoreQueryFilters().Include(q => q.Options)
+            .Where(q => db.AnswerRecords.Any(a => a.AttemptId == id && a.QuestionId == q.Id)).ToDictionaryAsync(q => q.Id, ct);
+
+        return Results.Ok(new
+        {
+            AttemptId = id,
+            attempt.Form,
+            attempt.StartedAt,
+            attempt.TimeLimitSeconds,
+            attempt.FinishedAt,
+            Questions = await Views(db, attempt.ExamId, ids, Seed(attempt.StartedAt), ct),
+            Answers = records.Select(r => new
+            {
+                r.QuestionId,
+                Given = JsonDocument.Parse(r.GivenAnswerJson).RootElement,
+                r.IsCorrect,
+                NeedsConfirmation = !r.Confirmed,
+                answered[r.QuestionId].Explanation,
+                SimpleExplanation = answered[r.QuestionId].SimpleExplanation == "" ? null : answered[r.QuestionId].SimpleExplanation,
+                Caveat = answered[r.QuestionId].VerificationCaveat,
+                Correct = QuestionViews.CorrectAnswer(answered[r.QuestionId]),
+            }),
+        });
     }
 
     /// Practice questions of one path step and part: a rotating slice of the section, plus up to 4 missed ones from it.

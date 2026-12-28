@@ -4,9 +4,9 @@ import { Submit } from './Submit'
 import type { ModeProps } from './types'
 
 /// Reorder with up/down buttons (keyboard and screen reader friendly). Submits step indexes in the chosen order.
-export function Ordering({ question, onSubmit, disabled }: ModeProps) {
+export function Ordering({ question, onSubmit, disabled, result }: ModeProps) {
   const steps = question.steps!
-  const [order, setOrder] = useState(() => steps.map((_, i) => i))
+  const [order, setOrder] = useState(() => (result?.given as { order?: number[] } | undefined)?.order ?? steps.map((_, i) => i))
 
   const move = (position: number, delta: number) =>
     setOrder((current) => {

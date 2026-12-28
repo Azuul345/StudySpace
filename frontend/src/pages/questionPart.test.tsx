@@ -26,6 +26,7 @@ const renderPart = (part: string) =>
   )
 
 beforeEach(() => {
+  localStorage.clear()
   vi.mocked(client.createAttempt).mockResolvedValue({ attemptId: 5, form: 'path', startedAt: '', timeLimitSeconds: null, questions: [question] })
   vi.mocked(client.submitAnswer).mockResolvedValue({
     questionId: 1, isCorrect: false, needsConfirmation: false, explanation: 'Beta is right; Alpha is a storage service.', correct: { selected: ['b'] },

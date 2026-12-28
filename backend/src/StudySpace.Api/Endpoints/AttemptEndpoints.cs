@@ -17,6 +17,7 @@ public static class AttemptEndpoints
     public static void MapAttempts(this RouteGroupBuilder api)
     {
         api.MapPost("/attempts", AttemptCreation.Create);
+        api.MapGet("/attempts/{id:int}", AttemptCreation.Read);
         api.MapPost("/attempts/{id:int}/answers", SubmitAnswer);
         api.MapPost("/attempts/{id:int}/finish", FinishAttempt);
         api.MapPost("/typed/{questionId:int}/override", OverrideTyped);
