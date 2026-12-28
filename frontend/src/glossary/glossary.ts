@@ -49,10 +49,15 @@ export const GLOSSARY: Record<string, string | [string, string]> = {
   AI: ['Artificial Intelligence', 'Artificial Intelligence'],
   AL2023: 'Amazon Linux 2023',
   ALB: 'Application Load Balancer',
+  CSI: 'Container Storage Interface',
+  DAX: 'DynamoDB Accelerator',
   ELB: 'Elastic Load Balancing',
+  JWT: 'JSON Web Token',
   NLB: 'Network Load Balancer',
   GWLB: 'Gateway Load Balancer',
   CLB: 'Classic Load Balancer',
+  RCU: 'Read Capacity Unit',
+  RPO: 'Recovery Point Objective',
   SNI: 'Server Name Indication',
   GENEVE: 'Generic Network Virtualization Encapsulation',
   AMI: 'Amazon Machine Image',
@@ -192,6 +197,7 @@ export const GLOSSARY: Record<string, string | [string, string]> = {
   VPC: 'Virtual Private Cloud',
   VPN: 'Virtual Private Network',
   WAF: 'Web Application Firewall',
+  WCU: 'Write Capacity Unit',
   XSS: ['Cross-Site Scripting', 'Cross-Site Scripting'],
   BGP: 'Border Gateway Protocol',
   CFA: 'Connecting Facility Assignment',
@@ -242,6 +248,8 @@ export const GLOSSARY: Record<string, string | [string, string]> = {
 
 /// Capitals that are not acronyms: emphasis, product names, identifiers. Add a word here only if it stands for nothing a learner needs.
 export const NOT_ACRONYMS = new Set([
+  // Capacity provider and version keywords, written as constants.
+  'FARGATE', 'SPOT', 'LATEST',
   'NOT', 'TWO', 'THREE', 'IN', 'OF', 'OR', 'AND', 'ID', 'IDs', 'ARM', 'POST',
   'MySQL', 'Db2', 'JOIN', 'JOINs', 'OpenID', 'OpenVPN', 'CloudHSM', 'AWSEC2', 'FSx', 'NetApp', 'ONTAP', 'OpenZFS', 'ZFS', 'MGN', 'NET', 'MQ',
   // Parts of the exam code and name of the SAA path pack.
