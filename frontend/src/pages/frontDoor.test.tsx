@@ -45,6 +45,7 @@ const exam: client.ExamDetail = {
 const renderAt = (path: string) => render(<MemoryRouter initialEntries={[path]}><App /></MemoryRouter>)
 
 beforeEach(() => {
+  localStorage.clear()
   vi.mocked(client.getExams).mockResolvedValue([
     { code: 'CLF-SAA', name: 'CLF to SAA', version: '1' },
     { code: 'SAA-C03', name: 'SAA', version: '1' },

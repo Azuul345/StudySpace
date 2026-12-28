@@ -1,8 +1,9 @@
-import { useCallback, useRef, useState } from 'react'
-import { ApiError, completePart, createAttempt } from '../api/client'
-import type { Attempt, AttemptSummary, PathData, PathStep } from '../api/client'
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { ApiError, completePart } from '../api/client'
+import type { AttemptSummary, PathData, PathStep } from '../api/client'
 import { Async } from '../components/Async'
-import { useLoad } from '../components/useLoad'
+import { useResumableAttempt } from '../components/useResumableAttempt'
 import { CheckAreas } from './CheckAreas'
 import { NextLinks, usePath } from './PathNav'
 import { Session } from '../session/Session'
@@ -15,15 +16,7 @@ export function Check({ examCode, stepId, part }: PartProps) {
   const paths = usePath(examCode)
   // A step with only a check is the final mix.
   const isMix = paths.status === 'ready' && paths.data?.steps.find((s) => s.id === stepId)?.parts.length === 1
-  const started = useRef<{ key: string; promise: Promise<Attempt> } | null>(null)
-  const key = `${examCode}/${stepId}/${round}`
-  const load = useCallback(() => {
-    if (started.current?.key === key) return started.current.promise
-    const promise = createAttempt({ examCode, form: 'path', stepId, part: 'check' })
-    started.current = { key, promise }
-    return promise
-  }, [key, examCode, stepId])
-  const attempt = useLoad(load)
+  const attempt = useResumableAttempt(examCode, stepId, 'check', round)
 
   const [result, setResult] = useState<{ path: PathData; step: PathStep | undefined; percent: number } | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -81,6 +74,9 @@ function Result({ examCode, stepId, path, step, percent, onRetry }: { examCode: 
         {passed ? 'Step complete.' : `Not yet complete. Your best score is ${step.bestCheckScore ?? 0}%.`}
       </p>
       {!passed && <p><button type="button" onClick={onRetry}>Retry the check</button></p>}
+      {step.parts.length > 1 && percent < 100 && (
+        <p><Link className="btn" to={`/exams/${encodeURIComponent(examCode)}/path/${encodeURIComponent(stepId)}/missed`}>Practice missed questions</Link></p>
+      )}
       <NextLinks examCode={examCode} stepId={stepId} part="check" data={path} />
     </>
   )

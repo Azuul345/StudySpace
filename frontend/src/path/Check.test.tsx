@@ -8,6 +8,7 @@ import { PartPage } from '../pages/PathPage'
 vi.mock('../api/client', async (orig) => ({
   ...(await orig<typeof client>()),
   createAttempt: vi.fn(),
+  getAttempt: vi.fn(),
   submitAnswer: vi.fn(),
   finishAttempt: vi.fn(),
   completePart: vi.fn(),
@@ -45,6 +46,9 @@ const playOnce = async () => {
 }
 
 beforeEach(() => {
+  localStorage.clear()
+  // Nothing to resume: any remembered attempt is gone.
+  vi.mocked(client.getAttempt).mockReset().mockRejectedValue(new client.ApiError(404, 'Attempt not found.'))
   vi.mocked(client.createAttempt).mockReset().mockResolvedValue({ attemptId: 9, form: 'check', startedAt: '', timeLimitSeconds: null, questions: [question] })
   vi.mocked(client.submitAnswer).mockResolvedValue({ questionId: 1, isCorrect: false, needsConfirmation: false, explanation: 'Beta is right.', correct: { selected: ['b'] } })
   vi.mocked(client.completePart).mockReset()

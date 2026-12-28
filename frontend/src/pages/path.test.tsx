@@ -234,14 +234,14 @@ describe('question counts', () => {
     expect(total).toBeVisible()
   })
 
-  it('shows each question section and the held-back questions on its row', async () => {
+  it('shows each question section on its row, and every step question on the check row', async () => {
     renderAt('/exams/CLF-SAA/path')
     await screen.findByText('12 / 85 correct')
     const row = (name: string) => screen.getByRole('link', { name: `Open ${name}` }).closest('li')!
     expect(row('Single answer questions')).toHaveTextContent('7 / 35 correct')
     expect(row('Multiple answer questions')).toHaveTextContent('3 / 25 correct')
     expect(row('Scenario questions')).toHaveTextContent('1 / 10 correct')
-    expect(row('Step check')).toHaveTextContent('Only in the step check: 1 / 15 correct')
+    expect(row('Step check')).toHaveTextContent(/All step questions: 12 \/ 85 correct, \d+ to pass/)
     expect(row('Summary')).not.toHaveTextContent('correct')
   })
 

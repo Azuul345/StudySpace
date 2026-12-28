@@ -11,6 +11,8 @@ import { formatCorrect } from './formatCorrect'
 import { QuestionView } from './QuestionView'
 import { Review } from './Review'
 
+type Entry = { given: Answer; result: AnswerResult; confirmed: boolean | null }
+
 const messageOf = (error: unknown) => (error instanceof ApiError ? error.message : 'Something went wrong.')
 
 /// Runs one attempt. Practice forms give feedback after every answer; the timed exam ('full') does not
@@ -21,10 +23,17 @@ export function Session({ attempt, onFinished, after }: { attempt: Attempt; onFi
   const [mode, setMode] = useStudyMode()
   const [deadline] = useState(() => (attempt.timeLimitSeconds ? Date.now() + attempt.timeLimitSeconds * 1000 : null))
 
-  const [index, setIndex] = useState(0)
-  const [result, setResult] = useState<AnswerResult | null>(null)
-  const [given, setGiven] = useState<Answer | null>(null)
-  const [confirmedCorrect, setConfirmedCorrect] = useState<boolean | null>(null)
+  // Practice answers by question id, so earlier questions can be looked at again. A resumed attempt brings its own.
+  const [answers, setAnswers] = useState(
+    () =>
+      new Map<number, Entry>(
+        attempt.answers?.map((a) => [a.questionId, { given: a.given, result: a, confirmed: a.needsConfirmation ? null : a.isCorrect }]),
+      ),
+  )
+  const [index, setIndex] = useState(() => {
+    const open = questions.findIndex((q) => !answers.has(q.id))
+    return open >= 0 ? open : questions.length - 1
+  })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [confirmingSubmit, setConfirmingSubmit] = useState(false)
@@ -54,6 +63,11 @@ export function Session({ attempt, onFinished, after }: { attempt: Attempt; onFi
 
   const question = questions[index]
   const answeredAll = index >= questions.length
+  const entry = question ? answers.get(question.id) : undefined
+  const result = entry?.result ?? null
+  const given = entry?.given ?? null
+  const confirmedCorrect = entry?.confirmed ?? null
+  const save = (id: number, next: Entry) => setAnswers((current) => new Map(current).set(id, next))
 
   const answer = async (value: Answer) => {
     setBusy(true)
@@ -63,9 +77,7 @@ export function Session({ attempt, onFinished, after }: { attempt: Attempt; onFi
       if (isExam) {
         setIndex(index + 1)
       } else {
-        setGiven(value)
-        setResult(graded)
-        setConfirmedCorrect(graded.needsConfirmation ? null : graded.isCorrect)
+        save(question.id, { given: value, result: graded, confirmed: graded.needsConfirmation ? null : graded.isCorrect })
       }
     } catch (e) {
       setError(messageOf(e))
@@ -79,7 +91,7 @@ export function Session({ attempt, onFinished, after }: { attempt: Attempt; onFi
     setError(null)
     try {
       await overrideTyped(question.id, attempt.attemptId, correct)
-      setConfirmedCorrect(correct)
+      save(question.id, { ...entry!, confirmed: correct })
     } catch (e) {
       setError(messageOf(e))
     } finally {
@@ -87,10 +99,9 @@ export function Session({ attempt, onFinished, after }: { attempt: Attempt; onFi
     }
   }
 
-  const next = () => {
-    setResult(null)
-    setConfirmedCorrect(null)
-    setIndex(index + 1)
+  const go = (to: number) => {
+    setError(null)
+    setIndex(to)
   }
 
   const isLast = index === questions.length - 1
@@ -112,7 +123,7 @@ export function Session({ attempt, onFinished, after }: { attempt: Attempt; onFi
             question={mode === 'simple' && question.simplePrompt ? { ...question, prompt: question.simplePrompt } : question}
             onSubmit={answer}
             disabled={busy || result !== null}
-            result={result && !result.needsConfirmation ? { given, correct: result.correct } : undefined}
+            result={result ? { given, correct: result.correct } : undefined}
           />
         </>
       )}
@@ -147,7 +158,7 @@ export function Session({ attempt, onFinished, after }: { attempt: Attempt; onFi
                     Finish
                   </button>
                 ) : (
-                  <button type="button" onClick={next}>
+                  <button type="button" onClick={() => go(index + 1)}>
                     Next question
                   </button>
                 )}
@@ -155,6 +166,14 @@ export function Session({ attempt, onFinished, after }: { attempt: Attempt; onFi
             </>
           )}
         </div>
+      )}
+
+      {!isExam && index > 0 && (
+        <p>
+          <button type="button" disabled={busy} onClick={() => go(index - 1)}>
+            Previous question
+          </button>
+        </p>
       )}
 
       {error && <p role="alert" className="error">{error}</p>}

@@ -155,7 +155,12 @@ export interface Attempt {
   startedAt: string
   timeLimitSeconds: number | null
   questions: Question[]
+  /// Only on an attempt read back: what is already answered, and whether it is finished.
+  answers?: SavedAnswer[]
+  finishedAt?: string | null
 }
+
+export type SavedAnswer = AnswerResult & { given: Answer }
 
 export interface AnswerResult {
   questionId: number
@@ -215,6 +220,7 @@ async function post<T>(path: string, body: unknown): Promise<T> {
 }
 
 export const createAttempt = (request: CreateAttempt) => post<Attempt>('/attempts', request)
+export const getAttempt = (attemptId: number) => get<Attempt>(`/attempts/${attemptId}`)
 export const submitAnswer = (attemptId: number, questionId: number, answer: Answer) =>
   post<AnswerResult>(`/attempts/${attemptId}/answers`, { questionId, answer })
 export const finishAttempt = (attemptId: number) => post<AttemptSummary>(`/attempts/${attemptId}/finish`, {})
