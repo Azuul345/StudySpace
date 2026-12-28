@@ -636,6 +636,196 @@
         "https://docs.aws.amazon.com/autoscaling/ec2/userguide/launch-templates.html",
         "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-warm-pools.html"
       ]
+    },
+    {
+      "id": "saa5-fc-01",
+      "term": "Multi-AZ DB cluster",
+      "definition": "One writer and two standbys in three zones, both standbys readable.",
+      "distractors": [
+        "One primary and one synchronous standby in another zone, with no reads on it.",
+        "One primary with asynchronous copies that can be promoted by hand."
+      ],
+      "topicId": "relational-and-cache",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/multi-az-db-clusters-concepts.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZSingleStandby.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html"
+      ]
+    },
+    {
+      "id": "saa5-fc-02",
+      "term": "Reader endpoint",
+      "definition": "An Aurora address that balances incoming connections across the reader replicas.",
+      "distractors": [
+        "An Aurora address that always leads to whichever instance is currently the writing primary.",
+        "An Aurora address that targets a subset of reader instances chosen by you."
+      ],
+      "topicId": "relational-and-cache",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Overview.Endpoints.html"
+      ]
+    },
+    {
+      "id": "saa5-fc-03",
+      "term": "Promotion tier",
+      "definition": "A priority number that decides which Aurora Replica takes over first after a failure.",
+      "distractors": [
+        "A setting that keeps a minimum number of Aurora Replicas running however low the measured load falls.",
+        "A group of instances that one custom address sends its connections to."
+      ],
+      "topicId": "relational-and-cache",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Concepts.AuroraHighAvailability.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Integrating.AutoScaling.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Overview.Endpoints.html"
+      ]
+    },
+    {
+      "id": "saa5-fc-04",
+      "term": "Storage autoscaling",
+      "definition": "RDS adds disk space by itself when free space runs low.",
+      "distractors": [
+        "RDS adds read copies by itself when a chosen metric stays above its target.",
+        "RDS changes compute capacity in small steps as the database load changes."
+      ],
+      "topicId": "relational-and-cache",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_PIOPS.Autoscaling.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Integrating.AutoScaling.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2.how-it-works.html"
+      ]
+    },
+    {
+      "id": "saa5-fc-05",
+      "term": "Connection pooling",
+      "definition": "Keeping a set of database connections open and sharing them among many clients.",
+      "distractors": [
+        "Keeping frequent query results in memory so the database is asked less often.",
+        "Sending read queries over their own connections to database copies so that the primary instance has less work to do."
+      ],
+      "topicId": "relational-and-cache",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-proxy.html",
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html"
+      ]
+    },
+    {
+      "id": "saa5-fc-06",
+      "term": "Lazy loading",
+      "definition": "Data enters the cache when a request for it finds nothing there.",
+      "distractors": [
+        "Data enters the cache each time the application writes it to the database.",
+        "Less-used data moves from cache memory down to local disks to cut the cost."
+      ],
+      "topicId": "relational-and-cache",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html",
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/data-tiering.html"
+      ]
+    },
+    {
+      "id": "saa5-fc-07",
+      "term": "Write-through",
+      "definition": "Every write to the database also updates the matching cached copy at that moment.",
+      "distractors": [
+        "Each cached item is dropped automatically once the lifetime in seconds that was set on it at write time has run out.",
+        "Each missed read fetches the item and then stores it for the next request."
+      ],
+      "topicId": "relational-and-cache",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html"
+      ]
+    },
+    {
+      "id": "saa5-fc-08",
+      "term": "Backtrack",
+      "definition": "Rewinding an Aurora MySQL cluster in place to an earlier time.",
+      "distractors": [
+        "Creating a new database instance that holds data as of an earlier time.",
+        "Creating a writable copy that shares unchanged data with the source cluster."
+      ],
+      "topicId": "relational-and-cache",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/AuroraMySQL.Managing.Backtrack.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_PIT.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Managing.Clone.html"
+      ]
+    },
+    {
+      "id": "saa5-fc-09",
+      "term": "Aurora clone",
+      "definition": "A quick writable copy of a cluster that stores only the data that later differs.",
+      "distractors": [
+        "A read-only cluster placed in another Region that follows the primary one with only a small lag.",
+        "A kept backup of one moment that stays until someone chooses to delete it."
+      ],
+      "topicId": "relational-and-cache",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Managing.Clone.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_WorkingWithAutomatedBackups.html"
+      ]
+    },
+    {
+      "id": "saa5-fc-10",
+      "term": "IAM database authentication",
+      "definition": "Logging in to a database with a short-lived token instead of a password.",
+      "distractors": [
+        "Logging in with a master password that the service stores and rotates for you.",
+        "Limiting which network sources may open a connection to the database port."
+      ],
+      "topicId": "relational-and-cache",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/UsingWithRDS.IAMDBAuth.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-secrets-manager.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Overview.RDSSecurityGroups.html"
+      ]
+    },
+    {
+      "id": "saa5-fc-11",
+      "term": "Aurora Capacity Unit (ACU)",
+      "definition": "The measure of serverless database capacity, about 2 GiB memory.",
+      "distractors": [
+        "The measure of read and write capacity that you set for a DynamoDB table.",
+        "The measure of disk operations per second that a storage volume can deliver."
+      ],
+      "topicId": "relational-and-cache",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2.how-it-works.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/CHAP_Storage.html"
+      ]
+    },
+    {
+      "id": "saa5-fc-12",
+      "term": "Blue/green deployment",
+      "definition": "A synchronized staging copy where changes are tested and then switched into production.",
+      "distractors": [
+        "A standby in another zone that takes over when the primary instance has failed.",
+        "A second Region that continuously receives the changes and can serve reads close to the users who are there."
+      ],
+      "topicId": "relational-and-cache",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/blue-green-deployments-overview.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZSingleStandby.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database.html"
+      ]
+    },
+    {
+      "id": "saa5-svc-memorydb",
+      "term": "Amazon MemoryDB",
+      "definition": "A durable Valkey and Redis OSS compatible primary database.",
+      "distractors": [
+        "A cache in front of DynamoDB giving reads within microseconds.",
+        "A distributed PostgreSQL compatible database, active in many Regions."
+      ],
+      "topicId": "relational-and-cache",
+      "deck": "services",
+      "sources": [
+        "https://docs.aws.amazon.com/memorydb/latest/devguide/what-is-memorydb.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DAX.html",
+        "https://docs.aws.amazon.com/aurora-dsql/latest/userguide/what-is-aurora-dsql.html"
+      ]
     }
   ]
 }

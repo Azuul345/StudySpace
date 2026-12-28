@@ -1,4 +1,5 @@
 import { SaaInstanceLifecycleBody } from './saaInstanceLifecycle'
+import { SaaDatabaseCopiesBody } from './saaDatabaseCopies'
 import { HybridResiliencyBody } from './hybridResiliency'
 import { IamCrossAccountBody } from './iamCrossAccount'
 import { SaaPermissionLayersBody } from './saaPermissionLayers'
@@ -401,5 +402,12 @@ export const diagramRegistry: Record<string, DiagramDef> = {
       'An instance is launched from a launch template, or taken from an optional warm pool of prepared instances. A launch lifecycle hook can hold it until setup finishes; only then is it registered with the load balancer and put in service. When the group removes it, a termination lifecycle hook can pause it so that logs or data are saved before it is terminated.',
     viewBox: '0 0 640 290',
     Body: SaaInstanceLifecycleBody,
+  },
+  'saa-database-copies': {
+    title: 'Four ways to keep another copy of a relational database',
+    description:
+      'A Multi-AZ DB instance deployment copies synchronously to one standby that serves no reads. A Multi-AZ DB cluster has a writer and two readable standbys in three zones with semisynchronous replication. A read replica is updated asynchronously, can be in another Region and can be promoted. Aurora Global Database replicates from one primary Region to read-only secondary Regions, typically with under a second of lag.',
+    viewBox: '0 0 640 390',
+    Body: SaaDatabaseCopiesBody,
   },
 }

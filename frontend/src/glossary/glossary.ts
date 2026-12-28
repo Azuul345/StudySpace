@@ -199,6 +199,13 @@ export const GLOSSARY: Record<string, string | [string, string]> = {
   VIF: 'Virtual Interface',
   WAN: 'Wide Area Network',
   XML: 'Extensible Markup Language',
+  IOPS: 'Input/Output Operations Per Second',
+  OLTP: 'Online Transaction Processing',
+  ACU: 'Aurora Capacity Unit',
+  OSS: 'Open Source Software',
+  RBAC: 'Role-Based Access Control',
+  AOF: 'Append-Only File',
+  SSD: 'Solid State Drive',
 }
 
 /// Capitals that are not acronyms: emphasis, product names, identifiers. Add a word here only if it stands for nothing a learner needs.
@@ -213,4 +220,6 @@ export const NOT_ACRONYMS = new Set([
   'GET', 'PUT', 'GiB', 'C4', 'M4', 'R4',
   // A protocol name; its specification gives no expansion.
   'QUIC',
+  // A Redis OSS command name.
+  'AUTH',
 ])
