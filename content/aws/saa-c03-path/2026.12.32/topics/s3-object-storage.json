@@ -1,0 +1,2849 @@
+{
+  "schemaVersion": 1,
+  "topicId": "s3-object-storage",
+  "domainId": "cost",
+  "name": "Amazon S3",
+  "lesson": {
+    "summary": "S3 keeps objects in buckets. Design choices are about who may reach them, how they are encrypted and protected from change, which storage class fits how often and how fast they are read, and how to copy, analyse and speed up large collections without overpaying.",
+    "simpleSummary": "S3 is a huge store for files. You decide who can open them, how they are locked, which shelf they go on (quick and busy, or cheap and slow) and how to keep the bill small.",
+    "mnemonic": "Who, lock, shelf, copy: decide access, protection, storage class and replication for every bucket.",
+    "keyPoints": [
+      "Classes: Standard, Standard-IA and One Zone-IA (30-day minimum), Glacier Instant (90, milliseconds), Flexible (90, restore) and Deep Archive (180, restore). Flexible and Deep Archive add 40 KB of metadata per object.",
+      "Lifecycle: since July 2026 no 30-day wait before the IA classes, but the minimum charge remains. Objects under 128 KB are not transitioned by default. Intelligent-Tiering can now be a bucket's default class.",
+      "Block Public Access is on by default and ACLs are off (Object Ownership: bucket owner enforced). Cross-account access needs the bucket policy and the caller's identity policy.",
+      "Every new object is encrypted at rest; SSE-S3 is the default and needs no header. A policy can still insist on SSE-KMS. SSE-C is blocked by default on new buckets since April 2026. Shared KMS quotas are now 10,000, 20,000 or 100,000 a second.",
+      "Versioning keeps overwritten and deleted data. Object Lock can be enabled on existing versioned buckets; compliance mode cannot be bypassed. The separate Glacier vault service takes no new customers.",
+      "Each partitioned prefix now handles at least 3,500 writes and 11,000 reads a second. Older material says 5,500 reads. A single PUT takes 5 GB, an object up to 50 TB (older items may say 5 TB).",
+      "Website endpoints are HTTP only: use Amplify Hosting (recommended) or CloudFront for HTTPS. S3 Object Lambda and S3 Select are closed to new customers.",
+      "Default quota is 10,000 general purpose buckets per account (older material says 100). A name can be reserved to your account with an account regional namespace, ending in account ID, Region and -an.",
+      "See what you have with Storage Lens (organisation view), Storage Class Analysis (Standard to Standard-IA advice) and Inventory (object lists); act on millions of objects with Batch Operations.",
+      "Classify with tags and find sensitive data with Macie. Charge storage to teams with cost allocation tags on buckets. Combine tiny uploads; use multipart from 100 MB."
+    ],
+    "docLinks": [
+      "https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-class-intro.html",
+      "https://aws.amazon.com/about-aws/whats-new/2026/07/s3-removes-30-day-transitions-standard-ia-one-zone-ia/",
+      "https://docs.aws.amazon.com/AmazonS3/latest/userguide/about-object-ownership.html",
+      "https://docs.aws.amazon.com/AmazonS3/latest/userguide/default-s3-c-encryption-setting-faq.html",
+      "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock-managing.html",
+      "https://docs.aws.amazon.com/AmazonS3/latest/userguide/upload-objects.html",
+      "https://docs.aws.amazon.com/AmazonS3/latest/userguide/amazons3-ol-change.html",
+      "https://docs.aws.amazon.com/AmazonS3/latest/userguide/BucketRestrictions.html",
+      "https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage_lens_basics_metrics_recommendations.html",
+      "https://docs.aws.amazon.com/AmazonS3/latest/userguide/CostAllocTagging.html"
+    ],
+    "diagrams": [
+      "s3-storage-lifecycle",
+      "saa-s3-encryption-choice"
+    ]
+  },
+  "story": "Chapter 16: PhotoNest's attic.\n\nMillions of photos now sit in one bucket, and the bill grows every month. Maya first asks what is in there. Storage Lens, with its paid advanced metrics on, shows the big prefixes and a pile of abandoned uploads, and a lifecycle rule clears those away.\n\nOld albums are the next puzzle. Some are never opened again, some return on anniversaries, and nobody can guess which. Tomas chooses a class that watches each object and moves it for them.\n\nThen a clumsy script deletes a family album. Versioning was on, so removing the delete markers brings it back. Maya wants more than luck: signed release forms get a lock that even she cannot lift, and two copies of the originals live in two Regions.\n\nA parent asks who can see the children's photos. Tomas checks that public access is blocked, gives the print partner its own narrow door, and shares single pictures through links that expire.\n\nThe new bill is smaller, the album is back, and the parent gets a clear answer.",
+  "triggerWords": [
+    "access pattern unknown = Intelligent-Tiering",
+    "re-creatable, seldom read = One Zone-IA",
+    "not even root may delete = compliance mode",
+    "two layers of encryption = DSSE-KMS",
+    "second factor to erase = MFA Delete",
+    "temporary link, no account = presigned URL",
+    "private path from on premises = interface endpoint",
+    "free private path inside a VPC = gateway endpoint",
+    "far-away uploaders = Transfer Acceleration",
+    "change billions of objects = Batch Operations",
+    "organisation-wide storage view = Storage Lens",
+    "find card numbers = Macie"
+  ],
+  "decisionCards": [
+    {
+      "id": "saa7-cmp-classes",
+      "title": "Storage classes",
+      "purpose": "Match price to how often data is read, how fast it must come back and how long it stays.",
+      "chooseWhen": [
+        "Start with access frequency and allowed waiting time.",
+        "Then ask whether losing one Availability Zone is acceptable, and whether the data will outlive the minimum duration."
+      ],
+      "options": [
+        {
+          "name": "S3 Standard",
+          "what": "At least three zones, no minimum duration, no retrieval fee.",
+          "chooseWhen": "Data is read often or lives only briefly.",
+          "dontChooseWhen": "Data is rarely read and stays for months."
+        },
+        {
+          "name": "S3 Standard-IA",
+          "what": "Milliseconds, three or more zones, 30-day minimum, retrieval fee.",
+          "chooseWhen": "Data is read now and then but must be instant.",
+          "dontChooseWhen": "Objects are tiny or deleted within a month."
+        },
+        {
+          "name": "S3 One Zone-IA",
+          "what": "Like the IA class but in one zone.",
+          "chooseWhen": "Data can be re-created or is already a replica.",
+          "dontChooseWhen": "It is the only copy and must survive a zone loss."
+        },
+        {
+          "name": "S3 Glacier Instant Retrieval",
+          "what": "Milliseconds, three or more zones, 90-day minimum.",
+          "chooseWhen": "Data is read about once a quarter and must open at once.",
+          "dontChooseWhen": "Data is read often or removed within three months."
+        },
+        {
+          "name": "S3 Glacier Flexible Retrieval",
+          "what": "Formerly Amazon S3 Glacier. Restore first: minutes to hours, 90-day minimum.",
+          "chooseWhen": "Data is read about once a year and a wait is fine.",
+          "dontChooseWhen": "A request must be served at once."
+        },
+        {
+          "name": "S3 Glacier Deep Archive",
+          "what": "Restore first: within 12 hours, or 48 in bulk; 180-day minimum.",
+          "chooseWhen": "Data is read less than once a year.",
+          "dontChooseWhen": "It is needed within a few hours."
+        },
+        {
+          "name": "S3 Express One Zone",
+          "what": "Directory buckets in one chosen zone, single-digit millisecond latency.",
+          "chooseWhen": "Compute in that zone makes very many latency-sensitive requests.",
+          "dontChooseWhen": "You need versioning, replication or lifecycle transitions."
+        }
+      ]
+    },
+    {
+      "id": "saa7-cmp-tiering",
+      "title": "Intelligent-Tiering vs lifecycle rules",
+      "purpose": "Decide whether S3 should move objects by how they are used or by how old they are.",
+      "chooseWhen": [
+        "Use Intelligent-Tiering when the access pattern is unknown or changing.",
+        "Use lifecycle rules when age alone tells you the data has gone cold."
+      ],
+      "options": [
+        {
+          "name": "S3 Intelligent-Tiering",
+          "what": "Moves each object by observed access: 30 days to Infrequent, 90 to Archive Instant; optional archive tiers need a restore.",
+          "chooseWhen": "Nobody can predict which objects will be read.",
+          "dontChooseWhen": "Objects are mostly under 128 KB, which are never moved."
+        },
+        {
+          "name": "S3 Lifecycle rules",
+          "what": "Move or delete objects by age, filtered by prefix, tags or size.",
+          "chooseWhen": "Data cools on a known schedule or must be deleted on a date.",
+          "dontChooseWhen": "Old objects may become busy again, as rules never move them back up."
+        }
+      ]
+    },
+    {
+      "id": "saa7-cmp-encryption",
+      "title": "Choosing encryption",
+      "purpose": "Decide who holds the key, what must be audited and where encryption happens.",
+      "chooseWhen": [
+        "Ask whether you need control over the key and a record of its use.",
+        "Ask whether S3 may ever see the plaintext."
+      ],
+      "options": [
+        {
+          "name": "SSE-S3",
+          "what": "The default for new objects, at no cost.",
+          "chooseWhen": "Encryption at rest is enough.",
+          "dontChooseWhen": "You must control or audit the key."
+        },
+        {
+          "name": "SSE-KMS",
+          "what": "A KMS key (older material: customer master key, CMK) protects the object; a customer managed key lets you set policy, rotate and audit.",
+          "chooseWhen": "You need key control, audit or cross-account reads with your own key.",
+          "dontChooseWhen": "You cannot accept KMS permissions, quotas and request charges."
+        },
+        {
+          "name": "DSSE-KMS",
+          "what": "Two layers of AES-256 with KMS keys.",
+          "chooseWhen": "A rule demands multilayer encryption.",
+          "dontChooseWhen": "One layer is enough; this costs more and is slower."
+        },
+        {
+          "name": "SSE-C",
+          "what": "You send your own key on each request; S3 does not keep it.",
+          "chooseWhen": "You must keep keys yourself but want S3 to encrypt.",
+          "dontChooseWhen": "AWS services must decrypt the data, or the bucket has not allowed it."
+        },
+        {
+          "name": "Client-side encryption",
+          "what": "Data is encrypted before it is uploaded.",
+          "chooseWhen": "S3 must never handle plaintext.",
+          "dontChooseWhen": "You want AWS to do the encrypting for you."
+        }
+      ]
+    },
+    {
+      "id": "saa7-cmp-protection",
+      "title": "Protection against delete and change",
+      "purpose": "Pick how strongly objects are kept from being removed, and by whom.",
+      "chooseWhen": [
+        "Versioning undoes mistakes.",
+        "Object Lock forbids removal; its mode decides whether anyone may override it."
+      ],
+      "options": [
+        {
+          "name": "S3 Versioning",
+          "what": "Keeps every version; a plain delete adds a marker.",
+          "chooseWhen": "You want to recover from overwrites and deletes.",
+          "dontChooseWhen": "Nobody may be able to delete for good."
+        },
+        {
+          "name": "MFA Delete",
+          "what": "Asks for an MFA code to remove a version or change versioning.",
+          "chooseWhen": "Permanent deletion should need a second factor.",
+          "dontChooseWhen": "The bucket needs lifecycle rules."
+        },
+        {
+          "name": "Object Lock governance mode",
+          "what": "Retention that specially permitted users can override.",
+          "chooseWhen": "Most people must be stopped but a few may intervene.",
+          "dontChooseWhen": "No one at all may remove the data."
+        },
+        {
+          "name": "Object Lock compliance mode",
+          "what": "Retention that no user, root included, can shorten or bypass.",
+          "chooseWhen": "A regulation forbids deletion for a set time.",
+          "dontChooseWhen": "You may need to remove the data early."
+        },
+        {
+          "name": "Legal hold",
+          "what": "A lock with no end date that stays until removed.",
+          "chooseWhen": "The length of time is not yet known.",
+          "dontChooseWhen": "A fixed retention period is what is required."
+        }
+      ]
+    },
+    {
+      "id": "saa7-cmp-access",
+      "title": "Granting access to objects",
+      "purpose": "Choose where a permission is written and how far it reaches.",
+      "chooseWhen": [
+        "Policies suit known AWS principals.",
+        "Access points split a shared bucket; presigned URLs serve someone with no AWS identity for a short time."
+      ],
+      "options": [
+        {
+          "name": "IAM identity policy",
+          "what": "Permissions attached to your own users and roles.",
+          "chooseWhen": "You control the principal that needs access.",
+          "dontChooseWhen": "A principal in another account needs it and you write only this side."
+        },
+        {
+          "name": "Bucket policy",
+          "what": "Rules on the bucket, up to 20 KB.",
+          "chooseWhen": "Another account needs access, or a rule must cover every request.",
+          "dontChooseWhen": "So many teams share the bucket that one policy becomes unmanageable."
+        },
+        {
+          "name": "S3 access point",
+          "what": "A named endpoint with its own policy, optionally locked to a VPC; also for FSx volumes and Backup recovery points.",
+          "chooseWhen": "Many applications share a dataset with different rules.",
+          "dontChooseWhen": "Callers are anonymous or use plain HTTP."
+        },
+        {
+          "name": "S3 Access Grants",
+          "what": "Maps prefixes to IAM principals or corporate directory users and groups.",
+          "chooseWhen": "Permissions for directory users outgrow policy sizes.",
+          "dontChooseWhen": "A single role needs one prefix."
+        },
+        {
+          "name": "Presigned URL",
+          "what": "A link carrying the signer's permission until it expires.",
+          "chooseWhen": "A person without credentials must fetch or send one object.",
+          "dontChooseWhen": "Access must last beyond the signing credentials."
+        }
+      ]
+    },
+    {
+      "id": "saa7-cmp-events",
+      "title": "Reacting to object events",
+      "purpose": "Choose how a change in a bucket reaches the code that handles it.",
+      "chooseWhen": [
+        "Use direct notifications for a simple hand-off to one of the supported targets.",
+        "Turn on EventBridge when rules must route events onward, including to FIFO queues."
+      ],
+      "options": [
+        {
+          "name": "S3 event notifications",
+          "what": "Publishes events straight to SNS, SQS or Lambda.",
+          "chooseWhen": "One standard target is enough.",
+          "dontChooseWhen": "The target is a FIFO topic or FIFO queue."
+        },
+        {
+          "name": "Amazon EventBridge",
+          "what": "Receives the bucket's events and routes them by rules.",
+          "chooseWhen": "Events go to several or other kinds of target, such as an SQS FIFO queue.",
+          "dontChooseWhen": "A single direct hand-off already does the job."
+        }
+      ]
+    },
+    {
+      "id": "saa7-cmp-copies",
+      "title": "Copies in other places",
+      "purpose": "Separate making copies from choosing which copy a request reaches.",
+      "chooseWhen": [
+        "Replication creates the copies.",
+        "A Multi-Region Access Point only routes requests to them."
+      ],
+      "options": [
+        {
+          "name": "Live replication",
+          "what": "Copies new objects asynchronously, across Regions or within one.",
+          "chooseWhen": "New data must reach a second bucket by itself.",
+          "dontChooseWhen": "You need the objects that were already there."
+        },
+        {
+          "name": "S3 Batch Replication",
+          "what": "Copies on demand objects that live rules missed.",
+          "chooseWhen": "Existing or previously failed objects must be copied.",
+          "dontChooseWhen": "Only new uploads matter."
+        },
+        {
+          "name": "Multi-Region Access Point",
+          "what": "One global endpoint routing to the closest active bucket.",
+          "chooseWhen": "Applications in several Regions should use one name and fail over.",
+          "dontChooseWhen": "No replication is configured, as it does not check where objects are."
+        }
+      ]
+    },
+    {
+      "id": "saa7-cmp-analysis",
+      "title": "Seeing and acting on stored data",
+      "purpose": "Pick the tool by the question you are asking about your objects.",
+      "chooseWhen": [
+        "Ask whether you need an overview, a recommendation, a list or a bulk action."
+      ],
+      "options": [
+        {
+          "name": "S3 Storage Lens",
+          "what": "Usage and activity across an organisation; free metrics are queryable for 14 days.",
+          "chooseWhen": "You want to spot where cost or protection gaps are.",
+          "dontChooseWhen": "You need a row for every object."
+        },
+        {
+          "name": "Storage Class Analysis",
+          "what": "Watches access and advises only Standard to Standard-IA.",
+          "chooseWhen": "You are deciding when to move data to Standard-IA.",
+          "dontChooseWhen": "You want advice on archive classes."
+        },
+        {
+          "name": "S3 Inventory",
+          "what": "Daily or weekly list of objects and their metadata.",
+          "chooseWhen": "You need each object's status, such as encryption.",
+          "dontChooseWhen": "You need an answer today: the first report can take 48 hours."
+        },
+        {
+          "name": "S3 Batch Operations",
+          "what": "Runs one action over a manifest of objects, with a report.",
+          "chooseWhen": "Millions of objects need the same change.",
+          "dontChooseWhen": "You only want to look, not change."
+        }
+      ]
+    },
+    {
+      "id": "saa7-cmp-speed",
+      "title": "Speeding up S3",
+      "purpose": "Match the fix to what is actually slow or throttled.",
+      "chooseWhen": [
+        "Decide whether the limit is distance, object size, request rate or KMS calls."
+      ],
+      "options": [
+        {
+          "name": "Multipart upload",
+          "what": "Sends one object as parts in parallel and resends only failures.",
+          "chooseWhen": "Objects are large, from about 100 MB.",
+          "dontChooseWhen": "Objects are small."
+        },
+        {
+          "name": "Byte-range fetches",
+          "what": "Downloads parts of an object at the same time.",
+          "chooseWhen": "Large downloads need more throughput.",
+          "dontChooseWhen": "The delay is from many small objects."
+        },
+        {
+          "name": "Transfer Acceleration",
+          "what": "Carries long-distance transfers through edge locations.",
+          "chooseWhen": "Users far from the Region upload or download.",
+          "dontChooseWhen": "Clients are near the bucket."
+        },
+        {
+          "name": "More prefixes",
+          "what": "Each partitioned prefix has its own request rate.",
+          "chooseWhen": "Request rates exceed what one prefix serves.",
+          "dontChooseWhen": "The problem is distance."
+        },
+        {
+          "name": "S3 Bucket Keys",
+          "what": "Cuts the KMS requests made for SSE-KMS.",
+          "chooseWhen": "KMS charges or quotas are the limit.",
+          "dontChooseWhen": "Objects use DSSE-KMS."
+        }
+      ]
+    }
+  ],
+  "tryIt": {
+    "title": "Read a bucket's settings",
+    "minutes": 10,
+    "steps": [
+      "Open the S3 console and pick a bucket. If you have none, read the steps and do not create anything that costs money.",
+      "On the Permissions tab, find Block Public Access, Object Ownership and the bucket policy. Say who can reach the objects today.",
+      "On the Properties tab, find Bucket Versioning, default encryption and whether a Bucket Key is used.",
+      "Still on Properties, look at server access logging, event notifications, Object Lock and static website hosting. Note which are off.",
+      "On the Management tab, look for lifecycle rules, replication rules and inventory configurations.",
+      "Open Storage Lens in the S3 menu and look at the free dashboard. Which figures would tell you where to add a lifecycle rule?"
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "saa7-sc-01",
+      "text": "A company stores about 40 TB of application log files in a versioned S3 bucket. Logs are read often for 30 days. After that they are almost never read, but must be kept for seven years for audit, must survive the loss of an Availability Zone, and an auditor can wait up to 24 hours for one."
+    },
+    {
+      "id": "saa7-sc-02",
+      "text": "PhotoNest keeps original photos, mostly several megabytes each, for many years. Nobody can tell in advance which albums will be opened again. Photos untouched for half a year may need a restore before they can be read, and every copy must survive the loss of a zone."
+    },
+    {
+      "id": "saa7-sc-12",
+      "text": "A media team has just made Intelligent-Tiering the default storage class of a bucket that already holds years of footage."
+    },
+    {
+      "id": "saa7-sc-03",
+      "text": "A law firm keeps case files in an S3 bucket that has versioning and Object Lock enabled."
+    },
+    {
+      "id": "saa7-sc-04",
+      "text": "A faulty script at PhotoNest ran delete requests, without version IDs, against thousands of photos in a versioned bucket. The site now reports them as missing."
+    },
+    {
+      "id": "saa7-sc-05",
+      "text": "A hospital group shares one bucket of research data with many internal teams. Its single bucket policy is near the size limit. The imaging team must reach its data only from inside its own VPC."
+    },
+    {
+      "id": "saa7-sc-13",
+      "text": "A pricing team at a retailer runs its reports inside a VPC with no internet access and reads a shared bucket through an access point. A new access point policy allows the team, but requests are still refused."
+    },
+    {
+      "id": "saa7-sc-06",
+      "text": "PhotoNest's server runs with an IAM role. It creates presigned download links set to last seven days and emails them to members, but members say the links stop working the same day."
+    },
+    {
+      "id": "saa7-sc-07",
+      "text": "An insurer writes claim documents to a bucket in one Region and keeps a second bucket in another Region. Applications in both Regions should use one endpoint name and keep working if a Region has trouble."
+    },
+    {
+      "id": "saa7-sc-14",
+      "text": "A company copies a versioned bucket into a second Region with live replication rules, one for each direction."
+    },
+    {
+      "id": "saa7-sc-08",
+      "text": "Uploaded invoices in an S3 bucket must be processed by a billing system that reads them from an SQS FIFO queue."
+    },
+    {
+      "id": "saa7-sc-16",
+      "text": "A function runs each time a photo arrives in a bucket. It adds a watermark and writes the copy into that same bucket, which starts the function again and again."
+    },
+    {
+      "id": "saa7-sc-09",
+      "text": "An auditor asks a company about a bucket holding hundreds of millions of objects, most encrypted with SSE-S3. The company has decided that all of them must use its own KMS key."
+    },
+    {
+      "id": "saa7-sc-15",
+      "text": "A design studio keeps finished project files under one prefix in S3 Standard. The team reads them less as they age but cannot say when the reading drops off."
+    },
+    {
+      "id": "saa7-sc-10",
+      "text": "Film crews on other continents upload video files of several gigabytes to one bucket. Uploads are slow, and when a connection drops the whole file has to be sent again."
+    },
+    {
+      "id": "saa7-sc-11",
+      "text": "A bank is choosing how to encrypt several kinds of records that it stores in S3."
+    }
+  ],
+  "questions": [
+    {
+      "id": "cost-storage-003",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Storage classes and lifecycle"
+      ],
+      "compares": "saa7-cmp-classes",
+      "scenarioId": "saa7-sc-01",
+      "prompt": "Which lifecycle design for the current log objects meets this at the lowest storage cost?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Move to S3 Glacier Deep Archive at day 30, expire at seven years",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Keep them in S3 Standard and expire them when seven years have passed",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Move to S3 One Zone-IA at day 30, expire at seven years",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Move to S3 Glacier Instant Retrieval at day 1, expire at seven years",
+          "correct": false
+        }
+      ],
+      "explanation": "Deep Archive suits data read less than once a year, and a standard restore finishes within 12 hours. In a versioned bucket, expiry only adds a delete marker, so noncurrent versions need their own expiry action too.\n\"Keep them in S3 Standard and expire them when seven years have passed\" is wrong: Standard is for data read often, which these logs are not after a month.\n\"Move to S3 One Zone-IA at day 30, expire at seven years\" is wrong: it keeps data in one Availability Zone.\n\"Move to S3 Glacier Instant Retrieval at day 1, expire at seven years\" is wrong: the logs are busy in the first month, and millisecond access to old logs is not needed.",
+      "simpleExplanation": "Deep Archive is for data hardly ever read, and it comes back within half a day.\n\"Keep them in S3 Standard and expire them when seven years have passed\" is wrong: Standard is for busy data.\n\"Move to S3 One Zone-IA at day 30, expire at seven years\" is wrong: It uses only one zone.\n\"Move to S3 Glacier Instant Retrieval at day 1, expire at seven years\" is wrong: The first month is busy, and nobody needs instant access later.",
+      "simplePrompt": "Which rule keeps the logs safely and cheaply?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-class-intro.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/restoring-objects-retrieval-options.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/DeletingObjectVersions.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/intro-lifecycle-rules.html"
+      ]
+    },
+    {
+      "id": "saa7-001",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Storage classes and lifecycle"
+      ],
+      "compares": "saa7-cmp-tiering",
+      "scenarioId": "saa7-sc-02",
+      "prompt": "Which setup is cheapest while keeping recently opened photos instantly readable?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A lifecycle rule sending photos to Deep Archive after 180 days",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Intelligent-Tiering left with only its automatic access tiers",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Intelligent-Tiering with Deep Archive Access on at 180 days",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "A lifecycle rule sending photos to Standard-IA after 30 days",
+          "correct": false
+        }
+      ],
+      "explanation": "Intelligent-Tiering moves each object by how it is used, and its optional Deep Archive Access tier can take objects untouched for 180 days, which then need a restore.\n\"A lifecycle rule sending photos to Deep Archive after 180 days\" is wrong: a rule goes by age, so albums still being opened would be archived too.\n\"Intelligent-Tiering left with only its automatic access tiers\" is wrong: those tiers all answer in milliseconds, so the deeper archive saving on offer is left unused.\n\"A lifecycle rule sending photos to Standard-IA after 30 days\" is wrong: it goes by age and never reaches an archive class.",
+      "simpleExplanation": "S3 watches each photo and can archive the quiet ones.\n\"A lifecycle rule sending photos to Deep Archive after 180 days\" is wrong: It only looks at age.\n\"Intelligent-Tiering left with only its automatic access tiers\" is wrong: It misses the cheaper archive shelves.\n\"A lifecycle rule sending photos to Standard-IA after 30 days\" is wrong: It never archives.",
+      "simplePrompt": "What is cheapest if recently opened photos must open at once?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/intelligent-tiering-overview.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/lifecycle-transition-general-considerations.html"
+      ]
+    },
+    {
+      "id": "saa7-002",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Storage classes and lifecycle"
+      ],
+      "compares": "saa7-cmp-tiering",
+      "scenarioId": "saa7-sc-12",
+      "prompt": "How does the footage stored earlier get into that class?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Turn on replication, so replicas take the new default",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Nothing more, as the default also converts stored objects",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Add a lifecycle rule that transitions the existing objects",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Run Storage Class Analysis and accept its suggestion",
+          "correct": false
+        }
+      ],
+      "explanation": "The default class applies only to new writes without a storage class header, so existing objects need a transition, for example by a lifecycle rule.\n\"Turn on replication, so replicas take the new default\" is wrong: the default class does not apply to replicas.\n\"Nothing more, as the default also converts stored objects\" is wrong: the default applies to new writes, not to existing objects.\n\"Run Storage Class Analysis and accept its suggestion\" is wrong: it watches access and recommends only a move to Standard-IA; it moves nothing.",
+      "simpleExplanation": "The default only affects new files, so old ones need a rule.\n\"Turn on replication, so replicas take the new default\" is wrong: Replicas ignore it.\n\"Nothing more, as the default also converts stored objects\" is wrong: It only changes new uploads.\n\"Run Storage Class Analysis and accept its suggestion\" is wrong: It only gives advice.",
+      "simplePrompt": "How do the old files move into that class too?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/bucket-default-storage-class.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/lifecycle-transition-general-considerations.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/analytics-storage-class.html"
+      ]
+    },
+    {
+      "id": "saa7-003",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Object protection"
+      ],
+      "compares": "saa7-cmp-protection",
+      "scenarioId": "saa7-sc-03",
+      "prompt": "What should freeze some files until a lawsuit ends on an unknown date?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A governance mode retention of ten years",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "MFA Delete turned on for the case file bucket",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A compliance mode retention of ten years",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A legal hold on each affected object version",
+          "correct": true
+        }
+      ],
+      "explanation": "A legal hold has no expiry and stays until someone removes it.\n\"A governance mode retention of ten years\" is wrong: it needs a chosen date and keeps the files after the case unless someone overrides it.\n\"MFA Delete turned on for the case file bucket\" is wrong: someone with the code can still remove versions, and it does not single out chosen files.\n\"A compliance mode retention of ten years\" is wrong: nobody could shorten it when the case closes.",
+      "simpleExplanation": "A hold with no end date.\n\"A governance mode retention of ten years\" is wrong: It needs an end date.\n\"MFA Delete turned on for the case file bucket\" is wrong: Deleting is still possible.\n\"A compliance mode retention of ten years\" is wrong: You could never end it early.",
+      "simplePrompt": "Files must stay until a court case ends, date unknown. What do you use?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock-managing.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/MultiFactorAuthenticationDelete.html"
+      ]
+    },
+    {
+      "id": "saa7-004",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Object protection"
+      ],
+      "compares": "saa7-cmp-protection",
+      "scenarioId": "saa7-sc-03",
+      "prompt": "Which setting keeps drafts undeletable for 90 days, except by two records managers?",
+      "options": [
+        {
+          "id": "a",
+          "text": "MFA Delete, with codes given only to the two managers",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Compliance retention, with bypass permission for the two",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Legal holds, with release permission for the two",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Governance retention, with bypass permission for the two",
+          "correct": true
+        }
+      ],
+      "explanation": "Governance mode lets users holding s3:BypassGovernanceRetention override the retention.\n\"MFA Delete, with codes given only to the two managers\" is wrong: only the bucket owner's root account enables it, and it sets no retention period.\n\"Compliance retention, with bypass permission for the two\" is wrong: no permission bypasses compliance mode.\n\"Legal holds, with release permission for the two\" is wrong: a legal hold has no 90-day period and does not end by itself.",
+      "simpleExplanation": "This mode lets chosen people override the lock.\n\"MFA Delete, with codes given only to the two managers\" is wrong: It sets no time period.\n\"Compliance retention, with bypass permission for the two\" is wrong: Nobody can override that mode.\n\"Legal holds, with release permission for the two\" is wrong: It has no timer.",
+      "simplePrompt": "Drafts are locked for 90 days, but two managers may override. Which setting?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock-managing.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/MultiFactorAuthenticationDelete.html"
+      ]
+    },
+    {
+      "id": "saa7-005",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Versioning and replication"
+      ],
+      "compares": "saa7-cmp-protection",
+      "scenarioId": "saa7-sc-04",
+      "prompt": "What brings the photos back?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Add a rule removing expired object delete markers",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Suspend versioning on the bucket to undo the script",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Permanently delete the delete markers that were added",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Place a legal hold on each of the missing photos",
+          "correct": false
+        }
+      ],
+      "explanation": "Such a delete only adds a delete marker; permanently deleting the marker, by its version ID, makes the earlier version current again.\n\"Add a rule removing expired object delete markers\" is wrong: an expired marker is one with no other version left, so such a rule does not touch these.\n\"Suspend versioning on the bucket to undo the script\" is wrong: suspending changes later writes and undoes nothing.\n\"Place a legal hold on each of the missing photos\" is wrong: a legal hold protects a version from removal and does not remove the marker hiding it.",
+      "simpleExplanation": "Remove the delete markers.\n\"Add a rule removing expired object delete markers\" is wrong: It only clears markers with nothing behind them.\n\"Suspend versioning on the bucket to undo the script\" is wrong: It does not undo anything.\n\"Place a legal hold on each of the missing photos\" is wrong: A lock does not bring a photo back.",
+      "simplePrompt": "How do you get the photos back?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/DeletingObjectVersions.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/ManagingDelMarkers.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/Versioning.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock-managing.html"
+      ]
+    },
+    {
+      "id": "saa7-006",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Versioning and replication"
+      ],
+      "compares": "saa7-cmp-protection",
+      "scenarioId": "saa7-sc-04",
+      "prompt": "What should be turned on so that a stolen access key alone cannot erase versions for good?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Block Public Access for the whole account",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "MFA Delete, enabled by the root account",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Default encryption with a customer managed key",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Delete marker replication to another Region",
+          "correct": false
+        }
+      ],
+      "explanation": "MFA Delete requires an MFA code to permanently delete a version.\n\"Block Public Access for the whole account\" is wrong: it overrides public grants and does not stop a caller using a valid key.\n\"Default encryption with a customer managed key\" is wrong: encrypting objects does not stop a caller from deleting their versions.\n\"Delete marker replication to another Region\" is wrong: it copies markers to another Region and does not stop anyone erasing a version.",
+      "simpleExplanation": "It asks for a one-time code before a real delete.\n\"Block Public Access for the whole account\" is wrong: It only stops public access.\n\"Default encryption with a customer managed key\" is wrong: Encryption does not block deleting.\n\"Delete marker replication to another Region\" is wrong: It does not block deleting.",
+      "simplePrompt": "A stolen access key alone must not erase versions, so what do you turn on?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/MultiFactorAuthenticationDelete.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-control-block-public-access.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/delete-marker-replication.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingKMSEncryption.html"
+      ]
+    },
+    {
+      "id": "saa7-007",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Access control"
+      ],
+      "compares": "saa7-cmp-access",
+      "scenarioId": "saa7-sc-05",
+      "prompt": "How should access be reorganised?",
+      "options": [
+        {
+          "id": "a",
+          "text": "One IAM policy per team, with a gateway endpoint for imaging",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "One bucket per team, with replication out of the shared one",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "One access point per team, with a VPC origin for imaging",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "One Multi-Region Access Point for each internal team",
+          "correct": false
+        }
+      ],
+      "explanation": "Each access point has its own policy of up to 20 KB, and one with a VPC origin rejects requests from outside that VPC.\n\"One IAM policy per team, with a gateway endpoint for imaging\" is wrong: a gateway endpoint gives a private path but does not by itself refuse requests from elsewhere.\n\"One bucket per team, with replication out of the shared one\" is wrong: it multiplies copies to store and keep in step for a permissions problem.\n\"One Multi-Region Access Point for each internal team\" is wrong: it routes requests across buckets in several Regions and here the teams share one bucket and need separate rules on it.",
+      "simpleExplanation": "Give each team its own door with its own rules.\n\"One IAM policy per team, with a gateway endpoint for imaging\" is wrong: The path alone does not block outsiders.\n\"One bucket per team, with replication out of the shared one\" is wrong: It copies data for no need.\n\"One Multi-Region Access Point for each internal team\" is wrong: It is for many Regions.",
+      "simplePrompt": "How should access be set up?",
+      "sources": [
+        "https://docs.aws.amazon.com/general/latest/gr/s3.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-points-restrictions-limitations-naming-rules.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-points-vpc.html",
+        "https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-s3.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/MultiRegionAccessPoints.html"
+      ]
+    },
+    {
+      "id": "saa7-008",
+      "type": "scenario",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Access control"
+      ],
+      "compares": "saa7-cmp-access",
+      "scenarioId": "saa7-sc-13",
+      "prompt": "Which TWO other controls must also allow the requests? (Choose two.)",
+      "options": [
+        {
+          "id": "a",
+          "text": "Object ACLs on every file that grant the team read access",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A VPC endpoint policy allowing the access point and the bucket",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "A role trust policy that names the access point as its principal",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A bucket policy that permits or delegates to the access point",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "An S3 Access Grants entry mapping the team's role to the data",
+          "correct": false
+        }
+      ],
+      "explanation": "An access point grants nothing the bucket does not allow, and the VPC endpoint policy must allow both the access point and the bucket.\n\"Object ACLs on every file that grant the team read access\" is wrong: ACLs are disabled by default, and access is granted by policy.\n\"A role trust policy that names the access point as its principal\" is wrong: a trust policy says who may assume a role, not what the role may reach.\n\"An S3 Access Grants entry mapping the team's role to the data\" is wrong: it is a separate way to map permissions, not one of the policies this access point path needs.",
+      "simpleExplanation": "The bucket must agree, and so must the VPC endpoint.\n\"Object ACLs on every file that grant the team read access\" is wrong: ACLs are off by default.\n\"A role trust policy that names the access point as its principal\" is wrong: It is about who can use the role.\n\"An S3 Access Grants entry mapping the team's role to the data\" is wrong: It is a different method.",
+      "simplePrompt": "Which two other rules must allow the team? (Choose two.)",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-points-policies.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-points-vpc.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/about-object-ownership.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-grants.html"
+      ]
+    },
+    {
+      "id": "saa7-009",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 3,
+      "tags": [
+        "Access control"
+      ],
+      "compares": "saa7-cmp-access",
+      "scenarioId": "saa7-sc-06",
+      "prompt": "Why do the links stop working early?",
+      "options": [
+        {
+          "id": "a",
+          "text": "The role session that signed them has ended",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Block Public Access rejects links after a while",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Links made in code are capped at twelve hours",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Presigned links can be opened only one time each",
+          "correct": false
+        }
+      ],
+      "explanation": "A presigned URL signed with role credentials ends when the role session ends, whatever longer time was requested.\n\"Block Public Access rejects links after a while\" is wrong: a presigned URL uses the signer's permission and is not public access.\n\"Links made in code are capped at twelve hours\" is wrong: twelve hours is the console limit; the CLI and SDKs allow seven days.\n\"Presigned links can be opened only one time each\" is wrong: a link can be reused until it expires.",
+      "simpleExplanation": "The link dies when the temporary sign-in behind it ends.\n\"Block Public Access rejects links after a while\" is wrong: A signed link is not public.\n\"Links made in code are capped at twelve hours\" is wrong: That limit is for the console.\n\"Presigned links can be opened only one time each\" is wrong: Links can be used again.",
+      "simplePrompt": "Why do the links die too soon?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/ShareObjectPreSignedURL.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-control-block-public-access.html"
+      ]
+    },
+    {
+      "id": "saa7-010",
+      "type": "scenario",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Versioning and replication"
+      ],
+      "compares": "saa7-cmp-copies",
+      "scenarioId": "saa7-sc-07",
+      "prompt": "Which TWO pieces make this work when applications may write in either Region? (Choose two.)",
+      "options": [
+        {
+          "id": "a",
+          "text": "Cross-Region replication set up in both directions",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Transfer Acceleration switched on for both buckets",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A single access point on the first Region's bucket",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A Multi-Region Access Point over the two buckets",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "Same-Region replication inside each of the two Regions",
+          "correct": false
+        }
+      ],
+      "explanation": "A Multi-Region Access Point gives the single name, but it routes without checking where objects are, so two-way replication is needed.\n\"Transfer Acceleration switched on for both buckets\" is wrong: it speeds long-distance transfers to one bucket and routes nothing between them.\n\"A single access point on the first Region's bucket\" is wrong: it is an endpoint of one bucket and gives no other Region to turn to.\n\"Same-Region replication inside each of the two Regions\" is wrong: it never carries objects to the other Region.",
+      "simpleExplanation": "One global name, plus copying in both directions.\n\"Transfer Acceleration switched on for both buckets\" is wrong: It only speeds transfers.\n\"A single access point on the first Region's bucket\" is wrong: It covers one bucket only.\n\"Same-Region replication inside each of the two Regions\" is wrong: Nothing crosses Regions.",
+      "simplePrompt": "Which two pieces are needed? (Choose two.)",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/MultiRegionAccessPoints.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/MultiRegionAccessPointBucketReplication.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-requirements.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-points-restrictions-limitations-naming-rules.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/transfer-acceleration.html"
+      ]
+    },
+    {
+      "id": "saa7-011",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Versioning and replication"
+      ],
+      "compares": "saa7-cmp-copies",
+      "scenarioId": "saa7-sc-14",
+      "prompt": "What change stops files removed in one Region from still showing in the other?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Turn on Replication Time Control for the rules",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Delete each file by naming its version ID",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Enable delete marker replication on the rules",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Run Batch Replication for the deleted files",
+          "correct": false
+        }
+      ],
+      "explanation": "Delete markers are not replicated by default; delete marker replication can be turned on for rules that are not tag based.\n\"Turn on Replication Time Control for the rules\" is wrong: it is about how quickly objects arrive, not whether deletions travel.\n\"Delete each file by naming its version ID\" is wrong: deleting a specific version is never replicated.\n\"Run Batch Replication for the deleted files\" is wrong: it is an on-demand job for objects already there and does not make later deletions travel.",
+      "simpleExplanation": "Turn on copying of delete markers.\n\"Turn on Replication Time Control for the rules\" is wrong: It is about speed.\n\"Delete each file by naming its version ID\" is wrong: Those deletes are never copied.\n\"Run Batch Replication for the deleted files\" is wrong: It is a one-time catch-up, not a setting for later deletes.",
+      "simplePrompt": "Deleted files still appear in the other Region. What do you change?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/delete-marker-replication.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-batch-replication-batch.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-time-control.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-what-is-isnot-replicated.html"
+      ]
+    },
+    {
+      "id": "saa7-012",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Web, events and logging"
+      ],
+      "compares": "saa7-cmp-events",
+      "scenarioId": "saa7-sc-08",
+      "prompt": "How should the upload events reach the queue?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Publish to an SNS FIFO topic subscribed by it",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Point an S3 event notification at the FIFO queue",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Send bucket events to EventBridge and add a rule",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Send S3 notifications to a Kinesis data stream",
+          "correct": false
+        }
+      ],
+      "explanation": "FIFO queues are not direct destinations for S3 notifications, but EventBridge can deliver to them.\n\"Publish to an SNS FIFO topic subscribed by it\" is wrong: SNS FIFO topics are not direct destinations for S3 either.\n\"Point an S3 event notification at the FIFO queue\" is wrong: FIFO queues are not supported as direct destinations.\n\"Send S3 notifications to a Kinesis data stream\" is wrong: Kinesis data streams are not among the destinations of S3 event notifications.",
+      "simpleExplanation": "Go through EventBridge.\n\"Publish to an SNS FIFO topic subscribed by it\" is wrong: That is not allowed either.\n\"Point an S3 event notification at the FIFO queue\" is wrong: That is not allowed.\n\"Send S3 notifications to a Kinesis data stream\" is wrong: S3 cannot send there directly.",
+      "simplePrompt": "How do upload events get to the queue?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/notification-how-to-event-types-and-destinations.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/EventBridge.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/EventNotifications.html"
+      ]
+    },
+    {
+      "id": "saa7-013",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Web, events and logging"
+      ],
+      "compares": "saa7-cmp-events",
+      "scenarioId": "saa7-sc-16",
+      "prompt": "What change stops this loop?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Put an SQS queue between the bucket and it",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Set the function's retry attempts to zero",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Turn on versioning so repeat writes are ignored",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Trigger on one prefix and save the copies under another",
+          "correct": true
+        }
+      ],
+      "explanation": "Writing into the triggering bucket can loop; with a prefix filter on the trigger and copies saved outside that prefix, the function no longer sets itself off.\n\"Put an SQS queue between the bucket and it\" is wrong: the saved copy still raises an event, which now waits in the queue first.\n\"Set the function's retry attempts to zero\" is wrong: each saved copy raises a new event, so the repeats are not retries.\n\"Turn on versioning so repeat writes are ignored\" is wrong: each write is still a new version and still raises an event.",
+      "simpleExplanation": "Save the copies where they do not set off the function.\n\"Put an SQS queue between the bucket and it\" is wrong: A queue keeps the loop going.\n\"Set the function's retry attempts to zero\" is wrong: These are not retries.\n\"Turn on versioning so repeat writes are ignored\" is wrong: Every write still fires.",
+      "simplePrompt": "What stops the function setting itself off?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/EventNotifications.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/Versioning.html"
+      ]
+    },
+    {
+      "id": "saa7-014",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Cost and analysis"
+      ],
+      "compares": "saa7-cmp-analysis",
+      "scenarioId": "saa7-sc-09",
+      "prompt": "How can the team get a list of every object with its encryption status?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Read the figures in an S3 Storage Lens dashboard",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Run Storage Class Analysis with its data export",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Turn on CloudTrail data events for the bucket",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Configure S3 Inventory to deliver a report",
+          "correct": true
+        }
+      ],
+      "explanation": "S3 Inventory delivers scheduled lists of objects and metadata, including encryption status, without List calls.\n\"Read the figures in an S3 Storage Lens dashboard\" is wrong: it shows usage and activity totals, not a row for every object.\n\"Run Storage Class Analysis with its data export\" is wrong: it studies access patterns for a move to Standard-IA.\n\"Turn on CloudTrail data events for the bucket\" is wrong: events record later requests and give no list of what is stored.",
+      "simpleExplanation": "Inventory makes a list with the encryption status.\n\"Read the figures in an S3 Storage Lens dashboard\" is wrong: It shows totals only.\n\"Run Storage Class Analysis with its data export\" is wrong: It is about access, not encryption.\n\"Turn on CloudTrail data events for the bucket\" is wrong: It records requests only.",
+      "simplePrompt": "How do you list every object and how it is encrypted?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-inventory.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage_lens_basics_metrics_recommendations.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/analytics-storage-class.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/cloudtrail-logging-s3-info.html"
+      ]
+    },
+    {
+      "id": "saa7-015",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Cost and analysis"
+      ],
+      "compares": "saa7-cmp-analysis",
+      "scenarioId": "saa7-sc-09",
+      "prompt": "How should the existing objects be switched to the company's key with the least work?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Run an S3 Batch Operations job over all objects",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Replicate the bucket in place with a live rule",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Add a lifecycle rule that rewrites the objects",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Set SSE-KMS as the default bucket encryption",
+          "correct": false
+        }
+      ],
+      "explanation": "Batch Operations runs one action over a manifest such as an inventory report, and can update encryption without copying data.\n\"Replicate the bucket in place with a live rule\" is wrong: live replication copies only objects created after the rule.\n\"Add a lifecycle rule that rewrites the objects\" is wrong: lifecycle rules move or expire objects and do not change their encryption.\n\"Set SSE-KMS as the default bucket encryption\" is wrong: a default applies to new objects and leaves stored ones as they are.",
+      "simpleExplanation": "Use a bulk job on the list.\n\"Replicate the bucket in place with a live rule\" is wrong: It skips old files.\n\"Add a lifecycle rule that rewrites the objects\" is wrong: Rules cannot re-encrypt.\n\"Set SSE-KMS as the default bucket encryption\" is wrong: It only affects new files.",
+      "simplePrompt": "How do you move all old objects to your key with little work?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/batch-ops.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/update-sse-encryption.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingKMSEncryption.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/intro-lifecycle-rules.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-what-is-isnot-replicated.html"
+      ]
+    },
+    {
+      "id": "saa7-016",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Storage classes and lifecycle"
+      ],
+      "compares": "saa7-cmp-analysis",
+      "scenarioId": "saa7-sc-15",
+      "prompt": "Which tool advises when these files can move to Standard-IA?",
+      "options": [
+        {
+          "id": "a",
+          "text": "S3 Batch Operations",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "S3 Inventory reports",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "S3 Storage Class Analysis",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Server access logging",
+          "correct": false
+        }
+      ],
+      "explanation": "Storage Class Analysis watches access by bucket, prefix or tag and recommends the move from Standard to Standard-IA.\n\"S3 Batch Operations\" is wrong: it acts on objects and recommends nothing.\n\"S3 Inventory reports\" is wrong: they list objects and metadata and give no advice on access.\n\"Server access logging\" is wrong: it records requests, leaving the analysis to you.",
+      "simpleExplanation": "This tool studies reading habits and advises.\n\"S3 Batch Operations\" is wrong: It does actions.\n\"S3 Inventory reports\" is wrong: It is only a list.\n\"Server access logging\" is wrong: It gives raw records only.",
+      "simplePrompt": "Which tool says when the files can move to Standard-IA?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/analytics-storage-class.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-inventory.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/batch-ops.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/ServerLogs.html"
+      ]
+    },
+    {
+      "id": "saa7-042",
+      "type": "scenario",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Performance"
+      ],
+      "compares": "saa7-cmp-speed",
+      "scenarioId": "saa7-sc-10",
+      "prompt": "Which TWO changes address both complaints? (Choose two.)",
+      "options": [
+        {
+          "id": "a",
+          "text": "Spread the files across many key prefixes",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Upload each file with multipart upload",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Use the bucket's accelerate endpoint",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Create the bucket as a directory bucket",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Fetch the files using byte-range requests",
+          "correct": false
+        }
+      ],
+      "explanation": "Multipart upload resends only the failed part and sends parts in parallel; Transfer Acceleration shortens the long public internet path.\n\"Spread the files across many key prefixes\" is wrong: it raises request rates, which are not the problem.\n\"Create the bucket as a directory bucket\" is wrong: it is for low latency from compute in the same zone, not for distant users.\n\"Fetch the files using byte-range requests\" is wrong: they speed downloads, not uploads.",
+      "simpleExplanation": "Send in pieces, and use the nearby edge entry.\n\"Spread the files across many key prefixes\" is wrong: Too many requests is not the issue.\n\"Create the bucket as a directory bucket\" is wrong: It is for nearby computers.\n\"Fetch the files using byte-range requests\" is wrong: That is for downloading.",
+      "simplePrompt": "Which two changes fix both problems? (Choose two.)",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/mpuoverview.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/transfer-acceleration.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/optimizing-performance-design-patterns.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/optimizing-performance.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-class-intro.html"
+      ]
+    },
+    {
+      "id": "saa7-018",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Encryption"
+      ],
+      "compares": "saa7-cmp-encryption",
+      "scenarioId": "saa7-sc-11",
+      "prompt": "One record type must never reach S3 in readable form, so which approach meets this?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Use SSE-C, so S3 does not keep the key",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Encrypt in the application before uploading",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Require HTTPS with a bucket policy condition",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Use SSE-KMS with a customer managed key",
+          "correct": false
+        }
+      ],
+      "explanation": "With client-side encryption the data is encrypted before upload, so S3 never handles plaintext.\n\"Use SSE-C, so S3 does not keep the key\" is wrong: S3 receives the data and encrypts it, although it does not keep the key.\n\"Require HTTPS with a bucket policy condition\" is wrong: it protects the data on the way, and S3 still receives the content.\n\"Use SSE-KMS with a customer managed key\" is wrong: S3 receives the data and encrypts it on the server.",
+      "simpleExplanation": "Encrypt on your side before sending.\n\"Use SSE-C, so S3 does not keep the key\" is wrong: S3 still sees the data.\n\"Require HTTPS with a bucket policy condition\" is wrong: It only protects the journey.\n\"Use SSE-KMS with a customer managed key\" is wrong: S3 still sees the data.",
+      "simplePrompt": "S3 must never see the data unencrypted. What do you use?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingClientSideEncryption.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/ServerSideEncryptionCustomerKeys.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingKMSEncryption.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingEncryptionInTransit.html"
+      ]
+    },
+    {
+      "id": "cost-storage-002",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Cost and analysis"
+      ],
+      "compares": "saa7-cmp-tiering",
+      "prompt": "Which TWO lifecycle actions cut the cost of a versioned bucket without code changes? (Choose two.)",
+      "options": [
+        {
+          "id": "a",
+          "text": "Transition every object smaller than 128 KB to an archive class",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Abort incomplete multipart uploads after a few days",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Suspend versioning with a rule so that old versions disappear",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Expire noncurrent versions after a set number of days",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "Expire current objects so that each one gets a delete marker",
+          "correct": false
+        }
+      ],
+      "explanation": "Expiring noncurrent versions and aborting incomplete multipart uploads both remove storage you pay for.\n\"Transition every object smaller than 128 KB to an archive class\" is wrong: each move is a charged request and archive classes add metadata per object, so tiny files can cost more.\n\"Suspend versioning with a rule so that old versions disappear\" is wrong: no lifecycle action suspends versioning, and suspending does not remove old versions.\n\"Expire current objects so that each one gets a delete marker\" is wrong: in a versioned bucket the data stays as a noncurrent version.",
+      "simpleExplanation": "Both clear out stored data nobody needs.\n\"Transition every object smaller than 128 KB to an archive class\" is wrong: Moving tiny files can cost more.\n\"Suspend versioning with a rule so that old versions disappear\" is wrong: It removes nothing.\n\"Expire current objects so that each one gets a delete marker\" is wrong: The data is still there.",
+      "simplePrompt": "Which two rule actions lower a versioned bucket's bill? (Choose two.)",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/intro-lifecycle-rules.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/mpu-abort-incomplete-mpu-lifecycle-config.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/DeletingObjectVersions.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/lifecycle-transition-general-considerations.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/Versioning.html"
+      ]
+    },
+    {
+      "id": "cost-storage-017",
+      "type": "ordering",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Storage classes and lifecycle"
+      ],
+      "compares": "saa7-cmp-classes",
+      "prompt": "Order these retrievals from fastest to slowest.",
+      "steps": [
+        "S3 Glacier Deep Archive standard retrieval",
+        "S3 Glacier Instant Retrieval",
+        "S3 Glacier Flexible Retrieval standard retrieval",
+        "S3 Glacier Flexible Retrieval expedited retrieval"
+      ],
+      "correctOrder": [
+        1,
+        3,
+        2,
+        0
+      ],
+      "explanation": "Glacier Instant Retrieval answers in milliseconds. Flexible Retrieval takes 1 to 5 minutes expedited and 3 to 5 hours standard. Deep Archive standard retrieval takes up to 12 hours.",
+      "simpleExplanation": "Instant is fastest, then expedited, then standard, then Deep Archive.",
+      "simplePrompt": "Put these from quickest to slowest.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-class-intro.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/restoring-objects-retrieval-options.html"
+      ]
+    },
+    {
+      "id": "perf-storage-017",
+      "type": "ordering",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Performance"
+      ],
+      "compares": "saa7-cmp-speed",
+      "prompt": "Put the steps of a multipart upload in order.",
+      "steps": [
+        "Send each part with its part number",
+        "Complete the upload with the list of parts",
+        "Start the upload and receive an upload ID"
+      ],
+      "correctOrder": [
+        2,
+        0,
+        1
+      ],
+      "explanation": "You start the upload and get an upload ID, send the parts, which may go in parallel, then complete it with the list of parts.",
+      "simpleExplanation": "Start, send the pieces, finish.",
+      "simplePrompt": "Order the steps of an upload in pieces.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/mpuoverview.html"
+      ]
+    },
+    {
+      "id": "data-security-019",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Versioning and replication"
+      ],
+      "compares": "saa7-cmp-copies",
+      "prompt": "Objects use SSE-KMS with single-Region keys. Which TWO settings let replicas be encrypted in another Region? (Choose two.)",
+      "options": [
+        {
+          "id": "a",
+          "text": "Default SSE-S3 encryption set on the destination bucket",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A destination Region key named in an opted-in rule",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "An S3 Bucket Key turned on for the source bucket",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Decrypt and encrypt key rights for the replication role",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "The source key named for use in the destination Region",
+          "correct": false
+        }
+      ],
+      "explanation": "SSE-KMS objects are skipped unless the rule opts in and names a key in the destination Region, and the replication role needs to decrypt with the source key and encrypt with that one.\n\"Default SSE-S3 encryption set on the destination bucket\" is wrong: it does not make the rule replicate SSE-KMS objects.\n\"An S3 Bucket Key turned on for the source bucket\" is wrong: a Bucket Key lowers KMS request cost and grants nothing.\n\"The source key named for use in the destination Region\" is wrong: the destination key must be in the destination Region.",
+      "simpleExplanation": "Name a key over there, and let the copying role use both keys.\n\"Default SSE-S3 encryption set on the destination bucket\" is wrong: The rule would still skip the files.\n\"An S3 Bucket Key turned on for the source bucket\" is wrong: It does not give permission.\n\"The source key named for use in the destination Region\" is wrong: A key from the first Region cannot be used there.",
+      "simplePrompt": "Which two things let KMS-encrypted files copy to another Region? (Choose two.)",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-config-for-kms-objects.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-requirements.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/bucket-key.html"
+      ]
+    },
+    {
+      "id": "perf-storage-002",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Performance"
+      ],
+      "compares": "saa7-cmp-speed",
+      "prompt": "Which TWO techniques raise transfer throughput for very large objects? (Choose two.)",
+      "options": [
+        {
+          "id": "a",
+          "text": "Spread one object's parts over several key prefixes",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Turn on S3 Replication Time Control for the bucket",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Send each whole object in one larger PUT request",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Upload the parts of a multipart upload concurrently",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "Download with parallel byte-range fetches",
+          "correct": true
+        }
+      ],
+      "explanation": "Parallel parts of a multipart upload and parallel byte-range fetches both use several connections at once.\n\"Spread one object's parts over several key prefixes\" is wrong: the parts of an upload belong to one object under one key.\n\"Turn on S3 Replication Time Control for the bucket\" is wrong: it is about how quickly replicas arrive, not how fast a transfer runs.\n\"Send each whole object in one larger PUT request\" is wrong: a single PUT carries at most 5 GB and does not send parts in parallel.",
+      "simpleExplanation": "Do several pieces at the same time.\n\"Spread one object's parts over several key prefixes\" is wrong: One file has one name.\n\"Turn on S3 Replication Time Control for the bucket\" is wrong: It is about copying time.\n\"Send each whole object in one larger PUT request\" is wrong: One request cannot work in parallel.",
+      "simplePrompt": "Which two ways move very big files faster? (Choose two.)",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/mpuoverview.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/optimizing-performance-design-patterns.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-time-control.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/upload-objects.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/qfacts.html"
+      ]
+    },
+    {
+      "id": "secure-workloads-018",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Access control"
+      ],
+      "prompt": "Which TWO steps guard against accidental public exposure across an account? (Choose two.)",
+      "options": [
+        {
+          "id": "a",
+          "text": "Encrypt each bucket with SSE-S3 as its default setting",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Set Object Ownership to object writer on all buckets",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Turn on Block Public Access for the whole account",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Add a CORS rule limiting origins on every bucket",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Review external access findings from IAM Access Analyzer",
+          "correct": true
+        }
+      ],
+      "explanation": "Account-level Block Public Access overrides public ACLs and policies, and IAM Access Analyzer finds buckets shared outside.\n\"Encrypt each bucket with SSE-S3 as its default setting\" is wrong: SSE-S3 is already the default and encryption does not decide whether a policy is public.\n\"Set Object Ownership to object writer on all buckets\" is wrong: that setting keeps ACLs on, which adds another way to grant access.\n\"Add a CORS rule limiting origins on every bucket\" is wrong: CORS does not replace permissions, so a public grant stays in force.",
+      "simpleExplanation": "Block public access, and check for outside sharing.\n\"Encrypt each bucket with SSE-S3 as its default setting\" is wrong: Encryption is not access control.\n\"Set Object Ownership to object writer on all buckets\" is wrong: It turns ACLs back on.\n\"Add a CORS rule limiting origins on every bucket\" is wrong: Permissions still apply.",
+      "simplePrompt": "Which two steps stop data becoming public by mistake? (Choose two.)",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-control-block-public-access.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/what-is-access-analyzer.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/about-object-ownership.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/default-encryption-faq.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/cors.html"
+      ]
+    },
+    {
+      "id": "saa7-019",
+      "type": "matching",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Access control"
+      ],
+      "prompt": "Match each need with the feature that answers it.",
+      "pairs": [
+        {
+          "left": "A person without credentials gets one file",
+          "right": "Presigned URL"
+        },
+        {
+          "left": "Instances reach S3 without internet access",
+          "right": "Gateway endpoint"
+        },
+        {
+          "left": "Directory groups get rights on chosen prefixes",
+          "right": "S3 Access Grants"
+        },
+        {
+          "left": "A policy condition that refuses plain HTTP",
+          "right": "aws:SecureTransport"
+        }
+      ],
+      "explanation": "A presigned URL gives a short-lived link, a gateway endpoint gives a route from a VPC without internet access, S3 Access Grants maps directory users to prefixes, and aws:SecureTransport lets a policy refuse plain HTTP.",
+      "simpleExplanation": "Short link: presigned URL. Private route: gateway endpoint. Directory users: Access Grants. No plain HTTP: aws:SecureTransport.",
+      "simplePrompt": "Match each need to a feature.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html",
+        "https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-s3.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-grants.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingEncryptionInTransit.html"
+      ]
+    },
+    {
+      "id": "saa7-020",
+      "type": "matching",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Encryption"
+      ],
+      "compares": "saa7-cmp-encryption",
+      "prompt": "Match each requirement with the encryption choice.",
+      "pairs": [
+        {
+          "left": "Protection at rest with nothing to manage",
+          "right": "SSE-S3"
+        },
+        {
+          "left": "Own policy and audit trail for the key",
+          "right": "SSE-KMS"
+        },
+        {
+          "left": "Two layers required by a regulation",
+          "right": "DSSE-KMS"
+        },
+        {
+          "left": "Keys held outside AWS, sent per request",
+          "right": "SSE-C"
+        }
+      ],
+      "explanation": "SSE-S3 is the default. SSE-KMS with a customer managed key gives control and audit. DSSE-KMS adds a second layer. SSE-C keeps the key with you while S3 does the encryption.",
+      "simpleExplanation": "Default: SSE-S3. Control and records: SSE-KMS. Two layers: DSSE-KMS. Your own key sent each time: SSE-C.",
+      "simplePrompt": "Match each need to a kind of encryption.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/default-encryption-faq.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingKMSEncryption.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingDSSEncryption.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/ServerSideEncryptionCustomerKeys.html"
+      ]
+    },
+    {
+      "id": "saa7-021",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Storage classes and lifecycle"
+      ],
+      "compares": "saa7-cmp-classes",
+      "prompt": "Choose TWO: what the course or exam may still expect about moving new objects to Standard-IA by rule, and what AWS says today.",
+      "options": [
+        {
+          "id": "a",
+          "text": "They must stay 30 days in Standard first",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "A rule can later move them back to Standard",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Reads from Standard-IA carry no retrieval fee",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Moving early also drops the minimum charge",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "A rule may move them as early as day 0",
+          "correct": true
+        }
+      ],
+      "explanation": "The course answer is a 30-day wait in Standard first. Since July 2026 AWS allows the move from day 0, while the 30-day minimum charge remains. The slides are older than the AWS page.\n\"A rule can later move them back to Standard\" is wrong: transitions only go downward.\n\"Reads from Standard-IA carry no retrieval fee\" is wrong: Standard-IA charges a fee for each gigabyte retrieved.\n\"Moving early also drops the minimum charge\" is wrong: the 30-day minimum billing in Standard-IA still applies.",
+      "simpleExplanation": "Older answer: wait 30 days. Today: from day 0, but you still pay for at least 30 days. The slides are older than the AWS page.\n\"A rule can later move them back to Standard\" is wrong: Rules cannot move files back.\n\"Reads from Standard-IA carry no retrieval fee\" is wrong: Reading from it costs a fee.\n\"Moving early also drops the minimum charge\" is wrong: You still pay for 30 days.",
+      "simplePrompt": "Choose the older course rule and today's rule for moving new files to Standard-IA.",
+      "sources": [
+        "https://aws.amazon.com/about-aws/whats-new/2026/07/s3-removes-30-day-transitions-standard-ia-one-zone-ia/",
+        "https://aws.amazon.com/s3/pricing/",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-class-intro.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/lifecycle-transition-general-considerations.html"
+      ]
+    },
+    {
+      "id": "saa7-022",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Performance"
+      ],
+      "compares": "saa7-cmp-speed",
+      "prompt": "Choose TWO: the reads per second per prefix in a general purpose bucket that the course or exam may still quote, and the figure AWS gives today.",
+      "options": [
+        {
+          "id": "a",
+          "text": "11,000 requests",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "3,500 requests",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "5,500 requests",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "200,000 requests",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "100,000 requests",
+          "correct": false
+        }
+      ],
+      "explanation": "The course figure is 5,500 GET or HEAD requests a second. AWS now gives at least 11,000 per partitioned prefix. The slides are older than the AWS page.\n\"3,500 requests\" is wrong: that is the write figure for a partitioned prefix.\n\"200,000 requests\" is wrong: that is a default read rate of a directory bucket.\n\"100,000 requests\" is wrong: that is a default write rate of a directory bucket.",
+      "simpleExplanation": "Older: 5,500. Today: 11,000. The slides are older than the AWS page.\n\"3,500 requests\" is wrong: That number is for writes.\n\"200,000 requests\" is wrong: That is for another kind of bucket.\n\"100,000 requests\" is wrong: That is for another kind of bucket.",
+      "simplePrompt": "Choose the older course number and today's number for reads each second per prefix in a general purpose bucket.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/optimizing-performance.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/directory-buckets-overview.html"
+      ]
+    },
+    {
+      "id": "saa7-023",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Object protection"
+      ],
+      "compares": "saa7-cmp-protection",
+      "prompt": "Choose TWO: the older course answer and today's AWS answer for archives that nobody, root included, may delete.",
+      "options": [
+        {
+          "id": "a",
+          "text": "A lifecycle rule into S3 Glacier Deep Archive",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Object Lock compliance mode on S3 objects",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Object Lock governance mode on S3 objects",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A locked Vault Lock policy on a Glacier vault",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "A bucket policy denying s3:DeleteObject to users",
+          "correct": false
+        }
+      ],
+      "explanation": "The course answer is Glacier Vault Lock, which belongs to the separate vault service that takes no new customers. For new archives AWS recommends the S3 Glacier storage classes; in S3, write-once protection comes from Object Lock, and no user can override its compliance mode. The slides are older than the AWS page.\n\"A lifecycle rule into S3 Glacier Deep Archive\" is wrong: a colder class changes cost and retrieval, not who may delete.\n\"Object Lock governance mode on S3 objects\" is wrong: specially permitted users can override it.\n\"A bucket policy denying s3:DeleteObject to users\" is wrong: a policy can be changed later by an administrator.",
+      "simpleExplanation": "Older answer: Vault Lock. Today in S3: Object Lock compliance mode. The slides are older than the AWS page.\n\"A lifecycle rule into S3 Glacier Deep Archive\" is wrong: It does not stop deleting.\n\"Object Lock governance mode on S3 objects\" is wrong: Some people can override it.\n\"A bucket policy denying s3:DeleteObject to users\" is wrong: Rules can be edited.",
+      "simplePrompt": "Choose the old course answer and today's answer for archives nobody at all can delete.",
+      "sources": [
+        "https://docs.aws.amazon.com/amazonglacier/latest/dev/introduction.html",
+        "https://docs.aws.amazon.com/amazonglacier/latest/dev/vault-lock.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock-managing.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/lifecycle-transition-general-considerations.html"
+      ]
+    },
+    {
+      "id": "saa7-024",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Cost and analysis"
+      ],
+      "prompt": "Choose TWO: the S3 feature older exam questions may name for reading only some rows of a CSV object, and a current way to query it.",
+      "options": [
+        {
+          "id": "a",
+          "text": "S3 Inventory",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "S3 byte-range fetches",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Amazon Athena",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "AWS Glue crawler",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "S3 Select",
+          "correct": true
+        }
+      ],
+      "explanation": "Older questions expect S3 Select, which is closed to new customers. A current option is SQL with Amazon Athena over the stored files. The exam material is older than the AWS pages.\n\"S3 Inventory\" is wrong: it lists objects and metadata, not the rows inside them.\n\"S3 byte-range fetches\" is wrong: a range is picked by position in the file, not by which rows match.\n\"AWS Glue crawler\" is wrong: it builds tables in the Data Catalog about stored data and does not itself return rows.",
+      "simpleExplanation": "Older answer: S3 Select. Today: Athena can query the files. The exam material is older than the AWS pages.\n\"S3 Inventory\" is wrong: It lists files, not rows.\n\"S3 byte-range fetches\" is wrong: It cuts by position, not by row.\n\"AWS Glue crawler\" is wrong: It records the layout, not the rows.",
+      "simplePrompt": "Choose the older exam answer and a current way to read only some rows of a file.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/selecting-content-from-objects.html",
+        "https://aws.amazon.com/blogs/storage/how-to-optimize-querying-your-data-in-amazon-s3/",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-inventory.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/optimizing-performance-design-patterns.html",
+        "https://docs.aws.amazon.com/glue/latest/dg/add-crawler.html"
+      ]
+    },
+    {
+      "id": "saa7-025",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Encryption"
+      ],
+      "compares": "saa7-cmp-encryption",
+      "prompt": "Choose TWO: what older course material implies about using SSE-C on a new bucket, and what applies today.",
+      "options": [
+        {
+          "id": "a",
+          "text": "S3 keeps the key so later reads can omit it",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "It is chosen as the bucket's default encryption",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "It must first be allowed with PutBucketEncryption",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "The key has to be imported into KMS beforehand",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Supplying your own key is all the setup it takes",
+          "correct": true
+        }
+      ],
+      "explanation": "The course view is that supplying your own key is all the setup needed. Since April 2026, new general purpose buckets block SSE-C until it is enabled. The slides are older than the AWS page.\n\"S3 keeps the key so later reads can omit it\" is wrong: S3 never stores the key.\n\"It is chosen as the bucket's default encryption\" is wrong: default encryption can be SSE-S3, SSE-KMS or DSSE-KMS only.\n\"The key has to be imported into KMS beforehand\" is wrong: SSE-C keys are supplied by you on each request, not held in KMS.",
+      "simpleExplanation": "Older view: just bring your key. Today: you must also allow SSE-C on the bucket first. The slides are older than the AWS page.\n\"S3 keeps the key so later reads can omit it\" is wrong: S3 does not keep your key.\n\"It is chosen as the bucket's default encryption\" is wrong: It cannot be the default.\n\"The key has to be imported into KMS beforehand\" is wrong: KMS is not involved.",
+      "simplePrompt": "Choose the older course view and the rule today for SSE-C on a new bucket.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/ServerSideEncryptionCustomerKeys.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/default-s3-c-encryption-setting-faq.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingKMSEncryption.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/bucket-encryption.html"
+      ]
+    },
+    {
+      "id": "data-security-001",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Encryption"
+      ],
+      "compares": "saa7-cmp-encryption",
+      "prompt": "A company wants to set who may use the key that protects its S3 objects and to see each use in CloudTrail. Which choice needs the least work?",
+      "options": [
+        {
+          "id": "a",
+          "text": "SSE-KMS with a customer managed key",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "SSE-S3 with the default settings",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "SSE-KMS with the aws/s3 managed key",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Client-side encryption with local keys",
+          "correct": false
+        }
+      ],
+      "explanation": "SSE-KMS with a customer managed key lets you set the key policy and audit its use while S3 does the encryption.\n\"SSE-S3 with the default settings\" is wrong: you cannot set a policy on or audit that key.\n\"SSE-KMS with the aws/s3 managed key\" is wrong: that key's policy is not yours to set.\n\"Client-side encryption with local keys\" is wrong: it adds key handling and encryption work to the application.",
+      "simpleExplanation": "Your own KMS key gives control and records.\n\"SSE-S3 with the default settings\" is wrong: You get no control of that key.\n\"SSE-KMS with the aws/s3 managed key\" is wrong: AWS controls that key.\n\"Client-side encryption with local keys\" is wrong: It is more work.",
+      "simplePrompt": "You want to control the key and see it being used. Which easy option does that?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingKMSEncryption.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/default-encryption-faq.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingClientSideEncryption.html"
+      ]
+    },
+    {
+      "id": "saa7-041",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Object protection"
+      ],
+      "compares": "saa7-cmp-protection",
+      "prompt": "Every new financial record written to a bucket must get a seven-year lock without the uploading application asking for it. What should be configured?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A bucket policy that denies all delete requests",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Replication into a second bucket with Object Lock",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A default retention period set on the bucket",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "A legal hold placed once on the bucket itself",
+          "correct": false
+        }
+      ],
+      "explanation": "With Object Lock, a bucket default retention period, in days or years, applies to new object versions.\n\"A bucket policy that denies all delete requests\" is wrong: a policy puts no retention on records and can be edited later.\n\"Replication into a second bucket with Object Lock\" is wrong: at most the copies in the second bucket get a lock, and the records in the first bucket stay unlocked.\n\"A legal hold placed once on the bucket itself\" is wrong: a legal hold is set on object versions and has no seven-year period.",
+      "simpleExplanation": "A bucket default locks every new file for you.\n\"A bucket policy that denies all delete requests\" is wrong: A policy is not a lock on each file.\n\"Replication into a second bucket with Object Lock\" is wrong: The original records stay unlocked.\n\"A legal hold placed once on the bucket itself\" is wrong: That hold is for files and has no timer.",
+      "simplePrompt": "Each new record must be locked for seven years automatically. What do you set up?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock-configure.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock-managing.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-what-is-isnot-replicated.html"
+      ]
+    },
+    {
+      "id": "data-security-013",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Encryption"
+      ],
+      "compares": "saa7-cmp-encryption",
+      "prompt": "An application writes huge numbers of small SSE-KMS objects and now sees high KMS charges and throttling. Which change helps most while keeping SSE-KMS?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Spread the objects over many key prefixes",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Move to DSSE-KMS with a Bucket Key",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Enable an S3 Bucket Key on the bucket",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Replace the key with the aws/s3 managed key",
+          "correct": false
+        }
+      ],
+      "explanation": "S3 Bucket Keys cut KMS request cost by up to 99% without client changes, for objects written afterwards.\n\"Spread the objects over many key prefixes\" is wrong: it helps S3 request rates, not KMS calls.\n\"Move to DSSE-KMS with a Bucket Key\" is wrong: Bucket Keys do not apply to DSSE-KMS.\n\"Replace the key with the aws/s3 managed key\" is wrong: the calls to KMS continue.",
+      "simpleExplanation": "A Bucket Key means far fewer calls to KMS.\n\"Spread the objects over many key prefixes\" is wrong: That helps a different limit.\n\"Move to DSSE-KMS with a Bucket Key\" is wrong: That cannot use a Bucket Key.\n\"Replace the key with the aws/s3 managed key\" is wrong: The calls stay the same.",
+      "simplePrompt": "Too many KMS calls, and you must keep SSE-KMS. What helps most?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/bucket-key.html",
+        "https://docs.aws.amazon.com/kms/latest/developerguide/requests-per-second.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingKMSEncryption.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/optimizing-performance.html"
+      ]
+    },
+    {
+      "id": "data-security-016",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Encryption"
+      ],
+      "compares": "saa7-cmp-encryption",
+      "prompt": "A role in account B gets Access Denied reading objects that account A encrypted with its customer managed key, although the bucket policy and the role's S3 permissions allow it. What is missing?",
+      "options": [
+        {
+          "id": "a",
+          "text": "s3:GetObject added to account A's KMS key policy",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A copy of account A's key imported into account B",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "kms:Decrypt in account A's key policy and the role",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "kms:Encrypt in account A's key policy and the role",
+          "correct": false
+        }
+      ],
+      "explanation": "Cross-account use of a KMS key needs the key policy in the owning account and an IAM policy in the calling account.\n\"s3:GetObject added to account A's KMS key policy\" is wrong: an S3 action does not give use of the key; decrypting needs a KMS permission.\n\"A copy of account A's key imported into account B\" is wrong: account B uses account A's key through permissions; no copy is involved.\n\"kms:Encrypt in account A's key policy and the role\" is wrong: reading needs Decrypt; Encrypt is not the permission for this.",
+      "simpleExplanation": "Both accounts must allow use of the key.\n\"s3:GetObject added to account A's KMS key policy\" is wrong: That is not a key permission.\n\"A copy of account A's key imported into account B\" is wrong: Nothing needs copying.\n\"kms:Encrypt in account A's key policy and the role\" is wrong: Reading needs a different right.",
+      "simplePrompt": "Another account can open the bucket but not the encrypted files. What is missing?",
+      "sources": [
+        "https://docs.aws.amazon.com/kms/latest/developerguide/key-policy-modifying-external-accounts.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingKMSEncryption.html",
+        "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic-cross-account.html"
+      ]
+    },
+    {
+      "id": "cost-storage-005",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Cost and analysis"
+      ],
+      "compares": "saa7-cmp-tiering",
+      "statement": "S3 Intelligent-Tiering charges a per-GB retrieval fee when an object moves back to Frequent Access after being read.",
+      "answer": false,
+      "explanation": "False. Intelligent-Tiering has no retrieval fees; it charges a monitoring fee per monitored object instead.",
+      "simpleExplanation": "False. There is no retrieval fee, only a small watching fee per object.",
+      "simplePrompt": "Intelligent-Tiering charges you per gigabyte when a read brings a file back.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-class-intro.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/intelligent-tiering-overview.html"
+      ]
+    },
+    {
+      "id": "cost-storage-009",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Cost and analysis"
+      ],
+      "compares": "saa7-cmp-access",
+      "prompt": "A partner downloads terabytes of a shared dataset every month, and the cost of serving those downloads should land on the partner's own AWS bill. What should the owner do?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Add a cost allocation tag naming the partner",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Turn on Transfer Acceleration for the partner",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Enable Requester Pays on the bucket",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Send the partner long-lived presigned URLs",
+          "correct": false
+        }
+      ],
+      "explanation": "With Requester Pays the requester pays for requests and downloads, while the owner still pays for storage.\n\"Add a cost allocation tag naming the partner\" is wrong: a tag labels costs in the owner's bill and moves no charge.\n\"Turn on Transfer Acceleration for the partner\" is wrong: it speeds transfers and adds cost without changing who pays.\n\"Send the partner long-lived presigned URLs\" is wrong: requests made with them are signed by the owner, not billed to the partner.",
+      "simpleExplanation": "The person downloading pays.\n\"Add a cost allocation tag naming the partner\" is wrong: You still pay.\n\"Turn on Transfer Acceleration for the partner\" is wrong: It does not change who pays.\n\"Send the partner long-lived presigned URLs\" is wrong: They use your name.",
+      "simplePrompt": "A partner downloads a lot and the cost should go on their bill. What do you set?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/RequesterPaysBuckets.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/ObjectsinRequesterPaysBuckets.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/CostAllocTagging.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/transfer-acceleration.html"
+      ]
+    },
+    {
+      "id": "cost-storage-010",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Cost and analysis"
+      ],
+      "compares": "saa7-cmp-analysis",
+      "prompt": "A company with hundreds of buckets in many accounts wants one view of storage trends to decide where lifecycle rules are missing. What should it use?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Amazon S3 Storage Lens",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "S3 Inventory reports per bucket",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "S3 Storage Class Analysis",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "AWS Config configuration history",
+          "correct": false
+        }
+      ],
+      "explanation": "Storage Lens shows usage and activity across an organisation, with cost-optimisation metrics and drill-down to account, Region, bucket or prefix.\n\"S3 Inventory reports per bucket\" is wrong: they are object lists that you would have to gather and analyse yourself.\n\"S3 Storage Class Analysis\" is wrong: it studies access in a bucket, prefix or tag set and advises only on Standard-IA.\n\"AWS Config configuration history\" is wrong: it records how resources are set up, not storage usage trends.",
+      "simpleExplanation": "Storage Lens gives the big picture.\n\"S3 Inventory reports per bucket\" is wrong: They are raw lists.\n\"S3 Storage Class Analysis\" is wrong: It is too narrow.\n\"AWS Config configuration history\" is wrong: It tracks settings.",
+      "simplePrompt": "You want one overview of storage across all accounts. What do you use?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage_lens_basics_metrics_recommendations.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/analytics-storage-class.html",
+        "https://docs.aws.amazon.com/config/latest/developerguide/WhatIsConfig.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-inventory.html"
+      ]
+    },
+    {
+      "id": "perf-storage-09",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Performance"
+      ],
+      "compares": "saa7-cmp-speed",
+      "prompt": "An application keeps getting 503 Slow Down responses on reads from one bucket whose objects all sit under a single key prefix. What raises the read rate it can reach?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Upload the objects again with multipart upload",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Add a gateway endpoint in the application's VPC",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Add an S3 access point for that one key prefix",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Spread the objects over several key prefixes",
+          "correct": true
+        }
+      ],
+      "explanation": "Each partitioned prefix has its own request rate, so spreading keys over several prefixes and reading in parallel adds capacity. A slash alone does not guarantee a partition, and scaling is gradual.\n\"Upload the objects again with multipart upload\" is wrong: it speeds the upload of large objects and does not raise the read request rate.\n\"Add a gateway endpoint in the application's VPC\" is wrong: it changes the network path to S3, not how many requests a prefix can serve.\n\"Add an S3 access point for that one key prefix\" is wrong: an access point controls access through its own policy and does not split the keys over more prefixes.",
+      "simpleExplanation": "Spread the files over several prefixes and read them together.\n\"Upload the objects again with multipart upload\" is wrong: That helps uploading.\n\"Add a gateway endpoint in the application's VPC\" is wrong: It changes the route only.\n\"Add an S3 access point for that one key prefix\" is wrong: It is about access, not speed.",
+      "simplePrompt": "Reads are being slowed and everything is under one prefix. What helps?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/optimizing-performance.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/mpuoverview.html",
+        "https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-s3.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-points-restrictions-limitations-naming-rules.html"
+      ]
+    },
+    {
+      "id": "perf-storage-012",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Performance"
+      ],
+      "compares": "saa7-cmp-classes",
+      "prompt": "An analytics job in one Availability Zone makes very many small requests for hot, re-creatable data and needs consistent single-digit millisecond latency. Which storage fits?",
+      "options": [
+        {
+          "id": "a",
+          "text": "S3 Intelligent-Tiering",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "S3 Glacier Instant Retrieval",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "S3 One Zone-IA",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "S3 Express One Zone",
+          "correct": true
+        }
+      ],
+      "explanation": "Express One Zone keeps data in a directory bucket in a chosen zone, built for consistent single-digit millisecond latency near the compute.\n\"S3 Intelligent-Tiering\" is wrong: it saves cost on changing patterns and is not the low-latency choice.\n\"S3 Glacier Instant Retrieval\" is wrong: it is for data read about once a quarter.\n\"S3 One Zone-IA\" is wrong: it is for data read infrequently.",
+      "simpleExplanation": "This class sits next to the computers and is very fast.\n\"S3 Intelligent-Tiering\" is wrong: It is about saving money.\n\"S3 Glacier Instant Retrieval\" is wrong: It is for quiet data.\n\"S3 One Zone-IA\" is wrong: It is for data seldom read.",
+      "simplePrompt": "A job needs very fast, steady access in one zone. Which storage?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-class-intro.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/intelligent-tiering-overview.html"
+      ]
+    },
+    {
+      "id": "highly-available-006",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Versioning and replication"
+      ],
+      "compares": "saa7-cmp-copies",
+      "prompt": "Objects must be copied automatically to a bucket in another Region. What must be true of the buckets first?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Object Lock is enabled on both of them",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Both belong to the same AWS account",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Versioning is enabled on both of them",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Both use the same customer managed key",
+          "correct": false
+        }
+      ],
+      "explanation": "Replication requires versioning on both the source and the destination.\n\"Object Lock is enabled on both of them\" is wrong: it is needed on the destination only when the source uses it.\n\"Both belong to the same AWS account\" is wrong: replication can cross accounts with a destination bucket policy.\n\"Both use the same customer managed key\" is wrong: no shared key is required for replication.",
+      "simpleExplanation": "Both buckets need versioning on.\n\"Object Lock is enabled on both of them\" is wrong: Usually not needed.\n\"Both belong to the same AWS account\" is wrong: Other accounts are allowed.\n\"Both use the same customer managed key\" is wrong: No shared key is needed.",
+      "simplePrompt": "What do both buckets need before copying between Regions?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-requirements.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-config-for-kms-objects.html"
+      ]
+    },
+    {
+      "id": "scalable-decoupled-005",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 1,
+      "tags": [
+        "Web, events and logging"
+      ],
+      "compares": "saa7-cmp-events",
+      "prompt": "Thumbnails are needed within a minute or so of each image upload, traffic is very bursty and the team wants no servers. What fits?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A scheduled Lambda function that lists the bucket hourly",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A lifecycle rule that calls a Lambda function on upload",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "An event notification that invokes a Lambda function",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "A CloudFront function that resizes images on upload",
+          "correct": false
+        }
+      ],
+      "explanation": "An S3 event notification can invoke a Lambda function for each upload, usually within seconds.\n\"A scheduled Lambda function that lists the bucket hourly\" is wrong: an hourly scan is far too slow and lists everything again.\n\"A lifecycle rule that calls a Lambda function on upload\" is wrong: lifecycle rules move or expire objects and do not run functions on upload.\n\"A CloudFront function that resizes images on upload\" is wrong: CloudFront functions run on requests and responses through a distribution, not on uploads to S3.",
+      "simpleExplanation": "Each upload wakes a small function.\n\"A scheduled Lambda function that lists the bucket hourly\" is wrong: Once an hour is too slow.\n\"A lifecycle rule that calls a Lambda function on upload\" is wrong: Those rules do not run code.\n\"A CloudFront function that resizes images on upload\" is wrong: It does not react to uploads.",
+      "simplePrompt": "Make a small picture soon after each upload, with no servers. How?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/EventNotifications.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/intro-lifecycle-rules.html",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-functions.html"
+      ]
+    },
+    {
+      "id": "saa7-026",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Web, events and logging"
+      ],
+      "compares": "saa7-cmp-access",
+      "prompt": "A web page on www.example.com runs a script that reads objects from a bucket, and the browser blocks the call although the role of the signed request allows it. What is needed?",
+      "options": [
+        {
+          "id": "a",
+          "text": "An access point with a VPC origin for the bucket",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Static website hosting switched on for the bucket",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A bucket policy statement naming that domain as principal",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A CORS rule on the bucket allowing that origin",
+          "correct": true
+        }
+      ],
+      "explanation": "A CORS configuration on the bucket lets pages from one origin call it; permissions still apply separately.\n\"An access point with a VPC origin for the bucket\" is wrong: it would reject browsers outside the VPC.\n\"Static website hosting switched on for the bucket\" is wrong: hosting serves pages and does not allow another origin's script.\n\"A bucket policy statement naming that domain as principal\" is wrong: a domain is not the browser's way of allowing cross-origin calls, and the permission already exists.",
+      "simpleExplanation": "Allow that website in the bucket's CORS rules.\n\"An access point with a VPC origin for the bucket\" is wrong: Outside users would be blocked.\n\"Static website hosting switched on for the bucket\" is wrong: That is for serving pages.\n\"A bucket policy statement naming that domain as principal\" is wrong: Permission is not the problem.",
+      "simplePrompt": "A web page on another site cannot read the bucket in the browser. What is needed?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/cors.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-points-vpc.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/WebsiteEndpoints.html"
+      ]
+    },
+    {
+      "id": "saa7-027",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Web, events and logging"
+      ],
+      "prompt": "For cheap request records that may arrive hours late, which setup does AWS support and recommend?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Server access logs to a bucket with Object Lock enabled",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Server access logs to a bucket in another account",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Server access logs written back into the same bucket",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Server access logs to a second bucket in the Region",
+          "correct": true
+        }
+      ],
+      "explanation": "Direct server access log delivery writes to a bucket in the same Region and account, usually within hours, with no delivery charge. AWS also offers delivery through CloudWatch Logs, which can cross accounts and Regions but adds ingestion charges.\n\"Server access logs to a bucket with Object Lock enabled\" is wrong: the target bucket cannot have Object Lock.\n\"Server access logs to a bucket in another account\" is wrong: direct delivery needs a bucket in the same account, and the cross-account route through CloudWatch Logs adds ingestion charges.\n\"Server access logs written back into the same bucket\" is wrong: it is allowed, but it creates an endless loop of logs and AWS does not recommend it.",
+      "simpleExplanation": "Write the logs to a second bucket nearby.\n\"Server access logs to a bucket with Object Lock enabled\" is wrong: A locked bucket is not allowed.\n\"Server access logs to a bucket in another account\" is wrong: A direct log bucket must be your own. Other routes cost more.\n\"Server access logs written back into the same bucket\" is wrong: It works, but the logs loop, so AWS advises against it.",
+      "simplePrompt": "Which setup for cheap request logs does AWS advise?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/ServerLogs.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/enable-server-access-logging.html"
+      ]
+    },
+    {
+      "id": "saa7-028",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Access control"
+      ],
+      "prompt": "Other accounts upload files into your bucket, and you want to own every object and control access only by policy. Which setting gives that?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Object Ownership set to bucket owner enforced",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Object Ownership set to object writer",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Object Ownership set to bucket owner preferred",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Block Public Access with all four settings on",
+          "correct": false
+        }
+      ],
+      "explanation": "Bucket owner enforced, the default, disables ACLs and makes the bucket owner own every object.\n\"Object Ownership set to object writer\" is wrong: this setting also keeps ACLs on.\n\"Object Ownership set to bucket owner preferred\" is wrong: ACLs stay on, so access is not by policy alone.\n\"Block Public Access with all four settings on\" is wrong: it stops public access and does not decide who owns objects.",
+      "simpleExplanation": "This setting makes you the owner and turns ACLs off.\n\"Object Ownership set to object writer\" is wrong: It keeps ACLs on too.\n\"Object Ownership set to bucket owner preferred\" is wrong: ACLs are still used.\n\"Block Public Access with all four settings on\" is wrong: It is about the public only.",
+      "simplePrompt": "You want to own all uploads and use only policies. Which setting?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/about-object-ownership.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-control-block-public-access.html"
+      ]
+    },
+    {
+      "id": "saa7-029",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Access control"
+      ],
+      "prompt": "Instances in a peered VPC in another Region must reach a bucket over private addresses. Which option allows this?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A gateway endpoint in the far Region's own VPC",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "An interface endpoint in the bucket Region's VPC",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "A gateway endpoint in the bucket Region's VPC",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A NAT gateway in the bucket Region's public subnet",
+          "correct": false
+        }
+      ],
+      "explanation": "An interface endpoint uses private IP addresses and can be reached from other Regions through peering or Transit Gateway.\n\"A gateway endpoint in the far Region's own VPC\" is wrong: it serves only buckets in its own Region.\n\"A gateway endpoint in the bucket Region's VPC\" is wrong: it cannot be used from a peered VPC in another Region.\n\"A NAT gateway in the bucket Region's public subnet\" is wrong: it is a way out to services outside a VPC, not a private address for the bucket.",
+      "simpleExplanation": "Use the endpoint type with private addresses that others can reach.\n\"A gateway endpoint in the far Region's own VPC\" is wrong: It only reaches its own Region.\n\"A gateway endpoint in the bucket Region's VPC\" is wrong: Others cannot reach through it.\n\"A NAT gateway in the bucket Region's public subnet\" is wrong: It does not give S3 a private address.",
+      "simplePrompt": "A peered VPC must privately reach a bucket in a different Region: how?",
+      "sources": [
+        "https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-s3.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/privatelink-interface-endpoints.html",
+        "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-nat-gateway.html"
+      ]
+    },
+    {
+      "id": "saa7-030",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Cost and analysis"
+      ],
+      "prompt": "Sensors upload millions of tiny readings as separate objects, and request charges are high. The readings can wait a few minutes. What lowers the cost?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Add a lifecycle rule that archives each reading",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Set the bucket default class to Intelligent-Tiering",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Send each reading with a multipart upload",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Combine many readings into each uploaded object",
+          "correct": true
+        }
+      ],
+      "explanation": "Uploads are charged per request, so combining readings into fewer, larger objects costs less for the same bytes.\n\"Add a lifecycle rule that archives each reading\" is wrong: each transition is another charged request.\n\"Set the bucket default class to Intelligent-Tiering\" is wrong: it changes where objects are stored, not how many upload requests are made.\n\"Send each reading with a multipart upload\" is wrong: multipart is meant for large objects and adds requests.",
+      "simpleExplanation": "Bundle them into fewer, bigger files.\n\"Add a lifecycle rule that archives each reading\" is wrong: Moving them costs more.\n\"Set the bucket default class to Intelligent-Tiering\" is wrong: The number of requests stays the same.\n\"Send each reading with a multipart upload\" is wrong: It adds more requests.",
+      "simplePrompt": "Millions of tiny uploads cost a lot in requests. What helps?",
+      "sources": [
+        "https://aws.amazon.com/s3/pricing/",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/mpuoverview.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/lifecycle-transition-general-considerations.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/bucket-default-storage-class.html"
+      ]
+    },
+    {
+      "id": "saa7-031",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Cost and analysis"
+      ],
+      "prompt": "Finance wants S3 storage cost in its reports split by team, and each team has its own buckets. What should you do?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Tag the objects and activate those tags in Billing",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Create one AWS budget for each team's bucket",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Tag the buckets and wait for them to appear",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Tag the buckets and activate those tags in Billing",
+          "correct": true
+        }
+      ],
+      "explanation": "Cost allocation tags go on buckets and must be activated in Billing before they show in cost reports.\n\"Tag the objects and activate those tags in Billing\" is wrong: cost allocation tags are for buckets, not objects.\n\"Create one AWS budget for each team's bucket\" is wrong: a budget alerts on spending and does not add a team breakdown to reports.\n\"Tag the buckets and wait for them to appear\" is wrong: tags do not show in cost reports until they are activated.",
+      "simpleExplanation": "Tag the buckets and switch the tags on in Billing.\n\"Tag the objects and activate those tags in Billing\" is wrong: Object tags are not used for this.\n\"Create one AWS budget for each team's bucket\" is wrong: It only warns you.\n\"Tag the buckets and wait for them to appear\" is wrong: You must switch them on.",
+      "simplePrompt": "Finance wants the S3 bill split by team. What do you do?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/CostAllocTagging.html",
+        "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/cost-alloc-tags.html",
+        "https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-managing-costs.html"
+      ]
+    },
+    {
+      "id": "saa7-032",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Access control"
+      ],
+      "prompt": "Records hold an internal employee number, such as EMP followed by six digits, and you need to find the objects that contain it. What should you use?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A Macie allow list holding the EMP number pattern",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A Macie job with managed data identifiers",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A Macie job with a custom data identifier",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "A GuardDuty S3 Protection finding filter",
+          "correct": false
+        }
+      ],
+      "explanation": "Macie jobs can use custom regex identifiers in addition to managed ones.\n\"A Macie allow list holding the EMP number pattern\" is wrong: an allow list names text for Macie to ignore, so these numbers would be skipped.\n\"A Macie job with managed data identifiers\" is wrong: they cover known data types, not a format specific to your company.\n\"A GuardDuty S3 Protection finding filter\" is wrong: GuardDuty S3 Protection watches access events for threats and does not search contents for your format.",
+      "simpleExplanation": "Macie can search for a pattern you write.\n\"A Macie allow list holding the EMP number pattern\" is wrong: That list tells Macie to skip them.\n\"A Macie job with managed data identifiers\" is wrong: It does not know your format.\n\"A GuardDuty S3 Protection finding filter\" is wrong: It does not search inside files for your format.",
+      "simplePrompt": "Find files holding numbers like EMP123456. What do you use?",
+      "sources": [
+        "https://docs.aws.amazon.com/macie/latest/user/data-classification.html",
+        "https://docs.aws.amazon.com/macie/latest/user/what-is-macie.html",
+        "https://docs.aws.amazon.com/guardduty/latest/ug/s3-protection.html",
+        "https://docs.aws.amazon.com/macie/latest/user/allow-lists.html"
+      ]
+    },
+    {
+      "id": "saa7-033",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Encryption"
+      ],
+      "statement": "An object encrypted under the AWS managed key aws/s3 can be shared with another account by allowing that account in the bucket policy.",
+      "answer": false,
+      "explanation": "False. Objects under aws/s3 cannot be shared across accounts; use a customer managed key.",
+      "simpleExplanation": "False. That key cannot be shared, so you need your own key.",
+      "simplePrompt": "A file encrypted with the aws/s3 key can be shared to another account with a bucket policy.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingKMSEncryption.html"
+      ]
+    },
+    {
+      "id": "saa7-034",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Object protection"
+      ],
+      "statement": "Even while an object version is locked by Object Lock, a new version can still be written under the same key.",
+      "answer": true,
+      "explanation": "True. The lock protects a version, so new versions and delete markers can still be added to the key.",
+      "simpleExplanation": "True. The lock guards one version, not the name.",
+      "simplePrompt": "A file with a locked version can still get a new version under the same name.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html"
+      ]
+    },
+    {
+      "id": "saa7-036",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Versioning and replication"
+      ],
+      "compares": "saa7-cmp-protection",
+      "prompt": "A bucket needs lifecycle rules to remove old versions, and security asks for MFA Delete on it too. What happens?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Rules run as usual and ignore the MFA setting",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "The two features cannot be combined on one bucket",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Rules may move versions but may not delete them",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Rules run only after someone enters an MFA code",
+          "correct": false
+        }
+      ],
+      "explanation": "Lifecycle configuration is not supported on a bucket with MFA Delete, so the two cannot be combined.\n\"Rules run as usual and ignore the MFA setting\" is wrong: the configuration is not supported at all on such a bucket.\n\"Rules may move versions but may not delete them\" is wrong: no partial lifecycle support exists here.\n\"Rules run only after someone enters an MFA code\" is wrong: there is no such approval step for lifecycle actions.",
+      "simpleExplanation": "You cannot have both on one bucket.\n\"Rules run as usual and ignore the MFA setting\" is wrong: It is not allowed.\n\"Rules may move versions but may not delete them\" is wrong: No part of it works.\n\"Rules run only after someone enters an MFA code\" is wrong: Rules do not ask for codes.",
+      "simplePrompt": "Can one bucket have both cleanup rules and MFA Delete?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/lifecycle-and-other-bucket-config.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/MultiFactorAuthenticationDelete.html"
+      ]
+    },
+    {
+      "id": "saa7-037",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Storage classes and lifecycle"
+      ],
+      "compares": "saa7-cmp-tiering",
+      "prompt": "A bucket uses Intelligent-Tiering for thumbnails of about 50 KB. What happens to those that nobody views for months?",
+      "options": [
+        {
+          "id": "a",
+          "text": "They stay in Frequent Access and are not monitored",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "They are refused because they are below the minimum",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "They move to Infrequent Access after 30 idle days",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "They move to Archive Instant Access after 90 days",
+          "correct": false
+        }
+      ],
+      "explanation": "Objects under 128 KB are not monitored, so they stay in Frequent Access and carry no monitoring fee.\n\"They are refused because they are below the minimum\" is wrong: small objects can be stored in the class.\n\"They move to Infrequent Access after 30 idle days\" is wrong: that happens only to objects of 128 KB or more.\n\"They move to Archive Instant Access after 90 days\" is wrong: small objects are not moved between tiers.",
+      "simpleExplanation": "Tiny files are left where they are.\n\"They are refused because they are below the minimum\" is wrong: They can be stored.\n\"They move to Infrequent Access after 30 idle days\" is wrong: Only bigger files move.\n\"They move to Archive Instant Access after 90 days\" is wrong: They do not move.",
+      "simplePrompt": "In Intelligent-Tiering, what happens to 50 KB files nobody opens?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-class-intro.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/intelligent-tiering-overview.html"
+      ]
+    },
+    {
+      "id": "saa7-038",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Storage classes and lifecycle"
+      ],
+      "compares": "saa7-cmp-classes",
+      "prompt": "Reports are read about once a month, must open at once, must survive the loss of a zone and are deleted after 60 days. Which class fits at the lowest cost?",
+      "options": [
+        {
+          "id": "a",
+          "text": "S3 One Zone-IA",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "S3 Glacier Flexible Retrieval",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "S3 Glacier Instant Retrieval",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "S3 Standard-IA",
+          "correct": true
+        }
+      ],
+      "explanation": "Standard-IA answers in milliseconds across at least three zones, and 60 days is past its 30-day minimum.\n\"S3 One Zone-IA\" is wrong: it keeps data in one zone.\n\"S3 Glacier Flexible Retrieval\" is wrong: objects must be restored before they can be read.\n\"S3 Glacier Instant Retrieval\" is wrong: with monthly reads, its retrieval fee and 90-day minimum count against it, and it suits data read about once a quarter.",
+      "simpleExplanation": "It is instant, uses several zones and 60 days is long enough.\n\"S3 One Zone-IA\" is wrong: It uses only one zone.\n\"S3 Glacier Flexible Retrieval\" is wrong: You would have to wait.\n\"S3 Glacier Instant Retrieval\" is wrong: Monthly reads are too often for it, and you would pay for 90 days.",
+      "simplePrompt": "Read monthly, needed at once, safe if a zone fails, kept 60 days: which class is cheapest?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-class-intro.html",
+        "https://aws.amazon.com/s3/pricing/"
+      ]
+    },
+    {
+      "id": "saa7-039",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Storage classes and lifecycle"
+      ],
+      "compares": "saa7-cmp-classes",
+      "prompt": "Scans kept across several zones are read about once a year and can usually wait hours, but now and then one under 250 MB is needed within five minutes. What fits at the lowest cost?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Glacier Deep Archive, with Bulk restores when urgent",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Glacier Deep Archive, with Expedited restores when urgent",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Glacier Flexible Retrieval, with Expedited restores when urgent",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Glacier Flexible Retrieval, with Bulk restores when urgent",
+          "correct": false
+        }
+      ],
+      "explanation": "Flexible Retrieval is meant for data read about once a year, and its Expedited restores typically take 1 to 5 minutes for objects under 250 MB.\n\"Glacier Deep Archive, with Bulk restores when urgent\" is wrong: bulk restores there take up to 48 hours.\n\"Glacier Deep Archive, with Expedited restores when urgent\" is wrong: Deep Archive has no Expedited option.\n\"Glacier Flexible Retrieval, with Bulk restores when urgent\" is wrong: bulk restores take 5 to 12 hours.",
+      "simpleExplanation": "This archive has a fast restore option.\n\"Glacier Deep Archive, with Bulk restores when urgent\" is wrong: That takes up to two days.\n\"Glacier Deep Archive, with Expedited restores when urgent\" is wrong: That class has no fast restore.\n\"Glacier Flexible Retrieval, with Bulk restores when urgent\" is wrong: That takes many hours.",
+      "simplePrompt": "Files read yearly, waiting is usually fine, but sometimes one small file is needed in five minutes. What do you use?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-class-intro.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/restoring-objects-retrieval-options.html"
+      ]
+    },
+    {
+      "id": "saa7-040",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Encryption"
+      ],
+      "prompt": "An auditor requires a bucket to accept only connections that use TLS 1.3. What should be configured?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A bucket policy that denies by aws:SecureTransport only",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A certificate from ACM set on the bucket itself",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A bucket policy condition that denies older protocol versions",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "An interface endpoint as the only private route",
+          "correct": false
+        }
+      ],
+      "explanation": "A bucket policy can deny requests by the s3:TlsVersion condition key, which sets a minimum version. S3 supports TLS 1.2 and 1.3, so the policy is what raises the minimum to 1.3.\n\"A bucket policy that denies by aws:SecureTransport only\" is wrong: it refuses plain HTTP and says nothing about which TLS version is used.\n\"A certificate from ACM set on the bucket itself\" is wrong: ACM certificates are used with integrated services such as load balancers and CloudFront, not set on a bucket.\n\"An interface endpoint as the only private route\" is wrong: interface endpoints do not support TLS 1.0 or 1.1, but they do not require TLS 1.3.",
+      "simpleExplanation": "A rule in the bucket policy checks the version.\n\"A bucket policy that denies by aws:SecureTransport only\" is wrong: It only blocks plain HTTP.\n\"A certificate from ACM set on the bucket itself\" is wrong: Buckets do not take such certificates.\n\"An interface endpoint as the only private route\" is wrong: It does not require TLS 1.3.",
+      "simplePrompt": "The bucket must accept only TLS 1.3. What do you set up?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingEncryptionInTransit.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/privatelink-interface-endpoints.html",
+        "https://docs.aws.amazon.com/acm/latest/userguide/acm-services.html"
+      ]
+    }
+  ]
+}

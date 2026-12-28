@@ -33,6 +33,7 @@ export const HIDDEN_UNTIL_ANSWERED = new Set([
   'saa-preview-013', 'saa-preview-014', 'saa-preview-018',
   'ec2-compute-014',
   'saa6-033',
+  'saa7-018', 'saa7-020', 'saa7-026',
 ])
 
 /// A string is the full words (plural: add s). A pair gives [singular, plural].
@@ -206,6 +207,10 @@ export const GLOSSARY: Record<string, string | [string, string]> = {
   OAI: 'Origin Access Identity',
   ARC: 'Application Recovery Controller',
   HLS: 'HTTP Live Streaming',
+  CORS: 'Cross-Origin Resource Sharing',
+  'SSE-C': 'Server-Side Encryption with Customer-Provided Keys',
+  'SSE-S3': 'Server-Side Encryption with Amazon S3 Managed Keys',
+  AES: 'Advanced Encryption Standard',
   IOPS: 'Input/Output Operations Per Second',
   OLTP: 'Online Transaction Processing',
   ACU: 'Aurora Capacity Unit',
@@ -227,6 +232,8 @@ export const NOT_ACRONYMS = new Set([
   'GET', 'PUT', 'HEAD', 'OPTIONS', 'GiB', 'C4', 'M4', 'R4',
   // A protocol name; its specification gives no expansion.
   'QUIC',
+  // Size units, and the made-up employee number format in one S3 question.
+  'KB', 'MB', 'TB', 'EMP', 'EMP123456',
   // A Redis OSS command name.
   'AUTH',
 ])

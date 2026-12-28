@@ -1,6 +1,7 @@
 import { SaaInstanceLifecycleBody } from './saaInstanceLifecycle'
 import { SaaDatabaseCopiesBody } from './saaDatabaseCopies'
 import { SaaDnsRoutingChoiceBody } from './saaDnsRoutingChoice'
+import { SaaS3EncryptionChoiceBody } from './saaS3EncryptionChoice'
 import { HybridResiliencyBody } from './hybridResiliency'
 import { IamCrossAccountBody } from './iamCrossAccount'
 import { SaaPermissionLayersBody } from './saaPermissionLayers'
@@ -417,5 +418,12 @@ export const diagramRegistry: Record<string, DiagramDef> = {
       'Seven needs are matched to routing policies: a standby used only after failure to failover; shares by percentage to weighted; the fastest Region to latency; a rule by country or continent to geolocation; distance with an adjustable area to geoproximity with bias; known client address ranges to IP-based; and several healthy answers to multivalue answer.',
     viewBox: '0 0 640 340',
     Body: SaaDnsRoutingChoiceBody,
+  },
+  'saa-s3-encryption-choice': {
+    title: 'Choosing how S3 data is encrypted',
+    description:
+      'Five needs are matched to encryption choices: nothing to manage to SSE-S3, the default; control and audit of the key to SSE-KMS; two required layers to DSSE-KMS; sending your own key with each request to SSE-C, which new buckets block until you enable it; and S3 never seeing plaintext to client-side encryption.',
+    viewBox: '0 0 640 260',
+    Body: SaaS3EncryptionChoiceBody,
   },
 }
