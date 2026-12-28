@@ -2,6 +2,7 @@ import { SaaInstanceLifecycleBody } from './saaInstanceLifecycle'
 import { SaaDatabaseCopiesBody } from './saaDatabaseCopies'
 import { SaaDnsRoutingChoiceBody } from './saaDnsRoutingChoice'
 import { SaaS3EncryptionChoiceBody } from './saaS3EncryptionChoice'
+import { SaaDataTransferChoiceBody } from './saaDataTransferChoice'
 import { HybridResiliencyBody } from './hybridResiliency'
 import { IamCrossAccountBody } from './iamCrossAccount'
 import { SaaPermissionLayersBody } from './saaPermissionLayers'
@@ -425,5 +426,12 @@ export const diagramRegistry: Record<string, DiagramDef> = {
       'Five needs are matched to encryption choices: nothing to manage to SSE-S3, the default; control and audit of the key to SSE-KMS; two required layers to DSSE-KMS; sending your own key with each request to SSE-C, which new buckets block until you enable it; and S3 never seeing plaintext to client-side encryption.',
     viewBox: '0 0 640 260',
     Body: SaaS3EncryptionChoiceBody,
+  },
+  'saa-data-transfer-choice': {
+    title: 'Choosing a way to move or reach data',
+    description:
+      'Four jobs are matched to services: copying or re-syncing data over the network to AWS DataSync; partners sending files by SFTP or FTPS to AWS Transfer Family; on-site applications keeping NFS, SMB or iSCSI access to AWS Storage Gateway; and static data on a line that is too slow to AWS Data Transfer Terminal, which needs Enterprise Support or approval from AWS Support.',
+    viewBox: '0 0 640 250',
+    Body: SaaDataTransferChoiceBody,
   },
 }

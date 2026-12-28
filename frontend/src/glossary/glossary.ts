@@ -34,6 +34,7 @@ export const HIDDEN_UNTIL_ANSWERED = new Set([
   'ec2-compute-014',
   'saa6-033',
   'saa7-018', 'saa7-020', 'saa7-026',
+  'perf-storage-011', 'data-security-015',
 ])
 
 /// A string is the full words (plural: add s). A pair gives [singular, plural].
@@ -211,6 +212,15 @@ export const GLOSSARY: Record<string, string | [string, string]> = {
   'SSE-C': 'Server-Side Encryption with Customer-Provided Keys',
   'SSE-S3': 'Server-Side Encryption with Amazon S3 Managed Keys',
   AES: 'Advanced Encryption Standard',
+  HDD: 'Hard Disk Drive',
+  NTFS: 'New Technology File System',
+  POSIX: 'Portable Operating System Interface',
+  TB: ['Terabyte', 'Terabytes'],
+  DFS: 'Distributed File System',
+  HA: 'High Availability',
+  PC: ['Personal Computer', 'Personal Computers'],
+  NVMe: 'Non-Volatile Memory Express',
+  NAS: 'Network Attached Storage',
   IOPS: 'Input/Output Operations Per Second',
   OLTP: 'Online Transaction Processing',
   ACU: 'Aurora Capacity Unit',
@@ -229,7 +239,7 @@ export const NOT_ACRONYMS = new Set([
   // IPv6 translation features: AWS gives no expansion for these names.
   'DNS64', 'NAT64',
   // HTTP methods, a unit and EC2 instance family names.
-  'GET', 'PUT', 'HEAD', 'OPTIONS', 'GiB', 'C4', 'M4', 'R4',
+  'GET', 'PUT', 'HEAD', 'OPTIONS', 'GiB', 'MiB', 'TiB', 'C4', 'M4', 'R4',
   // A protocol name; its specification gives no expansion.
   'QUIC',
   // Size units, and the made-up employee number format in one S3 question.
