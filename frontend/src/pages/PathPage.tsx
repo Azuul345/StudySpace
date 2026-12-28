@@ -22,6 +22,7 @@ export const PART_LABELS: Record<string, string> = {
   decisionCard: 'Decision card',
   check: 'Step check',
   tryIt: 'Try it (optional)',
+  missed: 'Missed questions',
 }
 
 /// What a part screen receives. T5 to T8 register one component per part in PART_VIEWS.
@@ -65,6 +66,7 @@ export const PART_VIEWS: Partial<Record<string, ComponentType<PartProps>>> = {
   decisionCard: DecisionCard,
   check: Check,
   tryIt: TryIt,
+  missed: QuestionPart,
 }
 
 /// Every part can be opened again; finished ones read Review (read-only parts) or Repeat. Repeating never lowers progress.
@@ -80,6 +82,15 @@ const isLocked = (path: PathData, stepId: string, part: string) => {
 
 /// The count shown on a part's row: its question section, or on the check row the questions only the check asks.
 function RowCount({ step, part }: { step: PathStep; part: string }) {
+  // The check draws on every question of the step, so its row counts them all, not only the ones kept back for it.
+  if (part === 'check' && step.parts.length > 1 && step.questions) {
+    const { correct, total } = step.questions
+    return (
+      <span className="muted row-count">
+        All step questions: {correct} / {total} correct, {Math.ceil((total * step.passMarkPercent) / 100)} to pass
+      </span>
+    )
+  }
   const section = step.questions?.sections.find((s) => s.part === part)
   if (!section) return null
   return (
@@ -213,6 +224,14 @@ export function PathPage() {
                               <button type="button" onClick={() => skip(step.id, p.part)}>Skip</button>
                             )}{' '}
                             <RowCount step={step} part={p.part} />
+                            {p.part === 'check' && step.parts.length > 1 && p.status !== 'todo' && step.questions && step.questions.correct < step.questions.total && (
+                              <>
+                                {' '}
+                                <Link className="btn" to={`${base}/${encodeURIComponent(step.id)}/missed`}>
+                                  Practice missed questions
+                                </Link>
+                              </>
+                            )}
                           </li>
                         )
                       })}

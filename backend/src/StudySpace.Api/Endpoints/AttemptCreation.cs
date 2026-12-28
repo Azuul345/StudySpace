@@ -23,6 +23,7 @@ internal static class AttemptCreation
     private static readonly string[] Forms = ["full", "drill", "daily", "bank", "scenario", "path"];
     private static readonly Dictionary<string, int> PathPartSizes = new() { ["single"] = 8, ["multi"] = 6, ["scenario"] = 6 };
     public const string CheckForm = "check";
+    private const string MissedPart = "missed"; // practice only, not a part of the path
 
     private sealed record Row(int Id, int TopicId, int DomainId, int? ScenarioId);
 
@@ -71,7 +72,9 @@ internal static class AttemptCreation
             case "path":
                 var (pathIds, pathError) = request.Part == PathParts.Check
                     ? await StepCheckQuestions(db, exam.Id, request.StepId, seed, ct)
-                    : await PathPartQuestions(db, exam.Id, request.StepId, request.Part, seed, ct);
+                    : request.Part == MissedPart
+                        ? await MissedQuestions(db, exam.Id, request.StepId, seed, ct)
+                        : await PathPartQuestions(db, exam.Id, request.StepId, request.Part, seed, ct);
                 if (pathError is not null)
                 {
                     return pathError;
@@ -187,7 +190,7 @@ internal static class AttemptCreation
     {
         if (string.IsNullOrWhiteSpace(stepId) || part is null || !PathPartSizes.TryGetValue(part, out var size))
         {
-            return (null, Bad($"A path attempt needs a stepId and a part, one of: {string.Join(", ", PathPartSizes.Keys)}, check."));
+            return (null, Bad($"A path attempt needs a stepId and a part, one of: {string.Join(", ", PathPartSizes.Keys)}, check, {MissedPart}."));
         }
 
         var topicIds = await StepTopicIds(db, examId, stepId, ct);
@@ -211,6 +214,27 @@ internal static class AttemptCreation
             .OrderBy(c => c.LastSeen).ThenBy(c => c.Id)
             .Take(MaxMissedOnTop).Select(c => c.Id);
         return (QuestionRotation.Shuffle(picked.Concat(missed), new Random(seed)).ToList(), null);
+    }
+
+    /// The step's questions that were not right the last time they were answered: wrong ones first, then never answered.
+    private static async Task<(List<int>?, IResult?)> MissedQuestions(StudySpaceDbContext db, int examId, string? stepId, int seed, CancellationToken ct)
+    {
+        var pool = string.IsNullOrWhiteSpace(stepId) ? null : await StepPoolIds(db, examId, stepId, ct);
+        if (pool is null)
+        {
+            return (null, Results.Problem(statusCode: 404, title: "Step not found."));
+        }
+
+        var latest = (await db.AnswerRecords.Where(a => a.Confirmed && pool.Contains(a.QuestionId))
+                .Select(a => new { a.Id, a.QuestionId, a.AnsweredAt, a.IsCorrect }).ToListAsync(ct))
+            .GroupBy(a => a.QuestionId)
+            .ToDictionary(g => g.Key, g => g.OrderBy(a => a.AnsweredAt).ThenBy(a => a.Id).Last().IsCorrect);
+        var missed = pool.Where(id => !latest.GetValueOrDefault(id))
+            .OrderBy(id => latest.ContainsKey(id) ? 0 : 1).ThenBy(id => id)
+            .Take(CheckQuestions).ToList();
+        return missed.Count == 0
+            ? (null, Results.Problem(statusCode: 409, title: "Nothing missed: every question of this step was right last time."))
+            : (QuestionRotation.Shuffle(missed, new Random(seed)).ToList(), null);
     }
 
     /// The step check: up to 60 questions from every verified question of the step's topics (check-pool ones included).

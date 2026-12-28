@@ -78,6 +78,7 @@ public static class AttemptEndpoints
         }
 
         await db.SaveChangesAsync(ct);
+        await PathEndpoints.CreditPassedSteps(db, attempt.ExamId, clock, ct);
 
         return Results.Ok(new
         {
@@ -131,6 +132,7 @@ public static class AttemptEndpoints
         record.Confirmed = true;
         await BankUpdater.ApplyAsync(db, record, clock.LocalTimeZone, ct);
         await db.SaveChangesAsync(ct);
+        await PathEndpoints.CreditPassedSteps(db, question.ExamId, clock, ct);
 
         return Results.Ok(new { QuestionId = questionId, IsCorrect = correct });
     }
@@ -156,6 +158,7 @@ public static class AttemptEndpoints
 
             attempt.FinishedAt = now;
             await db.SaveChangesAsync(ct);
+            await PathEndpoints.CreditPassedSteps(db, attempt.ExamId, clock, ct);
         }
 
         var ids = attempt.Questions.Select(q => q.QuestionId).ToList();

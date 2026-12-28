@@ -121,7 +121,7 @@ public class StepCheckTests : ApiTestBase
         var path = await Client.GetFromJsonAsync<JsonElement>("/api/v1/exams/API-1/path");
         Assert.Equal("step-2", path.GetProperty("next").GetProperty("stepId").GetString());
 
-        await CompleteCheck("step-1", await PlayCheck(answers, 3)); // worse retry
+        await CompleteCheck("step-1", await PlayCheck(answers, 0)); // worse retry (nothing answered, so no answer turns right)
         Assert.Equal(63, (await Step("step-1")).GetProperty("bestCheckScore").GetInt32());
 
         await CompleteCheck("step-1", await PlayCheck(answers, 7)); // better retry
@@ -210,5 +210,75 @@ public class StepCheckTests : ApiTestBase
         Assert.Equal(JsonSerializer.Serialize(answer), saved.GetProperty("given").GetRawText());
 
         Assert.Equal(HttpStatusCode.NotFound, (await Client.GetAsync("/api/v1/attempts/99999")).StatusCode);
+    }
+
+    private async Task<JsonElement> StepOne() =>
+        (await Client.GetFromJsonAsync<JsonElement>("/api/v1/exams/API-1/path")).GetProperty("steps")[0];
+
+    /// Answers every question of an attempt correctly (typed ones are confirmed as right).
+    private async Task AnswerAll(JsonElement attempt, Dictionary<int, JsonElement> answers, int take)
+    {
+        var id = attempt.GetProperty("attemptId").GetInt32();
+        foreach (var q in attempt.GetProperty("questions").EnumerateArray().Take(take))
+        {
+            var qid = q.GetProperty("id").GetInt32();
+            var typed = q.GetProperty("type").GetString() == "typed";
+            var posted = await Client.PostAsJsonAsync($"/api/v1/attempts/{id}/answers",
+                new { questionId = qid, answer = typed ? JsonSerializer.SerializeToElement(new { text = "x" }) : answers[qid] });
+            Assert.Equal(HttpStatusCode.OK, posted.StatusCode);
+            if (typed)
+            {
+                await Client.PostAsJsonAsync($"/api/v1/typed/{qid}/override", new { attemptId = id, correct = true });
+            }
+        }
+    }
+
+    private async Task<HttpResponseMessage> PostMissed() =>
+        await Client.PostAsJsonAsync("/api/v1/attempts", new { examCode = "API-1", form = "path", stepId = "step-1", part = "missed" });
+
+    [Fact]
+    public async Task Getting_the_pass_mark_right_in_practice_passes_a_skipped_check()
+    {
+        var answers = await LearnAnswers();
+        await UnlockCheck();
+        await Client.PostAsJsonAsync("/api/v1/exams/API-1/path/complete", new { stepId = "step-1", part = "check", skipped = true });
+        var total = (await StepOne()).GetProperty("questions").GetProperty("total").GetInt32();
+
+        var missed = await (await PostMissed()).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("path", missed.GetProperty("form").GetString());
+        Assert.Equal(total, missed.GetProperty("questions").GetArrayLength());
+
+        var needed = (int)Math.Ceiling(total * 0.8);
+        await AnswerAll(missed, answers, needed - 1);
+        Assert.NotEqual("complete", (await StepOne()).GetProperty("status").GetString());
+
+        var rest = await (await PostMissed()).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(total - needed + 1, rest.GetProperty("questions").GetArrayLength());
+        await AnswerAll(rest, answers, 1);
+        Assert.Equal("complete", (await StepOne()).GetProperty("status").GetString());
+
+        // A later wrong answer does not take the pass back.
+        var check = await StartCheck();
+        var first = check.GetProperty("questions")[0];
+        object wrong = first.GetProperty("type").GetString() switch
+        {
+            "truefalse" => new { value = !answers[first.GetProperty("id").GetInt32()].GetProperty("value").GetBoolean() },
+            _ => new { selected = Array.Empty<string>() },
+        };
+        await Client.PostAsJsonAsync($"/api/v1/attempts/{check.GetProperty("attemptId").GetInt32()}/answers", new { questionId = first.GetProperty("id").GetInt32(), answer = wrong });
+        Assert.Equal("complete", (await StepOne()).GetProperty("status").GetString());
+    }
+
+    [Fact]
+    public async Task A_locked_check_is_not_passed_by_practice_until_it_opens()
+    {
+        var answers = await LearnAnswers();
+        var missed = await (await PostMissed()).Content.ReadFromJsonAsync<JsonElement>();
+        await AnswerAll(missed, answers, int.MaxValue);
+        Assert.NotEqual("complete", (await StepOne()).GetProperty("status").GetString());
+        Assert.Equal(HttpStatusCode.Conflict, (await PostMissed()).StatusCode);
+
+        await UnlockCheck();
+        Assert.Equal("complete", (await StepOne()).GetProperty("status").GetString());
     }
 }

@@ -96,7 +96,62 @@ public static class PathEndpoints
             await db.SaveChangesAsync(ct);
         }
 
+        await CreditPassedSteps(db, exam.Id, clock, ct);
         return Results.Ok(await Load(exam.Id, db, ct));
+    }
+
+    /// A step check also counts as passed once enough of the step's questions were right the last time they were
+    /// answered, in any practice. Stored, so a later wrong answer does not take it back. Call after answers are saved.
+    /// Only steps whose check is open are credited, and never the final mix: it needs a real check.
+    internal static async Task CreditPassedSteps(StudySpaceDbContext db, int examId, TimeProvider clock, CancellationToken ct)
+    {
+        var steps = await VerifiedSteps(examId, db).ToListAsync(ct);
+        if (steps.Count == 0)
+        {
+            return;
+        }
+
+        var ids = steps.Select(s => s.Id).ToList();
+        var progress = (await db.PathProgress.Where(p => ids.Contains(p.StepId)).ToListAsync(ct)).ToLookup(p => p.StepId);
+        var topicIds = await db.Topics.Where(t => t.ExamId == examId).ToDictionaryAsync(t => t.Slug, t => t.Id, ct);
+        var counted = await CountedQuestions(examId, db, ct);
+        var withServices = await StepsWithServices(examId, steps, db, ct);
+
+        foreach (var step in steps)
+        {
+            var topics = (System.Text.Json.JsonSerializer.Deserialize<List<string>>(step.TopicIdsJson) ?? [])
+                .Where(topicIds.ContainsKey).Select(slug => topicIds[slug]).ToHashSet();
+            var mine = counted.Where(q => topics.Contains(q.TopicId)).ToList();
+            if (mine.Count == 0)
+            {
+                continue;
+            }
+
+            var score = CheckGate.Score(mine.Count(q => q.Correct), mine.Count);
+            if (!CheckGate.Passed(score, step.PassMarkPercent) || await AttemptCreation.IsMixStep(db, examId, step.Slug, ct))
+            {
+                continue;
+            }
+
+            var check = progress[step.Id].FirstOrDefault(p => p.Part == PathParts.Check);
+            if (check is null)
+            {
+                var input = new StepInput(step.Slug, step.Title, step.PassMarkPercent, progress[step.Id].Select(ToRecord).ToList(), withServices.Contains(step.Id));
+                if (!PathState.IsUnlocked(input, PathParts.Check))
+                {
+                    continue;
+                }
+
+                db.PathProgress.Add(new PathProgressEntity { StepId = step.Id, Part = PathParts.Check, CompletedAt = clock.GetUtcNow(), BestCheckScore = score });
+            }
+            else if (check.Skipped || check.BestCheckScore is not { } best || !CheckGate.Passed(best, step.PassMarkPercent))
+            {
+                check.Skipped = false;
+                check.BestCheckScore = CheckGate.Best(check.BestCheckScore, score);
+            }
+        }
+
+        await db.SaveChangesAsync(ct);
     }
 
     /// Percent correct of a finished check attempt of this step. Unanswered questions count as wrong.

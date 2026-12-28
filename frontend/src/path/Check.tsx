@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { ApiError, completePart } from '../api/client'
 import type { AttemptSummary, PathData, PathStep } from '../api/client'
 import { Async } from '../components/Async'
@@ -73,6 +74,9 @@ function Result({ examCode, stepId, path, step, percent, onRetry }: { examCode: 
         {passed ? 'Step complete.' : `Not yet complete. Your best score is ${step.bestCheckScore ?? 0}%.`}
       </p>
       {!passed && <p><button type="button" onClick={onRetry}>Retry the check</button></p>}
+      {step.parts.length > 1 && percent < 100 && (
+        <p><Link className="btn" to={`/exams/${encodeURIComponent(examCode)}/path/${encodeURIComponent(stepId)}/missed`}>Practice missed questions</Link></p>
+      )}
       <NextLinks examCode={examCode} stepId={stepId} part="check" data={path} />
     </>
   )
