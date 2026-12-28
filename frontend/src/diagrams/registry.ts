@@ -1,5 +1,6 @@
 import { SaaInstanceLifecycleBody } from './saaInstanceLifecycle'
 import { SaaDatabaseCopiesBody } from './saaDatabaseCopies'
+import { SaaDnsRoutingChoiceBody } from './saaDnsRoutingChoice'
 import { HybridResiliencyBody } from './hybridResiliency'
 import { IamCrossAccountBody } from './iamCrossAccount'
 import { SaaPermissionLayersBody } from './saaPermissionLayers'
@@ -409,5 +410,12 @@ export const diagramRegistry: Record<string, DiagramDef> = {
       'A Multi-AZ DB instance deployment copies synchronously to one standby that serves no reads. A Multi-AZ DB cluster has a writer and two readable standbys in three zones with semisynchronous replication. A read replica is updated asynchronously, can be in another Region and can be promoted. Aurora Global Database replicates from one primary Region to read-only secondary Regions, typically with under a second of lag.',
     viewBox: '0 0 640 390',
     Body: SaaDatabaseCopiesBody,
+  },
+  'saa-dns-routing-choice': {
+    title: 'Choosing a Route 53 routing policy',
+    description:
+      'Seven needs are matched to routing policies: a standby used only after failure to failover; shares by percentage to weighted; the fastest Region to latency; a rule by country or continent to geolocation; distance with an adjustable area to geoproximity with bias; known client address ranges to IP-based; and several healthy answers to multivalue answer.',
+    viewBox: '0 0 640 340',
+    Body: SaaDnsRoutingChoiceBody,
   },
 }

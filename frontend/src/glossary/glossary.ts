@@ -32,6 +32,7 @@ export const HIDDEN_UNTIL_ANSWERED = new Set([
   'wellarch-008', 'wellarch-036', 'aidata-002', 'aidata-003', 'aidata-008', 'aidata-016', 'aidata-039', 'aidata-036', 'wellarch-035',
   'saa-preview-013', 'saa-preview-014', 'saa-preview-018',
   'ec2-compute-014',
+  'saa6-033',
 ])
 
 /// A string is the full words (plural: add s). A pair gives [singular, plural].
@@ -199,6 +200,12 @@ export const GLOSSARY: Record<string, string | [string, string]> = {
   VIF: 'Virtual Interface',
   WAN: 'Wide Area Network',
   XML: 'Extensible Markup Language',
+  SOA: 'Start of Authority',
+  SPF: 'Sender Policy Framework',
+  TXT: 'Text',
+  OAI: 'Origin Access Identity',
+  ARC: 'Application Recovery Controller',
+  HLS: 'HTTP Live Streaming',
   IOPS: 'Input/Output Operations Per Second',
   OLTP: 'Online Transaction Processing',
   ACU: 'Aurora Capacity Unit',
@@ -217,7 +224,7 @@ export const NOT_ACRONYMS = new Set([
   // IPv6 translation features: AWS gives no expansion for these names.
   'DNS64', 'NAT64',
   // HTTP methods, a unit and EC2 instance family names.
-  'GET', 'PUT', 'GiB', 'C4', 'M4', 'R4',
+  'GET', 'PUT', 'HEAD', 'OPTIONS', 'GiB', 'C4', 'M4', 'R4',
   // A protocol name; its specification gives no expansion.
   'QUIC',
   // A Redis OSS command name.
