@@ -52,6 +52,7 @@ import { ClfWatchAuditBody } from './clfWatchAudit'
 import { ClfAccountGovernanceBody } from './clfAccountGovernance'
 import { ClfCostToolsBody } from './clfCostTools'
 import { ClfSupportHelpBody } from './clfSupportHelp'
+import { SaaServerlessWebAppBody } from './saaServerlessWebApp'
 import type { DiagramDef } from './types'
 
 /// Diagram ids that lessons may list. Unknown ids are ignored, so an older app never breaks on a newer pack.
@@ -433,5 +434,12 @@ export const diagramRegistry: Record<string, DiagramDef> = {
       'Four jobs are matched to services: copying or re-syncing data over the network to AWS DataSync; partners sending files by SFTP or FTPS to AWS Transfer Family; on-site applications keeping NFS, SMB or iSCSI access to AWS Storage Gateway; and static data on a line that is too slow to AWS Data Transfer Terminal, which needs Enterprise Support or approval from AWS Support.',
     viewBox: '0 0 640 250',
     Body: SaaDataTransferChoiceBody,
+  },
+  'saa-serverless-web-app': {
+    title: 'A serverless web application',
+    description:
+      'The browser loads static pages from Amazon S3 through CloudFront, signs in with a Cognito user pool that issues tokens, and calls API Gateway. API Gateway invokes a Lambda function, which reads and writes a DynamoDB table. Large uploads go straight to S3 with a presigned URL.',
+    viewBox: '0 0 640 275',
+    Body: SaaServerlessWebAppBody,
   },
 }

@@ -1,0 +1,2547 @@
+{
+  "schemaVersion": 1,
+  "topicId": "containers-serverless",
+  "domainId": "resilient",
+  "name": "Containers and serverless",
+  "lesson": {
+    "summary": "Containers run on Amazon ECS or, when the Kubernetes API matters, on Amazon EKS, with Fargate, AWS-managed EC2 or your own instances underneath. Short event-driven code runs on Lambda. A serverless app combines API Gateway, Lambda, DynamoDB, Cognito and Step Functions. Choose by how long work runs, what hardware it needs, how traffic behaves and who should manage the servers.",
+    "simpleSummary": "Containers are packed applications that ECS or EKS keeps running. Lambda runs small pieces of code when something happens. API Gateway is the front door, Cognito signs people in, DynamoDB stores items and Step Functions puts steps in order.",
+    "mnemonic": "Door (API Gateway), ID (Cognito), hands (Lambda or containers), memory (DynamoDB), script (Step Functions).",
+    "keyPoints": [
+      "ECS compute: Fargate, ECS Managed Instances (newer) or EC2 you manage. S3 Files mounts on all three. EKS adds Auto Mode and Hybrid Nodes to managed, self-managed and Fargate options.",
+      "Task role is for your code; task execution role is for the agent that pulls images, writes logs and fetches secrets.",
+      "Default Lambda: 30 minutes, 10,240 MB memory, 6 MB synchronous and 1 MB asynchronous payload. Its standard functions are now called Lambda Event Functions.",
+      "Newer additions: Lambda Managed Instances (EC2 hardware, up to 90 minutes for asynchronous invocations and event source mappings other than Amazon MQ and DocumentDB) and durable functions (checkpointed executions of up to a year).",
+      "Reserved concurrency guarantees and caps; provisioned concurrency warms at extra cost; SnapStart snapshots Java, Python or .NET startup, free of extra charge on Java only.",
+      "DynamoDB: on-demand is the default mode. Global tables default to eventual consistency, with a strong mode as an option. Replicas in the default mode always have streams on; in the strong mode streams are off by default and can be enabled.",
+      "API Gateway: 10 MB payload; the integration timeout is 29 seconds by default on REST APIs and at most 30 seconds on HTTP APIs; Regional and private REST timeouts can be raised and REST can stream. REST now supports JWT and private ALB integrations too.",
+      "Step Functions Standard: long and audited. Express: up to five minutes, high volume, may repeat steps.",
+      "Cognito: user pool for sign-in, identity pool for AWS credentials. Plans are Lite, Essentials (default) and Plus, which adds threat protection (part of the former advanced security features). Cognito Sync is closed to new customers.",
+      "Closed or ended: App Runner and App2Container (closed to new customers), Copilot CLI and Proton (support ended), Migration Hub (closed to new customers, retirement date 31 March 2027)."
+    ],
+    "docLinks": [
+      "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/scheduling_tasks.html",
+      "https://docs.aws.amazon.com/eks/latest/userguide/what-is-eks.html",
+      "https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html",
+      "https://docs.aws.amazon.com/lambda/latest/dg/configuration-concurrency.html",
+      "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Constraints.html",
+      "https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-vs-rest.html",
+      "https://docs.aws.amazon.com/step-functions/latest/dg/choosing-workflow-type.html",
+      "https://docs.aws.amazon.com/cognito/latest/developerguide/what-is-amazon-cognito.html",
+      "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task_execution_IAM_role.html",
+      "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/capacity-mode.html"
+    ],
+    "diagrams": [
+      "clf-lambda-flow",
+      "dynamodb-capacity-modes",
+      "saa-serverless-web-app"
+    ]
+  },
+  "story": "Chapter 19: PhotoNest splits into pieces.\n\nThe single application has grown awkward to release: a change to the print shop means redeploying everything. Maya cuts it into services, packs each into a container image and keeps the images in a registry. Nobody on the team knows Kubernetes, so ECS runs them, on Fargate at first. Each service gets its own role, and only that.\n\nThe small jobs do not need a service at all. A new photo triggers a function that makes the preview, and the database connections that once piled up now go through a proxy.\n\nThen the mobile app arrives. Tomas puts a public API in front, lets members sign up and sign in with Cognito, and has large uploads go straight to the bucket with a temporary link.\n\nLikes and album views move to a DynamoDB table. Traffic is anyone's guess, so they pay per request. Every change can set off another function.\n\nPrinting an order has many steps, and one of them takes money. Tomas stops chaining functions by hand and draws the whole flow as a workflow, where a failed step is visible and can be retried.",
+  "triggerWords": [
+    "code in a container calls AWS = task role",
+    "pull image, fetch secret at start = execution role",
+    "old images piling up = ECR lifecycle policy",
+    "AWS runs node scaling and patching = EKS Auto Mode",
+    "your servers, AWS runs Kubernetes = EKS Hybrid Nodes",
+    "functions drain database connections = RDS Proxy",
+    "Java slow first call, no fee = SnapStart",
+    "planned peak, slow first calls = provisioned concurrency",
+    "one function must keep its share = reserved concurrency",
+    "microsecond repeat table reads = DAX",
+    "act on each item change = DynamoDB Streams",
+    "weeks-long, audited payment flow = Standard workflow",
+    "huge volume, seconds, repeatable = Express workflow",
+    "app sign-up and tokens = user pool",
+    "temporary AWS keys for app users = identity pool",
+    "per-client quotas and throttles = usage plans",
+    "backend pushes to open clients = WebSocket API",
+    "browser uploads past API limits = presigned URL"
+  ],
+  "decisionCards": [
+    {
+      "id": "saa10-cmp-orchestrator",
+      "title": "Amazon ECS or Amazon EKS",
+      "chooseWhen": [
+        "Ask whether the Kubernetes API or its tooling matters."
+      ],
+      "purpose": "Picking the container orchestrator.",
+      "options": [
+        {
+          "name": "Amazon ECS",
+          "what": "AWS's own container orchestration.",
+          "chooseWhen": "No tool depends on Kubernetes and you want AWS's own way, with less to learn.",
+          "dontChooseWhen": "Manifests and Kubernetes tooling must carry over."
+        },
+        {
+          "name": "Amazon EKS",
+          "what": "Managed, conformant Kubernetes with an hourly fee per cluster. Auto Mode also manages nodes; Pod Identity gives pods roles.",
+          "chooseWhen": "You need the Kubernetes API, tooling or portability.",
+          "dontChooseWhen": "Nothing needs Kubernetes and you want the leanest choice."
+        }
+      ]
+    },
+    {
+      "id": "saa10-cmp-capacity",
+      "title": "Compute for containers",
+      "chooseWhen": [
+        "Ask who manages the instances and what hardware is needed."
+      ],
+      "purpose": "Picking what containers run on.",
+      "options": [
+        {
+          "name": "Fargate",
+          "what": "Serverless compute billed per task, for ECS and EKS. A Spot option exists for ECS.",
+          "chooseWhen": "You want no instances to manage.",
+          "dontChooseWhen": "You need your own machine image, or on EKS need GPUs or DaemonSets."
+        },
+        {
+          "name": "ECS Managed Instances",
+          "what": "The EC2 range, provisioned, patched and scaled by AWS.",
+          "chooseWhen": "Fargate is too restrictive, for example for a GPU.",
+          "dontChooseWhen": "You need a custom image or tasks that run over 14 days."
+        },
+        {
+          "name": "EC2 instances you manage",
+          "what": "Auto Scaling groups joined to the cluster; cluster auto scaling adds instances.",
+          "chooseWhen": "You need full control, such as a custom image.",
+          "dontChooseWhen": "The team wants no patching or capacity work."
+        }
+      ]
+    },
+    {
+      "id": "saa10-cmp-run-code",
+      "title": "Lambda or a container task",
+      "chooseWhen": [
+        "Ask how long one run lasts and how it is packaged."
+      ],
+      "purpose": "Picking where a piece of work runs.",
+      "options": [
+        {
+          "name": "Lambda function",
+          "what": "Code run per event, up to 30 minutes on default Lambda; zip or an image of up to 10 GB.",
+          "chooseWhen": "Work is event driven and finishes within the limit.",
+          "dontChooseWhen": "One run lasts hours."
+        },
+        {
+          "name": "ECS task on Fargate",
+          "what": "A container started per job or kept running by a service.",
+          "chooseWhen": "Jobs run long or must stay running.",
+          "dontChooseWhen": "A short reaction to an event is all you need."
+        },
+        {
+          "name": "Lambda Managed Instances",
+          "what": "Functions on EC2 capacity that AWS manages, including GPUs.",
+          "chooseWhen": "Traffic is steady and high and you want EC2 hardware or pricing.",
+          "dontChooseWhen": "Traffic is rare and irregular."
+        }
+      ]
+    },
+    {
+      "id": "saa10-cmp-concurrency",
+      "title": "Lambda concurrency, startup and connections",
+      "chooseWhen": [
+        "Ask whether the problem is capacity, slow starts or database connections."
+      ],
+      "purpose": "Picking the right Lambda setting.",
+      "options": [
+        {
+          "name": "Reserved concurrency",
+          "what": "Guarantees and caps one function's concurrency at no extra charge.",
+          "chooseWhen": "A function must have room, or must not exceed a limit.",
+          "dontChooseWhen": "The aim is to remove cold starts."
+        },
+        {
+          "name": "Provisioned concurrency",
+          "what": "Keeps environments initialised on a version or alias, billed extra.",
+          "chooseWhen": "Startup delay must go and you accept the cost.",
+          "dontChooseWhen": "You only need a limit."
+        },
+        {
+          "name": "SnapStart",
+          "what": "Snapshot of initialised Java, Python or .NET environments; no extra charge on Java.",
+          "chooseWhen": "Startup is slow on a supported runtime.",
+          "dontChooseWhen": "You use Node.js, EFS or more than 512 MB of temporary storage."
+        },
+        {
+          "name": "RDS Proxy",
+          "what": "Pools and shares database connections.",
+          "chooseWhen": "Many function copies exhaust a relational database.",
+          "dontChooseWhen": "The data is in DynamoDB."
+        }
+      ]
+    },
+    {
+      "id": "saa10-cmp-workflow",
+      "title": "Standard or Express workflow",
+      "chooseWhen": [
+        "Ask how long it runs and whether a step may repeat."
+      ],
+      "purpose": "Picking the Step Functions workflow type.",
+      "options": [
+        {
+          "name": "Standard",
+          "what": "Up to a year, each step once unless retried, history kept, billed per state transition.",
+          "chooseWhen": "Long, audited or non-repeatable work, or waiting for a callback.",
+          "dontChooseWhen": "Huge volumes of very short runs."
+        },
+        {
+          "name": "Express",
+          "what": "Up to five minutes, at-least-once when asynchronous and at-most-once when synchronous, billed by executions, duration and memory.",
+          "chooseWhen": "High-volume work that is safe to repeat.",
+          "dontChooseWhen": "You need .sync, task tokens or long waits."
+        }
+      ]
+    },
+    {
+      "id": "saa10-cmp-cognito",
+      "title": "User pool or identity pool",
+      "chooseWhen": [
+        "Ask whether you need a signed-in user or AWS credentials."
+      ],
+      "purpose": "Picking the Cognito part.",
+      "options": [
+        {
+          "name": "User pool",
+          "what": "A user directory that signs people up and in and issues JSON web tokens.",
+          "chooseWhen": "An app, API Gateway or a load balancer must know who the user is.",
+          "dontChooseWhen": "The client must call AWS services with AWS credentials."
+        },
+        {
+          "name": "Identity pool",
+          "what": "Exchanges a trusted token, or a guest, for temporary AWS credentials with IAM roles.",
+          "chooseWhen": "The client calls AWS services directly.",
+          "dontChooseWhen": "You only need sign-up and sign-in."
+        }
+      ]
+    },
+    {
+      "id": "saa10-cmp-api-type",
+      "title": "REST, HTTP or WebSocket API",
+      "chooseWhen": [
+        "Ask which named feature the API must have."
+      ],
+      "purpose": "Picking the API Gateway type.",
+      "options": [
+        {
+          "name": "HTTP API",
+          "what": "Cheaper, fewer features, Regional only; IAM, Lambda and JWT authorisers.",
+          "chooseWhen": "A simple proxy with token checks is enough.",
+          "dontChooseWhen": "You need WAF, usage plans, caching or a private endpoint."
+        },
+        {
+          "name": "REST API",
+          "what": "Usage plans, API keys, request validation, caching, WAF and private or edge endpoints.",
+          "chooseWhen": "You need one of those features.",
+          "dontChooseWhen": "You need none of them and cost matters."
+        },
+        {
+          "name": "WebSocket API",
+          "what": "Two-way, stateful connections routed by messages.",
+          "chooseWhen": "The backend must push to clients.",
+          "dontChooseWhen": "Plain request and response is enough."
+        }
+      ]
+    },
+    {
+      "id": "saa10-cmp-capacity-mode",
+      "title": "DynamoDB on-demand or provisioned",
+      "chooseWhen": [
+        "Ask how predictable the traffic is."
+      ],
+      "purpose": "Picking the capacity mode.",
+      "options": [
+        {
+          "name": "On-demand",
+          "what": "Default and recommended: pay per request with no planning.",
+          "chooseWhen": "Traffic is unknown or jumps suddenly.",
+          "dontChooseWhen": "A steady, well-known load where setting capacity would cost less."
+        },
+        {
+          "name": "Provisioned",
+          "what": "You set RCU and WCU, billed used or not; auto scaling and reserved capacity apply.",
+          "chooseWhen": "Traffic is predictable and changes gradually.",
+          "dontChooseWhen": "Sudden spikes that auto scaling cannot follow."
+        }
+      ]
+    },
+    {
+      "id": "saa10-cmp-own-hardware",
+      "title": "Containers on your own hardware",
+      "chooseWhen": [
+        "Ask which orchestrator and how reliable the link to AWS is."
+      ],
+      "purpose": "Picking how to run containers on premises.",
+      "options": [
+        {
+          "name": "ECS Anywhere",
+          "what": "Your servers as ECS capacity, control plane in AWS; no load balancer integration.",
+          "chooseWhen": "ECS workloads that mostly process data or call outward.",
+          "dontChooseWhen": "You need load balancing through the service."
+        },
+        {
+          "name": "EKS Hybrid Nodes",
+          "what": "Your servers as nodes, control plane in AWS.",
+          "chooseWhen": "You have a reliable connection and want AWS to run the control plane.",
+          "dontChooseWhen": "The site is often disconnected."
+        },
+        {
+          "name": "EKS Anywhere",
+          "what": "Clusters you create and operate on your own infrastructure.",
+          "chooseWhen": "Sites are disconnected or intermittent.",
+          "dontChooseWhen": "You do not want to operate clusters."
+        },
+        {
+          "name": "EKS local clusters on Outposts",
+          "what": "Whole cluster on an Outpost.",
+          "chooseWhen": "You use Outposts and must survive losing the Region link.",
+          "dontChooseWhen": "You want to reuse servers you already own."
+        }
+      ]
+    },
+    {
+      "id": "saa10-cmp-table-changes",
+      "title": "Copying and reacting to DynamoDB changes",
+      "chooseWhen": [
+        "Ask whether you need a change feed or a copy in another Region."
+      ],
+      "purpose": "Picking streams or global tables.",
+      "options": [
+        {
+          "name": "DynamoDB Streams",
+          "what": "Ordered change log kept 24 hours, each record once; up to two consumers per shard.",
+          "chooseWhen": "A Lambda function reacts to each change.",
+          "dontChooseWhen": "Many consumers or long replay."
+        },
+        {
+          "name": "Kinesis Data Streams for DynamoDB",
+          "what": "Up to a year of retention and more consumers; may reorder or duplicate.",
+          "chooseWhen": "Several applications read and replay changes.",
+          "dontChooseWhen": "Strict order with no duplicates is needed."
+        },
+        {
+          "name": "Global table, eventual consistency",
+          "what": "Writable replicas, asynchronous, last writer wins.",
+          "chooseWhen": "Low latency writes in several Regions.",
+          "dontChooseWhen": "Reads must be current everywhere."
+        },
+        {
+          "name": "Global table, strong consistency",
+          "what": "Strong reads across three Regions with zero RPO.",
+          "chooseWhen": "No data may be lost and reads must be current.",
+          "dontChooseWhen": "You need TTL, transactions or local indexes."
+        }
+      ]
+    }
+  ],
+  "tryIt": {
+    "title": "Look around containers and serverless services",
+    "minutes": 10,
+    "steps": [
+      "Optional, and look only: create, change, run and delete nothing. Sign in to an account you control with rights to view these services.",
+      "In the ECS console, open a task definition if one exists. Find its containers, images, task role and task execution role.",
+      "In an ECS cluster, open a service if one exists and look at the desired task count and any auto scaling policy.",
+      "In ECR, open a repository and look at its lifecycle policy, scanning setting and image sizes.",
+      "In Lambda, open a function and note memory, timeout, ephemeral storage, concurrency and VPC settings.",
+      "In DynamoDB, open a table and note capacity mode, indexes, TTL, streams and point-in-time recovery.",
+      "In API Gateway, check whether an API is REST, HTTP or WebSocket and what authoriser its routes use.",
+      "In Step Functions, open a state machine if one exists, note its type and look at the graph without starting it.",
+      "In Cognito, open a user pool and note its feature plan and sign-in providers."
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "saa10-sc-01",
+      "text": "A media company lets users upload videos to Amazon S3 at unpredictable times, with long idle gaps. Each upload is transcoded by a tool in a container that works for about three hours. There should be no idle compute cost and no servers to patch."
+    },
+    {
+      "id": "saa10-sc-02",
+      "text": "A shop's checkout and its sales reports both run as Lambda functions in one account, and both connect to the same Amazon RDS for PostgreSQL database. During busy hours the database reports too many connections."
+    },
+    {
+      "id": "saa10-sc-03",
+      "text": "A Java function behind a booking API takes several seconds to answer its first request after a quiet spell. It uses no file system and little temporary storage, and the team wants no added charge."
+    },
+    {
+      "id": "saa10-sc-04",
+      "text": "A Node.js function serves a staff portal that everyone opens at 9 a.m. on weekdays. The first users wait while new environments start, and the business accepts extra cost to remove that wait."
+    },
+    {
+      "id": "saa10-sc-05",
+      "text": "A company has run one Amazon EKS cluster for well over a year without changing its Kubernetes version. The workload is the same as before, yet the hourly fee for the cluster is now six times higher."
+    },
+    {
+      "id": "saa10-sc-06",
+      "text": "A team runs all its pods on Amazon EKS with Fargate profiles. A new stateful workload, to stay on Kubernetes, needs its own Amazon EBS block volume for each pod."
+    },
+    {
+      "id": "saa10-sc-07",
+      "text": "A shipping company runs applications on servers aboard its vessels. A vessel can be without any link for days, and the crew's software team deploys with Kubernetes."
+    },
+    {
+      "id": "saa10-sc-08",
+      "text": "A hospital must keep patient processing on servers it already owns. It has a reliable private link to AWS and wants AWS to run the Kubernetes control plane."
+    },
+    {
+      "id": "saa10-sc-09",
+      "text": "An insurer processes each claim in steps across several AWS services, one of which pays money and must not be repeated by the workflow. Claims can stay open for weeks, and auditors review every step."
+    },
+    {
+      "id": "saa10-sc-10",
+      "text": "A toll system receives many thousands of passage events each second. Each needs three quick steps taking a few seconds in all, and running a step twice does no harm."
+    },
+    {
+      "id": "saa10-sc-11",
+      "text": "A table in provisioned mode must serve 300 strongly consistent reads each second, and every item is 6 KB."
+    },
+    {
+      "id": "saa10-sc-12",
+      "text": "A flash-sale table runs in provisioned mode with auto scaling. Sales start without warning, traffic jumps many times over within seconds, and requests are throttled during the first minutes."
+    },
+    {
+      "id": "saa10-sc-13",
+      "text": "A bank keeps account limits in DynamoDB and serves writes from three Regions. A read in any Region must reflect the latest committed write, and losing a Region must lose no data."
+    },
+    {
+      "id": "saa10-sc-14",
+      "text": "Every change to an orders table must be acted on. At first one function sends a receipt for each new order, reading from a feed that holds each change record once and keeps each order's changes in time order."
+    },
+    {
+      "id": "saa10-sc-15",
+      "text": "An internal web app runs behind an Application Load Balancer. Staff sign in through the company's SAML identity provider, and the developers want no login code in the app."
+    }
+  ],
+  "questions": [
+    {
+      "id": "saa10-001",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Lambda"
+      ],
+      "compares": "saa10-cmp-run-code",
+      "prompt": "Choose TWO: what the course or exam may still expect as the longest run of a function, and what AWS states today for default Lambda.",
+      "options": [
+        {
+          "id": "a",
+          "text": "An invocation can run for up to 30 minutes",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "An invocation stops after 5 minutes at most",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "An invocation can run for up to 90 minutes",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "An invocation stops after 15 minutes at most",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "An invocation stops after 29 seconds at most",
+          "correct": false
+        }
+      ],
+      "explanation": "The course answer is 15 minutes. AWS raised the limit for default Lambda to 30 minutes on 19 November 2026; the slides are older than the AWS page. Either way, a much longer job belongs elsewhere.\n\"An invocation stops after 5 minutes at most\" is wrong: five minutes is the limit of an Express workflow run, not of a function invocation.\n\"An invocation can run for up to 90 minutes\" is wrong: 90 minutes applies to certain asynchronous and event source invocations on Lambda Managed Instances, not to default Lambda.\n\"An invocation stops after 29 seconds at most\" is wrong: 29 seconds is the default integration timeout of a REST API, not the limit of a function.",
+      "simpleExplanation": "Older answer: 15 minutes. Today: 30 minutes on default Lambda. The slides are older than the AWS page.\n\"An invocation stops after 5 minutes at most\" is wrong: That is the Express workflow limit.\n\"An invocation can run for up to 90 minutes\" is wrong: That is only for Managed Instances.\n\"An invocation stops after 29 seconds at most\" is wrong: That is the API Gateway default.",
+      "simplePrompt": "How long can one Lambda run last? Choose the older course answer and today's answer for default Lambda.",
+      "sources": [
+        "https://aws.amazon.com/about-aws/whats-new/2026/11/aws-lambda-30-minute-ondemand-event-functions/",
+        "https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html",
+        "https://docs.aws.amazon.com/step-functions/latest/dg/choosing-workflow-type.html",
+        "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-execution-service-limits-table.html"
+      ]
+    },
+    {
+      "id": "saa10-002",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": true,
+      "difficulty": 3,
+      "tags": [
+        "Lambda"
+      ],
+      "compares": "saa10-cmp-concurrency",
+      "prompt": "Choose TWO: the course answer about the price of SnapStart, and what AWS states about it.",
+      "options": [
+        {
+          "id": "a",
+          "text": "It is charged for Java, Python and .NET alike",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "It carries no extra charge on Python runtimes only",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "It carries no extra charge on .NET runtimes only",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "It carries no extra charge on Java runtimes only",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "It is free for Java, Python and .NET alike",
+          "correct": true
+        }
+      ],
+      "explanation": "The course answer is that SnapStart is free for Java, Python and .NET. AWS states no extra charge for Java only: Python and .NET have paid to cache and restore snapshots ever since SnapStart reached them in November 2024. No price changed; the course material differs from AWS, so go by AWS.\n\"It is charged for Java, Python and .NET alike\" is wrong: Java carries no extra charge, so the three are not all billed.\n\"It carries no extra charge on Python runtimes only\" is wrong: Python pays for caching and restoring snapshots; the runtime without the extra charge is Java.\n\"It carries no extra charge on .NET runtimes only\" is wrong: .NET pays for caching and restoring snapshots; the runtime without the extra charge is Java.",
+      "simpleExplanation": "Course answer: free for all three. AWS: free for Java only; Python and .NET were never free. Go by AWS.\n\"It is charged for Java, Python and .NET alike\" is wrong: Java is not charged.\n\"It carries no extra charge on Python runtimes only\" is wrong: The free one is Java.\n\"It carries no extra charge on .NET runtimes only\" is wrong: The free one is Java.",
+      "simplePrompt": "What does SnapStart cost? Choose the course answer and what AWS states.",
+      "sources": [
+        "https://docs.aws.amazon.com/lambda/latest/dg/snapstart.html",
+        "https://aws.amazon.com/blogs/aws/aws-lambda-snapstart-for-python-and-net-functions-is-now-generally-available/"
+      ]
+    },
+    {
+      "id": "saa10-003",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "DynamoDB"
+      ],
+      "compares": "saa10-cmp-capacity-mode",
+      "prompt": "Choose TWO: what the course or exam may still expect as the usual capacity mode of a new table, and what AWS recommends today.",
+      "options": [
+        {
+          "id": "a",
+          "text": "On-demand mode, which needs a utilisation target",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Provisioned mode, as the default setting",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Provisioned mode, as the pick for spiky work",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "On-demand mode, as the default for most work",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "Provisioned mode, which adds capacity per request",
+          "correct": false
+        }
+      ],
+      "explanation": "The course presents provisioned mode as the default, with on-demand as the dearer option. AWS now states that on-demand is the default and recommended mode for most workloads, while provisioned mode still suits steady traffic. The slides are older than the AWS page.\n\"On-demand mode, which needs a utilisation target\" is wrong: a target utilisation belongs to auto scaling on provisioned capacity; on-demand needs no capacity planning.\n\"Provisioned mode, as the pick for spiky work\" is wrong: provisioned mode suits predictable traffic, while very sudden spikes favour on-demand.\n\"Provisioned mode, which adds capacity per request\" is wrong: provisioned mode bills for the capacity you set, used or not.",
+      "simpleExplanation": "Older answer: provisioned by default. Today: on-demand is the default. The slides are older than the AWS page.\n\"On-demand mode, which needs a utilisation target\" is wrong: On-demand has no target.\n\"Provisioned mode, as the pick for spiky work\" is wrong: Spiky traffic suits on-demand.\n\"Provisioned mode, which adds capacity per request\" is wrong: You pay for what you set.",
+      "simplePrompt": "For a new DynamoDB table, choose the older course answer and today's advice about the mode.",
+      "sources": [
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/capacity-mode.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/provisioned-capacity-mode.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/AutoScaling.html"
+      ]
+    },
+    {
+      "id": "saa10-004",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "ECS and EKS"
+      ],
+      "prompt": "A team starting today wants the least setup to run a web app from its container image. What should it use?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A deployment with the AWS Copilot CLI",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "An Amazon ECS Express Mode service",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "An AWS App Runner service",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A cluster with Amazon EKS Auto Mode",
+          "correct": false
+        }
+      ],
+      "explanation": "Amazon ECS Express Mode sets up a Fargate service, a load balancer and scaling from an image and two IAM roles.\n\"A deployment with the AWS Copilot CLI\" is wrong: the Copilot CLI reached its end of support on 12 June 2026.\n\"An AWS App Runner service\" is wrong: App Runner has been closed to new customers since 30 April 2026.\n\"A cluster with Amazon EKS Auto Mode\" is wrong: it still means running Kubernetes, which is far more setup than a single web app needs.",
+      "simpleExplanation": "ECS Express Mode builds the web service from an image.\n\"A deployment with the AWS Copilot CLI\" is wrong: Copilot support has ended.\n\"An AWS App Runner service\" is wrong: New customers cannot use it.\n\"A cluster with Amazon EKS Auto Mode\" is wrong: That means running Kubernetes.",
+      "simplePrompt": "A new team wants the easiest way to run a web app from a container image. What should it use?",
+      "sources": [
+        "https://docs.aws.amazon.com/apprunner/latest/dg/apprunner-availability-change.html",
+        "https://aws.amazon.com/about-aws/whats-new/2026/03/aws-service-availability/",
+        "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/express-service-overview.html",
+        "https://aws.amazon.com/blogs/containers/announcing-the-end-of-support-for-the-aws-copilot-cli/",
+        "https://docs.aws.amazon.com/eks/latest/userguide/automode.html"
+      ]
+    },
+    {
+      "id": "saa10-005",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "ECS and EKS"
+      ],
+      "prompt": "A team starting today wants AWS to turn an application's source code into container images and deploy them. What should it use?",
+      "options": [
+        {
+          "id": "a",
+          "text": "ECS Anywhere",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "AWS Transform MGN",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "AWS Transform",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "AWS App2Container",
+          "correct": false
+        }
+      ],
+      "explanation": "AWS Transform can containerise source code, publish the images to ECR and deploy them to ECS or EKS.\n\"ECS Anywhere\" is wrong: it registers your servers as capacity for ECS and does not turn an application into container images.\n\"AWS Transform MGN\" is wrong: AWS Transform MGN (formerly AWS Application Migration Service) replicates whole servers and launches them on AWS, which does not turn an application into container images.\n\"AWS App2Container\" is wrong: App2Container has been closed to new customers since 7 November 2025.",
+      "simpleExplanation": "AWS Transform builds containers from source code.\n\"ECS Anywhere\" is wrong: It does not build containers.\n\"AWS Transform MGN\" is wrong: It moves servers, not into containers.\n\"AWS App2Container\" is wrong: New customers cannot use it.",
+      "simplePrompt": "A new team wants AWS to make container images from source code and deploy them. What should it use?",
+      "sources": [
+        "https://docs.aws.amazon.com/app2container/latest/UserGuide/dotnet-modernization-tools-availability-change.html",
+        "https://docs.aws.amazon.com/app2container/latest/UserGuide/what-is-a2c.html",
+        "https://docs.aws.amazon.com/transform/latest/userguide/transform-containers.html",
+        "https://docs.aws.amazon.com/mgn/latest/ug/what-is-mgn.html",
+        "https://aws.amazon.com/application-migration-service/",
+        "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs-anywhere.html"
+      ]
+    },
+    {
+      "id": "perf-compute-003",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "ECS and EKS"
+      ],
+      "compares": "saa10-cmp-capacity",
+      "prompt": "A team wants containers that scale without provisioning or patching any EC2 instances. Which TWO options meet this?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Docker on EC2 in an Auto Scaling group",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Amazon ECS with the Fargate launch type",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Amazon ECS with the EC2 launch type",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Amazon EKS with Fargate profiles",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "Amazon EKS with self-managed EC2 nodes",
+          "correct": false
+        }
+      ],
+      "explanation": "Fargate supplies the compute for both ECS tasks and EKS pods, so there are no instances to manage.\n\"Docker on EC2 in an Auto Scaling group\" is wrong: the group adds instances, but installing and patching them stays with the team.\n\"Amazon ECS with the EC2 launch type\" is wrong: tasks run on instances that you manage in Auto Scaling groups.\n\"Amazon EKS with self-managed EC2 nodes\" is wrong: the instances are yours to provision, update and scale.",
+      "simpleExplanation": "Fargate runs the containers for ECS or EKS with no servers for you.\n\"Docker on EC2 in an Auto Scaling group\" is wrong: You still patch the servers.\n\"Amazon ECS with the EC2 launch type\" is wrong: You look after those servers.\n\"Amazon EKS with self-managed EC2 nodes\" is wrong: You look after those servers.",
+      "simplePrompt": "Containers must scale with no EC2 servers to set up or patch. Which two options work?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs-configuration.html",
+        "https://docs.aws.amazon.com/eks/latest/userguide/fargate.html",
+        "https://docs.aws.amazon.com/eks/latest/userguide/eks-compute.html"
+      ]
+    },
+    {
+      "id": "saa10-006",
+      "type": "matching",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "ECS and EKS"
+      ],
+      "compares": "saa10-cmp-capacity",
+      "prompt": "Match each way of supplying compute to Amazon ECS with the need it fits.",
+      "pairs": [
+        {
+          "left": "AWS Fargate",
+          "right": "Per-task billing with no instances to see"
+        },
+        {
+          "left": "ECS Managed Instances",
+          "right": "A chosen EC2 type that AWS patches for you"
+        },
+        {
+          "left": "EC2 instances you manage",
+          "right": "A custom machine image built by your team"
+        },
+        {
+          "left": "ECS Anywhere",
+          "right": "Servers that stay in your own data centre"
+        }
+      ],
+      "explanation": "Fargate is serverless and billed per task. ECS Managed Instances offer the full EC2 range while AWS provisions and patches it. Instances you manage allow a custom image. ECS Anywhere registers your own on-premises servers.",
+      "simpleExplanation": "Fargate: no servers, pay per task. Managed Instances: any EC2 type, AWS patches. Your own EC2: your own image. Anywhere: your own site.",
+      "simplePrompt": "Match each ECS compute choice to the need.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs-configuration.html",
+        "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ManagedInstances.html",
+        "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs-anywhere.html"
+      ]
+    },
+    {
+      "id": "perf-compute-017",
+      "type": "ordering",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Lambda"
+      ],
+      "compares": "saa10-cmp-concurrency",
+      "prompt": "Put the steps in order to configure provisioned concurrency on a stable alias.",
+      "steps": [
+        "Create an alias that points to the version",
+        "Configure provisioned concurrency on the alias",
+        "Publish a function version"
+      ],
+      "correctOrder": [
+        2,
+        0,
+        1
+      ],
+      "explanation": "Provisioned concurrency cannot be set on $LATEST, so publish a version first, point an alias at it, then configure the setting on that alias.",
+      "simpleExplanation": "Publish a version, make an alias for it, then set provisioned concurrency on the alias.",
+      "simplePrompt": "Order the steps to set this up on an alias.",
+      "sources": [
+        "https://docs.aws.amazon.com/lambda/latest/dg/provisioned-concurrency.html"
+      ]
+    },
+    {
+      "id": "saa10-007",
+      "type": "matching",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "API Gateway"
+      ],
+      "compares": "saa10-cmp-api-type",
+      "prompt": "Match each way of exposing a backend over the web with the need it fits.",
+      "pairs": [
+        {
+          "left": "HTTP API",
+          "right": "Low-cost routes that check JSON web tokens"
+        },
+        {
+          "left": "REST API",
+          "right": "A firewall in front and cached responses"
+        },
+        {
+          "left": "WebSocket API",
+          "right": "The backend pushes messages to clients"
+        },
+        {
+          "left": "Lambda function URL",
+          "right": "One function needs a plain HTTPS address"
+        }
+      ],
+      "explanation": "HTTP APIs are the cheaper, leaner option with built-in JWT authorisers. REST APIs add features such as AWS WAF and response caching. WebSocket APIs keep a two-way connection. A function URL is an HTTPS endpoint built into one function.",
+      "simpleExplanation": "HTTP API: cheap with token checks. REST API: extra features. WebSocket: two-way. Function URL: one function's own address.",
+      "simplePrompt": "Match each web front door to the need.",
+      "sources": [
+        "https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-vs-rest.html",
+        "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-websocket-api-overview.html",
+        "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-caching.html",
+        "https://docs.aws.amazon.com/lambda/latest/dg/urls-configuration.html"
+      ]
+    },
+    {
+      "id": "saa10-008",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Step Functions"
+      ],
+      "compares": "saa10-cmp-workflow",
+      "prompt": "Choose TWO statements that describe Step Functions Express workflows.",
+      "options": [
+        {
+          "id": "a",
+          "text": "Billing counts every state transition",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A run may last no longer than five minutes",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Steps may execute more than once",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "A run can pause for a callback token",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Full execution history is kept by design",
+          "correct": false
+        }
+      ],
+      "explanation": "Express workflows run for at most five minutes with at-least-once execution for asynchronous runs (synchronous runs are at-most-once), which fits high-volume work that is safe to repeat.\n\"Billing counts every state transition\" is wrong: that is how Standard is billed; Express bills by executions, duration and memory.\n\"A run can pause for a callback token\" is wrong: Express supports only the request-response pattern, so it cannot wait for a task token.\n\"Full execution history is kept by design\" is wrong: execution history is a feature of Standard workflows, chosen for auditable work.",
+      "simpleExplanation": "They are short, and in an asynchronous run a step may happen more than once.\n\"Billing counts every state transition\" is wrong: That is Standard pricing.\n\"A run can pause for a callback token\" is wrong: Only Standard can wait for a callback.\n\"Full execution history is kept by design\" is wrong: That is the Standard kind.",
+      "simplePrompt": "Which two things are true about Express workflows?",
+      "sources": [
+        "https://docs.aws.amazon.com/step-functions/latest/dg/choosing-workflow-type.html",
+        "https://docs.aws.amazon.com/step-functions/latest/dg/connect-to-resource.html"
+      ]
+    },
+    {
+      "id": "saa10-009",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "DynamoDB"
+      ],
+      "prompt": "Analysts must query a table with Athena without slowing it, and operators must be able to rewind it to any second of the past week. Which TWO steps achieve this?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Read the change log from DynamoDB Streams",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Export the table data to Amazon S3",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Turn on point-in-time recovery for the table",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Take an on-demand backup once each night",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Run Athena queries through a DAX cluster",
+          "correct": false
+        }
+      ],
+      "explanation": "Point-in-time recovery gives per-second restore points, and it is also required for export to S3, which uses no read capacity.\n\"Read the change log from DynamoDB Streams\" is wrong: the stream keeps changes for 24 hours and is not a restore or query feature.\n\"Take an on-demand backup once each night\" is wrong: a backup holds the table as it was at that moment, not at every second.\n\"Run Athena queries through a DAX cluster\" is wrong: DAX is an in-memory cache for application reads; analytics on exported data is done in S3.",
+      "simpleExplanation": "Turn on point-in-time recovery, then export to S3 for Athena.\n\"Read the change log from DynamoDB Streams\" is wrong: It lasts one day.\n\"Take an on-demand backup once each night\" is wrong: It only saves set moments.\n\"Run Athena queries through a DAX cluster\" is wrong: DAX is a cache.",
+      "simplePrompt": "Analysts need Athena without slowing the table. Operators need to go back to any second in the last week. Which two steps?",
+      "sources": [
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Point-in-time-recovery.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/S3DataExport.HowItWorks.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Backup-and-Restore.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Streams.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DAX.html"
+      ]
+    },
+    {
+      "id": "saa10-010",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Cognito"
+      ],
+      "compares": "saa10-cmp-cognito",
+      "prompt": "A mobile app's signed-in users hold JSON web tokens, and the app must call DynamoDB directly, each user seeing only their own items. Which TWO steps are needed?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Exchange the token through a Cognito identity pool",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Allow guest access in the identity pool",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Restrict the role with a LeadingKeys condition",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Filter the items inside the app after a Scan",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Send the sign-in token straight to DynamoDB",
+          "correct": false
+        }
+      ],
+      "explanation": "An identity pool swaps the sign-in token for temporary AWS credentials, and an IAM condition on dynamodb:LeadingKeys limits them to items whose partition key matches the user.\n\"Allow guest access in the identity pool\" is wrong: guest credentials are for people who have not signed in and are not tied to a user's own items.\n\"Filter the items inside the app after a Scan\" is wrong: the client could still read other users' data, because nothing in IAM stops it.\n\"Send the sign-in token straight to DynamoDB\" is wrong: DynamoDB calls are authorised with AWS credentials, which a sign-in token is not.",
+      "simpleExplanation": "Get temporary AWS keys from an identity pool and limit them to the user's own items.\n\"Allow guest access in the identity pool\" is wrong: Guests are not signed-in users.\n\"Filter the items inside the app after a Scan\" is wrong: It does not protect the data.\n\"Send the sign-in token straight to DynamoDB\" is wrong: A sign-in token is not an AWS key.",
+      "simplePrompt": "Signed-in app users hold JSON web tokens and call DynamoDB directly, seeing only their own items. Which two steps?",
+      "sources": [
+        "https://docs.aws.amazon.com/cognito/latest/developerguide/what-is-amazon-cognito.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/specifying-conditions.html",
+        "https://docs.aws.amazon.com/cognito/latest/developerguide/role-based-access-control.html"
+      ]
+    },
+    {
+      "id": "saa10-011",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "ECS and EKS"
+      ],
+      "compares": "saa10-cmp-capacity",
+      "prompt": "An ECS service needs four tasks that are never reclaimed, with further tasks running mostly at a discount. Which TWO settings in its capacity provider strategy achieve this?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A base of four on the FARGATE_SPOT provider",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A base of four on the FARGATE provider",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "A higher weight on the FARGATE_SPOT provider",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "A scheduled action that changes the task count",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "An Auto Scaling group provider for the base",
+          "correct": false
+        }
+      ],
+      "explanation": "A base on the FARGATE provider fixes the protected minimum, and a higher weight on FARGATE_SPOT sends most further tasks to discounted capacity.\n\"A base of four on the FARGATE_SPOT provider\" is wrong: Spot capacity can be reclaimed with a two-minute warning, so the minimum would not be protected.\n\"A scheduled action that changes the task count\" is wrong: it changes how many tasks run, not which capacity they land on.\n\"An Auto Scaling group provider for the base\" is wrong: one strategy cannot mix Fargate providers with Auto Scaling group providers.",
+      "simpleExplanation": "Set a base of four on normal Fargate and give Spot the bigger weight.\n\"A base of four on the FARGATE_SPOT provider\" is wrong: Spot can be taken back.\n\"A scheduled action that changes the task count\" is wrong: That changes numbers only.\n\"An Auto Scaling group provider for the base\" is wrong: They cannot be mixed.",
+      "simplePrompt": "Four tasks must never be taken back; extra ones should mostly be cheap. Which two settings?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/fargate-capacity-providers.html",
+        "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/service-auto-scaling.html"
+      ]
+    },
+    {
+      "id": "saa10-012",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "ECS and EKS"
+      ],
+      "prompt": "An ECS task on Fargate fails at startup: it may not read the Secrets Manager value named in its task definition. Where should that permission be added?",
+      "options": [
+        {
+          "id": "a",
+          "text": "To the task role that the application code uses",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "To the IAM user that registered the definition",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "To the repository policy of the ECR image",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "To the task execution role of the definition",
+          "correct": true
+        }
+      ],
+      "explanation": "The ECS or Fargate agent fetches secrets referenced by the task definition, using the task execution role.\n\"To the task role that the application code uses\" is wrong: that role serves calls made by the code inside the containers, which has not started yet.\n\"To the IAM user that registered the definition\" is wrong: the agent does not act with the permissions of the person who registered it.\n\"To the repository policy of the ECR image\" is wrong: a repository policy controls access to images, not to secrets.",
+      "simpleExplanation": "The agent that starts the task uses the execution role.\n\"To the task role that the application code uses\" is wrong: It is for the app's own calls.\n\"To the IAM user that registered the definition\" is wrong: Your own user is not used.\n\"To the repository policy of the ECR image\" is wrong: That is for images.",
+      "simplePrompt": "A Fargate task cannot start because it may not read a secret listed in its task definition. Where do you add the permission?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task_execution_IAM_role.html",
+        "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task-iam-roles.html",
+        "https://docs.aws.amazon.com/AmazonECR/latest/userguide/what-is-ecr.html"
+      ]
+    },
+    {
+      "id": "secure-workloads-015",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "ECS and EKS"
+      ],
+      "prompt": "Containers in several ECS services on Fargate read DynamoDB tables, and each service should get only what it needs. How should access be granted?",
+      "options": [
+        {
+          "id": "a",
+          "text": "One shared task execution role with table access",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A separate execution role for each task definition",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A separate task role for each task definition",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "An IAM user's access keys for each service",
+          "correct": false
+        }
+      ],
+      "explanation": "A task role gives the code in each task definition its own temporary credentials with a narrow policy.\n\"One shared task execution role with table access\" is wrong: the execution role is used by the agent to pull images, write logs and fetch secrets, not by the application.\n\"A separate execution role for each task definition\" is wrong: the execution role is used by the agent to start the task, not by the application code when it calls DynamoDB.\n\"An IAM user's access keys for each service\" is wrong: long-lived keys can leak and are not needed.",
+      "simpleExplanation": "Give each task definition its own task role.\n\"One shared task execution role with table access\" is wrong: That role is for the agent.\n\"A separate execution role for each task definition\" is wrong: That role is for the agent.\n\"An IAM user's access keys for each service\" is wrong: Long-term keys are risky.",
+      "simplePrompt": "Each ECS service needs only its own DynamoDB permissions. How do you give them?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task-iam-roles.html",
+        "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task_execution_IAM_role.html"
+      ]
+    },
+    {
+      "id": "saa10-013",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "ECS and EKS"
+      ],
+      "prompt": "Every task of an ECS service on Fargate must read and write the same files, which must survive task replacement and be reachable from several Availability Zones. Which storage fits?",
+      "options": [
+        {
+          "id": "a",
+          "text": "An FSx for Windows File Server volume",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "An Amazon EBS volume attached to each task",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "An Amazon EFS file system mounted by the tasks",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "The ephemeral storage of each task, raised to 200 GiB",
+          "correct": false
+        }
+      ],
+      "explanation": "An EFS volume is persistent shared storage for tasks across Availability Zones.\n\"An FSx for Windows File Server volume\" is wrong: such volumes work with Windows tasks on EC2 only, not on Fargate.\n\"An Amazon EBS volume attached to each task\" is wrong: volumes attached to service-managed tasks are ephemeral.\n\"The ephemeral storage of each task, raised to 200 GiB\" is wrong: it belongs to one task and is not persistent.",
+      "simpleExplanation": "EFS is shared and lasting.\n\"An FSx for Windows File Server volume\" is wrong: Fargate cannot use it.\n\"An Amazon EBS volume attached to each task\" is wrong: The data is not kept.\n\"The ephemeral storage of each task, raised to 200 GiB\" is wrong: It vanishes with the task.",
+      "simplePrompt": "All Fargate tasks must share files that stay after tasks are replaced, across zones. Which storage?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/using_data_volumes.html",
+        "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/fargate-task-storage.html"
+      ]
+    },
+    {
+      "id": "saa10-014",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "ECS and EKS"
+      ],
+      "compares": "saa10-cmp-capacity",
+      "prompt": "An ECS service on EC2 instances scales out, but the new tasks stay pending because every instance is full. What should be added?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Dynamic host port mapping on the load balancer",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Step scaling on the service in place of target tracking",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A higher maximum task count in service auto scaling",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Managed scaling on the Auto Scaling group capacity provider",
+          "correct": true
+        }
+      ],
+      "explanation": "Cluster auto scaling adds instances through a capacity provider, while service auto scaling only changes how many tasks are wanted.\n\"Dynamic host port mapping on the load balancer\" is wrong: it lets tasks share a host's ports but adds no capacity.\n\"Step scaling on the service in place of target tracking\" is wrong: it is another way to change the task count and adds no instances.\n\"A higher maximum task count in service auto scaling\" is wrong: it asks for more tasks, which still have nowhere to run.",
+      "simpleExplanation": "Let the cluster add more instances.\n\"Dynamic host port mapping on the load balancer\" is wrong: It adds no room.\n\"Step scaling on the service in place of target tracking\" is wrong: It only changes task numbers.\n\"A higher maximum task count in service auto scaling\" is wrong: More tasks, still no room.",
+      "simplePrompt": "New ECS tasks wait because the EC2 instances are full. What do you add?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/cluster-auto-scaling.html",
+        "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/service-auto-scaling.html",
+        "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/service-load-balancing.html"
+      ]
+    },
+    {
+      "id": "saa10-015",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "ECS and EKS"
+      ],
+      "prompt": "An ECR repository fills with old images, and storage cost keeps rising. What removes images that match age or count rules without a custom script?",
+      "options": [
+        {
+          "id": "a",
+          "text": "ECR enhanced scanning",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "An ECR lifecycle policy",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "ECR replication rules",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "An ECR pull through cache rule",
+          "correct": false
+        }
+      ],
+      "explanation": "ECR lifecycle policies expire or archive images by rules, which can be previewed first.\n\"ECR enhanced scanning\" is wrong: it finds vulnerabilities in packages and does not delete images.\n\"ECR replication rules\" is wrong: replication copies images to other Regions or accounts, adding storage.\n\"An ECR pull through cache rule\" is wrong: it syncs images in from an upstream registry and does not remove old ones.",
+      "simpleExplanation": "A lifecycle policy cleans up by rule.\n\"ECR enhanced scanning\" is wrong: It only checks safety.\n\"ECR replication rules\" is wrong: It makes more copies.\n\"An ECR pull through cache rule\" is wrong: It brings images in.",
+      "simplePrompt": "Old container images pile up in ECR. What deletes them by rules, with no script?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonECR/latest/userguide/LifecyclePolicies.html",
+        "https://docs.aws.amazon.com/AmazonECR/latest/userguide/image-scanning.html",
+        "https://docs.aws.amazon.com/AmazonECR/latest/userguide/what-is-ecr.html",
+        "https://docs.aws.amazon.com/AmazonECR/latest/userguide/pull-through-cache.html"
+      ]
+    },
+    {
+      "id": "saa10-016",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "ECS and EKS"
+      ],
+      "compares": "saa10-cmp-own-hardware",
+      "statement": "An ECS Anywhere service on your own servers can be attached to an Application Load Balancer through the service's load balancer settings.",
+      "answer": false,
+      "explanation": "False. External instances do not support load balancer integration, awsvpc networking or capacity providers, which is why ECS Anywhere suits outbound or data-processing work.",
+      "simpleExplanation": "False. ECS Anywhere cannot use the service load balancer settings.",
+      "simplePrompt": "ECS Anywhere services can use a load balancer through the service settings.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs-anywhere.html"
+      ]
+    },
+    {
+      "id": "saa10-017",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "ECS and EKS"
+      ],
+      "compares": "saa10-cmp-orchestrator",
+      "prompt": "Pods on an EKS managed node group need their own IAM roles, and the team does not want to set up an OIDC provider. What should they use?",
+      "options": [
+        {
+          "id": "a",
+          "text": "IAM roles for service accounts",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "EKS Pod Identity associations",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "EKS access entries for each pod's IAM role",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "The node IAM role, shared by the pods",
+          "correct": false
+        }
+      ],
+      "explanation": "EKS Pod Identity gives pods IAM roles without setting up OIDC providers.\n\"IAM roles for service accounts\" is wrong: this alternative is based on OIDC, so the provider would have to be set up.\n\"EKS access entries for each pod's IAM role\" is wrong: an access entry gives an IAM identity permissions in the Kubernetes API and does not give a pod a role for AWS calls.\n\"The node IAM role, shared by the pods\" is wrong: pods on a node would draw on the same permissions instead of having their own roles.",
+      "simpleExplanation": "Pod Identity gives each pod a role.\n\"IAM roles for service accounts\" is wrong: It needs OIDC.\n\"EKS access entries for each pod's IAM role\" is wrong: It lets identities into Kubernetes, not pods into AWS.\n\"The node IAM role, shared by the pods\" is wrong: Pods would share one role.",
+      "simplePrompt": "EKS pods need their own IAM roles with no OIDC provider setup. What do you use?",
+      "sources": [
+        "https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html",
+        "https://docs.aws.amazon.com/eks/latest/userguide/access-entries.html"
+      ]
+    },
+    {
+      "id": "saa10-018",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Lambda"
+      ],
+      "compares": "saa10-cmp-run-code",
+      "prompt": "A function needs about 3 GB of machine learning libraries, and the team wants to keep it on Lambda. How should it be packaged?",
+      "options": [
+        {
+          "id": "a",
+          "text": "As a zip file uploaded by way of Amazon S3",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "As a Lambda extension added to a zip package",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "As a container image stored in Amazon ECR",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "As a zip file with the libraries in five layers",
+          "correct": false
+        }
+      ],
+      "explanation": "Container image functions can be up to 10 GB, while a zip package with its layers stops at 250 MB unzipped.\n\"As a zip file uploaded by way of Amazon S3\" is wrong: S3 allows a larger upload than direct upload, but the unzipped limit stays 250 MB.\n\"As a Lambda extension added to a zip package\" is wrong: extensions count towards the same 250 MB unzipped limit as the function.\n\"As a zip file with the libraries in five layers\" is wrong: the package and its layers together are limited to 250 MB unzipped.",
+      "simpleExplanation": "Use a container image; zip packages are too small.\n\"As a zip file uploaded by way of Amazon S3\" is wrong: Still too big once unzipped.\n\"As a Lambda extension added to a zip package\" is wrong: Extensions share the same limit.\n\"As a zip file with the libraries in five layers\" is wrong: Layers do not raise the limit.",
+      "simplePrompt": "A function needs 3 GB of libraries and must stay on Lambda. How do you package it?",
+      "sources": [
+        "https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html",
+        "https://docs.aws.amazon.com/lambda/latest/dg/lambda-extensions.html",
+        "https://docs.aws.amazon.com/lambda/latest/dg/images-create.html"
+      ]
+    },
+    {
+      "id": "saa10-019",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Lambda"
+      ],
+      "prompt": "After retries are used up, the team needs a queue to receive an invocation record holding the failed event and the function's response. What should they configure?",
+      "options": [
+        {
+          "id": "a",
+          "text": "An on-failure destination on the function",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "A lower number of retry attempts",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A longer maximum age for queued events",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A dead-letter queue on the function",
+          "correct": false
+        }
+      ],
+      "explanation": "An on-failure destination receives an invocation record, which carries details as well as the event.\n\"A lower number of retry attempts\" is wrong: it only changes how often Lambda tries again and sends nothing anywhere.\n\"A longer maximum age for queued events\" is wrong: it changes how long Lambda keeps retrying throttled events and sends nothing anywhere.\n\"A dead-letter queue on the function\" is wrong: it receives the event with a few attributes (request ID, error code and message), not an invocation record with the function's response.",
+      "simpleExplanation": "A failure destination sends the event and the details.\n\"A lower number of retry attempts\" is wrong: It sends nothing.\n\"A longer maximum age for queued events\" is wrong: It sends nothing.\n\"A dead-letter queue on the function\" is wrong: It does not send the response.",
+      "simplePrompt": "For async calls, a queue must get the failed event and the function's response. What do you set up?",
+      "sources": [
+        "https://docs.aws.amazon.com/lambda/latest/dg/invocation-async-retain-records.html",
+        "https://docs.aws.amazon.com/lambda/latest/dg/invocation-async-error-handling.html"
+      ]
+    },
+    {
+      "id": "saa10-020",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Lambda"
+      ],
+      "prompt": "A function attached to your VPC reaches a private database but can no longer call a payment company's public API. What fixes this?",
+      "options": [
+        {
+          "id": "a",
+          "text": "An interface endpoint for the Lambda service",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A gateway VPC endpoint for Amazon S3",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Public subnets with a route to an internet gateway",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Private subnets with a route to a NAT gateway",
+          "correct": true
+        }
+      ],
+      "explanation": "A VPC-attached function has internet access only if the VPC provides it, through private subnets that route to a NAT gateway.\n\"An interface endpoint for the Lambda service\" is wrong: it lets resources in a VPC invoke Lambda privately and gives the function no path to a public API.\n\"A gateway VPC endpoint for Amazon S3\" is wrong: gateway endpoints connect a VPC to Amazon S3 or DynamoDB, not to another company's API.\n\"Public subnets with a route to an internet gateway\" is wrong: a public subnet alone does not give a function internet access.",
+      "simpleExplanation": "Use private subnets that go out through a NAT gateway.\n\"An interface endpoint for the Lambda service\" is wrong: It is for calling Lambda.\n\"A gateway VPC endpoint for Amazon S3\" is wrong: It only reaches AWS storage services.\n\"Public subnets with a route to an internet gateway\" is wrong: A public subnet is not enough.",
+      "simplePrompt": "A function in your VPC reaches the database but not a public API. What fixes it?",
+      "sources": [
+        "https://docs.aws.amazon.com/lambda/latest/dg/configuration-vpc-internet.html",
+        "https://docs.aws.amazon.com/lambda/latest/dg/configuration-vpc-endpoints.html",
+        "https://docs.aws.amazon.com/vpc/latest/privatelink/gateway-endpoints.html"
+      ]
+    },
+    {
+      "id": "saa10-021",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Serverless design"
+      ],
+      "prompt": "A mobile app uploads videos of up to 500 MB. The current design posts them to API Gateway, and large ones fail. What should the app do instead?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Turn on response streaming for the REST method",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Post to a Lambda function URL in place of the API",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Send the files to an HTTP API rather than a REST API",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Upload to Amazon S3 with a presigned URL",
+          "correct": true
+        }
+      ],
+      "explanation": "A presigned URL lets the client upload straight to S3, avoiding the API Gateway and Lambda payload limits.\n\"Turn on response streaming for the REST method\" is wrong: streaming enlarges what comes back to the client, not what is uploaded.\n\"Post to a Lambda function URL in place of the API\" is wrong: a synchronous Lambda request is limited to 6 MB.\n\"Send the files to an HTTP API rather than a REST API\" is wrong: both API types share the 10 MB payload maximum.",
+      "simpleExplanation": "Upload straight to S3 with a temporary link.\n\"Turn on response streaming for the REST method\" is wrong: It is for replies.\n\"Post to a Lambda function URL in place of the API\" is wrong: Still too small.\n\"Send the files to an HTTP API rather than a REST API\" is wrong: Same limit.",
+      "simplePrompt": "Large video uploads through API Gateway fail. What should the app do?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/PresignedUrlUploadObject.html",
+        "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-execution-service-limits-table.html",
+        "https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html",
+        "https://docs.aws.amazon.com/apigateway/latest/developerguide/response-transfer-mode.html"
+      ]
+    },
+    {
+      "id": "perf-database-002",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "DynamoDB"
+      ],
+      "prompt": "A read-heavy application on DynamoDB needs microsecond responses for repeated, eventually consistent reads with minimal code change. What should be added?",
+      "options": [
+        {
+          "id": "a",
+          "text": "An ElastiCache cluster with cache code",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A DynamoDB Accelerator cluster",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Strongly consistent reads on the table",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A global table in a second Region",
+          "correct": false
+        }
+      ],
+      "explanation": "DAX is an in-memory cache that is API compatible with DynamoDB, so existing code needs little change.\n\"An ElastiCache cluster with cache code\" is wrong: the application would need its own caching logic, which is more change.\n\"Strongly consistent reads on the table\" is wrong: they cost twice as much and add no cache.\n\"A global table in a second Region\" is wrong: global tables replicate data across Regions and are not an in-memory cache.",
+      "simpleExplanation": "DAX caches reads and works with the same API.\n\"An ElastiCache cluster with cache code\" is wrong: More code to write.\n\"Strongly consistent reads on the table\" is wrong: No cache, and dearer.\n\"A global table in a second Region\" is wrong: That is for other Regions.",
+      "simplePrompt": "Repeated DynamoDB reads must answer in microseconds, with little code change. What do you add?",
+      "sources": [
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DAX.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/V2globaltables_HowItWorks.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.ReadConsistency.html"
+      ]
+    },
+    {
+      "id": "saa10-022",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "DynamoDB"
+      ],
+      "statement": "An application whose reads must all be strongly consistent, and which mostly writes, is a poor fit for DAX.",
+      "answer": true,
+      "explanation": "True. AWS states that DAX is not suited to applications that need strongly consistent reads or that are write-heavy; its gain is for repeated eventually consistent reads.",
+      "simpleExplanation": "True. DAX helps repeated reads that may be slightly behind, not this case.",
+      "simplePrompt": "If reads must be strongly consistent and the app mostly writes, DAX does not suit it.",
+      "sources": [
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DAX.html"
+      ]
+    },
+    {
+      "id": "saa10-023",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 1,
+      "tags": [
+        "DynamoDB"
+      ],
+      "statement": "An item whose TTL time has passed can still be returned by a query for a while.",
+      "answer": true,
+      "explanation": "True. TTL deletes expired items typically within a few days and without using write throughput, so queries should filter them out.",
+      "simpleExplanation": "True. Deleting is not instant, so filter old items.",
+      "simplePrompt": "A query may still return an item after its expiry time.",
+      "sources": [
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/TTL.html"
+      ]
+    },
+    {
+      "id": "perf-database-010",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "DynamoDB"
+      ],
+      "prompt": "A live table has customerId as its partition key. A new feature must find items by orderStatus without scanning. What should be added?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A DynamoDB stream that records each status",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A sort key named orderStatus on the table",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A global secondary index on orderStatus",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "A local secondary index on orderStatus",
+          "correct": false
+        }
+      ],
+      "explanation": "A global secondary index can use a different partition key and can be added to an existing table.\n\"A DynamoDB stream that records each status\" is wrong: a stream is a change log for consumers and is not a way to query items by another key.\n\"A sort key named orderStatus on the table\" is wrong: a lookup would still be by customerId first, not by status alone.\n\"A local secondary index on orderStatus\" is wrong: it keeps the table's partition key and must be created together with the table.",
+      "simpleExplanation": "Add a global secondary index on orderStatus.\n\"A DynamoDB stream that records each status\" is wrong: A change log is not a query.\n\"A sort key named orderStatus on the table\" is wrong: You still need the customer.\n\"A local secondary index on orderStatus\" is wrong: Wrong key, and too late.",
+      "simplePrompt": "A table is keyed by customerId. Items must now be found by orderStatus with no scan. What do you add?",
+      "sources": [
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/SecondaryIndexes.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.CoreComponents.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Streams.html"
+      ]
+    },
+    {
+      "id": "saa10-024",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "API Gateway"
+      ],
+      "compares": "saa10-cmp-api-type",
+      "prompt": "An internal API must be callable only from inside the company's VPCs and from its offices over Direct Connect. Which choice meets this?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A private HTTP API with a resource policy",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "An edge-optimised REST API with a custom domain",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A Regional REST API that requires API keys",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A private REST API with an interface endpoint",
+          "correct": true
+        }
+      ],
+      "explanation": "A private REST API is called through an interface endpoint, also from on premises over Direct Connect, with access restricted by policies.\n\"A private HTTP API with a resource policy\" is wrong: HTTP APIs offer only Regional endpoints and have no resource policies.\n\"An edge-optimised REST API with a custom domain\" is wrong: it is built to serve widely spread internet clients through CloudFront locations.\n\"A Regional REST API that requires API keys\" is wrong: it remains reachable from the internet, and API keys are not authorisation.",
+      "simpleExplanation": "Use a private REST API.\n\"A private HTTP API with a resource policy\" is wrong: HTTP APIs cannot be private.\n\"An edge-optimised REST API with a custom domain\" is wrong: It is for public users.\n\"A Regional REST API that requires API keys\" is wrong: Still public.",
+      "simplePrompt": "An API must be reachable only from your VPCs and offices over Direct Connect. What do you choose?",
+      "sources": [
+        "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-private-apis.html",
+        "https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-vs-rest.html",
+        "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-api-usage-plans.html",
+        "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-api-endpoint-types.html"
+      ]
+    },
+    {
+      "id": "saa10-025",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "API Gateway"
+      ],
+      "compares": "saa10-cmp-api-type",
+      "prompt": "A company sells its API to partners and must give each one its own request rate and monthly quota. What should it set up?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Stage caching with a longer TTL on a REST API",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A JWT authoriser for each partner on an HTTP API",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A higher account throttle limit for the Region",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Usage plans with API keys on a REST API",
+          "correct": true
+        }
+      ],
+      "explanation": "REST usage plans with API keys set per-customer throttling rates and quotas.\n\"Stage caching with a longer TTL on a REST API\" is wrong: caching reduces backend calls and limits no caller.\n\"A JWT authoriser for each partner on an HTTP API\" is wrong: it checks who is calling but sets no quota per caller.\n\"A higher account throttle limit for the Region\" is wrong: that limit is shared by the account's APIs and is not per partner.",
+      "simpleExplanation": "REST API usage plans with keys.\n\"Stage caching with a longer TTL on a REST API\" is wrong: It limits nobody.\n\"A JWT authoriser for each partner on an HTTP API\" is wrong: It only checks identity.\n\"A higher account throttle limit for the Region\" is wrong: It is shared by all.",
+      "simplePrompt": "Each partner needs its own rate limit and monthly quota on your API. What do you set up?",
+      "sources": [
+        "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-api-usage-plans.html",
+        "https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-vs-rest.html",
+        "https://docs.aws.amazon.com/apigateway/latest/developerguide/limits.html",
+        "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-caching.html"
+      ]
+    },
+    {
+      "id": "secure-workloads-011",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Cognito"
+      ],
+      "compares": "saa10-cmp-cognito",
+      "prompt": "A mobile app uses API Gateway and Lambda. Customers must register with email or a social account, and calls without a valid token must be rejected. Which solution takes the least effort?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A DynamoDB password table and a Lambda authoriser",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A Cognito identity pool and IAM authorisation",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "An IAM Identity Center user for each customer",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A Cognito user pool and a Cognito authoriser",
+          "correct": true
+        }
+      ],
+      "explanation": "A user pool handles sign-up, social sign-in and tokens, and a REST API has a built-in authoriser for it.\n\"A DynamoDB password table and a Lambda authoriser\" is wrong: the team would have to build and protect the whole sign-in system.\n\"A Cognito identity pool and IAM authorisation\" is wrong: an identity pool hands out AWS credentials and does not itself provide sign-up with email.\n\"An IAM Identity Center user for each customer\" is wrong: IAM Identity Center (formerly AWS Single Sign-On) connects workforce users, not the customers of an app.",
+      "simpleExplanation": "A Cognito user pool plus the API's Cognito authoriser.\n\"A DynamoDB password table and a Lambda authoriser\" is wrong: You would build it all.\n\"A Cognito identity pool and IAM authorisation\" is wrong: It does not register users.\n\"An IAM Identity Center user for each customer\" is wrong: It is for staff.",
+      "simplePrompt": "App users register with email or social accounts, and the API must reject calls without a token. What is easiest?",
+      "sources": [
+        "https://docs.aws.amazon.com/cognito/latest/developerguide/what-is-amazon-cognito.html",
+        "https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-identity-federation.html",
+        "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-integrate-with-cognito.html",
+        "https://docs.aws.amazon.com/singlesignon/latest/userguide/what-is.html"
+      ]
+    },
+    {
+      "id": "saa10-026",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Step Functions"
+      ],
+      "compares": "saa10-cmp-workflow",
+      "prompt": "A purchase flow across several AWS services waits up to three days for a manager's approval, and staff want to see each run on a diagram. What should drive it?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A Standard workflow that waits on a task token",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "An Express workflow that waits on a task token",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A queue whose messages stay hidden meanwhile",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A Lambda function that polls until approval",
+          "correct": false
+        }
+      ],
+      "explanation": "A Standard workflow can run up to a year, pause on a task token until the approval arrives, and shows its state visually.\n\"An Express workflow that waits on a task token\" is wrong: Express runs last at most five minutes and do not support task tokens.\n\"A queue whose messages stay hidden meanwhile\" is wrong: a queue holds messages but does not orchestrate the steps or show a diagram.\n\"A Lambda function that polls until approval\" is wrong: one invocation on default Lambda lasts at most 30 minutes.",
+      "simpleExplanation": "A Standard workflow can wait for the callback.\n\"An Express workflow that waits on a task token\" is wrong: Express cannot wait.\n\"A queue whose messages stay hidden meanwhile\" is wrong: It is not a workflow.\n\"A Lambda function that polls until approval\" is wrong: It times out.",
+      "simplePrompt": "A flow over many services waits days for approval, with a visual view. What runs it?",
+      "sources": [
+        "https://docs.aws.amazon.com/step-functions/latest/dg/choosing-workflow-type.html",
+        "https://docs.aws.amazon.com/step-functions/latest/dg/connect-to-resource.html",
+        "https://docs.aws.amazon.com/lambda/latest/dg/durable-step-functions.html",
+        "https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html",
+        "https://docs.aws.amazon.com/decision-guides/latest/sns-or-sqs-or-eventbridge/sns-or-sqs-or-eventbridge.html"
+      ]
+    },
+    {
+      "id": "saa10-027",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Serverless design"
+      ],
+      "prompt": "A team wants to set one scaling strategy across an application's ECS service, DynamoDB table and Aurora replicas, instead of one policy per resource. What should they use?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Amazon EC2 Auto Scaling group policies",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "ECS cluster auto scaling settings",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Application Auto Scaling policies",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "AWS Auto Scaling with a scaling plan",
+          "correct": true
+        }
+      ],
+      "explanation": "AWS Auto Scaling scaling plans manage scaling for groups of related resources with dynamic scaling, and predictive scaling for EC2 Auto Scaling groups.\n\"Amazon EC2 Auto Scaling group policies\" is wrong: they scale groups of instances, not DynamoDB tables or ECS task counts.\n\"ECS cluster auto scaling settings\" is wrong: they add or remove the cluster's EC2 instances.\n\"Application Auto Scaling policies\" is wrong: it scales each resource individually rather than through one plan.",
+      "simpleExplanation": "A scaling plan covers related resources together.\n\"Amazon EC2 Auto Scaling group policies\" is wrong: Only instances.\n\"ECS cluster auto scaling settings\" is wrong: Only cluster servers.\n\"Application Auto Scaling policies\" is wrong: One resource at a time.",
+      "simplePrompt": "One strategy should cover an ECS service, a DynamoDB table and Aurora replicas together, not one policy each. What do you use?",
+      "sources": [
+        "https://docs.aws.amazon.com/autoscaling/plans/userguide/what-is-a-scaling-plan.html",
+        "https://docs.aws.amazon.com/autoscaling/application/userguide/what-is-application-auto-scaling.html",
+        "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/cluster-auto-scaling.html"
+      ]
+    },
+    {
+      "id": "saa10-045",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "ECS and EKS"
+      ],
+      "compares": "saa10-cmp-orchestrator",
+      "statement": "Amazon EKS charges its hourly cluster fee only for clusters that use Auto Mode.",
+      "answer": false,
+      "explanation": "False. EKS charges an hourly fee for each cluster, on top of compute, and the rate depends on whether the version is in standard or extended support.",
+      "simpleExplanation": "False. Every EKS cluster pays the hourly fee.",
+      "simplePrompt": "Only EKS clusters with Auto Mode pay the hourly cluster fee.",
+      "sources": [
+        "https://aws.amazon.com/eks/pricing/",
+        "https://docs.aws.amazon.com/eks/latest/userguide/automode.html"
+      ]
+    },
+    {
+      "id": "perf-compute-016",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Serverless design"
+      ],
+      "compares": "saa10-cmp-run-code",
+      "scenarioId": "saa10-sc-01",
+      "prompt": "Which design fits?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Run the transcoder as one step of a Lambda durable function",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Run an ECS service that polls the bucket for new files",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Have EventBridge start an ECS task on Fargate for each upload",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Trigger a Lambda function from S3 that runs the transcoder",
+          "correct": false
+        }
+      ],
+      "explanation": "EventBridge can start a Fargate task for each event; it runs as long as needed and nothing runs in between.\n\"Run the transcoder as one step of a Lambda durable function\" is wrong: the whole execution may last up to a year, but each invocation is still limited to the function timeout.\n\"Run an ECS service that polls the bucket for new files\" is wrong: a service keeps its tasks running through the idle gaps, so compute is paid for with no work.\n\"Trigger a Lambda function from S3 that runs the transcoder\" is wrong: one invocation lasts at most 30 minutes on default Lambda and 90 on Managed Instances.",
+      "simpleExplanation": "Each upload starts a Fargate task, which stops when done.\n\"Run the transcoder as one step of a Lambda durable function\" is wrong: Each run of the function is still time limited.\n\"Run an ECS service that polls the bucket for new files\" is wrong: It pays for idle time.\n\"Trigger a Lambda function from S3 that runs the transcoder\" is wrong: A function stops too soon.",
+      "simplePrompt": "Which design should they use?",
+      "sources": [
+        "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-targets.html",
+        "https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html",
+        "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/scheduling_tasks.html",
+        "https://docs.aws.amazon.com/lambda/latest/dg/durable-basic-concepts.html"
+      ]
+    },
+    {
+      "id": "perf-database-004",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Lambda"
+      ],
+      "compares": "saa10-cmp-concurrency",
+      "scenarioId": "saa10-sc-02",
+      "prompt": "What fixes the connection errors with the least code change?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Give each function a longer timeout and more memory",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Turn on provisioned concurrency for both of the functions",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Put Amazon RDS Proxy between the functions and the database",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Turn on a Multi-AZ standby for the Amazon RDS database",
+          "correct": false
+        }
+      ],
+      "explanation": "RDS Proxy pools and shares connections, so many function copies do not each open their own against the database.\n\"Give each function a longer timeout and more memory\" is wrong: neither setting reduces the number of open connections.\n\"Turn on provisioned concurrency for both of the functions\" is wrong: it keeps environments ready but does not share database connections.\n\"Turn on a Multi-AZ standby for the Amazon RDS database\" is wrong: a standby provides failover support and does not pool or share connections.",
+      "simpleExplanation": "A proxy shares a small set of connections among many functions.\n\"Give each function a longer timeout and more memory\" is wrong: Connections stay the same.\n\"Turn on provisioned concurrency for both of the functions\" is wrong: It does not share connections.\n\"Turn on a Multi-AZ standby for the Amazon RDS database\" is wrong: It is for failover.",
+      "simplePrompt": "What stops the connection errors with little code change?",
+      "sources": [
+        "https://docs.aws.amazon.com/lambda/latest/dg/services-rds.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZSingleStandby.html",
+        "https://docs.aws.amazon.com/lambda/latest/dg/provisioned-concurrency.html"
+      ]
+    },
+    {
+      "id": "saa10-028",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Lambda"
+      ],
+      "compares": "saa10-cmp-concurrency",
+      "scenarioId": "saa10-sc-02",
+      "prompt": "How can checkout always get Lambda concurrency, however busy the reports get, without extra charge?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Turn on SnapStart for the checkout function",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Give the checkout function more memory",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Set provisioned concurrency on the reports function",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Set reserved concurrency on the checkout function",
+          "correct": true
+        }
+      ],
+      "explanation": "Reserved concurrency sets aside part of the account's concurrency for one function, at no extra charge, and also caps that function. It does not reserve database connections.\n\"Turn on SnapStart for the checkout function\" is wrong: it shortens startup and sets nothing aside.\n\"Give the checkout function more memory\" is wrong: memory adds CPU power and sets no concurrency aside.\n\"Set provisioned concurrency on the reports function\" is wrong: it is billed extra and warms the reports, which protects nothing for checkout.",
+      "simpleExplanation": "Reserve some concurrency for checkout.\n\"Turn on SnapStart for the checkout function\" is wrong: It only speeds starting.\n\"Give the checkout function more memory\" is wrong: It reserves nothing.\n\"Set provisioned concurrency on the reports function\" is wrong: It costs money and helps the wrong one.",
+      "simplePrompt": "How do you make sure checkout can always get Lambda concurrency, at no extra cost?",
+      "sources": [
+        "https://docs.aws.amazon.com/lambda/latest/dg/configuration-concurrency.html",
+        "https://docs.aws.amazon.com/lambda/latest/dg/provisioned-concurrency.html",
+        "https://docs.aws.amazon.com/lambda/latest/dg/snapstart.html",
+        "https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html"
+      ]
+    },
+    {
+      "id": "saa10-029",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Lambda"
+      ],
+      "compares": "saa10-cmp-concurrency",
+      "scenarioId": "saa10-sc-03",
+      "prompt": "What should they enable?",
+      "options": [
+        {
+          "id": "a",
+          "text": "The arm64 architecture for the function",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "SnapStart on published versions",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Reserved concurrency for the function",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Provisioned concurrency on an alias",
+          "correct": false
+        }
+      ],
+      "explanation": "SnapStart restores a snapshot of an initialised environment and carries no extra charge on Java.\n\"The arm64 architecture for the function\" is wrong: it changes the processor the code runs on, and a new environment still has to initialise.\n\"Reserved concurrency for the function\" is wrong: it guarantees and caps capacity without initialising environments in advance.\n\"Provisioned concurrency on an alias\" is wrong: it avoids cold starts but is billed additionally.",
+      "simpleExplanation": "SnapStart, free on Java.\n\"The arm64 architecture for the function\" is wrong: Startup still happens.\n\"Reserved concurrency for the function\" is wrong: It does not warm anything.\n\"Provisioned concurrency on an alias\" is wrong: It costs extra.",
+      "simplePrompt": "What should they turn on?",
+      "sources": [
+        "https://docs.aws.amazon.com/lambda/latest/dg/snapstart.html",
+        "https://docs.aws.amazon.com/lambda/latest/dg/provisioned-concurrency.html",
+        "https://docs.aws.amazon.com/lambda/latest/dg/configuration-concurrency.html",
+        "https://docs.aws.amazon.com/lambda/latest/dg/foundation-arch.html"
+      ]
+    },
+    {
+      "id": "saa10-030",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Lambda"
+      ],
+      "compares": "saa10-cmp-concurrency",
+      "scenarioId": "saa10-sc-04",
+      "prompt": "What should be configured?",
+      "options": [
+        {
+          "id": "a",
+          "text": "SnapStart on each new published version",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Scheduled scaling of provisioned concurrency",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "More memory so that each copy starts ready",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Higher reserved concurrency before 9 a.m.",
+          "correct": false
+        }
+      ],
+      "explanation": "Provisioned concurrency keeps environments initialised, and Application Auto Scaling can raise it on a schedule before the peak.\n\"SnapStart on each new published version\" is wrong: it does not support the Node.js managed runtimes.\n\"More memory so that each copy starts ready\" is wrong: memory changes CPU power, and environments are still created when requests arrive.\n\"Higher reserved concurrency before 9 a.m.\" is wrong: it sets a ceiling and a guarantee but initialises nothing in advance.",
+      "simpleExplanation": "Warm up copies on a timetable.\n\"SnapStart on each new published version\" is wrong: Node.js cannot use it.\n\"More memory so that each copy starts ready\" is wrong: Copies still start late.\n\"Higher reserved concurrency before 9 a.m.\" is wrong: It warms nothing.",
+      "simplePrompt": "What should they set up?",
+      "sources": [
+        "https://docs.aws.amazon.com/lambda/latest/dg/provisioned-concurrency.html",
+        "https://docs.aws.amazon.com/lambda/latest/dg/snapstart.html",
+        "https://docs.aws.amazon.com/lambda/latest/dg/configuration-concurrency.html",
+        "https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html"
+      ]
+    },
+    {
+      "id": "saa10-031",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "ECS and EKS"
+      ],
+      "compares": "saa10-cmp-orchestrator",
+      "scenarioId": "saa10-sc-05",
+      "prompt": "What brings the fee back down?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Delete unused namespaces from the cluster",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Upgrade to a version in standard support",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Move the workload onto Fargate profiles",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Run the same pods on fewer, larger nodes",
+          "correct": false
+        }
+      ],
+      "explanation": "A version in extended support costs more per cluster hour than one in standard support, so upgrading restores the lower fee.\n\"Delete unused namespaces from the cluster\" is wrong: namespaces do not affect the cluster fee, which depends on the version's support period.\n\"Move the workload onto Fargate profiles\" is wrong: it changes the compute under the pods, while the cluster fee is charged on top of compute.\n\"Run the same pods on fewer, larger nodes\" is wrong: node count affects compute charges, not the fee for the cluster.",
+      "simpleExplanation": "Upgrade to a version still in standard support.\n\"Delete unused namespaces from the cluster\" is wrong: The cluster fee stays.\n\"Move the workload onto Fargate profiles\" is wrong: The cluster fee stays.\n\"Run the same pods on fewer, larger nodes\" is wrong: The cluster fee stays.",
+      "simplePrompt": "What lowers the fee again?",
+      "sources": [
+        "https://aws.amazon.com/eks/pricing/",
+        "https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html",
+        "https://docs.aws.amazon.com/eks/latest/userguide/automode.html",
+        "https://docs.aws.amazon.com/eks/latest/userguide/fargate.html"
+      ]
+    },
+    {
+      "id": "saa10-032",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "ECS and EKS"
+      ],
+      "compares": "saa10-cmp-capacity",
+      "scenarioId": "saa10-sc-06",
+      "prompt": "What should the team change for that workload?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Move it to an ECS service with attached volumes",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Add the EBS CSI driver to its Fargate profile",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Run its pods on EC2 nodes with the EBS CSI driver",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Mount an Amazon EFS file system in its pods",
+          "correct": false
+        }
+      ],
+      "explanation": "Fargate on EKS does not support EBS volumes; pods on EC2 nodes use them through the EBS CSI driver.\n\"Move it to an ECS service with attached volumes\" is wrong: the workload would leave Kubernetes, and volumes for service-managed tasks are ephemeral.\n\"Add the EBS CSI driver to its Fargate profile\" is wrong: EKS Fargate does not support EBS volumes.\n\"Mount an Amazon EFS file system in its pods\" is wrong: EFS gives shared file storage rather than a block volume.",
+      "simpleExplanation": "Put those pods on EC2 nodes with the EBS driver.\n\"Move it to an ECS service with attached volumes\" is wrong: It leaves Kubernetes.\n\"Add the EBS CSI driver to its Fargate profile\" is wrong: Fargate pods cannot use EBS.\n\"Mount an Amazon EFS file system in its pods\" is wrong: That is file storage, not a block disk.",
+      "simplePrompt": "What should change for this workload?",
+      "sources": [
+        "https://docs.aws.amazon.com/eks/latest/userguide/fargate.html",
+        "https://docs.aws.amazon.com/eks/latest/userguide/ebs-csi.html",
+        "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/using_data_volumes.html"
+      ]
+    },
+    {
+      "id": "saa10-033",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "ECS and EKS"
+      ],
+      "compares": "saa10-cmp-own-hardware",
+      "scenarioId": "saa10-sc-07",
+      "prompt": "Which option suits the vessels?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Amazon EKS running its pods on Fargate",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Amazon EKS Hybrid Nodes",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Amazon EKS Anywhere",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Amazon ECS Anywhere",
+          "correct": false
+        }
+      ],
+      "explanation": "EKS Anywhere operates Kubernetes clusters on your own infrastructure and is suggested for disconnected or intermittently connected sites.\n\"Amazon EKS running its pods on Fargate\" is wrong: Fargate runs pods on AWS compute, not on servers aboard a vessel.\n\"Amazon EKS Hybrid Nodes\" is wrong: the control plane stays in AWS, so a reliable connection is needed.\n\"Amazon ECS Anywhere\" is wrong: it is ECS rather than Kubernetes, with its control plane in AWS.",
+      "simpleExplanation": "EKS Anywhere works when the link is often down.\n\"Amazon EKS running its pods on Fargate\" is wrong: It runs in AWS.\n\"Amazon EKS Hybrid Nodes\" is wrong: It needs a steady link.\n\"Amazon ECS Anywhere\" is wrong: Not Kubernetes.",
+      "simplePrompt": "What fits the ships?",
+      "sources": [
+        "https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-overview.html",
+        "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs-anywhere.html",
+        "https://docs.aws.amazon.com/eks/latest/userguide/fargate.html",
+        "https://aws.amazon.com/eks/eks-anywhere/"
+      ]
+    },
+    {
+      "id": "saa10-034",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "ECS and EKS"
+      ],
+      "compares": "saa10-cmp-own-hardware",
+      "scenarioId": "saa10-sc-08",
+      "prompt": "What should it use?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Amazon EKS Hybrid Nodes",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "EKS local clusters on Outposts",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Amazon EKS Anywhere",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Amazon ECS Anywhere",
+          "correct": false
+        }
+      ],
+      "explanation": "EKS Hybrid Nodes join your own machines to a cluster whose control plane stays in AWS.\n\"EKS local clusters on Outposts\" is wrong: they run on AWS Outposts hardware, with the control plane on the Outpost, rather than on servers already owned.\n\"Amazon EKS Anywhere\" is wrong: you would create and operate the clusters on your own infrastructure.\n\"Amazon ECS Anywhere\" is wrong: the control plane is in AWS, but it is ECS, not Kubernetes.",
+      "simpleExplanation": "Hybrid Nodes connect your servers to an AWS control plane.\n\"EKS local clusters on Outposts\" is wrong: It needs AWS hardware.\n\"Amazon EKS Anywhere\" is wrong: You run the whole cluster.\n\"Amazon ECS Anywhere\" is wrong: Not Kubernetes.",
+      "simplePrompt": "What should the hospital use?",
+      "sources": [
+        "https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-overview.html",
+        "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs-anywhere.html",
+        "https://docs.aws.amazon.com/eks/latest/userguide/eks-outposts.html"
+      ]
+    },
+    {
+      "id": "saa10-035",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Step Functions"
+      ],
+      "compares": "saa10-cmp-workflow",
+      "scenarioId": "saa10-sc-09",
+      "prompt": "Which workflow choice fits?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A chain of SQS queues between the steps",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A Standard workflow in Step Functions",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Lambda functions that invoke one another",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "An Express workflow in Step Functions",
+          "correct": false
+        }
+      ],
+      "explanation": "Standard workflows run up to a year, execute each step once unless a retry is declared, and keep history.\n\"A chain of SQS queues between the steps\" is wrong: queues pass messages on but give no single view or history of a claim.\n\"Lambda functions that invoke one another\" is wrong: order, retries and the audit trail would have to be coded by hand.\n\"An Express workflow in Step Functions\" is wrong: it ends after five minutes, and an asynchronous run can repeat a step.",
+      "simpleExplanation": "Standard: long, once per step, with history.\n\"A chain of SQS queues between the steps\" is wrong: No overall history.\n\"Lambda functions that invoke one another\" is wrong: You would build it all.\n\"An Express workflow in Step Functions\" is wrong: Too short and may repeat.",
+      "simplePrompt": "Which workflow should they use?",
+      "sources": [
+        "https://docs.aws.amazon.com/step-functions/latest/dg/choosing-workflow-type.html",
+        "https://docs.aws.amazon.com/step-functions/latest/dg/welcome.html"
+      ]
+    },
+    {
+      "id": "saa10-036",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Step Functions"
+      ],
+      "compares": "saa10-cmp-workflow",
+      "scenarioId": "saa10-sc-09",
+      "prompt": "What should the steps hand on when a claim's scanned documents are far too big to pass along?",
+      "options": [
+        {
+          "id": "a",
+          "text": "The documents split across 256 KiB states",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A compressed copy of the documents in each state",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "The documents, through a Distributed Map state",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A reference to objects held in Amazon S3",
+          "correct": true
+        }
+      ],
+      "explanation": "State input and output are limited to 256 KiB, so large data is kept in S3 and referenced.\n\"The documents split across 256 KiB states\" is wrong: splitting makes the workflow complex and grows its history, while a reference avoids both.\n\"A compressed copy of the documents in each state\" is wrong: compression does not remove the 256 KiB limit, so large scans still belong in S3.\n\"The documents, through a Distributed Map state\" is wrong: it processes large data sets held in S3 and does not carry big files from one step to the next.",
+      "simpleExplanation": "Store the files in S3 and pass the location.\n\"The documents split across 256 KiB states\" is wrong: Splitting is messy.\n\"A compressed copy of the documents in each state\" is wrong: The size limit still applies.\n\"The documents, through a Distributed Map state\" is wrong: It is for bulk processing.",
+      "simplePrompt": "What should steps send on when claim scans are too big to pass along?",
+      "sources": [
+        "https://docs.aws.amazon.com/step-functions/latest/dg/service-quotas.html",
+        "https://docs.aws.amazon.com/step-functions/latest/dg/state-map-distributed.html",
+        "https://docs.aws.amazon.com/step-functions/latest/dg/connect-to-resource.html"
+      ]
+    },
+    {
+      "id": "saa10-037",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Step Functions"
+      ],
+      "compares": "saa10-cmp-workflow",
+      "scenarioId": "saa10-sc-10",
+      "prompt": "Which orchestration fits at the lowest overhead?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A Distributed Map over the event stream",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "One ECS task that loops over the events",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Standard workflows in Step Functions",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Express workflows in Step Functions",
+          "correct": true
+        }
+      ],
+      "explanation": "Express workflows are meant for high-volume, idempotent event processing that finishes within five minutes.\n\"A Distributed Map over the event stream\" is wrong: it processes large sets of data held in S3, not a live flow of events.\n\"One ECS task that loops over the events\" is wrong: the team would have to write sequencing and retries itself.\n\"Standard workflows in Step Functions\" is wrong: they bill per state transition and suit long, auditable work.",
+      "simpleExplanation": "Express suits huge numbers of short, repeatable runs.\n\"A Distributed Map over the event stream\" is wrong: It works on stored data.\n\"One ECS task that loops over the events\" is wrong: You would code it all.\n\"Standard workflows in Step Functions\" is wrong: Made for long work.",
+      "simplePrompt": "What should run these steps?",
+      "sources": [
+        "https://docs.aws.amazon.com/step-functions/latest/dg/choosing-workflow-type.html",
+        "https://docs.aws.amazon.com/step-functions/latest/dg/state-map-distributed.html",
+        "https://docs.aws.amazon.com/step-functions/latest/dg/welcome.html"
+      ]
+    },
+    {
+      "id": "saa10-038",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "DynamoDB"
+      ],
+      "compares": "saa10-cmp-capacity-mode",
+      "scenarioId": "saa10-sc-11",
+      "prompt": "How many read capacity units does it need?",
+      "options": [
+        {
+          "id": "a",
+          "text": "600 units",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "450 units",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "300 units",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "1,200 units",
+          "correct": false
+        }
+      ],
+      "explanation": "One unit covers one strongly consistent read per second of up to 4 KB, so a 6 KB item takes two units, and 300 reads take 600.\n\"450 units\" is wrong: that uses one and a half units per read, but a read over 4 KB takes a second whole unit.\n\"300 units\" is wrong: that counts one unit per read, but one unit covers only 4 KB of a strongly consistent read.\n\"1,200 units\" is wrong: that doubles the figure again, as for transactional reads.",
+      "simpleExplanation": "Each 6 KB read takes 2 units: 300 x 2 = 600.\n\"450 units\" is wrong: Units are not split.\n\"300 units\" is wrong: It forgets the item size.\n\"1,200 units\" is wrong: That would be for transactions.",
+      "simplePrompt": "How many read units are needed?",
+      "sources": [
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/read-write-operations.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/provisioned-capacity-mode.html"
+      ]
+    },
+    {
+      "id": "saa10-039",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "DynamoDB"
+      ],
+      "compares": "saa10-cmp-capacity-mode",
+      "scenarioId": "saa10-sc-12",
+      "prompt": "What change best fits this traffic?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Raise the target utilisation for scaling",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Switch the table to on-demand mode",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Buy reserved capacity for the table",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Raise the auto scaling maximum",
+          "correct": false
+        }
+      ],
+      "explanation": "Auto scaling reacts to sustained changes, so very sudden spikes favour on-demand mode, which needs no capacity planning.\n\"Raise the target utilisation for scaling\" is wrong: auto scaling would still react only to sustained changes.\n\"Buy reserved capacity for the table\" is wrong: a commitment lowers the price of provisioned capacity and does not speed up scaling.\n\"Raise the auto scaling maximum\" is wrong: a higher ceiling does not make auto scaling react sooner to a very sudden spike.",
+      "simpleExplanation": "On-demand copes better with sudden jumps.\n\"Raise the target utilisation for scaling\" is wrong: It still reacts late.\n\"Buy reserved capacity for the table\" is wrong: It only lowers the price.\n\"Raise the auto scaling maximum\" is wrong: It still reacts late.",
+      "simplePrompt": "What should they change?",
+      "sources": [
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/AutoScaling.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/capacity-mode.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/provisioned-capacity-mode.html"
+      ]
+    },
+    {
+      "id": "saa10-040",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "DynamoDB"
+      ],
+      "compares": "saa10-cmp-table-changes",
+      "scenarioId": "saa10-sc-13",
+      "prompt": "Which table setup meets this?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Strongly consistent reads on a single-Region table",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Point-in-time recovery restored in another Region",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A global table with multi-Region eventual consistency",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A global table with multi-Region strong consistency",
+          "correct": true
+        }
+      ],
+      "explanation": "A global table with multi-Region strong consistency gives strongly consistent reads across Regions with zero RPO, deployed over three Regions.\n\"Strongly consistent reads on a single-Region table\" is wrong: they are consistent within one Region and do nothing if that Region is lost.\n\"Point-in-time recovery restored in another Region\" is wrong: a restore creates a new table after the event and serves no live writes.\n\"A global table with multi-Region eventual consistency\" is wrong: it replicates asynchronously with last-writer-wins, so a read elsewhere can be behind.",
+      "simpleExplanation": "Use a strongly consistent global table.\n\"Strongly consistent reads on a single-Region table\" is wrong: Only one Region.\n\"Point-in-time recovery restored in another Region\" is wrong: That is for recovery only.\n\"A global table with multi-Region eventual consistency\" is wrong: Copies can lag.",
+      "simplePrompt": "What table setup is needed?",
+      "sources": [
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/global-tables-mrsc.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/V2globaltables_HowItWorks.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Point-in-time-recovery.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.ReadConsistency.html"
+      ]
+    },
+    {
+      "id": "saa10-041",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "DynamoDB"
+      ],
+      "compares": "saa10-cmp-table-changes",
+      "scenarioId": "saa10-sc-14",
+      "prompt": "What should supply the changes to the function?",
+      "options": [
+        {
+          "id": "a",
+          "text": "CloudTrail data events for the table",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Kinesis Data Streams for DynamoDB",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A scheduled function that scans the table",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "DynamoDB Streams with a Lambda trigger",
+          "correct": true
+        }
+      ],
+      "explanation": "DynamoDB Streams keeps a time-ordered change log in which each record appears once, and Lambda can consume it. Lambda can still process a record more than once, so sending a receipt should be safe to repeat.\n\"CloudTrail data events for the table\" is wrong: they log API operations for auditing and are not the table's change feed for a function.\n\"Kinesis Data Streams for DynamoDB\" is wrong: its records can arrive out of order or duplicated.\n\"A scheduled function that scans the table\" is wrong: a scan reads current items, not each change, and runs late.",
+      "simpleExplanation": "Use DynamoDB Streams with a Lambda trigger.\n\"CloudTrail data events for the table\" is wrong: It is an audit log.\n\"Kinesis Data Streams for DynamoDB\" is wrong: Order and single delivery are not kept.\n\"A scheduled function that scans the table\" is wrong: It misses changes.",
+      "simplePrompt": "What gives the function the changes?",
+      "sources": [
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Streams.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/streamsmain.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/logging-using-cloudtrail.html",
+        "https://docs.aws.amazon.com/lambda/latest/dg/with-ddb.html"
+      ]
+    },
+    {
+      "id": "saa10-042",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "DynamoDB"
+      ],
+      "compares": "saa10-cmp-table-changes",
+      "scenarioId": "saa10-sc-14",
+      "prompt": "A year later five applications must read the changes at once and replay up to a week of them. What should they read?",
+      "options": [
+        {
+          "id": "a",
+          "text": "The table's DynamoDB stream, shared by all",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A global table replica for each application",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A Kinesis data stream fed by the table",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "A nightly export of the table to Amazon S3",
+          "correct": false
+        }
+      ],
+      "explanation": "Kinesis Data Streams for DynamoDB keeps records longer, up to a year, and supports more simultaneous consumers.\n\"The table's DynamoDB stream, shared by all\" is wrong: it keeps 24 hours and allows up to two consumers per shard.\n\"A global table replica for each application\" is wrong: replicas copy the data to Regions and are not a replayable log of changes.\n\"A nightly export of the table to Amazon S3\" is wrong: analytics can use exports, but they are not a live change feed for applications.",
+      "simpleExplanation": "Send the changes to Kinesis Data Streams.\n\"The table's DynamoDB stream, shared by all\" is wrong: One day and few readers.\n\"A global table replica for each application\" is wrong: It copies data, not a log.\n\"A nightly export of the table to Amazon S3\" is wrong: Not live.",
+      "simplePrompt": "Five apps must read the changes together and replay a week. What should they read?",
+      "sources": [
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/streamsmain.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Streams.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/S3DataExport.HowItWorks.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/V2globaltables_HowItWorks.html"
+      ]
+    },
+    {
+      "id": "saa10-043",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Cognito"
+      ],
+      "compares": "saa10-cmp-cognito",
+      "scenarioId": "saa10-sc-15",
+      "prompt": "How should sign-in be handled?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A Lambda function target that checks passwords",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A Cognito identity pool named in the listener rule",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "An ALB authentication rule using a Cognito user pool",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "An API Gateway authoriser placed behind the balancer",
+          "correct": false
+        }
+      ],
+      "explanation": "An ALB listener rule can authenticate through a Cognito user pool before forwarding, and the user pool federates SAML providers.\n\"A Lambda function target that checks passwords\" is wrong: the team would be writing the login code it wants to avoid.\n\"A Cognito identity pool named in the listener rule\" is wrong: the listener authenticates through a user pool or an OIDC provider, not an identity pool.\n\"An API Gateway authoriser placed behind the balancer\" is wrong: it protects API Gateway methods and would not sign users in to this app.",
+      "simpleExplanation": "Let the load balancer sign users in through a user pool.\n\"A Lambda function target that checks passwords\" is wrong: That is login code.\n\"A Cognito identity pool named in the listener rule\" is wrong: Wrong kind of pool.\n\"An API Gateway authoriser placed behind the balancer\" is wrong: It is for API Gateway.",
+      "simplePrompt": "How should login work?",
+      "sources": [
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/listener-authenticate-users.html",
+        "https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-identity-federation.html",
+        "https://docs.aws.amazon.com/cognito/latest/developerguide/what-is-amazon-cognito.html",
+        "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-integrate-with-cognito.html"
+      ]
+    }
+  ]
+}
