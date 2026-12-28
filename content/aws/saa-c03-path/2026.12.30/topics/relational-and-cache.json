@@ -1,0 +1,2434 @@
+{
+  "schemaVersion": 1,
+  "topicId": "relational-and-cache",
+  "domainId": "performance",
+  "name": "RDS, Aurora and ElastiCache",
+  "lesson": {
+    "summary": "A relational database first needs the right home (RDS, Aurora, RDS Custom or EC2), then answers to separate problems. A standby gives availability, replicas and caches take reads, a proxy shares connections, backups undo mistakes and a second Region covers disasters. Aurora separates compute from storage kept in three zones. Security comes from encryption set at creation, network rules and managed credentials, and cost from matching capacity and commitments to how the database is used.",
+    "simpleSummary": "Pick who runs the database. Keep a spare for failures, extra copies or a cache for heavy reading, and backups for mistakes. Lock it down, and pay only for what the workload needs.",
+    "mnemonic": "Standby to survive, replica to read, cache to repeat, backup to rewind.",
+    "keyPoints": [
+      "RDS runs Db2, MariaDB, SQL Server, MySQL, Oracle and PostgreSQL; RDS Custom (Oracle, SQL Server) gives OS access. RDS Custom for Oracle ends on March 31, 2027.",
+      "Multi-AZ DB instance: one synchronous standby, no reads, failover typically 60-120 seconds. Multi-AZ DB cluster (MySQL, PostgreSQL): two readable standbys.",
+      "Read replicas are asynchronous, up to 15 per source (3 for Db2), and can be promoted. Automated backups last 0-35 days; point-in-time restore creates a new instance.",
+      "Aurora keeps data in three zones, has one writer (do not expect multi-master) and up to 15 replicas, and typically fails over in under 60 seconds. Global Database adds read-only Regions; recovery there can take minutes, though some AWS pages and older material say under one.",
+      "Encryption cannot be switched on in place. On an RDS DB instance, use a blue/green deployment, an encrypted same-Region replica or a restore from an encrypted snapshot copy. On Aurora, use a blue/green deployment or restore the unencrypted cluster snapshot with a KMS key.",
+      "RDS Proxy pools connections; a cache answers repeated reads; read replicas take read queries.",
+      "Aurora serverless (also called Serverless v2) scales from 0 to 384 ACUs. Aurora I/O-Optimized tends to pay off when I/O is 25% or more of Aurora spend.",
+      "ElastiCache engines: Valkey, Redis OSS and Memcached (no replication). AWS recommends serverless for most workloads, and RBAC instead of AUTH. Amazon MemoryDB (older name: Amazon MemoryDB for Redis) is a durable database, not a cache.",
+      "Performance Insights ended on July 31, 2026: use CloudWatch Database Insights. Old engine versions are charged Extended Support.",
+      "A stopped RDS instance restarts after seven days. Reserved instances run 1 or 3 years; Database Savings Plans are a 1-year commitment."
+    ],
+    "docLinks": [
+      "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZSingleStandby.html",
+      "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/multi-az-db-clusters-concepts.html",
+      "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html",
+      "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Replication.html",
+      "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database.html",
+      "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-proxy.html",
+      "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html",
+      "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Overview.Encryption.html",
+      "https://aws.amazon.com/savingsplans/database-pricing/",
+      "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/WhatIs.deployment.html"
+    ],
+    "diagrams": [
+      "saa-database-copies",
+      "cache-and-read-replicas"
+    ]
+  },
+  "story": "Chapter 15: the one database behind PhotoNest.\n\nThe web tier now shrugs off a lost server, but every copy of it talks to a single database. On the night a big wedding album goes public, pages crawl. The graphs show the same popular queries running again and again, and hundreds of fresh connections arriving as servers scale out.\n\nMaya wants a bigger instance. Tomas asks what each problem is first. Repeated answers can come from a cache. Reports can go to a read replica, accepting that it may lag a little. A crowd of connections can share a pool through RDS Proxy. None of these keeps the site alive if the database's zone fails, so he turns on Multi-AZ, and learns that the standby in that form serves no reads.\n\nA week later a cleanup script empties the captions. Point-in-time restore brings them back into a new instance, and the team copies them across. Tomas notes that the standby had faithfully copied the deletion: a spare is not a backup.\n\nFinally Maya asks what happens if the whole Region goes dark, and what all this costs. They write down how much data they can lose and how long they can be down, and only then choose the design.",
+  "triggerWords": [
+    "need OS access on SQL Server = RDS Custom",
+    "host access for PostgreSQL = run it on EC2",
+    "two standbys that answer queries = Multi-AZ cluster",
+    "reporting tolerates lag = read replica",
+    "flood of short connections = RDS Proxy",
+    "same query over and over = ElastiCache",
+    "Aurora read-only clusters in other Regions = Global Database",
+    "keep a copy beyond 35 days = manual snapshot",
+    "idle or unpredictable load = Aurora serverless",
+    "I/O is a quarter of the bill = I/O-Optimized",
+    "sorted sets or failover = Valkey",
+    "multithreaded, no replicas = Memcached",
+    "rank players live = sorted sets",
+    "steady for three years = Reserved DB instance"
+  ],
+  "decisionCards": [
+    {
+      "id": "saa5-cmp-availability",
+      "title": "Multi-AZ instance, Multi-AZ cluster, read replica or Global Database",
+      "chooseWhen": [
+        "Ask what must be survived, and whether the extra copy must answer reads."
+      ],
+      "purpose": "Extra copies of a relational database.",
+      "options": [
+        {
+          "name": "Multi-AZ DB instance",
+          "what": "One synchronous standby in another zone, no reads.",
+          "chooseWhen": "Automatic failover within a Region is the goal.",
+          "dontChooseWhen": "You need more read capacity or another Region."
+        },
+        {
+          "name": "Multi-AZ DB cluster",
+          "what": "One writer and two readable standbys in three zones (MySQL, PostgreSQL).",
+          "chooseWhen": "Failover plus some reads and typically lower write latency.",
+          "dontChooseWhen": "The engine or instance class is not supported."
+        },
+        {
+          "name": "Read replica",
+          "what": "Asynchronous copy, same or another Region, can be promoted.",
+          "chooseWhen": "Read scaling, local reads or a cross-Region copy.",
+          "dontChooseWhen": "No lag is acceptable or failover must be automatic."
+        },
+        {
+          "name": "Aurora Global Database",
+          "what": "One primary Region and up to 10 read-only Regions.",
+          "chooseWhen": "Aurora needs fast reads and recovery across Regions.",
+          "dontChooseWhen": "The database is not Aurora."
+        }
+      ]
+    },
+    {
+      "id": "saa5-cmp-platform",
+      "title": "RDS, Aurora, RDS Custom or EC2",
+      "chooseWhen": [
+        "Ask how much control of the server is needed, and which engine."
+      ],
+      "purpose": "Where a relational database runs.",
+      "options": [
+        {
+          "name": "Amazon RDS",
+          "what": "Managed database with no host access.",
+          "chooseWhen": "AWS should handle the running of a supported engine.",
+          "dontChooseWhen": "You need the operating system."
+        },
+        {
+          "name": "Amazon Aurora",
+          "what": "MySQL or PostgreSQL compatible, shared storage in three zones.",
+          "chooseWhen": "Fast failover, many readers, storage that grows by itself.",
+          "dontChooseWhen": "Another engine is required."
+        },
+        {
+          "name": "Amazon RDS Custom",
+          "what": "Managed, with OS and database admin rights (Oracle, SQL Server).",
+          "chooseWhen": "Software needs changes to the host. The Oracle form ends on March 31, 2027.",
+          "dontChooseWhen": "The engine is MySQL or PostgreSQL."
+        },
+        {
+          "name": "Database on EC2",
+          "what": "You manage everything.",
+          "chooseWhen": "Full control of any engine.",
+          "dontChooseWhen": "You want little operational work."
+        }
+      ]
+    },
+    {
+      "id": "saa5-cmp-relief",
+      "title": "RDS Proxy, read replica or ElastiCache",
+      "chooseWhen": [
+        "Ask whether the database is short of connections or busy answering reads."
+      ],
+      "purpose": "Taking pressure off a database.",
+      "options": [
+        {
+          "name": "RDS Proxy",
+          "what": "Pools and reuses connections; not publicly accessible.",
+          "chooseWhen": "Many short-lived clients, or shorter failover disruption.",
+          "dontChooseWhen": "Query load itself is the problem."
+        },
+        {
+          "name": "Read replica",
+          "what": "Separate copy that answers read queries.",
+          "chooseWhen": "Varied read queries that can tolerate lag.",
+          "dontChooseWhen": "Connections are the only problem."
+        },
+        {
+          "name": "ElastiCache",
+          "what": "In-memory store in front of the database.",
+          "chooseWhen": "The same results are read again and again.",
+          "dontChooseWhen": "Every read must be current."
+        }
+      ]
+    },
+    {
+      "id": "saa5-cmp-engine",
+      "title": "Valkey or Redis OSS, or Memcached",
+      "chooseWhen": [
+        "Ask whether cached data needs copies, failover or rich data types."
+      ],
+      "purpose": "Choosing a cache engine.",
+      "options": [
+        {
+          "name": "Valkey or Redis OSS",
+          "what": "Replication, failover, sorted sets, pub/sub and backups.",
+          "chooseWhen": "Sessions, leaderboards, or anything needing failover.",
+          "dontChooseWhen": "A very simple cache is enough."
+        },
+        {
+          "name": "Memcached",
+          "what": "Simple, multithreaded, nodes added or removed; in-transit encryption from 1.6.12.",
+          "chooseWhen": "Simple caching where losing data is fine.",
+          "dontChooseWhen": "You need replication or failover."
+        }
+      ]
+    },
+    {
+      "id": "saa5-cmp-strategy",
+      "title": "Lazy loading or write-through",
+      "chooseWhen": [
+        "Ask how stale a value may be and how much of the data is really read."
+      ],
+      "purpose": "When data enters the cache.",
+      "options": [
+        {
+          "name": "Lazy loading",
+          "what": "Store an item when a request misses.",
+          "chooseWhen": "Only part of the data is read and some staleness is fine.",
+          "dontChooseWhen": "A miss must be rare or values always fresh."
+        },
+        {
+          "name": "Write-through",
+          "what": "Update the cache on every database write.",
+          "chooseWhen": "Cached values should follow each write.",
+          "dontChooseWhen": "Much written data is never read."
+        }
+      ]
+    },
+    {
+      "id": "saa5-cmp-aurora",
+      "title": "Aurora provisioned, serverless, Standard or I/O-Optimized",
+      "chooseWhen": [
+        "Ask how the load changes and how large the I/O share of the bill is."
+      ],
+      "purpose": "Aurora capacity and storage configuration.",
+      "options": [
+        {
+          "name": "Provisioned",
+          "what": "You choose instance classes.",
+          "chooseWhen": "The load is steady.",
+          "dontChooseWhen": "The load swings widely or sits idle."
+        },
+        {
+          "name": "Aurora serverless",
+          "what": "Scales from 0 to 384 ACUs; can pause at 0.",
+          "chooseWhen": "Variable, unpredictable, multi-tenant or test workloads.",
+          "dontChooseWhen": "A resume delay is unacceptable and the minimum is 0."
+        },
+        {
+          "name": "Standard storage",
+          "what": "I/O billed per request.",
+          "chooseWhen": "I/O is a small share of spend.",
+          "dontChooseWhen": "I/O is around a quarter of spend or more."
+        },
+        {
+          "name": "I/O-Optimized",
+          "what": "Higher instance and storage prices, no I/O charges.",
+          "chooseWhen": "I/O is heavy.",
+          "dontChooseWhen": "I/O is light."
+        }
+      ]
+    },
+    {
+      "id": "saa5-cmp-recovery",
+      "title": "Point-in-time restore, snapshot, Backtrack or clone",
+      "chooseWhen": [
+        "Ask which moment you need, how long it is kept, and whether a new database is acceptable."
+      ],
+      "purpose": "Getting data back or copying it.",
+      "options": [
+        {
+          "name": "Point-in-time restore",
+          "what": "New instance at a chosen time within retention.",
+          "chooseWhen": "Undoing a mistake while keeping the current database.",
+          "dontChooseWhen": "The moment is older than 35 days."
+        },
+        {
+          "name": "Manual snapshot",
+          "what": "Copy of one moment, kept until you delete it.",
+          "chooseWhen": "Long-term keeping.",
+          "dontChooseWhen": "You need any moment in between."
+        },
+        {
+          "name": "Backtrack",
+          "what": "Rewinds an Aurora MySQL cluster in place, up to 72 hours.",
+          "chooseWhen": "A fast undo, enabled beforehand.",
+          "dontChooseWhen": "You need one table only or a real backup."
+        },
+        {
+          "name": "Aurora clone",
+          "what": "Writable copy-on-write copy.",
+          "chooseWhen": "Tests on production data.",
+          "dontChooseWhen": "You need protection from loss."
+        }
+      ]
+    },
+    {
+      "id": "saa5-cmp-access",
+      "title": "IAM authentication, managed secret, proxy or security group",
+      "chooseWhen": [
+        "Ask whether the need is who may connect over the network or how a login is proved."
+      ],
+      "purpose": "Securing database access.",
+      "options": [
+        {
+          "name": "Security group",
+          "what": "Network rule naming IP ranges or other groups.",
+          "chooseWhen": "Limiting which sources reach the port.",
+          "dontChooseWhen": "You need to control database users."
+        },
+        {
+          "name": "IAM database authentication",
+          "what": "15-minute token for MariaDB, MySQL, PostgreSQL.",
+          "chooseWhen": "No stored password for supported engines.",
+          "dontChooseWhen": "The engine is SQL Server or Oracle."
+        },
+        {
+          "name": "Secrets Manager master password",
+          "what": "RDS manages and rotates it.",
+          "chooseWhen": "A password is needed and should rotate.",
+          "dontChooseWhen": "Passwords must be removed altogether."
+        },
+        {
+          "name": "RDS Proxy",
+          "what": "Can require IAM from clients and use a secret toward the database.",
+          "chooseWhen": "IAM sign-in plus pooling.",
+          "dontChooseWhen": "Clients connect over the public internet."
+        }
+      ]
+    },
+    {
+      "id": "saa5-cmp-cost",
+      "title": "Reserved, Savings Plan, stop or delete",
+      "chooseWhen": [
+        "Ask how long the database is idle and how fixed the plan is."
+      ],
+      "purpose": "Paying less for databases and caches.",
+      "options": [
+        {
+          "name": "Reserved DB instance",
+          "what": "1 or 3 years, tied to instance type, Region and engine.",
+          "chooseWhen": "Steady use that will not move.",
+          "dontChooseWhen": "The system may change or stop."
+        },
+        {
+          "name": "Database Savings Plan",
+          "what": "1-year hourly spend commitment, flexible across engine and Region; instances must be generation 7 or newer, and on ElastiCache only Valkey.",
+          "chooseWhen": "Steady spend that may change shape.",
+          "dontChooseWhen": "You want a 3-year term."
+        },
+        {
+          "name": "Stop the instance",
+          "what": "No instance hours; restarts after seven days.",
+          "chooseWhen": "Short idle periods.",
+          "dontChooseWhen": "Idle for months."
+        },
+        {
+          "name": "Snapshot and delete",
+          "what": "Keep a final snapshot, restore later.",
+          "chooseWhen": "Long idle periods.",
+          "dontChooseWhen": "It is needed again soon."
+        }
+      ]
+    }
+  ],
+  "tryIt": {
+    "title": "Read a database setup without creating one",
+    "minutes": 10,
+    "steps": [
+      "Optional and look only: create, change and save nothing. Use an account you control with rights to view RDS and ElastiCache.",
+      "In the RDS console, open Databases. If one exists, note its engine, its instance class and whether it has a standby or replicas.",
+      "For that database, find the storage type, the maximum storage threshold and the automated backup retention period.",
+      "Check whether storage is encrypted, whether deletion protection is on and which security groups control access.",
+      "Open Snapshots and tell manual snapshots apart from automated ones. Manual ones stay until deleted.",
+      "Open the ElastiCache console and see whether any cache is serverless or node-based, and which engine it uses.",
+      "Read the AWS Database Savings Plans pricing page and note the length of the commitment and which services it covers."
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "saa5-sc-01",
+      "text": "A company runs an online shop in one Region on an Application Load Balancer, an Auto Scaling group across two AZs and an Aurora MySQL cluster. It must now survive the loss of the whole Region with a recovery time of 15 minutes and at most about one minute of lost data, with little extra work for the team."
+    },
+    {
+      "id": "saa5-sc-02",
+      "text": "An application uses an RDS for PostgreSQL Multi-AZ DB cluster. After a failover, its connection pools take a long time to reconnect and users see errors. The team wants to change as little code as possible."
+    },
+    {
+      "id": "saa5-sc-03",
+      "text": "A production RDS for PostgreSQL database runs around the clock and will keep the same instance family and Region. Finance wants one discount commitment that lasts the full three years planned for the system."
+    },
+    {
+      "id": "saa5-sc-04",
+      "text": "An Aurora MySQL cluster handles a very write-heavy workload on Aurora Standard. I/O charges make up well over a third of the monthly Aurora bill, and the load is steady."
+    },
+    {
+      "id": "saa5-sc-05",
+      "text": "A reporting product reads heavily from an Amazon Aurora cluster, and demand for reads rises and falls during the day. The writer is now overloaded. The team wants little day-to-day work."
+    },
+    {
+      "id": "saa5-sc-06",
+      "text": "An application on RDS for PostgreSQL in one Region needs a disaster recovery copy in a second Region. Losing a few minutes of data is acceptable, the engine must not change, and the team wants a database already running there."
+    },
+    {
+      "id": "saa5-sc-07",
+      "text": "A MySQL-compatible order system needs recovery from an instance failure usually within a minute, about ten read copies that can also take over, and storage that grows without planning."
+    },
+    {
+      "id": "saa5-sc-08",
+      "text": "Serverless functions query an RDS for SQL Server database. Security requires callers to sign in with IAM rather than hold database passwords, and the engine must stay as it is."
+    },
+    {
+      "id": "saa5-sc-09",
+      "text": "An Aurora serverless cluster has one writer and one reader kept for failover. The load changes through the day, and very little happens at night, when the team still wants connections answered without a wake-up delay."
+    },
+    {
+      "id": "saa5-sc-10",
+      "text": "A new app will keep login sessions in a Valkey cache. Traffic is unpredictable, and nobody on the team wants to size servers. Usage is expected to continue for at least a year."
+    },
+    {
+      "id": "saa5-sc-16",
+      "text": "A company runs node-based Valkey caches on seventh-generation nodes around the clock. It will keep spending steadily for the next year, but expects to change node families and to move to another Region."
+    },
+    {
+      "id": "saa5-sc-11",
+      "text": "A news site caches rendered page fragments that can be rebuilt at any moment. The team wants the simplest engine that uses many CPU cores on each node, and needs no copies or failover."
+    },
+    {
+      "id": "saa5-sc-12",
+      "text": "A cache node failed and its replacement started empty. The team does not want to run a reload job, and it is acceptable for the first request for each item to be slower."
+    },
+    {
+      "id": "saa5-sc-13",
+      "text": "A small RDS for MySQL system must be recoverable in a second Region after a disaster. Several hours of rebuild time are acceptable, and management will not pay for a database that runs there all the time."
+    },
+    {
+      "id": "saa5-sc-14",
+      "text": "A test database on RDS for PostgreSQL will not be used for three months. Its data must be available afterwards, and the company wants to pay as little as possible in the meantime."
+    },
+    {
+      "id": "saa5-sc-15",
+      "text": "A company runs an Aurora Global Database. For a planned exercise, the primary must move to the secondary Region while both Regions are healthy."
+    }
+  ],
+  "questions": [
+    {
+      "id": "cost-database-001",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Aurora"
+      ],
+      "compares": "saa5-cmp-aurora",
+      "prompt": "A startup's MySQL-compatible database swings from near idle to heavy bursts several times a day, and the team wants neither peak-sized billing nor manual resizing. Which choice fits best?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Aurora MySQL running on Aurora serverless capacity",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Self-managed MySQL on EC2 with a three-year commitment",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "RDS for MySQL on one instance sized for the busiest hour",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Aurora provisioned with several large Aurora Replicas",
+          "correct": false
+        }
+      ],
+      "explanation": "Aurora serverless changes capacity in small steps as load changes and suits variable, unpredictable work.\n\"Self-managed MySQL on EC2 with a three-year commitment\" is wrong: the team would manage the server and database itself and commit to a fixed amount. It fits when full control is required.\n\"RDS for MySQL on one instance sized for the busiest hour\" is wrong: the instance class fixes compute and memory, so quiet hours still run at peak size. It would suit a load that stays high.\n\"Aurora provisioned with several large Aurora Replicas\" is wrong: replicas serve reads and keep running at their class size. They fit a steady read-heavy load.",
+      "simpleExplanation": "Aurora serverless grows and shrinks by itself as the load changes.\n\"Self-managed MySQL on EC2 with a three-year commitment\" is wrong: you would run everything yourself and commit for years.\n\"RDS for MySQL on one instance sized for the busiest hour\" is wrong: it stays at the big size even when nothing happens.\n\"Aurora provisioned with several large Aurora Replicas\" is wrong: extra copies stay on all the time.",
+      "simplePrompt": "A database is sometimes quiet and sometimes very busy. The team does not want to pay for the busiest level all day or resize it by hand. What fits best?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2.how-it-works.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.DBInstanceClass.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-custom.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Replication.html"
+      ]
+    },
+    {
+      "id": "cost-database-004",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Cost"
+      ],
+      "statement": "A stopped Amazon RDS DB instance in a development account stays stopped, with no instance-hour charges, until someone starts it again.",
+      "answer": false,
+      "explanation": "False. RDS starts a stopped instance again after seven days in a row. While stopped, instance hours are not billed, but storage and backups still are.",
+      "simpleExplanation": "False. RDS starts it again after seven days. While stopped you still pay for storage.",
+      "simplePrompt": "If you stop a development database, it stays stopped for as long as you like until you start it.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_StopInstance.html"
+      ]
+    },
+    {
+      "id": "cost-database-010",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Cost"
+      ],
+      "prompt": "An RDS for PostgreSQL instance has 500 GiB of data and needs 12,000 IOPS. Which storage type already includes that level as its baseline at this size?",
+      "options": [
+        {
+          "id": "a",
+          "text": "General Purpose SSD, gp3",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Provisioned IOPS SSD (io1 or io2)",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "General Purpose SSD, gp2",
+          "correct": false
+        }
+      ],
+      "explanation": "At 400 GiB and above, gp3 on PostgreSQL has a 12,000 IOPS baseline.\n\"Provisioned IOPS SSD (io1 or io2)\" is wrong: you provision its IOPS, so the level is not a baseline that comes with the size. It fits production OLTP that needs consistent low latency.\n\"General Purpose SSD, gp2\" is wrong: it is the previous generation, with a baseline of 3 IOPS per GiB, about 1,500 IOPS at 500 GiB.",
+      "simpleExplanation": "A gp3 volume of 400 GiB or more already includes 12,000 IOPS.\n\"Provisioned IOPS SSD (io1 or io2)\" is wrong: with these types you have to order the speed yourself.\n\"General Purpose SSD, gp2\" is wrong: it is the older type and gives far less speed at this size.",
+      "simplePrompt": "A PostgreSQL database holds 500 GiB and needs 12,000 IOPS. Which disk type already includes that speed at this size?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/CHAP_Storage.html"
+      ]
+    },
+    {
+      "id": "perf-database-011",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Caching"
+      ],
+      "compares": "saa5-cmp-engine",
+      "prompt": "A web application keeps user sessions in a cache, and they must survive the loss of a cache node with automatic failover. Which choice meets this?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A single Valkey node with daily automatic backups",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A Valkey cluster with several shards and no replicas",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "ElastiCache for Memcached spread over several nodes",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "ElastiCache for Valkey with a replica and Multi-AZ",
+          "correct": true
+        }
+      ],
+      "explanation": "A Valkey replica holds a copy of the data, and with Multi-AZ a failed primary fails over to it automatically.\n\"A single Valkey node with daily automatic backups\" is wrong: a backup is not automatic failover, and newer sessions would be missing from it. It suits recovery that can wait for a restore.\n\"A Valkey cluster with several shards and no replicas\" is wrong: shards split the data, and without a replica a failed node loses its share. It fits data that can be rebuilt.\n\"ElastiCache for Memcached spread over several nodes\" is wrong: Memcached has no replication or automatic failover. It suits a simple cache that may lose data.",
+      "simpleExplanation": "Valkey can keep a second copy and switch to it automatically.\n\"A single Valkey node with daily automatic backups\" is wrong: a backup does not take over by itself.\n\"A Valkey cluster with several shards and no replicas\" is wrong: splitting data keeps no second copy.\n\"ElastiCache for Memcached spread over several nodes\" is wrong: it keeps no second copy.",
+      "simplePrompt": "Logins are kept in a cache. They must not be lost when one cache server fails, and a backup must take over by itself. What do you pick?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/SelectEngine.html",
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/AutoFailover.html",
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Replication.Redis-RedisCluster.html",
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/elasticache-use-cases.html"
+      ]
+    },
+    {
+      "id": "secure-workloads-001",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Security"
+      ],
+      "compares": "saa5-cmp-access",
+      "prompt": "A private database must accept connections only from the application tier, whose instances are replaced and change IP addresses often. What is the best way to configure this?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A database security group rule that allows the application subnets' address ranges",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A script that rewrites the security group's IP rules as instances are replaced",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A database security group rule that names the application tier's security group",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "A database security group rule listing each application server's current IP address",
+          "correct": false
+        }
+      ],
+      "explanation": "A security group rule can name another security group, so it keeps working when instance addresses change.\n\"A database security group rule that allows the application subnets' address ranges\" is wrong: anything else placed in those subnets could connect too. IP ranges suit sources that a range describes exactly.\n\"A script that rewrites the security group's IP rules as instances are replaced\" is wrong: it keeps an address list up to date with code the team has to run, while naming the application tier's security group needs none.\n\"A database security group rule listing each application server's current IP address\" is wrong: the list breaks each time an instance is replaced. IP ranges suit sources whose addresses stay the same.",
+      "simpleExplanation": "The rule can point at the app servers' group instead of their addresses.\n\"A database security group rule that allows the application subnets' address ranges\" is wrong: other machines in the same subnets would be let in.\n\"A script that rewrites the security group's IP rules as instances are replaced\" is wrong: it is extra work to do what a group reference already does.\n\"A database security group rule listing each application server's current IP address\" is wrong: the addresses change, so the list goes stale.",
+      "simplePrompt": "Only the app servers may reach the database, and their addresses keep changing. How do you set this up?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Overview.RDSSecurityGroups.html"
+      ]
+    },
+    {
+      "id": "data-security-011",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Security"
+      ],
+      "compares": "saa5-cmp-access",
+      "prompt": "An RDS for MySQL master password must be stored securely and changed automatically, with no rotation code to write. What should the team do?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Turn on RDS storage encryption with a customer managed key",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Switch on IAM database authentication for the instance",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Require SSL/TLS on every connection to the database",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Let RDS manage the master password in AWS Secrets Manager",
+          "correct": true
+        }
+      ],
+      "explanation": "RDS can manage the master password in Secrets Manager and rotate it on a schedule.\n\"Turn on RDS storage encryption with a customer managed key\" is wrong: encryption at rest covers storage, logs and backups, not how a password is kept or changed. It is right when stored data must be encrypted with your own key.\n\"Switch on IAM database authentication for the instance\" is wrong: it lets users log in with a token; it does not store or rotate the master password. It fits application users who should log in without a password.\n\"Require SSL/TLS on every connection to the database\" is wrong: it protects passwords and data in transit and does not store or rotate anything. It is right when traffic must be encrypted.",
+      "simpleExplanation": "RDS can keep the password in Secrets Manager and change it for you.\n\"Turn on RDS storage encryption with a customer managed key\" is wrong: it protects stored data, not the password.\n\"Switch on IAM database authentication for the instance\" is wrong: it is a different way to log in, not a password store.\n\"Require SSL/TLS on every connection to the database\" is wrong: it hides traffic but never changes the password.",
+      "simplePrompt": "The main database password must be kept safe and changed automatically without writing code. What do you do?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-secrets-manager.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Overview.Encryption.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/UsingWithRDS.IAMDBAuth.html"
+      ]
+    },
+    {
+      "id": "saa5-001",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Availability"
+      ],
+      "compares": "saa5-cmp-availability",
+      "prompt": "In a Multi-AZ DB cluster, what must happen before the writer can commit a change?",
+      "options": [
+        {
+          "id": "a",
+          "text": "No reader needs to respond",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A replica in another Region acknowledges it",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Both readers fully apply it",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "At least one reader acknowledges it",
+          "correct": true
+        }
+      ],
+      "explanation": "Multi-AZ DB clusters use semisynchronous replication: at least one reader must acknowledge a change before it is committed.\n\"No reader needs to respond\" is wrong: that would be asynchronous replication, as used by read replicas.\n\"A replica in another Region acknowledges it\" is wrong: the cluster's readers are in the same Region.\n\"Both readers fully apply it\" is wrong: full execution on all replicas is not required.",
+      "simpleExplanation": "One spare copy has to confirm it has received the change.\n\"No reader needs to respond\" is wrong: at least one must.\n\"A replica in another Region acknowledges it\" is wrong: the cluster stays in one Region.\n\"Both readers fully apply it\" is wrong: they do not all have to finish.",
+      "simplePrompt": "Before a Multi-AZ DB cluster saves a change for good, what must happen?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/multi-az-db-clusters-concepts.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html"
+      ]
+    },
+    {
+      "id": "saa5-002",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Engine choice"
+      ],
+      "compares": "saa5-cmp-platform",
+      "prompt": "A PostgreSQL workload needs a monitoring agent installed in the operating system of the database server. Where should it run?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Amazon RDS Custom",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "PostgreSQL on Amazon EC2",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Amazon Aurora PostgreSQL",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Amazon RDS for PostgreSQL",
+          "correct": false
+        }
+      ],
+      "explanation": "RDS gives no host access and RDS Custom does not cover PostgreSQL, so the team runs PostgreSQL itself on EC2.\n\"Amazon RDS Custom\" is wrong: RDS Custom supports only Oracle Database and SQL Server.\n\"Amazon Aurora PostgreSQL\" is wrong: it is a managed database; the option for managing everything yourself is EC2. It fits when no access to the server is needed.\n\"Amazon RDS for PostgreSQL\" is wrong: RDS does not give access to the underlying host. It fits when AWS should manage the database.",
+      "simpleExplanation": "Only running it yourself on EC2 gives you the operating system for PostgreSQL.\n\"Amazon RDS Custom\" is wrong: there is no such version for PostgreSQL.\n\"Amazon Aurora PostgreSQL\" is wrong: AWS runs it, so you do not manage the server.\n\"Amazon RDS for PostgreSQL\" is wrong: you cannot reach the server.",
+      "simplePrompt": "A PostgreSQL database needs a tool installed on the server's operating system. Where should it run?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-custom.html"
+      ]
+    },
+    {
+      "id": "saa5-003",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 3,
+      "tags": [
+        "Engine choice"
+      ],
+      "compares": "saa5-cmp-platform",
+      "prompt": "A company wants an app written for SQL Server to run against Aurora PostgreSQL, keeping its drivers and changing little code. What should it use?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Amazon RDS Custom for SQL Server",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "An Amazon RDS Proxy endpoint",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Babelfish",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "AWS DMS replicating the data into Aurora PostgreSQL",
+          "correct": false
+        }
+      ],
+      "explanation": "Babelfish lets Aurora PostgreSQL accept SQL Server client connections with few code changes and the same drivers.\n\"Amazon RDS Custom for SQL Server\" is wrong: it keeps the database on SQL Server, so nothing moves to Aurora. It fits when host access is needed.\n\"An Amazon RDS Proxy endpoint\" is wrong: a proxy pools connections for supported engines and does not translate one engine into another. It fits applications that open many connections.\n\"AWS DMS replicating the data into Aurora PostgreSQL\" is wrong: it moves data and does not let SQL Server client code talk to Aurora PostgreSQL. It fits migrating data with little downtime.",
+      "simpleExplanation": "Babelfish lets Aurora PostgreSQL understand SQL Server clients.\n\"Amazon RDS Custom for SQL Server\" is wrong: the database would still be SQL Server.\n\"An Amazon RDS Proxy endpoint\" is wrong: it shares connections and translates nothing.\n\"AWS DMS replicating the data into Aurora PostgreSQL\" is wrong: it copies data but the app still cannot talk to it.",
+      "simplePrompt": "An app made for SQL Server should work with Aurora PostgreSQL with the same drivers and few changes. What helps?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/babelfish.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-custom.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-proxy.html",
+        "https://docs.aws.amazon.com/dms/latest/userguide/Welcome.html"
+      ]
+    },
+    {
+      "id": "saa5-004",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Cost"
+      ],
+      "statement": "With RDS storage autoscaling on, allocated storage grows no further than the maximum storage threshold that you set.",
+      "answer": true,
+      "explanation": "True. You set a maximum storage threshold when you use storage autoscaling, and it caps the growth.",
+      "simpleExplanation": "True. You choose the ceiling.",
+      "simplePrompt": "Automatic storage growth stops at the upper limit you choose.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_PIOPS.Autoscaling.html"
+      ]
+    },
+    {
+      "id": "saa5-005",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Backup and recovery"
+      ],
+      "statement": "Copying an encrypted RDS snapshot to another Region needs a KMS key in the destination Region.",
+      "answer": true,
+      "explanation": "True. The copy is encrypted with a KMS key that belongs to the destination Region.",
+      "simpleExplanation": "True. The new copy uses a key from the new Region.",
+      "simplePrompt": "To copy an encrypted database snapshot to a different Region, you need a key in that Region.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Overview.Encryption.html"
+      ]
+    },
+    {
+      "id": "saa5-006",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Backup and recovery"
+      ],
+      "compares": "saa5-cmp-recovery",
+      "statement": "Once Backtrack is enabled on an Aurora MySQL cluster, the team can safely stop keeping backups.",
+      "answer": false,
+      "explanation": "False. Backtrack is not a replacement for backups. Its window is at most 72 hours and it rewinds the whole cluster.",
+      "simpleExplanation": "False. Backtrack only goes back a short time and is not a backup.",
+      "simplePrompt": "With Aurora Backtrack turned on, you no longer need backups.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/AuroraMySQL.Managing.Backtrack.html"
+      ]
+    },
+    {
+      "id": "saa5-007",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Backup and recovery"
+      ],
+      "compares": "saa5-cmp-recovery",
+      "prompt": "A bad update ran ten minutes ago on an Aurora MySQL cluster that had its built-in undo features turned on at creation. The team must undo the update within minutes without creating a new database. What should the team do?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Restore the most recent manual snapshot of the cluster",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Backtrack the cluster to a time before the update",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Run a point-in-time restore to just before the update",
+          "correct": false
+        }
+      ],
+      "explanation": "Backtrack rewinds the existing cluster in minutes.\n\"Restore the most recent manual snapshot of the cluster\" is wrong: a restore makes a new database and returns only to when the snapshot was taken. It fits returning to a saved moment in a new database.\n\"Run a point-in-time restore to just before the update\" is wrong: it builds a new database instead of rewinding this one. It fits when the current data must stay available for comparison.",
+      "simpleExplanation": "Backtrack turns the clock back on the same cluster.\n\"Restore the most recent manual snapshot of the cluster\" is wrong: it makes a new copy from an older moment.\n\"Run a point-in-time restore to just before the update\" is wrong: you would get a new copy, not the same cluster.",
+      "simplePrompt": "A wrong change was made ten minutes ago on an Aurora MySQL cluster whose undo features were on from the start. It must be undone within minutes without a new database. What do you do?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/AuroraMySQL.Managing.Backtrack.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_PIT.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_DeleteInstance.html"
+      ]
+    },
+    {
+      "id": "saa5-008",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Backup and recovery"
+      ],
+      "compares": "saa5-cmp-recovery",
+      "prompt": "Testers need their own writable copy of a very large Aurora database today, without waiting for a full copy or paying to store all of it twice. What should the team create?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A new cluster restored from a fresh snapshot",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A custom endpoint reserved for the testers",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "An Aurora clone of the production cluster",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Backtrack turned on for the production cluster",
+          "correct": false
+        }
+      ],
+      "explanation": "An Aurora clone uses copy-on-write, so it is quick to create and stores extra data only as changes are made.\n\"A new cluster restored from a fresh snapshot\" is wrong: restoring a snapshot is slower and uses more space than cloning. It fits keeping or moving a copy of one moment.\n\"A custom endpoint reserved for the testers\" is wrong: it sends connections to chosen instances of the same cluster, so there is no separate copy.\n\"Backtrack turned on for the production cluster\" is wrong: it rewinds the whole cluster itself and gives testers no copy of their own.",
+      "simpleExplanation": "A clone is fast and shares unchanged data with the original.\n\"A new cluster restored from a fresh snapshot\" is wrong: it takes longer and stores everything again.\n\"A custom endpoint reserved for the testers\" is wrong: it is only an address to the same data.\n\"Backtrack turned on for the production cluster\" is wrong: it rewinds the real data; it copies nothing.",
+      "simplePrompt": "Testers need a copy of a huge Aurora database quickly and cheaply, and they will change it. What do you make?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Managing.Clone.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/AuroraMySQL.Managing.Backtrack.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Overview.Endpoints.html"
+      ]
+    },
+    {
+      "id": "saa5-009",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Security"
+      ],
+      "prompt": "A company will encrypt a new RDS database and later share its snapshots with a partner's AWS account. Which key should protect the database?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A key stored in AWS CloudHSM and used directly, without KMS",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "The AWS managed key for RDS",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A customer managed KMS key",
+          "correct": true
+        }
+      ],
+      "explanation": "A snapshot encrypted with the AWS managed key cannot be shared, so the database needs a customer managed key.\n\"A key stored in AWS CloudHSM and used directly, without KMS\" is wrong: RDS storage encryption uses a KMS key, either the managed one or a customer managed one.\n\"The AWS managed key for RDS\" is wrong: snapshots encrypted with it cannot be shared with another account. It suits databases whose snapshots stay in one account.",
+      "simpleExplanation": "Copies made with the AWS default key cannot be shared, so use your own key.\n\"A key stored in AWS CloudHSM and used directly, without KMS\" is wrong: RDS encrypts only with a KMS key.\n\"The AWS managed key for RDS\" is wrong: copies made with it cannot be shared.",
+      "simplePrompt": "A new encrypted database will have copies shared with another company's account. Which key do you use?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Overview.Encryption.html"
+      ]
+    },
+    {
+      "id": "saa5-010",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Caching"
+      ],
+      "compares": "saa5-cmp-strategy",
+      "prompt": "Prices are read from a cache, and a cached price must be refreshed as soon as the database price changes. Which caching pattern should the application follow?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Give every cached price a time to live of one full day",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Copy every price into the cache once each night",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Write each change to the cache whenever the database is written",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Load a price into the cache only after a request misses it",
+          "correct": false
+        }
+      ],
+      "explanation": "Write-through updates the cache on every database write.\n\"Give every cached price a time to live of one full day\" is wrong: the price could stay outdated for up to a day. It fits values that may be a day old.\n\"Copy every price into the cache once each night\" is wrong: a price changed during the day would stay old until the next copy. It fits data that changes once a day.\n\"Load a price into the cache only after a request misses it\" is wrong: lazy loading leaves an old value in place after the database changes. It fits data where some staleness is fine.",
+      "simpleExplanation": "With write-through, each database change also changes the cache.\n\"Give every cached price a time to live of one full day\" is wrong: a price could be old for a whole day.\n\"Copy every price into the cache once each night\" is wrong: daytime changes would be missed.\n\"Load a price into the cache only after a request misses it\" is wrong: the old price stays until something removes it.",
+      "simplePrompt": "Cached prices must be updated as soon as the database changes. Which way of caching do you use?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html",
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Replication.Redis-RedisCluster.html"
+      ]
+    },
+    {
+      "id": "saa5-011",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Caching"
+      ],
+      "compares": "saa5-cmp-strategy",
+      "prompt": "A catalogue has millions of items but only a few are ever viewed, cache memory is costly, and slightly old values are acceptable. Which pattern fits?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Preloading the full catalogue onto data tiering nodes",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Lazy loading, filling the cache when a request misses",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Write-through, filling the cache on every database write",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A nightly job that copies every item into the cache",
+          "correct": false
+        }
+      ],
+      "explanation": "Lazy loading caches only what is requested, so unused items take no memory.\n\"Preloading the full catalogue onto data tiering nodes\" is wrong: every item is still stored, including the many never viewed. Data tiering fits data that must all be cached but is mostly idle.\n\"Write-through, filling the cache on every database write\" is wrong: it also stores items nobody views. It fits data that is read soon after it changes.\n\"A nightly job that copies every item into the cache\" is wrong: every item would use memory whether or not it is viewed.",
+      "simpleExplanation": "Lazy loading only stores what someone asks for.\n\"Preloading the full catalogue onto data tiering nodes\" is wrong: it still stores items nobody looks at.\n\"Write-through, filling the cache on every database write\" is wrong: it stores items nobody looks at.\n\"A nightly job that copies every item into the cache\" is wrong: it fills the cache with unused items.",
+      "simplePrompt": "Only a few of millions of items are looked at. Cache space is expensive and slightly old data is fine. What do you use?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html",
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Replication.Redis-RedisCluster.html",
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/data-tiering.html"
+      ]
+    },
+    {
+      "id": "saa5-012",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Caching"
+      ],
+      "compares": "saa5-cmp-engine",
+      "prompt": "A game needs a live leaderboard, with the ranking work done by the data layer instead of application code. Which service and engine fit best?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Amazon ElastiCache for Memcached",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "DynamoDB Accelerator",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Amazon ElastiCache for Valkey",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Amazon RDS read replicas",
+          "correct": false
+        }
+      ],
+      "explanation": "Sorted sets in Valkey or Redis OSS keep members ranked inside the cache.\n\"Amazon ElastiCache for Memcached\" is wrong: it has the simplest data model and no sorted sets.\n\"DynamoDB Accelerator\" is wrong: it is a cache for DynamoDB reads and does not offer sorted sets for ranking. It fits repeated reads of a DynamoDB table.\n\"Amazon RDS read replicas\" is wrong: they answer queries, so the queries would still do the ranking. It fits spreading read load.",
+      "simpleExplanation": "Valkey has sorted sets that rank scores for you.\n\"Amazon ElastiCache for Memcached\" is wrong: it cannot keep a ranked list.\n\"DynamoDB Accelerator\" is wrong: it only speeds up DynamoDB reads.\n\"Amazon RDS read replicas\" is wrong: the database would still do the sorting.",
+      "simplePrompt": "A game needs a live score ranking, and the cache should do the sorting. What do you pick?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/SelectEngine.html",
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/elasticache-use-cases.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DAX.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html"
+      ]
+    },
+    {
+      "id": "perf-database-003",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Connections and reads"
+      ],
+      "compares": "saa5-cmp-relief",
+      "prompt": "A relational database is slowed by many repeated, identical read queries. Which TWO actions reduce the load most directly? (Choose TWO.)",
+      "options": [
+        {
+          "id": "a",
+          "text": "Add RDS Proxy so that the same queries share pooled connections",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Cache the results of those queries in ElastiCache",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Convert to a Multi-AZ DB instance deployment and query its standby",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Move the database to Provisioned IOPS SSD storage",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Send read-only queries to read replicas",
+          "correct": true
+        }
+      ],
+      "explanation": "A cache answers repeated queries from memory, and read replicas take read queries off the primary.\n\"Add RDS Proxy so that the same queries share pooled connections\" is wrong: pooling saves connections but every query still runs on the database. It fits a database running out of connections.\n\"Convert to a Multi-AZ DB instance deployment and query its standby\" is wrong: that standby serves no reads. It is for failover.\n\"Move the database to Provisioned IOPS SSD storage\" is wrong: faster, steadier storage leaves every repeated query still running on the database. It fits OLTP that needs consistent low latency.",
+      "simpleExplanation": "A cache and read copies both take reads away from the main database.\n\"Add RDS Proxy so that the same queries share pooled connections\" is wrong: the database still does all the work.\n\"Convert to a Multi-AZ DB instance deployment and query its standby\" is wrong: that spare copy cannot be read.\n\"Move the database to Provisioned IOPS SSD storage\" is wrong: the database still does all the queries.",
+      "simplePrompt": "The same read questions hit a database again and again. Which TWO changes ease the load most?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html",
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/elasticache-use-cases.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZSingleStandby.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-proxy.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/CHAP_Storage.html"
+      ]
+    },
+    {
+      "id": "saa5-013",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Security"
+      ],
+      "prompt": "An existing RDS database is unencrypted. Choose TWO: the method the course or exam may expect as the way to encrypt it, and another method AWS documents today.",
+      "options": [
+        {
+          "id": "a",
+          "text": "Copy a snapshot with encryption turned on, then restore it",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Require SSL/TLS for every connection to it",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Create an encrypted same-Region read replica, then promote it",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Create an encrypted replica in another Region, then promote it",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Modify the instance and switch encryption on in place",
+          "correct": false
+        }
+      ],
+      "explanation": "The snapshot method is what the older slides teach and still works. The AWS page, newer than the slides, also allows an encrypted read replica in the same Region that you then promote.\n\"Require SSL/TLS for every connection to it\" is wrong: that protects data in transit and does not encrypt stored data.\n\"Create an encrypted replica in another Region, then promote it\" is wrong: an encrypted replica of an unencrypted instance must be in the same Region.\n\"Modify the instance and switch encryption on in place\" is wrong: encryption cannot be turned on for an existing instance.",
+      "simpleExplanation": "The course expects the snapshot method. Today AWS also allows an encrypted copy database in the same Region that you then promote.\n\"Require SSL/TLS for every connection to it\" is wrong: it protects only data on the move.\n\"Create an encrypted replica in another Region, then promote it\" is wrong: it has to be in the same Region.\n\"Modify the instance and switch encryption on in place\" is wrong: you cannot switch it on afterwards.",
+      "simplePrompt": "A database is not encrypted. Pick TWO: the method the older course expects, and another one AWS allows now.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Overview.Encryption.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_CopySnapshot.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/UsingWithRDS.IAMDBAuth.html"
+      ]
+    },
+    {
+      "id": "saa5-014",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Cost"
+      ],
+      "prompt": "Storage autoscaling will not run again soon after a storage change. Choose TWO: the rule the course or exam may still state, and the rule AWS documents today.",
+      "options": [
+        {
+          "id": "a",
+          "text": "Optimization has finished, with under four changes in the past 24 hours",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "The maximum threshold must be at least double the allocated storage",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Free space must have stayed below half for a full day",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A maintenance window must have passed since the change",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "At least six hours must have passed since the last storage change",
+          "correct": true
+        }
+      ],
+      "explanation": "The six-hour wait is what the older slides say. The AWS page, newer than the slides, requires finished storage optimization and fewer than four modifications in 24 hours.\n\"The maximum threshold must be at least double the allocated storage\" is wrong: the threshold must be at least 10% above the current allocation.\n\"Free space must have stayed below half for a full day\" is wrong: the trigger is free space of 10% or less for at least five minutes.\n\"A maintenance window must have passed since the change\" is wrong: no maintenance window is among the documented conditions. Windows apply to pending modifications and required maintenance.",
+      "simpleExplanation": "The old rule is a six-hour wait. Today the earlier change must be tidied up and there must be fewer than four changes in a day.\n\"The maximum threshold must be at least double the allocated storage\" is wrong: it only needs to be 10% higher.\n\"Free space must have stayed below half for a full day\" is wrong: the trigger is 10% free for five minutes.\n\"A maintenance window must have passed since the change\" is wrong: no maintenance window is needed.",
+      "simplePrompt": "Automatic storage growth does not run again right away. Pick TWO: the old course rule and the current AWS rule.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_PIOPS.Autoscaling.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_UpgradeDBInstance.Maintenance.html"
+      ]
+    },
+    {
+      "id": "saa5-015",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Connections and reads"
+      ],
+      "prompt": "A team wants to see what loads an RDS database, by wait and SQL statement. Choose TWO: the tool an older course or exam may name, and the one AWS offers today.",
+      "options": [
+        {
+          "id": "a",
+          "text": "CloudWatch Database Insights",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "CloudWatch Contributor Insights",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "RDS Performance Insights",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "RDS Enhanced Monitoring",
+          "correct": false
+        }
+      ],
+      "explanation": "Performance Insights is the older name and reached end of life on July 31, 2026. CloudWatch Database Insights is what to use today.\n\"CloudWatch Contributor Insights\" is wrong: it spots top contributors such as hot keys and is not the view of database load by wait and SQL statement.\n\"RDS Enhanced Monitoring\" is wrong: it reports operating system metrics from the instance, not load by SQL statement. It fits looking at operating system processes and metrics.",
+      "simpleExplanation": "Performance Insights is the old name. It has ended, so use Database Insights now.\n\"CloudWatch Contributor Insights\" is wrong: it finds top contributors, not waiting queries.\n\"RDS Enhanced Monitoring\" is wrong: it watches the server, not the queries.",
+      "simplePrompt": "You want to see which queries and waits load a database. Pick TWO: the old tool name and today's tool.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/Database-Insights.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_DatabaseInsights.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_Monitoring.OS.html",
+        "https://aws.amazon.com/cloudwatch/features/analytics-and-insights/"
+      ]
+    },
+    {
+      "id": "saa5-016",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Security"
+      ],
+      "compares": "saa5-cmp-engine",
+      "prompt": "A node-based Redis OSS cache must check who connects. Choose TWO: the method the course or exam may expect for a password, and what AWS now recommends in its place.",
+      "options": [
+        {
+          "id": "a",
+          "text": "A Secrets Manager password, with no user set on the cache",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A shared token set with the AUTH command",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "A security group that admits only the application",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Role-based access control with users and access strings",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "In-transit encryption with no user settings",
+          "correct": false
+        }
+      ],
+      "explanation": "The AUTH token is what the older slides teach. The AWS page, newer than the slides, says role-based access control supersedes it.\n\"A Secrets Manager password, with no user set on the cache\" is wrong: the cache checks the users and tokens set up on it, so a secret kept elsewhere controls nothing by itself.\n\"A security group that admits only the application\" is wrong: it limits which network sources connect and sets no password or user. It fits narrowing who can reach the port.\n\"In-transit encryption with no user settings\" is wrong: encryption protects traffic but does not say who may connect. It is right when traffic must be hidden from eavesdroppers.",
+      "simpleExplanation": "The course says AUTH. Today AWS says to use role-based access control.\n\"A Secrets Manager password, with no user set on the cache\" is wrong: the cache itself has to know who may connect.\n\"A security group that admits only the application\" is wrong: it limits the network path; it checks no password.\n\"In-transit encryption with no user settings\" is wrong: it hides traffic; it does not check users.",
+      "simplePrompt": "A Redis OSS cache needs a password. Pick TWO: the old course answer and what AWS suggests now.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/auth.html",
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Clusters.RBAC.html",
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/in-transit-encryption.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Overview.RDSSecurityGroups.html"
+      ]
+    },
+    {
+      "id": "saa5-017",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Availability"
+      ],
+      "compares": "saa5-cmp-engine",
+      "prompt": "In-memory data with a Redis-style API must not be lost. Choose TWO: what an older course or exam may name, and what AWS offers today.",
+      "options": [
+        {
+          "id": "a",
+          "text": "Scheduled daily backups of the cache",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Data tiering onto local SSD storage",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A Global Datastore copy in another Region",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Amazon MemoryDB",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "Append-only file (AOF) persistence",
+          "correct": true
+        }
+      ],
+      "explanation": "AOF persistence is what the older slides name, but ElastiCache has not supported it since Redis OSS 2.8.22. MemoryDB is a durable Valkey and Redis OSS compatible database, and node-based Valkey 9.0 or later can also enable durability (a Multi-AZ transaction log), using synchronous writes when no data may be lost.\n\"Scheduled daily backups of the cache\" is wrong: writes made after the latest backup would be missing.\n\"Data tiering onto local SSD storage\" is wrong: it moves less-used data to local SSD to save cost and is not a durability feature. It fits large caches where only part of the data is used often.\n\"A Global Datastore copy in another Region\" is wrong: it replicates asynchronously, so recent writes can be lost. It fits local reads and disaster recovery across Regions.",
+      "simpleExplanation": "The old answer is AOF, which no longer works. Today use MemoryDB, or a Valkey cluster with durability turned on and synchronous writes.\n\"Scheduled daily backups of the cache\" is wrong: newer changes would be lost.\n\"Data tiering onto local SSD storage\" is wrong: it saves money; it does not protect data.\n\"A Global Datastore copy in another Region\" is wrong: the copy can lag, so new data can be lost.",
+      "simplePrompt": "Data in a Redis-style memory store must not be lost. Pick TWO: the older course answer and what AWS offers now.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/ParameterGroups.Engine.html",
+        "https://docs.aws.amazon.com/memorydb/latest/devguide/what-is-memorydb.html",
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/SelectEngine.html",
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/data-tiering.html",
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Replication.Redis-RedisCluster.html",
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Redis-Global-Datastore.html",
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/elasticache-use-cases.html"
+      ]
+    },
+    {
+      "id": "saa5-018",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Aurora"
+      ],
+      "compares": "saa5-cmp-aurora",
+      "prompt": "An Aurora cluster must keep sending writes to whichever instance is primary, and send analytics only to its two largest readers. Which TWO should the application use? (Choose TWO.)",
+      "options": [
+        {
+          "id": "a",
+          "text": "The instance endpoint of one large reader for analytics",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "The cluster endpoint for writes",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "The instance endpoint of the current primary for writes",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A custom endpoint for the analytics queries",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "The reader endpoint for the analytics queries",
+          "correct": false
+        }
+      ],
+      "explanation": "The cluster endpoint follows the primary, and a custom endpoint targets a chosen set of instances.\n\"The instance endpoint of one large reader for analytics\" is wrong: it targets a single instance, so the other large reader gets nothing.\n\"The instance endpoint of the current primary for writes\" is wrong: it targets one instance, so it does not move after a failover. It fits connecting to one particular instance, for example to diagnose it.\n\"The reader endpoint for the analytics queries\" is wrong: it balances connections across replicas in general, not only the two large ones. It fits read queries that any replica may serve.",
+      "simpleExplanation": "One address follows the main server and another points at your chosen group.\n\"The instance endpoint of one large reader for analytics\" is wrong: it uses only one of the two.\n\"The instance endpoint of the current primary for writes\" is wrong: it stays on one server.\n\"The reader endpoint for the analytics queries\" is wrong: it spreads over all readers.",
+      "simplePrompt": "Writes must always reach the current main server, and reports must go only to two big read servers. Which TWO do you use?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Overview.Endpoints.html"
+      ]
+    },
+    {
+      "id": "saa5-019",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Cost"
+      ],
+      "compares": "saa5-cmp-cost",
+      "prompt": "An RDS for MySQL database is on a major version past standard support and is being billed for Extended Support. Which TWO steps together remove that charge safely? (Choose TWO.)",
+      "options": [
+        {
+          "id": "a",
+          "text": "Buy a three-year reservation for the current instance",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Test the upgrade in a blue/green deployment first",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Add a standby in a second Availability Zone",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Apply the latest minor version of this release",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Upgrade to a major version still in standard support",
+          "correct": true
+        }
+      ],
+      "explanation": "Extended Support is the price of staying on the old version, so upgrade, and rehearse on a blue/green staging copy first.\n\"Buy a three-year reservation for the current instance\" is wrong: a reservation discounts instance usage and leaves the version old. It fits a steady database on a supported version.\n\"Add a standby in a second Availability Zone\" is wrong: standbys on the old version are charged as well.\n\"Apply the latest minor version of this release\" is wrong: a minor version keeps the database on the same major version, which is what the charge is about.",
+      "simpleExplanation": "Move to a newer version, testing it first on a copy.\n\"Buy a three-year reservation for the current instance\" is wrong: it gives a discount but the version stays old.\n\"Add a standby in a second Availability Zone\" is wrong: the extra copy is charged too.\n\"Apply the latest minor version of this release\" is wrong: the major version stays old.",
+      "simplePrompt": "An old database version now costs extra. Which TWO steps together remove the extra charge safely?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/extended-support.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/extended-support-charges.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/MySQL.Concepts.VersionMgmt.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/blue-green-deployments-overview.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_WorkingWithReservedDBInstances.html"
+      ]
+    },
+    {
+      "id": "saa5-020",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Security"
+      ],
+      "compares": "saa5-cmp-access",
+      "prompt": "Which TWO statements about IAM database authentication are correct? (Choose TWO.)",
+      "options": [
+        {
+          "id": "a",
+          "text": "A token takes the place of a password at login",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Its token is also used to encrypt the stored data",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "It works with every engine that RDS offers",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Its token must be renewed to keep a session open",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Its token is valid for 15 minutes to authenticate",
+          "correct": true
+        }
+      ],
+      "explanation": "A token that lasts 15 minutes replaces the password at login.\n\"Its token is also used to encrypt the stored data\" is wrong: the token is used only to authenticate.\n\"It works with every engine that RDS offers\" is wrong: it is documented for MariaDB, MySQL and PostgreSQL.\n\"Its token must be renewed to keep a session open\" is wrong: the token is used only to authenticate.",
+      "simpleExplanation": "A short-lived token replaces the password.\n\"Its token is also used to encrypt the stored data\" is wrong: it is only for logging in.\n\"It works with every engine that RDS offers\" is wrong: only some engines support it.\n\"Its token must be renewed to keep a session open\" is wrong: it is needed only when logging in.",
+      "simplePrompt": "Which TWO facts about logging in to a database with IAM are true?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/UsingWithRDS.IAMDBAuth.html"
+      ]
+    },
+    {
+      "id": "saa5-021",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Caching"
+      ],
+      "compares": "saa5-cmp-engine",
+      "prompt": "A company wants a copy of its Valkey cache in another Region for local reads and disaster recovery. Which TWO are needed? (Choose TWO.)",
+      "options": [
+        {
+          "id": "a",
+          "text": "A serverless cache as the primary",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A Global Datastore with a secondary Region",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Automatic failover on the primary",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A node-based cluster as the primary",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "Write forwarding on the secondary cache",
+          "correct": false
+        }
+      ],
+      "explanation": "Global Datastore replicates between Regions and requires node-based clusters.\n\"A serverless cache as the primary\" is wrong: Global Datastore needs node-based clusters. It fits single-Region caches with changing load.\n\"Automatic failover on the primary\" is wrong: it promotes a replica of the cluster; the copy in another Region comes from Global Datastore. It fits surviving a failed node.\n\"Write forwarding on the secondary cache\" is wrong: write forwarding is an Aurora Global Database feature. It applies to secondary clusters of an Aurora global database.",
+      "simpleExplanation": "You need server-based (node) clusters joined into a Global Datastore.\n\"A serverless cache as the primary\" is wrong: serverless caches cannot do this.\n\"Automatic failover on the primary\" is wrong: it handles a failed server, not a second Region.\n\"Write forwarding on the secondary cache\" is wrong: it belongs to a different service.",
+      "simplePrompt": "A Valkey cache needs a copy in a second Region. Which TWO things are needed?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/WhatIs.deployment.html",
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Redis-Global-Datastore.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-write-forwarding.html",
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/AutoFailover.html"
+      ]
+    },
+    {
+      "id": "saa5-022",
+      "type": "matching",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Availability"
+      ],
+      "compares": "saa5-cmp-availability",
+      "prompt": "Match each deployment feature with how its copies behave.",
+      "pairs": [
+        {
+          "left": "RDS Multi-AZ DB instance deployment",
+          "right": "A synchronous spare that answers no queries"
+        },
+        {
+          "left": "RDS Multi-AZ DB cluster deployment",
+          "right": "Two spares in other zones that serve queries"
+        },
+        {
+          "left": "RDS read replica",
+          "right": "An asynchronous copy of one DB instance that serves reads"
+        },
+        {
+          "left": "Aurora Global Database",
+          "right": "Read-only clusters in other Regions"
+        }
+      ],
+      "explanation": "A Multi-AZ DB instance deployment has one synchronous standby without reads. A Multi-AZ DB cluster has two readable standbys. A read replica is updated asynchronously and can be promoted. Aurora Global Database feeds read-only Regions from one primary.",
+      "simpleExplanation": "One has a silent spare, one has two readable spares, one is a later copy you can promote, and one copies to other Regions.",
+      "simplePrompt": "Match each kind of database copy with what it does.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZSingleStandby.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/multi-az-db-clusters-concepts.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.Promote.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database.html"
+      ]
+    },
+    {
+      "id": "saa5-023",
+      "type": "matching",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Aurora"
+      ],
+      "prompt": "Match each Aurora feature with the need it meets.",
+      "pairs": [
+        {
+          "left": "Zero-ETL integration",
+          "right": "Analyse fresh data in Redshift in near real time"
+        },
+        {
+          "left": "Aurora machine learning",
+          "right": "Call a model from inside a SQL statement"
+        },
+        {
+          "left": "Aurora MySQL parallel query",
+          "right": "Shorten long scans over very large tables"
+        },
+        {
+          "left": "Write forwarding",
+          "right": "Change data while connected to a secondary Region"
+        }
+      ],
+      "explanation": "Zero-ETL moves data to analytics in near real time, Aurora machine learning calls models from SQL, parallel query speeds large scans, and write forwarding passes secondary writes to the primary.",
+      "simpleExplanation": "One sends data to analytics, one calls AI from SQL, one speeds big reports and one forwards changes to the main Region.",
+      "simplePrompt": "Match each Aurora feature with what it is for.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/zero-etl.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/postgresql-ml.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-mysql-parallel-query.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-write-forwarding.html"
+      ]
+    },
+    {
+      "id": "saa5-024",
+      "type": "ordering",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Aurora"
+      ],
+      "compares": "saa5-cmp-availability",
+      "prompt": "An Aurora writer fails. Put these replicas in the order Aurora would prefer them for promotion.",
+      "steps": [
+        "A small replica in promotion tier 1",
+        "A large replica in promotion tier 0",
+        "A large replica in promotion tier 1",
+        "A small replica in promotion tier 0"
+      ],
+      "correctOrder": [
+        1,
+        3,
+        2,
+        0
+      ],
+      "explanation": "Aurora chooses the best promotion tier first, where tier 0 ranks highest, and within a tier it picks the largest instance.",
+      "simpleExplanation": "The lower tier number wins, and among equals the bigger server wins.",
+      "simplePrompt": "The main Aurora server fails. Sort the read servers from first choice to last.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Concepts.AuroraHighAvailability.html"
+      ]
+    },
+    {
+      "id": "highly-available-009",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Availability"
+      ],
+      "compares": "saa5-cmp-availability",
+      "scenarioId": "saa5-sc-01",
+      "prompt": "Which database design meets these targets?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Daily automated snapshots copied to the second Region",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "An Aurora Global Database with a secondary Region",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "More Aurora Replicas in other zones of the same Region",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A self-managed MySQL replica on EC2 in the second Region",
+          "correct": false
+        }
+      ],
+      "explanation": "Aurora Global Database replicates to another Region with lag typically under a second and can fail over there.\n\"Daily automated snapshots copied to the second Region\" is wrong: up to a day of changes could be lost. It fits targets measured in hours.\n\"More Aurora Replicas in other zones of the same Region\" is wrong: they protect against instance and zone failures, not the loss of the Region.\n\"A self-managed MySQL replica on EC2 in the second Region\" is wrong: the team would have to run and promote it itself. It fits teams that need full control of the copy.",
+      "simpleExplanation": "Aurora Global Database keeps a nearly current copy in another Region.\n\"Daily automated snapshots copied to the second Region\" is wrong: you could lose a whole day.\n\"More Aurora Replicas in other zones of the same Region\" is wrong: they are all in the same Region.\n\"A self-managed MySQL replica on EC2 in the second Region\" is wrong: it is a lot of work to run yourself.",
+      "simplePrompt": "Which database setup meets these targets?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-disaster-recovery.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Replication.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Managing.Backups.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-custom.html"
+      ]
+    },
+    {
+      "id": "highly-available-019",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Connections and reads"
+      ],
+      "compares": "saa5-cmp-relief",
+      "scenarioId": "saa5-sc-02",
+      "prompt": "What should the team add?",
+      "options": [
+        {
+          "id": "a",
+          "text": "An RDS blue/green deployment",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "An in-memory cache in front of it",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Amazon RDS Proxy",
+          "correct": true
+        }
+      ],
+      "explanation": "RDS Proxy pools connections in front of the database, and with it a Multi-AZ DB cluster typically fails over in under 35 seconds.\n\"An RDS blue/green deployment\" is wrong: it tests upgrades on a staging copy and does not change how clients reconnect after a failover. It fits planned upgrades.\n\"An in-memory cache in front of it\" is wrong: it can answer reads but does not manage the database connections. It fits repeated reads of the same data.",
+      "simpleExplanation": "A proxy keeps connections ready and shortens the switch-over.\n\"An RDS blue/green deployment\" is wrong: it is for upgrades, not failovers.\n\"An in-memory cache in front of it\" is wrong: it stores data; it does not manage connections.",
+      "simplePrompt": "What should be added?",
+      "sources": [
+        "https://aws.amazon.com/rds/proxy/faqs/",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-proxy.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/blue-green-deployments-overview.html",
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html"
+      ]
+    },
+    {
+      "id": "cost-database-005",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Cost"
+      ],
+      "compares": "saa5-cmp-cost",
+      "scenarioId": "saa5-sc-03",
+      "prompt": "Which purchase should the company make?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A Compute Savings Plan on a three-year term",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Reserved DB instances on a three-year term",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "A Database Savings Plan on its longest available term",
+          "correct": false
+        }
+      ],
+      "explanation": "Reserved DB instances come in 1 or 3 year terms with a discount tied to instance type, Region and engine.\n\"A Compute Savings Plan on a three-year term\" is wrong: RDS databases are covered by a different plan type. It fits EC2, Fargate and Lambda usage.\n\"A Database Savings Plan on its longest available term\" is wrong: its longest term is one year, short of the three that finance wants. It fits teams that expect to change engine or Region.",
+      "simpleExplanation": "A three-year reservation matches the plan.\n\"A Compute Savings Plan on a three-year term\" is wrong: it is for compute services, not this database.\n\"A Database Savings Plan on its longest available term\" is wrong: its longest term is only one year.",
+      "simplePrompt": "What should the company buy?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_WorkingWithReservedDBInstances.html",
+        "https://aws.amazon.com/savingsplans/database-pricing/",
+        "https://docs.aws.amazon.com/savingsplans/latest/userguide/plan-types.html"
+      ]
+    },
+    {
+      "id": "cost-database-007",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Cost"
+      ],
+      "compares": "saa5-cmp-aurora",
+      "scenarioId": "saa5-sc-04",
+      "prompt": "Which change is most likely to lower the total cost?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Turn on Aurora parallel query for the cluster",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Add Aurora Replicas to share the write load",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Move the cluster's compute to Aurora serverless capacity",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Move the cluster to the Aurora I/O-Optimized configuration",
+          "correct": true
+        }
+      ],
+      "explanation": "I/O-Optimized has no I/O charges and tends to pay off once I/O reaches 25% of Aurora spend.\n\"Turn on Aurora parallel query for the cluster\" is wrong: it speeds up long analytic queries and does not change how I/O is billed. It fits large analytic reads.\n\"Add Aurora Replicas to share the write load\" is wrong: a cluster has one writer, so replicas take no writes and add instance charges. They fit read-heavy work.\n\"Move the cluster's compute to Aurora serverless capacity\" is wrong: it changes how compute scales, not how I/O is billed. It fits variable load.",
+      "simpleExplanation": "When I/O is a big part of the bill, the option without I/O charges usually costs less.\n\"Turn on Aurora parallel query for the cluster\" is wrong: it is for big reports.\n\"Add Aurora Replicas to share the write load\" is wrong: extra copies cannot take writes.\n\"Move the cluster's compute to Aurora serverless capacity\" is wrong: the load is steady and I/O is still billed.",
+      "simplePrompt": "Which change will most likely reduce the bill?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Overview.StorageReliability.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-mysql-parallel-query.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Replication.html"
+      ]
+    },
+    {
+      "id": "scalable-decoupled-019",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Connections and reads"
+      ],
+      "compares": "saa5-cmp-relief",
+      "scenarioId": "saa5-sc-05",
+      "prompt": "Which approach scales the reads best?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Aurora Auto Scaling of replicas, with reads on the cluster endpoint",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Aurora Auto Scaling of replicas, with reads on the reader endpoint",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "A much larger writer instance, sized for the busiest hour",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A nightly clone of the cluster that the reports query instead",
+          "correct": false
+        }
+      ],
+      "explanation": "Aurora Auto Scaling adds and removes replicas from metrics, and the reader endpoint spreads connections over them.\n\"Aurora Auto Scaling of replicas, with reads on the cluster endpoint\" is wrong: the cluster endpoint goes to the primary, so the replicas would not take the reads.\n\"A much larger writer instance, sized for the busiest hour\" is wrong: it pays for peak size all day and still puts reads on the writer. It fits a steady load that is short of write capacity.\n\"A nightly clone of the cluster that the reports query instead\" is wrong: the reports would see data up to a day old and someone must manage the clones. It fits work that needs a separate copy of the data.",
+      "simpleExplanation": "Let Aurora add and remove read servers by itself and send reads to the reader address.\n\"Aurora Auto Scaling of replicas, with reads on the cluster endpoint\" is wrong: that address leads to the main server.\n\"A much larger writer instance, sized for the busiest hour\" is wrong: it is costly and reads stay on the main server.\n\"A nightly clone of the cluster that the reports query instead\" is wrong: the data would be old.",
+      "simplePrompt": "What is the best way to grow read capacity?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Integrating.AutoScaling.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Overview.Endpoints.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Managing.Clone.html"
+      ]
+    },
+    {
+      "id": "saa5-025",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Availability"
+      ],
+      "compares": "saa5-cmp-availability",
+      "scenarioId": "saa5-sc-06",
+      "prompt": "What should the team create?",
+      "options": [
+        {
+          "id": "a",
+          "text": "An Aurora Global Database with a second cluster there",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Automated backups replicated to the second Region",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A cross-Region read replica of the instance",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "A Multi-AZ standby placed in the second Region",
+          "correct": false
+        }
+      ],
+      "explanation": "A cross-Region read replica is a running copy of the same engine in the other Region.\n\"An Aurora Global Database with a second cluster there\" is wrong: it requires Aurora, so the engine would change. It fits Aurora clusters.\n\"Automated backups replicated to the second Region\" is wrong: they give backups there, not a running database. It fits recovery targets measured in hours.\n\"A Multi-AZ standby placed in the second Region\" is wrong: a Multi-AZ standby sits in another Availability Zone, not in another Region. It fits zone failures.",
+      "simpleExplanation": "A read copy in the other Region is already running and uses the same engine.\n\"An Aurora Global Database with a second cluster there\" is wrong: it means changing the engine.\n\"Automated backups replicated to the second Region\" is wrong: there would be no running database.\n\"A Multi-AZ standby placed in the second Region\" is wrong: a standby stays in the same Region.",
+      "simplePrompt": "What should the team set up?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.XRgn.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReplicateBackups.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZSingleStandby.html"
+      ]
+    },
+    {
+      "id": "saa5-026",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Availability"
+      ],
+      "compares": "saa5-cmp-availability",
+      "scenarioId": "saa5-sc-06",
+      "prompt": "During a Regional outage, how is the new copy made ready to take writes?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Run a switchover that swaps roles between the source and the copy",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Modify the copy to use a larger instance class",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Promote it to a standalone DB instance",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Force a Multi-AZ failover onto that copy",
+          "correct": false
+        }
+      ],
+      "explanation": "Promoting a replica turns it into a standalone instance that accepts writes, after a reboot that can take several minutes.\n\"Run a switchover that swaps roles between the source and the copy\" is wrong: switchover is documented for planned moves such as Aurora Global Database and blue/green deployments, not for this outage.\n\"Modify the copy to use a larger instance class\" is wrong: the instance class sets compute and memory and does not stop the copy being a replica.\n\"Force a Multi-AZ failover onto that copy\" is wrong: failover moves a Multi-AZ instance to its standby, and this copy is not that standby. It fits losing a zone.",
+      "simpleExplanation": "Promote the copy. It restarts and becomes its own database.\n\"Run a switchover that swaps roles between the source and the copy\" is wrong: a switchover is for planned changes, not this failure.\n\"Modify the copy to use a larger instance class\" is wrong: a bigger server is still only a copy.\n\"Force a Multi-AZ failover onto that copy\" is wrong: this copy is not a standby.",
+      "simplePrompt": "If the main Region fails, how do you make the copy accept changes?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.Promote.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.DBInstanceClass.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZSingleStandby.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZ.Failover.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-disaster-recovery.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/blue-green-deployments-overview.html"
+      ]
+    },
+    {
+      "id": "saa5-027",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Engine choice"
+      ],
+      "compares": "saa5-cmp-platform",
+      "scenarioId": "saa5-sc-07",
+      "prompt": "Which database should the company choose?",
+      "options": [
+        {
+          "id": "a",
+          "text": "RDS for MySQL, Multi-AZ DB instance",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "MySQL run on Amazon EC2",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Amazon Aurora MySQL",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "RDS for MySQL, Multi-AZ DB cluster",
+          "correct": false
+        }
+      ],
+      "explanation": "Aurora typically fails over to an existing replica in under 60 seconds, supports up to 15 replicas and grows its storage automatically.\n\"RDS for MySQL, Multi-AZ DB instance\" is wrong: its failover typically takes 60 to 120 seconds and its standby serves no reads.\n\"MySQL run on Amazon EC2\" is wrong: the team would build replication, failover and storage growth itself. It fits needs that managed services cannot meet.\n\"RDS for MySQL, Multi-AZ DB cluster\" is wrong: it has two readable standbys, not about ten.",
+      "simpleExplanation": "Aurora fails over fast, has many read copies that can take over and grows by itself.\n\"RDS for MySQL, Multi-AZ DB instance\" is wrong: switching over is slower.\n\"MySQL run on Amazon EC2\" is wrong: you would have to build it all yourself.\n\"RDS for MySQL, Multi-AZ DB cluster\" is wrong: it has only two spare copies.",
+      "simplePrompt": "Which database should be picked?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Concepts.AuroraHighAvailability.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Replication.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Overview.StorageReliability.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZ.Failover.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZSingleStandby.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/multi-az-db-clusters-concepts.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-custom.html"
+      ]
+    },
+    {
+      "id": "saa5-028",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 3,
+      "tags": [
+        "Security"
+      ],
+      "compares": "saa5-cmp-access",
+      "scenarioId": "saa5-sc-08",
+      "prompt": "Which design meets the requirement?",
+      "options": [
+        {
+          "id": "a",
+          "text": "IAM database authentication turned on for the SQL Server instance",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A master password managed by RDS and fetched by each function",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "An RDS Proxy that requires IAM and holds a Secrets Manager secret",
+          "correct": true
+        }
+      ],
+      "explanation": "RDS Proxy can require IAM authentication from clients and use a Secrets Manager secret to reach SQL Server.\n\"IAM database authentication turned on for the SQL Server instance\" is wrong: it works with MariaDB, MySQL and PostgreSQL, not SQL Server.\n\"A master password managed by RDS and fetched by each function\" is wrong: the functions would still sign in with a database password. It fits applications that may log in with a password.",
+      "simpleExplanation": "The functions sign in to the proxy with IAM, and the proxy signs in to the database with a stored secret.\n\"IAM database authentication turned on for the SQL Server instance\" is wrong: SQL Server does not support it.\n\"A master password managed by RDS and fetched by each function\" is wrong: the functions would still use a password.",
+      "simplePrompt": "What design does this?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-proxy.html",
+        "https://aws.amazon.com/rds/proxy/pricing/",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/UsingWithRDS.IAMDBAuth.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-secrets-manager.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Overview.RDSSecurityGroups.html"
+      ]
+    },
+    {
+      "id": "saa5-029",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Aurora"
+      ],
+      "compares": "saa5-cmp-aurora",
+      "scenarioId": "saa5-sc-09",
+      "prompt": "How should the reader be set so that it can take over at the writer's size?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Place it in promotion tier 2 or higher",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Put it behind a custom endpoint",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Place it in promotion tier 0 or 1",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Turn on Aurora Auto Scaling for it",
+          "correct": false
+        }
+      ],
+      "explanation": "Serverless readers in promotion tiers 0 and 1 scale together with the writer.\n\"Place it in promotion tier 2 or higher\" is wrong: those readers scale on their own, according to their own load.\n\"Put it behind a custom endpoint\" is wrong: an endpoint chooses where connections go, not how capacity scales. It fits sending some queries to chosen instances.\n\"Turn on Aurora Auto Scaling for it\" is wrong: it adds and removes replicas rather than matching one reader to the writer. It fits read demand that rises and falls.",
+      "simpleExplanation": "Put the reader in tier 0 or 1 so it grows with the writer.\n\"Place it in promotion tier 2 or higher\" is wrong: it would size itself separately.\n\"Put it behind a custom endpoint\" is wrong: it only routes connections.\n\"Turn on Aurora Auto Scaling for it\" is wrong: it changes the number of copies.",
+      "simplePrompt": "How do you make the reader keep up with the writer's size?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2.how-it-works.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Overview.Endpoints.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Integrating.AutoScaling.html"
+      ]
+    },
+    {
+      "id": "saa5-030",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Cost"
+      ],
+      "compares": "saa5-cmp-aurora",
+      "scenarioId": "saa5-sc-09",
+      "prompt": "Which minimum capacity setting keeps the night cost low while meeting the team's need?",
+      "options": [
+        {
+          "id": "a",
+          "text": "The average capacity used in the daytime",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Zero ACUs, so the cluster can pause itself",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "The same value as the maximum capacity",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A small value above zero, such as 0.5 ACU",
+          "correct": true
+        }
+      ],
+      "explanation": "A small minimum above zero stays running, so there is no resume wait, and capacity still shrinks far down at night.\n\"The average capacity used in the daytime\" is wrong: nights would be held at a daytime level instead of shrinking.\n\"Zero ACUs, so the cluster can pause itself\" is wrong: resuming typically takes about 15 seconds. It fits cases where that wait is acceptable.\n\"The same value as the maximum capacity\" is wrong: the cluster could not scale down, so nights would cost as much as peaks. It suits only a load that never drops.",
+      "simpleExplanation": "Keep a tiny amount running so nothing has to wake up.\n\"The average capacity used in the daytime\" is wrong: you would pay a daytime level all night.\n\"Zero ACUs, so the cluster can pause itself\" is wrong: the first user would wait while it wakes.\n\"The same value as the maximum capacity\" is wrong: it would never shrink.",
+      "simplePrompt": "What lowest capacity keeps nights cheap without a wake-up delay?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2.how-it-works.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2-auto-pause.html"
+      ]
+    },
+    {
+      "id": "saa5-031",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Caching"
+      ],
+      "compares": "saa5-cmp-engine",
+      "scenarioId": "saa5-sc-10",
+      "prompt": "Which cache should the team create?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A node-based Valkey cluster with one shard",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A node-based Valkey cluster with auto scaling",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A DynamoDB Accelerator cluster for the app",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "An ElastiCache Serverless cache for Valkey",
+          "correct": true
+        }
+      ],
+      "explanation": "A serverless cache scales automatically with no nodes to choose, and AWS recommends it for most workloads.\n\"A node-based Valkey cluster with one shard\" is wrong: it still means picking a node type, and it does not split data as traffic grows.\n\"A node-based Valkey cluster with auto scaling\" is wrong: shard and replica counts can adjust, but the team still picks node types. It fits teams that want to control the nodes.\n\"A DynamoDB Accelerator cluster for the app\" is wrong: it is a cache for DynamoDB, not a Valkey cache. It fits caching reads of a DynamoDB table.",
+      "simpleExplanation": "Serverless needs no server choices and grows by itself.\n\"A node-based Valkey cluster with one shard\" is wrong: you would still pick a server.\n\"A node-based Valkey cluster with auto scaling\" is wrong: you would still pick the servers.\n\"A DynamoDB Accelerator cluster for the app\" is wrong: it only works with DynamoDB.",
+      "simplePrompt": "What kind of cache should be created?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/WhatIs.deployment.html",
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Replication.Redis-RedisCluster.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DAX.html",
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/AutoScaling.html"
+      ]
+    },
+    {
+      "id": "saa5-032",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Cost"
+      ],
+      "compares": "saa5-cmp-cost",
+      "scenarioId": "saa5-sc-16",
+      "prompt": "Which commitment fits this plan?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A one-year Compute Savings Plan",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Reserved cache nodes",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A Database Savings Plan",
+          "correct": true
+        }
+      ],
+      "explanation": "A Database Savings Plan commits to an hourly spend for one year, covers ElastiCache Serverless for Valkey and Valkey nodes of generation 7 or newer, and stays flexible across family and Region.\n\"A one-year Compute Savings Plan\" is wrong: it applies to EC2, Fargate and Lambda usage, and databases and caches are covered by a different plan type.\n\"Reserved cache nodes\" is wrong: their size flexibility stays within one node family and Region. They fit caches that will not move.",
+      "simpleExplanation": "A Database Savings Plan keeps the discount when the node family or Region changes.\n\"A one-year Compute Savings Plan\" is wrong: it is for compute services, not caches.\n\"Reserved cache nodes\" is wrong: they stay tied to one family and Region.",
+      "simplePrompt": "What should the team commit to?",
+      "sources": [
+        "https://aws.amazon.com/savingsplans/database-pricing/",
+        "https://aws.amazon.com/elasticache/faqs/",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_WorkingWithReservedDBInstances.html",
+        "https://docs.aws.amazon.com/savingsplans/latest/userguide/plan-types.html",
+        "https://aws.amazon.com/savingsplans/faqs/"
+      ]
+    },
+    {
+      "id": "saa5-033",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Caching"
+      ],
+      "compares": "saa5-cmp-engine",
+      "scenarioId": "saa5-sc-11",
+      "prompt": "Which engine suits this cache?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Memcached",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Valkey",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "MemoryDB",
+          "correct": false
+        }
+      ],
+      "explanation": "Memcached has the simplest model and is multithreaded, and its lack of replication does not matter here.\n\"Valkey\" is wrong: it adds replication, failover and data structures that this cache does not need. It fits caches that need failover or ranked data.\n\"MemoryDB\" is wrong: it is a durable primary database, more than rebuildable fragments need. It fits data that must survive failures.",
+      "simpleExplanation": "Memcached is simple and uses many cores.\n\"Valkey\" is wrong: it has features you do not need.\n\"MemoryDB\" is wrong: it keeps data safe, which is not needed here.",
+      "simplePrompt": "Which cache engine fits?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/SelectEngine.html",
+        "https://docs.aws.amazon.com/memorydb/latest/devguide/what-is-memorydb.html"
+      ]
+    },
+    {
+      "id": "saa5-034",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Caching"
+      ],
+      "compares": "saa5-cmp-strategy",
+      "scenarioId": "saa5-sc-12",
+      "prompt": "Which caching pattern in the application refills the node as items are needed?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A time to live on each item",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Write-through alone",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Lazy loading",
+          "correct": true
+        }
+      ],
+      "explanation": "With lazy loading, a miss reads the database and stores the item, so an empty node fills with what is requested.\n\"A time to live on each item\" is wrong: it removes items after a while and does not load any. It fits limiting how old a value can be.\n\"Write-through alone\" is wrong: an item returns to the cache only when it is next written to the database.",
+      "simpleExplanation": "Each miss puts that item back into the cache.\n\"A time to live on each item\" is wrong: it deletes things; it does not fetch them.\n\"Write-through alone\" is wrong: items come back only when they change.",
+      "simplePrompt": "Which way of caching fills the new server as people ask for things?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html"
+      ]
+    },
+    {
+      "id": "saa5-035",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Backup and recovery"
+      ],
+      "compares": "saa5-cmp-recovery",
+      "scenarioId": "saa5-sc-13",
+      "prompt": "Which recovery design fits these limits?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A cross-Region read replica in the second Region",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A longer automated backup retention in this Region",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A manual snapshot kept in the first Region",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Replication of automated backups to the second Region",
+          "correct": true
+        }
+      ],
+      "explanation": "RDS can replicate snapshots and transaction logs to another Region, ready for a restore, with no database running there.\n\"A cross-Region read replica in the second Region\" is wrong: it is an instance that runs all the time. It fits shorter recovery targets.\n\"A longer automated backup retention in this Region\" is wrong: the backups stay in the Region that might be lost.\n\"A manual snapshot kept in the first Region\" is wrong: it stays in the same Region and ages from the day it was taken. It fits keeping one moment for a long time.",
+      "simpleExplanation": "Copy the backups to the other Region and restore only if needed.\n\"A cross-Region read replica in the second Region\" is wrong: it is a server you pay for constantly.\n\"A longer automated backup retention in this Region\" is wrong: the backups stay where the disaster is.\n\"A manual snapshot kept in the first Region\" is wrong: it is in the wrong place and gets old.",
+      "simplePrompt": "What recovery plan fits?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReplicateBackups.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.XRgn.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_WorkingWithAutomatedBackups.BackupRetention.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_WorkingWithAutomatedBackups.html"
+      ]
+    },
+    {
+      "id": "saa5-036",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Backup and recovery"
+      ],
+      "compares": "saa5-cmp-recovery",
+      "scenarioId": "saa5-sc-13",
+      "prompt": "After the instance is deleted, what keeps restore-to-a-chosen-time possible for a while from backups in its own Region?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Take a final snapshot when deleting",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Raise backup retention to 35 days, then delete",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Copy the latest automated snapshot to a manual one",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Retain the automated backups when deleting",
+          "correct": true
+        }
+      ],
+      "explanation": "Deleting an instance removes its automated backups in that Region unless you choose to retain them; backups already replicated to another Region are kept either way.\n\"Take a final snapshot when deleting\" is wrong: a snapshot restores only the moment it was taken. It fits keeping the last state for the long term.\n\"Raise backup retention to 35 days, then delete\" is wrong: deleting an instance removes its automated backups unless you retain them, however long the retention was.\n\"Copy the latest automated snapshot to a manual one\" is wrong: a manual copy stays, but it holds only the moment of that snapshot. It fits keeping one point for a long time.",
+      "simpleExplanation": "Tick the choice to keep automated backups when deleting.\n\"Take a final snapshot when deleting\" is wrong: it gives back one moment only.\n\"Raise backup retention to 35 days, then delete\" is wrong: a longer period does not save backups from deletion.\n\"Copy the latest automated snapshot to a manual one\" is wrong: it gives back one moment only.",
+      "simplePrompt": "What lets the team still restore to a chosen time from the backups in the database's own Region after deleting it?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_WorkingWithAutomatedBackups.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_StopInstance.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_DeleteInstance.html"
+      ]
+    },
+    {
+      "id": "saa5-037",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 1,
+      "tags": [
+        "Cost"
+      ],
+      "compares": "saa5-cmp-cost",
+      "scenarioId": "saa5-sc-14",
+      "prompt": "What is the best approach?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Buy a one-year reserved instance to lower the hourly rate",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Stop the instance once and start it again in three months",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Change it to a smaller instance class and leave it running",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Take a final snapshot, delete the instance and restore later",
+          "correct": true
+        }
+      ],
+      "explanation": "After a final snapshot, deleting the instance ends the instance and its storage charges; you pay for the snapshot and restore a new instance later.\n\"Buy a one-year reserved instance to lower the hourly rate\" is wrong: it commits to usage that the database will not have.\n\"Stop the instance once and start it again in three months\" is wrong: it starts again after seven days, and storage is billed while stopped.\n\"Change it to a smaller instance class and leave it running\" is wrong: it still bills instance hours and storage. It fits a database that is used all the time but lightly.",
+      "simpleExplanation": "Save a snapshot, delete the database and restore it later. The saved snapshot still costs a little to keep.\n\"Buy a one-year reserved instance to lower the hourly rate\" is wrong: you would pay for something unused.\n\"Stop the instance once and start it again in three months\" is wrong: it wakes up after a week.\n\"Change it to a smaller instance class and leave it running\" is wrong: you still pay all the time.",
+      "simplePrompt": "What should the company do?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_DeleteInstance.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_StopInstance.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.DBInstanceClass.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_WorkingWithReservedDBInstances.html"
+      ]
+    },
+    {
+      "id": "saa5-038",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Availability"
+      ],
+      "compares": "saa5-cmp-availability",
+      "scenarioId": "saa5-sc-15",
+      "prompt": "Which operation should be used?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A global database failover",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "An Aurora clone in the other Region",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A global database switchover",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "A failover inside the primary cluster",
+          "correct": false
+        }
+      ],
+      "explanation": "Switchover is the operation for planned moves, while failover is for unplanned outages.\n\"A global database failover\" is wrong: it is meant to recover from an unplanned outage and can lose a few seconds of data. It fits an unplanned outage of the primary Region.\n\"An Aurora clone in the other Region\" is wrong: cloning copies a cluster and does not move the primary role. A clone fits testing against a copy of the data.\n\"A failover inside the primary cluster\" is wrong: it promotes a replica in the same Region, so the primary Region does not change.",
+      "simpleExplanation": "Switchover is for planned moves.\n\"A global database failover\" is wrong: it is for real emergencies.\n\"An Aurora clone in the other Region\" is wrong: it makes a copy; it moves nothing.\n\"A failover inside the primary cluster\" is wrong: it stays in the same Region.",
+      "simplePrompt": "Which action moves the main Region?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-disaster-recovery.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Concepts.AuroraHighAvailability.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Replication.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Managing.Clone.html"
+      ]
+    }
+  ]
+}
