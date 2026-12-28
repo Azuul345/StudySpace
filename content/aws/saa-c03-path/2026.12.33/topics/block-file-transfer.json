@@ -1,0 +1,2408 @@
+{
+  "schemaVersion": 1,
+  "topicId": "block-file-transfer",
+  "domainId": "performance",
+  "name": "Block, file and hybrid storage, and data transfer",
+  "lesson": {
+    "summary": "EBS gives an instance block volumes, instance store gives temporary local disks, EFS and the FSx family give shared file systems, and S3 holds objects. Storage Gateway connects on-site applications to AWS storage, DataSync copies data online, Transfer Family takes partner file transfers, and Data Transfer Terminal covers moves the line cannot carry. Choose by protocol, sharing, resilience, speed and cost.",
+    "simpleSummary": "Some storage is a disk for one server, some is a shared folder for many, and some holds objects. Other services connect your office to it or move data into it. Ask who must use the data, how, and how fast the move has to be.",
+    "mnemonic": "Disk, folder or object? Then: keep using it from site, copy it over the line, or carry it in.",
+    "keyPoints": [
+      "EBS: gp3 buys IOPS apart from size (up to 80,000; older questions say 16,000), io2 for sub-millisecond and 99.999% durability, st1 and sc1 are HDD and cannot boot. gp3a and io2a, newer types, bill used storage.",
+      "A volume sits in one AZ by default; gp3 and io2 can be Multi-AZ. Multi-Attach (io1, io2, io2a) stays in one AZ and needs a clustered file system.",
+      "Snapshots are incremental. Archive is cheaper but takes up to 72 hours back; fast snapshot restore removes slow first reads; Recycle Bin also covers AMIs and volumes (volumes 1-7 days).",
+      "To encrypt an existing volume, snapshot it and create an encrypted volume. A separate encrypted snapshot copy is optional. Volume changes: up to four per 24 hours (older questions cite a longer wait).",
+      "EFS: NFS for Linux, Regional or One Zone, classes Standard, IA (up to 95% less) and Archive (up to 50% less than IA). Elastic throughput and General Purpose mode are the defaults to reach for.",
+      "FSx: Windows (SMB, AD), NetApp ONTAP (NFS, SMB, iSCSI, NVMe), OpenZFS (NFS, up to 2 million IOPS from cache), Lustre (HPC, S3 link). Amazon File Cache is a temporary cache for on-site NFS or S3 data.",
+      "Storage Gateway: S3 File (files to objects), Volume cached or stored (iSCSI), Tape (backup software). FSx File Gateway and the hardware appliance are no longer offered to new buyers.",
+      "Online: DataSync (bulk and scheduled), Transfer Family (SFTP, FTPS, FTP, AS2, web apps), Direct Connect for a private link. Offline now: Data Transfer Terminal or partners.",
+      "Snowball Edge closed to new customers on November 7, 2025, with AWS setting December 31, 2026 as the end of support in commercial Regions; AWS points edge computing to Outposts. Snowcone and Snowmobile are gone too.",
+      "Older notes say Glacier, AppStream 2.0 and EFS One Zone-IA: today these are the S3 Glacier classes, WorkSpaces Applications, and One Zone as a file system type beside the IA class. io2 Block Express is just io2; instance store-backed AMIs are S3-backed (end of life)."
+    ],
+    "docLinks": [
+      "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volume-types.html",
+      "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volumes.html",
+      "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volumes-multi.html",
+      "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-snapshots.html",
+      "https://docs.aws.amazon.com/efs/latest/ug/features.html",
+      "https://aws.amazon.com/fsx/when-to-choose-fsx/",
+      "https://docs.aws.amazon.com/filegateway/latest/files3/what-is-file-s3.html",
+      "https://docs.aws.amazon.com/datasync/latest/userguide/what-is-datasync.html",
+      "https://docs.aws.amazon.com/transfer/latest/userguide/what-is-aws-transfer-family.html",
+      "https://docs.aws.amazon.com/datatransferterminal/latest/userguide/what-is-dtt.html"
+    ],
+    "diagrams": [
+      "clf-storage-types",
+      "clf-storage-gateway",
+      "saa-data-transfer-choice"
+    ]
+  },
+  "story": "Chapter 17: PhotoNest takes on a studio.\n\nThe web servers now have to read the same album templates, so Tomas stops copying folders between disks and mounts one shared file system across both zones. The database keeps its own volume, and a nightly snapshot schedule replaces the reminder stuck to Maya's monitor.\n\nThen PhotoNest buys a small design studio. It arrives with a Windows file server full of client folders, a shelf of backup tapes and an owner who likes both exactly as they are. Tomas asks what each thing is used for before naming any service: who opens the files, from where, over which protocol, and what must survive if a building or a zone is lost.\n\nThe studio also brings an archive of finished footage, far bigger than anyone guessed. Maya wants it moved by the end of the month. Tomas writes the line speed on the whiteboard, turns terabytes into bits, divides, and circles the answer. It does not fit.\n\nSo the decision splits. Files that keep changing go over the network, with a limit so the office can still work. The frozen archive travels another way. And the tapes can become virtual ones without anyone learning new backup software.",
+  "triggerWords": [
+    "SMB shares with Active Directory = FSx for Windows",
+    "NFS, SMB and iSCSI from one filer = FSx for NetApp ONTAP",
+    "ZFS server moving unchanged = FSx for OpenZFS",
+    "HPC job over data in S3 = FSx for Lustre",
+    "Linux servers in many AZs, one folder = Amazon EFS",
+    "rebuildable cache on the host = instance store",
+    "big sequential reads, low cost = st1",
+    "seldom read, cheapest disk = sc1",
+    "sub-millisecond, five nines durable = io2",
+    "backup software expects tapes = Tape Gateway",
+    "on-site iSCSI, data mostly in AWS = cached mode",
+    "on-site iSCSI, all data local = stored mode",
+    "partners keep their SFTP clients = Transfer Family",
+    "nightly NAS copy to AWS = scheduled DataSync task",
+    "line far too slow, own drives = Data Transfer Terminal"
+  ],
+  "decisionCards": [
+    {
+      "id": "saa8-cmp-ebs",
+      "title": "EBS volume types: gp3, io2, st1 or sc1",
+      "chooseWhen": [
+        "Ask whether the work is small random I/O or large sequential I/O, and how much of it."
+      ],
+      "purpose": "Picking an EBS volume type for performance and cost.",
+      "options": [
+        {
+          "name": "gp3",
+          "what": "General purpose SSD with IOPS and throughput bought apart from size.",
+          "chooseWhen": "Most workloads, up to 80,000 IOPS and 2,000 MiB/s.",
+          "dontChooseWhen": "You need sub-millisecond latency, higher durability or more than gp3 gives."
+        },
+        {
+          "name": "io2",
+          "what": "Provisioned IOPS SSD, up to 256,000 IOPS with 99.999% durability.",
+          "chooseWhen": "Latency-sensitive databases and IOPS beyond gp3.",
+          "dontChooseWhen": "gp3 already meets the need."
+        },
+        {
+          "name": "st1",
+          "what": "Throughput-optimised HDD.",
+          "chooseWhen": "Large sequential data read often, such as logs.",
+          "dontChooseWhen": "It must boot the instance or serve small random I/O."
+        },
+        {
+          "name": "sc1",
+          "what": "Cold HDD, the lowest-cost type.",
+          "chooseWhen": "Large data read infrequently.",
+          "dontChooseWhen": "The data is busy or the volume must boot."
+        }
+      ]
+    },
+    {
+      "id": "saa8-cmp-disk",
+      "title": "Instance store, EBS or EFS",
+      "chooseWhen": [
+        "Ask whether the data must outlive the instance and how many instances share it."
+      ],
+      "purpose": "Choosing where an instance keeps its data.",
+      "options": [
+        {
+          "name": "Instance store",
+          "what": "Temporary disks on the host computer.",
+          "chooseWhen": "Caches, scratch data and data replicated across a fleet.",
+          "dontChooseWhen": "The data must survive a stop or terminate."
+        },
+        {
+          "name": "EBS volume",
+          "what": "Persistent block storage in one AZ, or two as Multi-AZ.",
+          "chooseWhen": "A disk for an instance that keeps its data on its own.",
+          "dontChooseWhen": "Many instances in several AZs need the same files."
+        },
+        {
+          "name": "Amazon EFS",
+          "what": "A shared NFS file system.",
+          "chooseWhen": "Linux clients in several AZs sharing files.",
+          "dontChooseWhen": "Clients are Windows EC2 instances or need a raw device."
+        }
+      ]
+    },
+    {
+      "id": "saa8-cmp-snapshot",
+      "title": "Snapshot archive, fast restore, Recycle Bin or lock",
+      "chooseWhen": [
+        "Ask whether the worry is cost, speed, mistakes or tampering."
+      ],
+      "purpose": "Managing EBS snapshots after they are taken.",
+      "options": [
+        {
+          "name": "Snapshot archive",
+          "what": "A cheaper tier that stores full snapshots.",
+          "chooseWhen": "Kept 90 days or more and rarely read.",
+          "dontChooseWhen": "You need it back quickly, or small daily incrementals are being archived."
+        },
+        {
+          "name": "Fast snapshot restore",
+          "what": "Fully initialised volumes at creation.",
+          "chooseWhen": "New volumes must be at full speed at once.",
+          "dontChooseWhen": "Nobody needs it; it is billed while on."
+        },
+        {
+          "name": "Recycle Bin",
+          "what": "Keeps deleted items for a retention period.",
+          "chooseWhen": "Mistaken deletion must be reversible.",
+          "dontChooseWhen": "Deletion must be impossible."
+        },
+        {
+          "name": "Snapshot lock",
+          "what": "Write-once snapshots for a set time.",
+          "chooseWhen": "A copy must stay unchangeable.",
+          "dontChooseWhen": "Staff must be able to delete it."
+        }
+      ]
+    },
+    {
+      "id": "saa8-cmp-efs",
+      "title": "EFS settings: type, class and throughput",
+      "chooseWhen": [
+        "Ask how much resilience, how often files are read and how predictable the load is."
+      ],
+      "purpose": "Tuning EFS for cost and speed.",
+      "options": [
+        {
+          "name": "Regional",
+          "what": "Data across multiple AZs.",
+          "chooseWhen": "Production data, the recommended type.",
+          "dontChooseWhen": "Recreatable data where cost matters most."
+        },
+        {
+          "name": "One Zone",
+          "what": "Data in one AZ.",
+          "chooseWhen": "Development data or data you can recreate.",
+          "dontChooseWhen": "Losing the AZ must not lose data."
+        },
+        {
+          "name": "IA and Archive classes",
+          "what": "Cheaper storage with a charge on reads.",
+          "chooseWhen": "Files used a few times a quarter or year.",
+          "dontChooseWhen": "Files are read constantly."
+        },
+        {
+          "name": "Elastic throughput",
+          "what": "Scales by itself.",
+          "chooseWhen": "Spiky or unknown load.",
+          "dontChooseWhen": "Need is known with average use above 5% of peak."
+        },
+        {
+          "name": "Provisioned throughput",
+          "what": "A level you set.",
+          "chooseWhen": "Known, steady need.",
+          "dontChooseWhen": "You cannot estimate the load."
+        }
+      ]
+    },
+    {
+      "id": "saa8-cmp-file",
+      "title": "EFS or one of the FSx file systems",
+      "chooseWhen": [
+        "Ask which operating systems and protocols the current applications use."
+      ],
+      "purpose": "Matching a managed file system to what runs today.",
+      "options": [
+        {
+          "name": "Amazon EFS",
+          "what": "Serverless NFS that grows and shrinks.",
+          "chooseWhen": "Linux, containers and Lambda sharing files.",
+          "dontChooseWhen": "Windows EC2 instances need the share."
+        },
+        {
+          "name": "FSx for Windows",
+          "what": "SMB with NTFS permissions and Active Directory.",
+          "chooseWhen": "Windows file servers moving to AWS.",
+          "dontChooseWhen": "Clients need NFS."
+        },
+        {
+          "name": "FSx for NetApp ONTAP",
+          "what": "NFS, SMB, iSCSI and NVMe with ONTAP tools.",
+          "chooseWhen": "NetApp or other NAS, or mixed clients.",
+          "dontChooseWhen": "A simple Linux share is enough."
+        },
+        {
+          "name": "FSx for OpenZFS",
+          "what": "NFS with snapshots, clones and compression.",
+          "chooseWhen": "ZFS or Linux file servers.",
+          "dontChooseWhen": "Windows SMB shares are required."
+        },
+        {
+          "name": "FSx for Lustre",
+          "what": "Very fast POSIX file system for Linux.",
+          "chooseWhen": "HPC, machine learning and video, often over S3 data.",
+          "dontChooseWhen": "Clients are not Linux."
+        }
+      ]
+    },
+    {
+      "id": "saa8-cmp-gateway",
+      "title": "S3 File, Volume or Tape Gateway",
+      "chooseWhen": [
+        "Ask what the on-site application expects: files, disks or tapes."
+      ],
+      "purpose": "Keeping on-site applications working with storage in AWS.",
+      "options": [
+        {
+          "name": "S3 File Gateway",
+          "what": "NFS or SMB shares stored as S3 objects.",
+          "chooseWhen": "Files should be usable as objects in AWS.",
+          "dontChooseWhen": "The application needs a block disk."
+        },
+        {
+          "name": "Volume Gateway, cached",
+          "what": "iSCSI volumes held in S3 with hot data local.",
+          "chooseWhen": "Local space is short; volumes up to 32 TiB.",
+          "dontChooseWhen": "All data must be on site."
+        },
+        {
+          "name": "Volume Gateway, stored",
+          "what": "iSCSI volumes held locally with snapshots to AWS.",
+          "chooseWhen": "All data needs local speed; up to 16 TiB.",
+          "dontChooseWhen": "Local capacity cannot hold it all."
+        },
+        {
+          "name": "Tape Gateway",
+          "what": "A virtual tape library.",
+          "chooseWhen": "Existing backup software writes to tapes.",
+          "dontChooseWhen": "Applications need working files or disks."
+        }
+      ]
+    },
+    {
+      "id": "saa8-cmp-transfer",
+      "title": "DataSync, Storage Gateway or Transfer Family",
+      "chooseWhen": [
+        "Ask whether you are copying data, using it from site, or receiving it from others."
+      ],
+      "purpose": "Getting files between your site, partners and AWS over the network.",
+      "options": [
+        {
+          "name": "AWS DataSync",
+          "what": "Managed online copying with scheduling and checks.",
+          "chooseWhen": "Migrations and repeated syncs between storage systems.",
+          "dontChooseWhen": "Applications need ongoing file access from site."
+        },
+        {
+          "name": "AWS Storage Gateway",
+          "what": "On-site access to storage in AWS.",
+          "chooseWhen": "Applications keep using NFS, SMB, iSCSI or tapes.",
+          "dontChooseWhen": "You only need a one-time bulk copy."
+        },
+        {
+          "name": "AWS Transfer Family",
+          "what": "Managed SFTP, FTPS, FTP, AS2 and web apps.",
+          "chooseWhen": "People or partners send files with transfer protocols.",
+          "dontChooseWhen": "You are moving a storage system."
+        }
+      ]
+    },
+    {
+      "id": "saa8-cmp-offline",
+      "title": "Online copy or Data Transfer Terminal",
+      "chooseWhen": [
+        "Work out data size in bits divided by usable line speed, then compare with the deadline."
+      ],
+      "purpose": "Deciding whether the network can carry a move in time.",
+      "options": [
+        {
+          "name": "Online transfer",
+          "what": "Copy over the internet or a private link.",
+          "chooseWhen": "Data keeps changing, or the line finishes in time.",
+          "dontChooseWhen": "The arithmetic shows it cannot finish."
+        },
+        {
+          "name": "AWS Data Transfer Terminal",
+          "what": "An AWS site where you upload your own devices.",
+          "chooseWhen": "Static data, slow line, Enterprise Support or approval from AWS Support.",
+          "dontChooseWhen": "Data changes constantly or you have no devices."
+        }
+      ]
+    }
+  ],
+  "tryIt": {
+    "title": "Look around the storage consoles",
+    "minutes": 10,
+    "steps": [
+      "Optional, and look only: create, change and save nothing. Sign in to an account you control with rights to view EC2, EFS, FSx, Storage Gateway and DataSync.",
+      "In EC2, open Volumes if any exist. Note each volume's type, size, Availability Zone and whether it is encrypted.",
+      "Open Snapshots and look at the storage tier column, then check the EBS settings for whether encryption by default is on in this Region.",
+      "In EFS, open a file system if one exists. Look at its type, throughput mode, lifecycle settings and mount targets, then close without saving.",
+      "Open the FSx console and read which file system types are offered. Stop before creating anything.",
+      "Read the Storage Gateway and DataSync overview pages and say aloud which one keeps on-site access and which one copies data.",
+      "Read the EBS pricing page and compare the price per GB of gp3, st1 and sc1."
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "saa8-sc-01",
+      "text": "A research company keeps 300 TB of genomics files on an Amazon EFS file system that Linux analysis servers mount over NFS. Files are heavily used for about two weeks after they are created and then are rarely opened, although analysts sometimes reopen old files without warning. The applications cannot be changed, and the data must stay available if one Availability Zone fails."
+    },
+    {
+      "id": "saa8-sc-02",
+      "text": "A genomics company runs a three-hour analysis on several hundred EC2 instances that all need parallel, sub-millisecond access to the same hundreds of terabytes of input stored in an S3 bucket. Results must end up back in S3, and the file system is needed only during runs."
+    },
+    {
+      "id": "saa8-sc-03",
+      "text": "PhotoNest has bought a design studio. The studio's Windows file server holds shared and home folders, with access controlled by Active Directory accounts. The founders want it in AWS, and staff must keep working if an Availability Zone fails."
+    },
+    {
+      "id": "saa8-sc-04",
+      "text": "The studio's catalogue server uses iSCSI disks. One disk must grow to 25 TiB. Staff mostly open recent jobs, there is little room for new hardware on site, and copies of the data should live in AWS."
+    },
+    {
+      "id": "saa8-sc-05",
+      "text": "A company runs its own order database on a Nitro EC2 instance. Storage must answer in under a millisecond and must have the highest durability EBS offers for a volume in one Availability Zone. The database keeps recent changes in memory before writing them."
+    },
+    {
+      "id": "saa8-sc-06",
+      "text": "A log analysis server needs an operating system disk and a separate 8 TiB disk. The data disk receives large sequential writes and is scanned every day, and the budget is tight."
+    },
+    {
+      "id": "saa8-sc-07",
+      "text": "A fleet of EC2 instances runs a database that itself copies every record to three nodes. It needs the fastest possible local disks for data it can rebuild from the other nodes, and failed nodes are replaced rather than stopped and restarted."
+    },
+    {
+      "id": "saa8-sc-08",
+      "text": "A print partner's Linux file server runs on ZFS and shares folders over NFS. The partner wants a managed replacement in AWS that applications use unchanged, and it must keep serving if an Availability Zone is lost."
+    },
+    {
+      "id": "saa8-sc-09",
+      "text": "PhotoNest must copy 60 TB of studio files from an on-premises NFS server to AWS within three weeks. The office line is 1 Gbps, but only 400 Mbps may be used for the copy. Files still change during the project."
+    },
+    {
+      "id": "saa8-sc-10",
+      "text": "A film archive must send 150 TB of finished footage to Amazon S3 within 10 days. Its line is 500 Mbps and cannot be upgraded. The company owns enough portable storage but does not have Enterprise Support."
+    },
+    {
+      "id": "saa8-sc-11",
+      "text": "Suppliers upload design files with their existing SFTP programs. A Linux application on several EC2 instances must open the same files as ordinary files, and the company does not want to run an SFTP server."
+    },
+    {
+      "id": "saa8-sc-12",
+      "text": "The studio replaces physical backup tapes with a Tape Gateway and keeps its backup software. Archived tapes are needed rarely, but when one is requested the retrieval should typically finish within 3 to 5 hours."
+    },
+    {
+      "id": "saa8-sc-13",
+      "text": "A media company's Linux render servers share an EFS file system. Demand is well known and steady: average throughput is about half of the peak all day, and files are read constantly."
+    },
+    {
+      "id": "saa8-sc-14",
+      "text": "An engineering firm's Windows workstations open project files over SMB, and its Linux servers mount the same files over NFS. The files sit on a NetApp filer today. Old projects are rarely touched, and work must continue if an Availability Zone fails."
+    }
+  ],
+  "questions": [
+    {
+      "id": "cost-storage-007",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "EBS volumes"
+      ],
+      "compares": "saa8-cmp-ebs",
+      "prompt": "A database on EC2 needs 10,000 IOPS from a 200 GiB volume. Which EBS volume choice meets this at the lowest cost?",
+      "options": [
+        {
+          "id": "a",
+          "text": "gp3 with 10,000 IOPS provisioned apart from its size",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "io2 with 10,000 IOPS provisioned on a 200 GiB volume",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "st1 at 200 GiB, chosen for its low price per GB",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "gp2 kept at 200 GiB and left to use its burst credits",
+          "correct": false
+        }
+      ],
+      "explanation": "gp3 lets you buy IOPS separately from size, so a small volume can reach 10,000 IOPS, and it costs less per GiB than gp2.\n\"io2 with 10,000 IOPS provisioned on a 200 GiB volume\" is wrong: io2 is for needs such as sub-millisecond latency, higher durability or more than gp3 can give, and none of those is stated.\n\"st1 at 200 GiB, chosen for its low price per GB\" is wrong: st1 is an HDD type with 500 IOPS per volume, built for large sequential work.\n\"gp2 kept at 200 GiB and left to use its burst credits\" is wrong: gp2 earns 3 IOPS per GiB, about 600 here, and its bursts reach 3,000.",
+      "simpleExplanation": "gp3 lets you buy speed without buying a bigger disk.\n\"io2 with 10,000 IOPS provisioned on a 200 GiB volume\" is wrong: Its extra strengths are not asked for.\n\"st1 at 200 GiB, chosen for its low price per GB\" is wrong: It is not built for many small reads.\n\"gp2 kept at 200 GiB and left to use its burst credits\" is wrong: It is far too slow at this size.",
+      "simplePrompt": "A database needs 10,000 operations a second from a 200 GiB disk. Which choice is cheapest and works?",
+      "sources": [
+        "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volume-types.html",
+        "https://docs.aws.amazon.com/ebs/latest/userguide/general-purpose.html"
+      ]
+    },
+    {
+      "id": "cost-storage-008",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Snapshots and encryption"
+      ],
+      "compares": "saa8-cmp-snapshot",
+      "prompt": "A company keeps monthly EBS snapshots for three years. Most of each volume changes between snapshots, they are almost never restored, and a restore may take up to 72 hours. What lowers storage cost with the least effort?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Turn on fast snapshot restore for each monthly snapshot",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Keep the snapshots in a Recycle Bin rule for three years",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Move each snapshot to Glacier Deep Archive by a lifecycle rule",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Move the snapshots to the EBS Snapshots Archive tier",
+          "correct": true
+        }
+      ],
+      "explanation": "Snapshot archive costs up to 75% less for snapshots kept 90 days or more and rarely read, and a restore takes up to 72 hours. Archived snapshots are stored in full, which matters little when most of the data changes each month. The default quota is 25 archived snapshots per volume, so keeping 36 monthly ones needs a quota increase.\n\"Turn on fast snapshot restore for each monthly snapshot\" is wrong: it speeds up new volumes and is billed per minute for each snapshot and AZ.\n\"Keep the snapshots in a Recycle Bin rule for three years\" is wrong: Recycle Bin retention for snapshots stops at 365 days, and items in it are billed at their normal rate.\n\"Move each snapshot to Glacier Deep Archive by a lifecycle rule\" is wrong: EBS snapshots cannot be reached through the S3 console or API, so S3 lifecycle rules do not apply to them.",
+      "simpleExplanation": "The archive tier is much cheaper for backups you almost never open. Keeping 36 per disk needs a higher limit than the default 25.\n\"Turn on fast snapshot restore for each monthly snapshot\" is wrong: It adds a charge.\n\"Keep the snapshots in a Recycle Bin rule for three years\" is wrong: The bin neither lasts three years nor saves money.\n\"Move each snapshot to Glacier Deep Archive by a lifecycle rule\" is wrong: You cannot manage these backups as S3 files.",
+      "simplePrompt": "Monthly disk backups that differ a lot from each other are kept three years and almost never used. A restore may take 3 days. What saves money with little work?",
+      "sources": [
+        "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-snapshots.html",
+        "https://docs.aws.amazon.com/ebs/latest/userguide/snapshot-archive.html",
+        "https://docs.aws.amazon.com/ebs/latest/userguide/snapshot-archive-considerations.html",
+        "https://docs.aws.amazon.com/ebs/latest/userguide/snapshot-archive-pricing.html",
+        "https://docs.aws.amazon.com/ebs/latest/userguide/recycle-bin-create-rule.html",
+        "https://docs.aws.amazon.com/ebs/latest/userguide/recycle-bin.html",
+        "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-fast-snapshot-restore.html"
+      ]
+    },
+    {
+      "id": "cost-storage-013",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "EBS volumes"
+      ],
+      "compares": "saa8-cmp-ebs",
+      "prompt": "An application needs a data volume of several terabytes for a file archive that is read sequentially and infrequently. It is not a boot volume. Which EBS volume type has the lowest cost per GB?",
+      "options": [
+        {
+          "id": "a",
+          "text": "gp3",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "sc1",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "io1",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "st1",
+          "correct": false
+        }
+      ],
+      "explanation": "sc1 is the Cold HDD type for infrequently accessed data and is the lowest-cost EBS type.\n\"gp3\" is wrong: it is SSD storage, and HDD types cost less per GB.\n\"io1\" is wrong: it is a Provisioned IOPS SSD type for heavy small reads and writes, at an SSD price.\n\"st1\" is wrong: it is the HDD type for frequently read data and costs more per GB than sc1.",
+      "simpleExplanation": "sc1 is the cheapest disk for data you seldom read.\n\"gp3\" is wrong: Solid state disks cost more.\n\"io1\" is wrong: It is a fast, dearer disk.\n\"st1\" is wrong: It suits busy data and costs more.",
+      "simplePrompt": "A big, rarely read archive needs a disk. It is not the startup disk. Which type is cheapest per GB?",
+      "sources": [
+        "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volume-types.html",
+        "https://aws.amazon.com/ebs/pricing/"
+      ]
+    },
+    {
+      "id": "data-security-004",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Snapshots and encryption"
+      ],
+      "prompt": "A volume was encrypted with the aws/ebs key. A partner account must create volumes straight from what you share, without copying it first. What should you do?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Copy the snapshot under a customer managed key, then share the copy and that key",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Associate a customer managed key with the snapshot, then share the snapshot and key",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Share an AMI built on the snapshot, still encrypted under the aws/ebs key",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Share the snapshot and grant the partner access to the aws/ebs key",
+          "correct": false
+        }
+      ],
+      "explanation": "A copy encrypted with a customer managed key can be shared together with that key, and the partner can then use the shared snapshot directly. Older exam questions treat re-encryption as required in every case; AWS now also lets you associate a key, with the limit described below.\n\"Associate a customer managed key with the snapshot, then share the snapshot and key\" is wrong: this shares without re-encryption, but the receiver must copy the snapshot before creating a volume from it.\n\"Share an AMI built on the snapshot, still encrypted under the aws/ebs key\" is wrong: an AMI whose snapshots use the default AWS managed key cannot be shared.\n\"Share the snapshot and grant the partner access to the aws/ebs key\" is wrong: a snapshot under an AWS managed key cannot be shared that way; a customer managed key is needed.",
+      "simpleExplanation": "Make a copy with your own key and share both. Older questions say this is always needed; today there is another way, but it needs a copy by the receiver.\n\"Associate a customer managed key with the snapshot, then share the snapshot and key\" is wrong: The partner would have to copy it first.\n\"Share an AMI built on the snapshot, still encrypted under the aws/ebs key\" is wrong: An image with that key cannot be shared.\n\"Share the snapshot and grant the partner access to the aws/ebs key\" is wrong: The default AWS key cannot be handed to them.",
+      "simplePrompt": "A disk uses the default AWS key. A partner must build disks directly from your shared backup. What do you do?",
+      "sources": [
+        "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-copy-snapshot.html",
+        "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-modifying-snapshot-permissions.html",
+        "https://docs.aws.amazon.com/ebs/latest/userguide/associated-kms-keys.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/sharingamis-explicit.html"
+      ]
+    },
+    {
+      "id": "data-security-015",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "EFS"
+      ],
+      "prompt": "EC2 instances mount an Amazon EFS file system. Which step protects the data while it travels between them?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Rely on the file system's encryption at rest setting",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Keep each instance in the same AZ as its mount target",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Mount the file system with the TLS option",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Limit TCP port 2049 to the instances' security group",
+          "correct": false
+        }
+      ],
+      "explanation": "Encryption in transit for EFS is TLS, chosen when the file system is mounted.\n\"Rely on the file system's encryption at rest setting\" is wrong: that protects stored data and is a separate thing from the network path.\n\"Keep each instance in the same AZ as its mount target\" is wrong: this avoids cross-AZ charges and improves performance, and encrypts nothing.\n\"Limit TCP port 2049 to the instances' security group\" is wrong: the rule limits who can connect and does not encrypt the traffic.",
+      "simpleExplanation": "Turn on TLS when you connect the folder.\n\"Rely on the file system's encryption at rest setting\" is wrong: It only protects saved data.\n\"Keep each instance in the same AZ as its mount target\" is wrong: It saves money and encrypts nothing.\n\"Limit TCP port 2049 to the instances' security group\" is wrong: It only controls who gets in.",
+      "simplePrompt": "Servers use a shared file system. What protects data on the way?",
+      "sources": [
+        "https://docs.aws.amazon.com/efs/latest/ug/mounting-one-zone.html",
+        "https://docs.aws.amazon.com/efs/latest/ug/network-access.html",
+        "https://docs.aws.amazon.com/efs/latest/ug/encryption-in-transit.html",
+        "https://docs.aws.amazon.com/efs/latest/ug/encryption-at-rest.html"
+      ]
+    },
+    {
+      "id": "perf-storage-001",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "EBS volumes"
+      ],
+      "compares": "saa8-cmp-ebs",
+      "prompt": "A relational database on one Nitro EC2 instance needs a sustained 120,000 IOPS from a single EBS volume. Which volume type can deliver it?",
+      "options": [
+        {
+          "id": "a",
+          "text": "io1",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "gp3",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "io2",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "gp2",
+          "correct": false
+        }
+      ],
+      "explanation": "io2 reaches up to 256,000 IOPS per volume on Nitro instances.\n\"io1\" is wrong: one volume reaches up to 64,000 IOPS.\n\"gp3\" is wrong: one volume reaches up to 80,000 IOPS.\n\"gp2\" is wrong: one volume reaches up to 16,000 IOPS.",
+      "simpleExplanation": "Only the top provisioned type goes this high.\n\"io1\" is wrong: It stops at 64,000.\n\"gp3\" is wrong: It stops at 80,000.\n\"gp2\" is wrong: It stops at 16,000.",
+      "simplePrompt": "A database needs 120,000 disk operations a second from one disk. Which type can do it?",
+      "sources": [
+        "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volume-types.html",
+        "https://docs.aws.amazon.com/ebs/latest/userguide/general-purpose.html"
+      ]
+    },
+    {
+      "id": "perf-storage-011",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "EFS"
+      ],
+      "compares": "saa8-cmp-efs",
+      "prompt": "A Linux analytics application on EFS is idle for hours and then needs very high throughput for short periods. The team does not want to estimate it. Which setting fits best?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Provisioned throughput, set to the highest expected peak",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Elastic throughput, which follows the workload",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Max I/O performance mode, for highly parallel work",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Bursting throughput, relying on the amount of stored data",
+          "correct": false
+        }
+      ],
+      "explanation": "Elastic throughput scales by itself and bills for the data read and written, which suits spiky and unpredictable work.\n\"Provisioned throughput, set to the highest expected peak\" is wrong: it suits known needs with average use above 5% of the peak.\n\"Max I/O performance mode, for highly parallel work\" is wrong: it is a previous-generation performance mode with higher latency and is not a throughput setting.\n\"Bursting throughput, relying on the amount of stored data\" is wrong: its baseline grows with the data stored, so the speed depends on size rather than on demand.",
+      "simpleExplanation": "Elastic speed follows the work by itself.\n\"Provisioned throughput, set to the highest expected peak\" is wrong: It needs a number you know.\n\"Max I/O performance mode, for highly parallel work\" is wrong: It is an old mode about something else.\n\"Bursting throughput, relying on the amount of stored data\" is wrong: Its speed depends on how much you store.",
+      "simplePrompt": "A shared folder is quiet, then suddenly very busy. Nobody wants to guess the speed. Which setting fits?",
+      "sources": [
+        "https://docs.aws.amazon.com/efs/latest/ug/performance.html"
+      ]
+    },
+    {
+      "id": "saa8-001",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "EBS volumes"
+      ],
+      "compares": "saa8-cmp-ebs",
+      "prompt": "A gp3 volume must deliver its maximum of 2,000 MiB/s. What is the smallest IOPS figure you have to provision for that?",
+      "options": [
+        {
+          "id": "a",
+          "text": "8,000 IOPS",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "80,000 IOPS",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "3,000 IOPS",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "16,000 IOPS",
+          "correct": false
+        }
+      ],
+      "explanation": "gp3 allows 0.25 MiB/s for each provisioned IOPS, so 2,000 MiB/s needs 8,000 IOPS.\n\"80,000 IOPS\" is wrong: that is the maximum IOPS, ten times more than the throughput target needs.\n\"3,000 IOPS\" is wrong: 3,000 IOPS allows at most 750 MiB/s.\n\"16,000 IOPS\" is wrong: 16,000 is the older limit, kept on Outposts, and is double what is needed.",
+      "simpleExplanation": "Each operation bought allows a quarter of a MiB per second.\n\"80,000 IOPS\" is wrong: Much more than needed.\n\"3,000 IOPS\" is wrong: Too few for the top speed.\n\"16,000 IOPS\" is wrong: That is an old limit and more than needed.",
+      "simplePrompt": "You want the fastest data flow from one gp3 disk. How many operations a second must you buy at least?",
+      "sources": [
+        "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volume-types.html",
+        "https://docs.aws.amazon.com/ebs/latest/userguide/general-purpose.html"
+      ]
+    },
+    {
+      "id": "saa8-002",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Instance store and sharing"
+      ],
+      "compares": "saa8-cmp-disk",
+      "prompt": "One EC2 instance writes to a raw block device, and no write may be lost even if the facilities hosting that volume go down. What should you create?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A Regional EFS file system mounted on the server",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Hourly snapshots made by Data Lifecycle Manager",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A Multi-AZ volume of type gp3 or io2",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "An io2 volume with Multi-Attach turned on",
+          "correct": false
+        }
+      ],
+      "explanation": "A Multi-AZ gp3 or io2 volume replicates synchronously to a second zone. It is chosen at creation, and you start the failover yourself.\n\"A Regional EFS file system mounted on the server\" is wrong: EFS is an NFS file system, not a block device.\n\"Hourly snapshots made by Data Lifecycle Manager\" is wrong: snapshots are point-in-time backups, not a synchronous copy.\n\"An io2 volume with Multi-Attach turned on\" is wrong: Multi-Attach connects instances to one volume in the same AZ and copies nothing to another zone.",
+      "simpleExplanation": "A Multi-AZ disk writes to two zones at once.\n\"A Regional EFS file system mounted on the server\" is wrong: It is shared files, not a disk.\n\"Hourly snapshots made by Data Lifecycle Manager\" is wrong: Backups are not a live copy.\n\"An io2 volume with Multi-Attach turned on\" is wrong: It stays in one zone.",
+      "simplePrompt": "A server needs one raw disk that loses nothing even if the site holding it fails. What do you make?",
+      "sources": [
+        "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volumes.html",
+        "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-multi-az-volumes.html",
+        "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volumes-multi.html",
+        "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-snapshots.html",
+        "https://docs.aws.amazon.com/efs/latest/ug/whatisefs.html"
+      ]
+    },
+    {
+      "id": "saa8-003",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Snapshots and encryption"
+      ],
+      "compares": "saa8-cmp-snapshot",
+      "prompt": "Test volumes built from one snapshot must run at full speed from the first minute. Which feature should you enable?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Provisioned Rate for Volume Initialization on each volume",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Recycle Bin, so the snapshot stays ready for reuse",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Fast snapshot restore for that snapshot in the AZ",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Snapshot archive, so blocks are stored as one full copy",
+          "correct": false
+        }
+      ],
+      "explanation": "Fast snapshot restore gives volumes that are fully initialized when they are created. It is enabled per snapshot and AZ, and billed while on.\n\"Provisioned Rate for Volume Initialization on each volume\" is wrong: it loads blocks at a paid, predictable rate, so the volume is not fully loaded at the first minute.\n\"Recycle Bin, so the snapshot stays ready for reuse\" is wrong: it keeps deleted items for a retention period and changes no speed.\n\"Snapshot archive, so blocks are stored as one full copy\" is wrong: an archived snapshot has to be restored first, which takes up to 72 hours.",
+      "simpleExplanation": "It prepares the whole disk before you use it.\n\"Provisioned Rate for Volume Initialization on each volume\" is wrong: It loads steadily, not instantly.\n\"Recycle Bin, so the snapshot stays ready for reuse\" is wrong: It only saves deleted things.\n\"Snapshot archive, so blocks are stored as one full copy\" is wrong: That makes it slower.",
+      "simplePrompt": "New disks made from a backup must be fast right away. What do you turn on?",
+      "sources": [
+        "https://docs.aws.amazon.com/ebs/latest/userguide/snapshot-archive-considerations.html",
+        "https://docs.aws.amazon.com/ebs/latest/userguide/recycle-bin.html",
+        "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-initialize.html",
+        "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-fast-snapshot-restore.html"
+      ]
+    },
+    {
+      "id": "saa8-004",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Snapshots and encryption"
+      ],
+      "compares": "saa8-cmp-snapshot",
+      "prompt": "Staff may delete old EBS snapshots, but a mistaken deletion must be reversible for 30 days. What should you set up?",
+      "options": [
+        {
+          "id": "a",
+          "text": "An archive rule that moves old snapshots after 30 days",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A snapshot lock in compliance mode for 30 days",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A lifecycle policy that keeps the 30 newest snapshots",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A Recycle Bin retention rule that covers EBS snapshots",
+          "correct": true
+        }
+      ],
+      "explanation": "A Recycle Bin retention rule keeps deleted snapshots for a set period, from 1 to 365 days.\n\"An archive rule that moves old snapshots after 30 days\" is wrong: archiving lowers cost and does not bring back a deleted snapshot.\n\"A snapshot lock in compliance mode for 30 days\" is wrong: a lock makes the snapshot write-once for that time, which stops deletion instead of allowing it.\n\"A lifecycle policy that keeps the 30 newest snapshots\" is wrong: a schedule with a retention count does not bring back a snapshot that staff deleted.",
+      "simpleExplanation": "Deleted backups wait in a bin where you can get them back.\n\"An archive rule that moves old snapshots after 30 days\" is wrong: It saves money only.\n\"A snapshot lock in compliance mode for 30 days\" is wrong: It blocks deleting.\n\"A lifecycle policy that keeps the 30 newest snapshots\" is wrong: It does not undo a delete.",
+      "simplePrompt": "People may delete backups, but a wrong delete must be undoable for 30 days. What do you use?",
+      "sources": [
+        "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-snapshots.html",
+        "https://docs.aws.amazon.com/ebs/latest/userguide/snapshot-archive.html",
+        "https://docs.aws.amazon.com/ebs/latest/userguide/recycle-bin.html",
+        "https://docs.aws.amazon.com/ebs/latest/userguide/recycle-bin-create-rule.html",
+        "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-snapshot-lock.html"
+      ]
+    },
+    {
+      "id": "saa8-006",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Snapshots and encryption"
+      ],
+      "prompt": "Every new EBS volume in a Region must be encrypted without relying on the people who create them. What should you do?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Turn on the EBS encryption by default setting in that Region",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Turn on block public access for snapshots in that Region",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Schedule snapshots of new volumes and copy them encrypted",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Associate a customer managed key with each snapshot",
+          "correct": false
+        }
+      ],
+      "explanation": "Encryption by default is a per-Region setting that applies to new volumes and snapshot copies.\n\"Turn on block public access for snapshots in that Region\" is wrong: it stops public sharing and encrypts nothing.\n\"Schedule snapshots of new volumes and copy them encrypted\" is wrong: new volumes would still be created without encryption.\n\"Associate a customer managed key with each snapshot\" is wrong: that is a way of sharing encrypted snapshots and encrypts no volume.",
+      "simpleExplanation": "Switch on the Region-wide default.\n\"Turn on block public access for snapshots in that Region\" is wrong: That is about sharing, not encrypting.\n\"Schedule snapshots of new volumes and copy them encrypted\" is wrong: The disks start unencrypted.\n\"Associate a customer managed key with each snapshot\" is wrong: It is for sharing.",
+      "simplePrompt": "All new disks in a Region must be encrypted automatically. What do you do?",
+      "sources": [
+        "https://docs.aws.amazon.com/ebs/latest/userguide/block-public-access-snapshots.html",
+        "https://docs.aws.amazon.com/ebs/latest/userguide/encryption-by-default.html",
+        "https://docs.aws.amazon.com/ebs/latest/userguide/associated-kms-keys.html"
+      ]
+    },
+    {
+      "id": "saa8-007",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "EFS"
+      ],
+      "compares": "saa8-cmp-efs",
+      "statement": "With the default lifecycle settings, an EFS file in Infrequent Access moves back to Standard as soon as it is read.",
+      "answer": false,
+      "explanation": "False. Files stay in IA or Archive when read unless the lifecycle policy is set to move them to Standard on first access.",
+      "simpleExplanation": "False. They stay put unless you set that option.",
+      "simplePrompt": "By default, reading a quiet file moves it back to the Standard class.",
+      "sources": [
+        "https://docs.aws.amazon.com/efs/latest/ug/features.html",
+        "https://docs.aws.amazon.com/efs/latest/ug/lifecycle-management-efs.html"
+      ]
+    },
+    {
+      "id": "saa8-009",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Instance store and sharing"
+      ],
+      "compares": "saa8-cmp-disk",
+      "statement": "An EBS volume with Multi-Attach enabled cannot be used as the boot volume of an instance.",
+      "answer": true,
+      "explanation": "True. Multi-Attach volumes cannot be boot volumes.",
+      "simpleExplanation": "True. Shared disks cannot start a server.",
+      "simplePrompt": "A shared Multi-Attach disk cannot be the startup disk.",
+      "sources": [
+        "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volumes-multi.html"
+      ]
+    },
+    {
+      "id": "saa8-011",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "EFS"
+      ],
+      "compares": "saa8-cmp-efs",
+      "prompt": "A development team needs a shared Linux file system for test data that a script can recreate. The files are used constantly. What is the most cost-effective choice?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A One Zone file system on Amazon EFS",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "A Regional file system with lifecycle moves to Archive",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A Multi-AZ file system on FSx for OpenZFS",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A Regional file system with Provisioned throughput",
+          "correct": false
+        }
+      ],
+      "explanation": "One Zone EFS is the cost-effective option when data does not need resilience across zones, which suits development data that can be recreated.\n\"A Regional file system with lifecycle moves to Archive\" is wrong: the files are used constantly, so they would not sit in a cold class, and multiple zones are not needed.\n\"A Multi-AZ file system on FSx for OpenZFS\" is wrong: its standby in another zone serves availability that recreatable test data does not need.\n\"A Regional file system with Provisioned throughput\" is wrong: it keeps copies across zones that are not needed, and no steady known speed is stated.",
+      "simpleExplanation": "One zone is cheaper and fine for data you can rebuild.\n\"A Regional file system with lifecycle moves to Archive\" is wrong: The files never go cold.\n\"A Multi-AZ file system on FSx for OpenZFS\" is wrong: It is built to survive a zone failure.\n\"A Regional file system with Provisioned throughput\" is wrong: It pays for safety not needed.",
+      "simplePrompt": "Developers need a cheap shared folder for test files that can be rebuilt. The files are always in use. What fits?",
+      "sources": [
+        "https://docs.aws.amazon.com/efs/latest/ug/features.html",
+        "https://docs.aws.amazon.com/efs/latest/ug/document-history.html",
+        "https://aws.amazon.com/efs/faq/",
+        "https://docs.aws.amazon.com/efs/latest/ug/lifecycle-management-efs.html",
+        "https://docs.aws.amazon.com/efs/latest/ug/performance.html",
+        "https://docs.aws.amazon.com/fsx/latest/OpenZFSGuide/availability-durability.html"
+      ]
+    },
+    {
+      "id": "saa8-012",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Storage Gateway"
+      ],
+      "compares": "saa8-cmp-gateway",
+      "prompt": "A lifecycle rule moved an old object behind an S3 File Gateway to S3 Glacier Deep Archive, and the gateway no longer caches it. What happens when a user opens it through the file share?",
+      "options": [
+        {
+          "id": "a",
+          "text": "The file share stops listing the file once it has been archived",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "The gateway moves the object back to S3 Standard on first access",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "The gateway restores the object and returns it after a delay",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "The read fails until the object has been restored",
+          "correct": true
+        }
+      ],
+      "explanation": "Objects moved to S3 Glacier Deep Archive cannot be read through the gateway until they have been restored.\n\"The file share stops listing the file once it has been archived\" is wrong: the object is still in the bucket behind the share; trying to open it gives an input or output error until it is restored.\n\"The gateway moves the object back to S3 Standard on first access\" is wrong: that behaviour is an EFS lifecycle option and is not how the gateway treats S3 Glacier Deep Archive objects.\n\"The gateway restores the object and returns it after a delay\" is wrong: the gateway does not restore it for the reader; the read fails until the object is restored.",
+      "simpleExplanation": "It fails until the object is brought back.\n\"The file share stops listing the file once it has been archived\" is wrong: The file is still there, but it cannot be read yet.\n\"The gateway moves the object back to S3 Standard on first access\" is wrong: That is an EFS setting.\n\"The gateway restores the object and returns it after a delay\" is wrong: It does not restore by itself.",
+      "simplePrompt": "An old file behind a file gateway went to S3 Glacier Deep Archive and is not kept on site. A user opens it. What happens?",
+      "sources": [
+        "https://docs.aws.amazon.com/efs/latest/ug/lifecycle-management-efs.html",
+        "https://aws.amazon.com/storagegateway/faqs/",
+        "https://docs.aws.amazon.com/filegateway/latest/files3/storage-classes.html"
+      ]
+    },
+    {
+      "id": "saa8-013",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "FSx"
+      ],
+      "compares": "saa8-cmp-file",
+      "prompt": "A firm needs one folder path for 150 TiB of Windows shares on FSx for Windows File Server. What should it use?",
+      "options": [
+        {
+          "id": "a",
+          "text": "DFS Namespaces across several file systems",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "A single file system with data deduplication switched on",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "An Amazon File Cache placed in front of the shares",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A Multi-AZ file system that spans two Availability Zones",
+          "correct": false
+        }
+      ],
+      "explanation": "DFS Namespaces joins several FSx for Windows file systems under one path, beyond the 64 TiB of one file system.\n\"A single file system with data deduplication switched on\" is wrong: deduplication lowers storage cost and does not promise room for 150 TiB in one file system.\n\"An Amazon File Cache placed in front of the shares\" is wrong: it is a temporary cache for on-premises NFS or S3 data, not a way to join Windows shares.\n\"A Multi-AZ file system that spans two Availability Zones\" is wrong: Multi-AZ adds a standby for availability and no extra joined capacity.",
+      "simpleExplanation": "DFS Namespaces makes several file systems look like one.\n\"A single file system with data deduplication switched on\" is wrong: It saves space, not a sure fit.\n\"An Amazon File Cache placed in front of the shares\" is wrong: It is a cache.\n\"A Multi-AZ file system that spans two Availability Zones\" is wrong: The second zone is a spare.",
+      "simplePrompt": "A firm wants one folder path over 150 TiB of Windows files. What does it use?",
+      "sources": [
+        "https://docs.aws.amazon.com/fsx/latest/WindowsGuide/high-availability-multiAZ.html",
+        "https://docs.aws.amazon.com/fsx/latest/WindowsGuide/using-dfs-namespaces.html",
+        "https://docs.aws.amazon.com/fsx/latest/FileCacheGuide/what-is.html",
+        "https://aws.amazon.com/fsx/windows/faqs/"
+      ]
+    },
+    {
+      "id": "saa8-014",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Data transfer"
+      ],
+      "compares": "saa8-cmp-transfer",
+      "prompt": "Sales staff need to upload and download files in Amazon S3 from a browser, with nothing to install. Which option fits?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A Transfer Family web app for the bucket",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "An Amazon File Cache linked to the bucket",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A Transfer Family server endpoint that speaks SFTP",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "An S3 File Gateway that presents the bucket as shares",
+          "correct": false
+        }
+      ],
+      "explanation": "Transfer Family web apps give users browser access to files in S3.\n\"An Amazon File Cache linked to the bucket\" is wrong: it is a temporary high-speed cache for file access, not a page that users open in a browser.\n\"A Transfer Family server endpoint that speaks SFTP\" is wrong: SFTP needs a client program.\n\"An S3 File Gateway that presents the bucket as shares\" is wrong: it offers NFS and SMB shares from a gateway, not a browser page.",
+      "simpleExplanation": "A web app works right in the browser.\n\"An Amazon File Cache linked to the bucket\" is wrong: It is a speed cache, not a web page.\n\"A Transfer Family server endpoint that speaks SFTP\" is wrong: It needs special software.\n\"An S3 File Gateway that presents the bucket as shares\" is wrong: It gives network folders.",
+      "simplePrompt": "Staff want to use files in S3 from a browser only. What fits?",
+      "sources": [
+        "https://docs.aws.amazon.com/fsx/latest/FileCacheGuide/what-is.html",
+        "https://docs.aws.amazon.com/filegateway/latest/files3/what-is-file-s3.html",
+        "https://docs.aws.amazon.com/transfer/latest/userguide/what-is-aws-transfer-family.html",
+        "https://docs.aws.amazon.com/transfer/latest/userguide/web-app.html"
+      ]
+    },
+    {
+      "id": "cost-storage-006",
+      "type": "matching",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "EBS volumes"
+      ],
+      "compares": "saa8-cmp-ebs",
+      "prompt": "Match each workload to the best-fitting storage option.",
+      "pairs": [
+        {
+          "left": "A boot disk whose IOPS must be set apart from its size",
+          "right": "EBS gp3"
+        },
+        {
+          "left": "Large sequential log processing at low cost per GB",
+          "right": "EBS st1"
+        },
+        {
+          "left": "Shared Linux files, most of them untouched for months",
+          "right": "EFS with a lifecycle policy"
+        },
+        {
+          "left": "Rebuildable scratch data needing disks on the host",
+          "right": "Instance store"
+        }
+      ],
+      "explanation": "gp3 sets IOPS apart from size. st1 is a low-cost HDD type for large sequential reads. EFS lifecycle management moves quiet files to a cheaper class. An instance store is local to the host and suits data that can be rebuilt.",
+      "simpleExplanation": "Pick the storage that fits each job.",
+      "simplePrompt": "Match each job with the storage that suits it best.",
+      "sources": [
+        "https://docs.aws.amazon.com/ebs/latest/userguide/general-purpose.html",
+        "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volume-types.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/InstanceStorage.html",
+        "https://aws.amazon.com/efs/storage-classes/",
+        "https://docs.aws.amazon.com/efs/latest/ug/lifecycle-management-efs.html"
+      ]
+    },
+    {
+      "id": "cost-storage-014",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "EBS volumes"
+      ],
+      "compares": "saa8-cmp-ebs",
+      "prompt": "Which TWO actions lower EBS spend without hurting performance?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Change the volumes to sc1 to lower the price per GB",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Stop instances nightly so their volumes stop billing",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Change gp2 volumes to gp3 with Elastic Volumes",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Shrink half-empty volumes in place to a smaller size",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Snapshot the unattached volumes, then delete them",
+          "correct": true
+        }
+      ],
+      "explanation": "Unattached volumes are billed until deleted, so keeping a snapshot and deleting them removes that cost, and gp3 costs less per GiB than gp2 and can be changed while in use.\n\"Change the volumes to sc1 to lower the price per GB\" is wrong: sc1 is a slow HDD type for rarely read data, so performance would suffer.\n\"Stop instances nightly so their volumes stop billing\" is wrong: EBS volumes are billed until they are deleted.\n\"Shrink half-empty volumes in place to a smaller size\" is wrong: EBS volumes cannot be shrunk; the data has to move to a smaller volume.",
+      "simpleExplanation": "Remove unused disks and move old-style disks to gp3.\n\"Change the volumes to sc1 to lower the price per GB\" is wrong: It is much slower.\n\"Stop instances nightly so their volumes stop billing\" is wrong: Disks still cost money while stopped.\n\"Shrink half-empty volumes in place to a smaller size\" is wrong: A disk cannot be made smaller.",
+      "simplePrompt": "Choose two ways to cut disk costs without slowing anything.",
+      "sources": [
+        "https://docs.aws.amazon.com/ebs/latest/userguide/general-purpose.html",
+        "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volume-types.html",
+        "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-modify-volume.html",
+        "https://aws.amazon.com/ebs/pricing/"
+      ]
+    },
+    {
+      "id": "saa8-020",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "EBS volumes"
+      ],
+      "compares": "saa8-cmp-ebs",
+      "prompt": "Choose TWO: the gp3 per-volume IOPS ceiling an older exam question may expect, and the one AWS gives today for a Region.",
+      "options": [
+        {
+          "id": "a",
+          "text": "256,000 IOPS for one volume",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "16,000 IOPS for one volume",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "64,000 IOPS for one volume",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "80,000 IOPS for one volume",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "3,000 IOPS for one volume",
+          "correct": false
+        }
+      ],
+      "explanation": "Older exam questions use 16,000 IOPS, which remains the limit on Outposts. Today one gp3 volume in a Region reaches 80,000 IOPS.\n\"256,000 IOPS for one volume\" is wrong: that is the io2 limit.\n\"64,000 IOPS for one volume\" is wrong: that is the io1 limit.\n\"3,000 IOPS for one volume\" is wrong: that is the amount included at any size, not the ceiling.",
+      "simpleExplanation": "Old questions say 16,000. Today it is 80,000.\n\"256,000 IOPS for one volume\" is wrong: That belongs to io2.\n\"64,000 IOPS for one volume\" is wrong: That belongs to io1.\n\"3,000 IOPS for one volume\" is wrong: That is what comes free.",
+      "simplePrompt": "Choose two gp3 top speeds: the one old questions use, and today's.",
+      "sources": [
+        "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volume-types.html",
+        "https://docs.aws.amazon.com/ebs/latest/userguide/general-purpose.html"
+      ]
+    },
+    {
+      "id": "saa8-021",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "EFS"
+      ],
+      "compares": "saa8-cmp-efs",
+      "prompt": "Choose TWO about at-rest encryption of a new EFS file system: what the course or exam may still expect, and what AWS does today.",
+      "options": [
+        {
+          "id": "a",
+          "text": "It is applied to every new file system automatically",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "It is an option selected when the file system is created",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "It is switched on by mounting the file system with TLS",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "It follows the EBS encryption by default setting",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "It can be added later by editing the file system",
+          "correct": false
+        }
+      ],
+      "explanation": "The course treats encryption at rest as an option you choose. From December 2026 EFS encrypts all new file systems. The slides are older than the AWS page.\n\"It is switched on by mounting the file system with TLS\" is wrong: TLS protects data in transit, not stored data.\n\"It follows the EBS encryption by default setting\" is wrong: that setting concerns new EBS volumes and snapshot copies.\n\"It can be added later by editing the file system\" is wrong: at-rest encryption cannot be changed after creation.",
+      "simpleExplanation": "Old: you choose it. New: from December 2026 it is always on for new ones. The slides are older.\n\"It is switched on by mounting the file system with TLS\" is wrong: That protects data on the move.\n\"It follows the EBS encryption by default setting\" is wrong: That is for disks.\n\"It can be added later by editing the file system\" is wrong: It cannot be changed later.",
+      "simplePrompt": "For a new shared file system, choose the old course idea and today's rule about encrypting stored data.",
+      "sources": [
+        "https://docs.aws.amazon.com/ebs/latest/userguide/encryption-by-default.html",
+        "https://docs.aws.amazon.com/efs/latest/ug/encryption-in-transit.html",
+        "https://docs.aws.amazon.com/efs/latest/ug/encryption-at-rest.html"
+      ]
+    },
+    {
+      "id": "saa8-022",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "EFS"
+      ],
+      "compares": "saa8-cmp-efs",
+      "prompt": "Choose TWO about a big data job on EFS: the performance mode the course or exam may expect, and the one AWS recommends today.",
+      "options": [
+        {
+          "id": "a",
+          "text": "Max I/O mode",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Provisioned mode",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "General Purpose mode",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Elastic mode",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Bursting mode",
+          "correct": false
+        }
+      ],
+      "explanation": "The course answer is Max I/O for big data. AWS now calls it a previous generation with higher latency and recommends General Purpose for all file systems. The slides are older than the AWS page.\n\"Provisioned mode\" is wrong: Provisioned is a throughput mode for known needs.\n\"Elastic mode\" is wrong: Elastic is a throughput mode, not a performance mode.\n\"Bursting mode\" is wrong: Bursting is a throughput mode whose speed grows with stored data.",
+      "simpleExplanation": "Old: Max I/O. Today: General Purpose. The slides are older.\n\"Provisioned mode\" is wrong: It is about throughput.\n\"Elastic mode\" is wrong: It is about throughput.\n\"Bursting mode\" is wrong: It is about throughput.",
+      "simplePrompt": "For a big parallel job, choose the old course performance mode and the performance mode AWS advises today.",
+      "sources": [
+        "https://docs.aws.amazon.com/efs/latest/ug/performance.html"
+      ]
+    },
+    {
+      "id": "saa8-023",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Data transfer"
+      ],
+      "compares": "saa8-cmp-offline",
+      "prompt": "A new AWS customer with Enterprise Support and its own storage devices must move 500 TB of unchanging data over a 50 Mbps line. Choose TWO: what the course or exam may still expect, and what such a customer can use today.",
+      "options": [
+        {
+          "id": "a",
+          "text": "Take the devices to an AWS Data Transfer Terminal",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Run AWS DataSync over the existing internet line",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Turn on S3 Transfer Acceleration for the bucket",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Order AWS Snowcone devices for separate batches",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Order AWS Snowball Edge devices and ship them back",
+          "correct": true
+        }
+      ],
+      "explanation": "The course answer is Snowball Edge for data that would take far too long over the network. It has been closed to new customers since November 7, 2025, and AWS set December 31, 2026 as the end of support in commercial Regions. Data Transfer Terminal lets this customer bring its own devices to an AWS site and upload there. The slides are older than the AWS page.\n\"Run AWS DataSync over the existing internet line\" is wrong: at 50 Mbps, 500 TB would need more than two years.\n\"Turn on S3 Transfer Acceleration for the bucket\" is wrong: the data still has to pass through the 50 Mbps line.\n\"Order AWS Snowcone devices for separate batches\" is wrong: Snowcone was discontinued in November 2024.",
+      "simpleExplanation": "Old: a Snowball device. Today: take your own drives to a Data Transfer Terminal. The slides are older.\n\"Run AWS DataSync over the existing internet line\" is wrong: The line is far too slow.\n\"Turn on S3 Transfer Acceleration for the bucket\" is wrong: The line is still the limit.\n\"Order AWS Snowcone devices for separate batches\" is wrong: That device is gone.",
+      "simplePrompt": "A new customer with Enterprise Support and its own drives must move 500 TB of fixed data over a very slow line. Choose the old course answer and one it can use now.",
+      "sources": [
+        "https://aws.amazon.com/snowball/faqs/",
+        "https://aws.amazon.com/snowball/",
+        "https://aws.amazon.com/blogs/storage/aws-snow-device-updates/",
+        "https://docs.aws.amazon.com/datatransferterminal/latest/userguide/what-is-dtt.html",
+        "https://docs.aws.amazon.com/datasync/latest/userguide/what-is-datasync.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/transfer-acceleration.html"
+      ]
+    },
+    {
+      "id": "saa8-024",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Storage Gateway"
+      ],
+      "compares": "saa8-cmp-gateway",
+      "prompt": "Choose TWO about an office that needs Windows shares held in AWS: what the course or exam may still expect, and what a new customer should use today.",
+      "options": [
+        {
+          "id": "a",
+          "text": "Put a Volume Gateway in the office for the shares",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Mount an Amazon EFS file system on the office PCs",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Use FSx for Windows File Server directly",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Put an Amazon FSx File Gateway in the office",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "Offer the shares from a Transfer Family server",
+          "correct": false
+        }
+      ],
+      "explanation": "The course answer is FSx File Gateway as an on-site cache for FSx for Windows. It has been closed to new customers since October 28, 2024, so a new customer uses FSx for Windows File Server directly. The slides are older than the AWS page.\n\"Put a Volume Gateway in the office for the shares\" is wrong: it presents iSCSI block volumes, not Windows shares.\n\"Mount an Amazon EFS file system on the office PCs\" is wrong: EFS is an NFS file system and is not supported on Windows EC2 instances.\n\"Offer the shares from a Transfer Family server\" is wrong: it provides SFTP, FTPS, FTP and AS2 endpoints, not Windows shares.",
+      "simpleExplanation": "Old: FSx File Gateway. Today: FSx for Windows directly. The slides are older.\n\"Put a Volume Gateway in the office for the shares\" is wrong: It gives disks, not folders.\n\"Mount an Amazon EFS file system on the office PCs\" is wrong: It is not for Windows.\n\"Offer the shares from a Transfer Family server\" is wrong: It is for file transfer, not shared folders.",
+      "simplePrompt": "An office needs Windows shared folders in AWS. Choose the old course answer and today's choice.",
+      "sources": [
+        "https://docs.aws.amazon.com/efs/latest/ug/whatisefs.html",
+        "https://docs.aws.amazon.com/fsx/latest/WindowsGuide/what-is.html",
+        "https://docs.aws.amazon.com/filegateway/latest/filefsxw/what-is-file-fsxw.html",
+        "https://docs.aws.amazon.com/storagegateway/latest/vgw/StorageGatewayConcepts.html",
+        "https://docs.aws.amazon.com/transfer/latest/userguide/what-is-aws-transfer-family.html",
+        "https://docs.aws.amazon.com/filegateway/latest/filefsxw/DocumentHistory.html"
+      ]
+    },
+    {
+      "id": "saa8-025",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Data transfer"
+      ],
+      "compares": "saa8-cmp-transfer",
+      "prompt": "Which TWO DataSync transfers need an agent when the task runs in Enhanced mode?",
+      "options": [
+        {
+          "id": "a",
+          "text": "From another cloud's object storage to Amazon EFS",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "From Amazon S3 to Amazon EFS in the same account",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "From FSx for Lustre to Amazon S3 in the same account",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "From an on-premises NFS server to Amazon S3",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "From another cloud's object storage to Amazon S3",
+          "correct": false
+        }
+      ],
+      "explanation": "Even in Enhanced mode, an agent is needed for on-premises storage, and between other clouds and EFS or FSx.\n\"From Amazon S3 to Amazon EFS in the same account\" is wrong: no agent is needed between AWS services in one account.\n\"From FSx for Lustre to Amazon S3 in the same account\" is wrong: no agent is needed between AWS services in one account.\n\"From another cloud's object storage to Amazon S3\" is wrong: in Enhanced mode no agent is needed between S3 and object storage in other clouds.",
+      "simpleExplanation": "Outside storage and some cross-cloud file targets need the helper.\n\"From Amazon S3 to Amazon EFS in the same account\" is wrong: All inside one account.\n\"From FSx for Lustre to Amazon S3 in the same account\" is wrong: All inside one account.\n\"From another cloud's object storage to Amazon S3\" is wrong: In Enhanced mode, objects to S3 need no helper.",
+      "simplePrompt": "In Enhanced mode, choose two copy jobs where DataSync needs a helper program.",
+      "sources": [
+        "https://docs.aws.amazon.com/datasync/latest/userguide/what-is-datasync.html",
+        "https://docs.aws.amazon.com/datasync/latest/userguide/do-i-need-datasync-agent.html",
+        "https://docs.aws.amazon.com/datasync/latest/userguide/choosing-task-mode.html"
+      ]
+    },
+    {
+      "id": "saa8-027",
+      "type": "ordering",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Snapshots and encryption"
+      ],
+      "compares": "saa8-cmp-snapshot",
+      "prompt": "Put in order the steps for reading data from a snapshot that sits in the archive tier.",
+      "steps": [
+        "Read the files from the instance",
+        "Create a volume in the instance's Availability Zone",
+        "Restore the snapshot to the standard tier",
+        "Attach the new volume to the instance"
+      ],
+      "correctOrder": [
+        2,
+        1,
+        3,
+        0
+      ],
+      "explanation": "An archived snapshot is restored to the standard tier first, which takes up to 72 hours. Then a volume is made from it in the instance's Availability Zone and attached.",
+      "simpleExplanation": "Bring it back, make a disk, attach it, read.",
+      "simplePrompt": "An old backup is in the archive. Order the steps to read it.",
+      "sources": [
+        "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volumes.html",
+        "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-snapshots.html",
+        "https://docs.aws.amazon.com/ebs/latest/userguide/snapshot-archive-considerations.html"
+      ]
+    },
+    {
+      "id": "saa8-028",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "EFS"
+      ],
+      "prompt": "Instances in two AZs time out when mounting a Regional EFS file system, and the team also wants to avoid cross-AZ charges. Which TWO actions help?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Create an access point for every instance",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Mount through the target in each instance's own AZ",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Allow TCP 2049 from the clients at the mount targets",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Turn on TLS in the mount command on each instance",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Change the file system to Provisioned throughput",
+          "correct": false
+        }
+      ],
+      "explanation": "The mount target security group must allow TCP 2049 from the clients, and each instance should use the mount target in its own zone.\n\"Create an access point for every instance\" is wrong: access points set an application's root directory and user identity and open no network path.\n\"Turn on TLS in the mount command on each instance\" is wrong: TLS encrypts traffic and neither opens the port nor picks the zone.\n\"Change the file system to Provisioned throughput\" is wrong: throughput mode does not affect whether a client can connect.",
+      "simpleExplanation": "Open the file sharing port and connect within the same zone.\n\"Create an access point for every instance\" is wrong: That is about folders and users.\n\"Turn on TLS in the mount command on each instance\" is wrong: That only hides the data.\n\"Change the file system to Provisioned throughput\" is wrong: It is about speed.",
+      "simplePrompt": "Servers in two zones cannot connect to the shared folder, and you want no traffic fees between zones. Choose two fixes.",
+      "sources": [
+        "https://docs.aws.amazon.com/efs/latest/ug/performance.html",
+        "https://docs.aws.amazon.com/efs/latest/ug/how-it-works.html",
+        "https://docs.aws.amazon.com/efs/latest/ug/mounting-one-zone.html",
+        "https://docs.aws.amazon.com/efs/latest/ug/network-access.html",
+        "https://docs.aws.amazon.com/efs/latest/ug/efs-access-points.html",
+        "https://docs.aws.amazon.com/efs/latest/ug/encryption-in-transit.html"
+      ]
+    },
+    {
+      "id": "saa8-029",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": true,
+      "difficulty": 3,
+      "tags": [
+        "FSx"
+      ],
+      "compares": "saa8-cmp-file",
+      "prompt": "A research team keeps working data for months on FSx for Lustre. The file system must stay linked to an S3 bucket and must survive a failed file server. Which TWO choices fit?",
+      "options": [
+        {
+          "id": "a",
+          "text": "The SSD storage class",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "The Intelligent-Tiering storage class",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Backups of the linked file system",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A persistent deployment type",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "A scratch deployment type",
+          "correct": false
+        }
+      ],
+      "explanation": "Persistent file systems replicate data and replace failed servers, and the SSD class can link to S3, which Intelligent-Tiering cannot.\n\"The Intelligent-Tiering storage class\" is wrong: file systems on that class cannot link to S3.\n\"Backups of the linked file system\" is wrong: backups are not available on file systems linked to S3.\n\"A scratch deployment type\" is wrong: scratch file systems do not replicate data and are for short processing.",
+      "simpleExplanation": "Pick the long-lived type and a storage class that works with S3.\n\"The Intelligent-Tiering storage class\" is wrong: It cannot connect to S3.\n\"Backups of the linked file system\" is wrong: Not possible with the S3 link.\n\"A scratch deployment type\" is wrong: A failure loses data.",
+      "simplePrompt": "A team keeps fast files for months, tied to S3, and a broken server must not lose them. Choose two.",
+      "sources": [
+        "https://docs.aws.amazon.com/fsx/latest/LustreGuide/overview-dra-data-repo.html",
+        "https://docs.aws.amazon.com/fsx/latest/LustreGuide/using-fsx-lustre.html",
+        "https://docs.aws.amazon.com/fsx/latest/LustreGuide/fsx-data-repositories.html",
+        "https://docs.aws.amazon.com/fsx/latest/LustreGuide/using-backups-fsx.html"
+      ]
+    },
+    {
+      "id": "saa8-030",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Data transfer"
+      ],
+      "compares": "saa8-cmp-transfer",
+      "prompt": "A firm will move 50 TB of documents held on its own SMB file server into Amazon S3, after which office programs must keep using them as files. Which TWO services should it combine?",
+      "options": [
+        {
+          "id": "a",
+          "text": "AWS DataSync",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Volume Gateway",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Tape Gateway",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "AWS Transfer Family",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Amazon S3 File Gateway",
+          "correct": true
+        }
+      ],
+      "explanation": "DataSync migrates the data online, and S3 File Gateway then keeps file access to it from the office.\n\"Volume Gateway\" is wrong: it presents iSCSI block volumes, not the S3 objects as files.\n\"Tape Gateway\" is wrong: it is a virtual tape library for backup software.\n\"AWS Transfer Family\" is wrong: it offers SFTP, FTPS, FTP and AS2 endpoints, not a file share for office programs.",
+      "simpleExplanation": "One service moves the files; another gives the office a folder view.\n\"Volume Gateway\" is wrong: It gives disks.\n\"Tape Gateway\" is wrong: It is for backup tapes.\n\"AWS Transfer Family\" is wrong: It is for file transfer logins.",
+      "simplePrompt": "Move 50 TB of office files to S3, then let office programs still use them as files. Choose two services.",
+      "sources": [
+        "https://docs.aws.amazon.com/filegateway/latest/files3/what-is-file-s3.html",
+        "https://docs.aws.amazon.com/storagegateway/latest/vgw/StorageGatewayConcepts.html",
+        "https://docs.aws.amazon.com/storagegateway/latest/tgw/StorageGatewayConcepts.html",
+        "https://docs.aws.amazon.com/datasync/latest/userguide/what-is-datasync.html",
+        "https://aws.amazon.com/datasync/faqs/",
+        "https://docs.aws.amazon.com/transfer/latest/userguide/what-is-aws-transfer-family.html"
+      ]
+    },
+    {
+      "id": "cost-storage-016",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "EFS"
+      ],
+      "compares": "saa8-cmp-efs",
+      "scenarioId": "saa8-sc-01",
+      "prompt": "Which change lowers cost while meeting every requirement?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Turn on lifecycle management so inactive files move to Infrequent Access",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Copy old files to S3 Glacier Deep Archive with DataSync, then delete them",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Recreate the data on an EFS One Zone file system to lower the price per GB",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Move cold files onto an sc1 volume attached to each analysis server",
+          "correct": false
+        }
+      ],
+      "explanation": "Lifecycle management moves quiet files to Infrequent Access, which costs much less, while they stay on the same multi-AZ file system with no application change.\n\"Copy old files to S3 Glacier Deep Archive with DataSync, then delete them\" is wrong: Deep Archive objects are not files on the NFS share, so the applications would have to change.\n\"Recreate the data on an EFS One Zone file system to lower the price per GB\" is wrong: One Zone keeps data in one AZ, which breaks the resilience requirement.\n\"Move cold files onto an sc1 volume attached to each analysis server\" is wrong: each server would have its own disk in one AZ instead of the shared file system.",
+      "simpleExplanation": "Quiet files move to a cheaper class and nothing else changes.\n\"Copy old files to S3 Glacier Deep Archive with DataSync, then delete them\" is wrong: The programs could not open them.\n\"Recreate the data on an EFS One Zone file system to lower the price per GB\" is wrong: A zone failure could lose it.\n\"Move cold files onto an sc1 volume attached to each analysis server\" is wrong: They would lose the shared folder.",
+      "simplePrompt": "What saves money and still meets all the needs?",
+      "sources": [
+        "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volume-types.html",
+        "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volumes.html",
+        "https://docs.aws.amazon.com/efs/latest/ug/features.html",
+        "https://docs.aws.amazon.com/efs/latest/ug/lifecycle-management-efs.html",
+        "https://docs.aws.amazon.com/datasync/latest/userguide/create-s3-location.html",
+        "https://docs.aws.amazon.com/decision-guides/latest/storage-on-aws-how-to-choose/choosing-aws-storage-service.html"
+      ]
+    },
+    {
+      "id": "perf-storage-006",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "FSx"
+      ],
+      "compares": "saa8-cmp-file",
+      "scenarioId": "saa8-sc-02",
+      "prompt": "How should the file system be run to keep cost low?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Use a scratch Lustre system linked to S3 for each run",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Keep a persistent FSx for Lustre system running between the runs",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Copy the input to a gp3 volume on each instance before every run",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Share the bucket to the instances through one S3 File Gateway",
+          "correct": false
+        }
+      ],
+      "explanation": "A scratch file system is for temporary, short processing; with the results exported to S3, it can be deleted after each run.\n\"Keep a persistent FSx for Lustre system running between the runs\" is wrong: persistent file systems are for long-term use, and this data is needed for three hours.\n\"Copy the input to a gp3 volume on each instance before every run\" is wrong: each volume is attached to its own instance, so there is no one shared file system.\n\"Share the bucket to the instances through one S3 File Gateway\" is wrong: a gateway offering NFS or SMB shares is not the sub-millisecond parallel file system the job needs.",
+      "simpleExplanation": "Use the temporary type and delete it when done.\n\"Keep a persistent FSx for Lustre system running between the runs\" is wrong: It is for long-lived data.\n\"Copy the input to a gp3 volume on each instance before every run\" is wrong: Every server gets a separate copy.\n\"Share the bucket to the instances through one S3 File Gateway\" is wrong: It is not built for this speed.",
+      "simplePrompt": "How do you run the shared storage as cheaply as possible?",
+      "sources": [
+        "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volumes.html",
+        "https://docs.aws.amazon.com/fsx/latest/LustreGuide/what-is.html",
+        "https://docs.aws.amazon.com/fsx/latest/LustreGuide/overview-dra-data-repo.html",
+        "https://docs.aws.amazon.com/fsx/latest/LustreGuide/using-fsx-lustre.html",
+        "https://docs.aws.amazon.com/filegateway/latest/files3/what-is-file-s3.html"
+      ]
+    },
+    {
+      "id": "saa8-040",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "FSx"
+      ],
+      "compares": "saa8-cmp-file",
+      "scenarioId": "saa8-sc-03",
+      "prompt": "Which file system setup should they create?",
+      "options": [
+        {
+          "id": "a",
+          "text": "FSx for Windows File Server, Single-AZ",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "FSx for OpenZFS, Multi-AZ deployment",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Amazon EFS with a mount target per AZ",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "FSx for Windows File Server, Multi-AZ",
+          "correct": true
+        }
+      ],
+      "explanation": "FSx for Windows offers SMB shares with Active Directory, and Multi-AZ keeps a synchronous standby that usually takes over in under 30 seconds.\n\"FSx for Windows File Server, Single-AZ\" is wrong: it usually has about 30 minutes of downtime during failure recovery and stays in one zone.\n\"FSx for OpenZFS, Multi-AZ deployment\" is wrong: it serves NFS, not the Windows SMB shares the studio uses.\n\"Amazon EFS with a mount target per AZ\" is wrong: EFS is an NFS file system and is not supported on Windows EC2 instances.",
+      "simpleExplanation": "Windows file service with a standby in a second zone.\n\"FSx for Windows File Server, Single-AZ\" is wrong: One zone only.\n\"FSx for OpenZFS, Multi-AZ deployment\" is wrong: It speaks another protocol.\n\"Amazon EFS with a mount target per AZ\" is wrong: It is not for Windows.",
+      "simplePrompt": "Which setup should they make?",
+      "sources": [
+        "https://docs.aws.amazon.com/efs/latest/ug/whatisefs.html",
+        "https://docs.aws.amazon.com/fsx/latest/WindowsGuide/what-is.html",
+        "https://docs.aws.amazon.com/fsx/latest/WindowsGuide/high-availability-multiAZ.html",
+        "https://docs.aws.amazon.com/fsx/latest/OpenZFSGuide/what-is-fsx.html",
+        "https://docs.aws.amazon.com/fsx/latest/OpenZFSGuide/availability-durability.html"
+      ]
+    },
+    {
+      "id": "saa8-041",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "FSx"
+      ],
+      "compares": "saa8-cmp-file",
+      "scenarioId": "saa8-sc-03",
+      "prompt": "Many staff keep identical files; which feature lowers the storage those files need?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Shadow copies turned on for the file system",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Data deduplication on the file system",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "User storage quotas on the file system",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "DFS Namespaces over several file systems",
+          "correct": false
+        }
+      ],
+      "explanation": "Data deduplication lowers FSx for Windows storage cost, with typical savings AWS cites as 50-60% for general file shares.\n\"Shadow copies turned on for the file system\" is wrong: shadow copies are point-in-time snapshots for restoring earlier versions and remove no duplicates.\n\"User storage quotas on the file system\" is wrong: quotas limit how much each user stores and remove no duplicate copies.\n\"DFS Namespaces over several file systems\" is wrong: it joins shares under one path and removes no duplicate data.",
+      "simpleExplanation": "Store repeated data once.\n\"Shadow copies turned on for the file system\" is wrong: They keep old versions.\n\"User storage quotas on the file system\" is wrong: They only limit users.\n\"DFS Namespaces over several file systems\" is wrong: It only joins folders.",
+      "simplePrompt": "Many files are duplicates. What cuts the space they take?",
+      "sources": [
+        "https://docs.aws.amazon.com/fsx/latest/WindowsGuide/using-dfs-namespaces.html",
+        "https://aws.amazon.com/fsx/windows/faqs/"
+      ]
+    },
+    {
+      "id": "saa8-042",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Storage Gateway"
+      ],
+      "compares": "saa8-cmp-gateway",
+      "scenarioId": "saa8-sc-04",
+      "prompt": "Which gateway mode fits, and how large can each of its volumes be?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Cached volumes, up to 32 TiB each",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Cached volumes, up to 16 TiB each",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Stored volumes, up to 32 TiB each",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Stored volumes, up to 16 TiB each",
+          "correct": false
+        }
+      ],
+      "explanation": "Cached volumes keep the primary data in S3 and hot data locally, and each can be up to 32 TiB.\n\"Cached volumes, up to 16 TiB each\" is wrong: 16 TiB is the limit for stored volumes.\n\"Stored volumes, up to 32 TiB each\" is wrong: stored volumes keep all data on site and reach 16 TiB each.\n\"Stored volumes, up to 16 TiB each\" is wrong: they need local room for all the data and cannot hold a 25 TiB disk.",
+      "simpleExplanation": "Keep the full data in AWS and only the busy part on site.\n\"Cached volumes, up to 16 TiB each\" is wrong: That limit is for the other mode.\n\"Stored volumes, up to 32 TiB each\" is wrong: That mode stops at 16 TiB.\n\"Stored volumes, up to 16 TiB each\" is wrong: Too small and needs local room.",
+      "simplePrompt": "Which gateway mode works here, and how big can one disk be?",
+      "sources": [
+        "https://docs.aws.amazon.com/storagegateway/latest/vgw/StorageGatewayConcepts.html"
+      ]
+    },
+    {
+      "id": "saa8-044",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "EBS volumes"
+      ],
+      "compares": "saa8-cmp-ebs",
+      "scenarioId": "saa8-sc-05",
+      "prompt": "Which volume type should hold the database?",
+      "options": [
+        {
+          "id": "a",
+          "text": "io1 with extra IOPS bought",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "gp3 with extra IOPS bought",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "io2 with provisioned IOPS",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "st1 sized for high throughput",
+          "correct": false
+        }
+      ],
+      "explanation": "io2 averages under 500 microseconds on Nitro instances and is designed for 99.999% durability.\n\"io1 with extra IOPS bought\" is wrong: it is designed for 99.8-99.9% durability.\n\"gp3 with extra IOPS bought\" is wrong: it is designed for 99.8-99.9% durability.\n\"st1 sized for high throughput\" is wrong: it is an HDD type for large sequential work.",
+      "simpleExplanation": "io2 is the fast and very durable choice.\n\"io1 with extra IOPS bought\" is wrong: Less durable than the top type.\n\"gp3 with extra IOPS bought\" is wrong: Less durable than the top type.\n\"st1 sized for high throughput\" is wrong: Wrong kind of disk.",
+      "simplePrompt": "Which disk type should the database use?",
+      "sources": [
+        "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volume-types.html",
+        "https://docs.aws.amazon.com/ebs/latest/userguide/provisioned-iops.html"
+      ]
+    },
+    {
+      "id": "saa8-045",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Snapshots and encryption"
+      ],
+      "compares": "saa8-cmp-snapshot",
+      "scenarioId": "saa8-sc-05",
+      "prompt": "What should be done so that a snapshot is consistent?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Wait for the previous snapshot to finish first",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Use a volume copy of the disk in place of a snapshot",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Flush the database, pause writes, then snapshot",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Rely on the snapshot running asynchronously in the background",
+          "correct": false
+        }
+      ],
+      "explanation": "A snapshot misses data still cached by the application or operating system, so write it to the volume and pause writes (or unmount) before starting it.\n\"Wait for the previous snapshot to finish first\" is wrong: waiting does not write cached data to the volume.\n\"Use a volume copy of the disk in place of a snapshot\" is wrong: a volume copy is crash-consistent, so data still cached is missing from it too.\n\"Rely on the snapshot running asynchronously in the background\" is wrong: that keeps the volume usable but leaves out cached data.",
+      "simpleExplanation": "Save what is in memory, stop writing for a moment, then take the backup.\n\"Wait for the previous snapshot to finish first\" is wrong: Waiting saves nothing from memory.\n\"Use a volume copy of the disk in place of a snapshot\" is wrong: It has the same gap.\n\"Rely on the snapshot running asynchronously in the background\" is wrong: Cached data would be missed.",
+      "simplePrompt": "How do you get a backup that is complete and correct?",
+      "sources": [
+        "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-copying-volume.html",
+        "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-creating-snapshot.html"
+      ]
+    },
+    {
+      "id": "saa8-047",
+      "type": "scenario",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "EBS volumes"
+      ],
+      "compares": "saa8-cmp-ebs",
+      "scenarioId": "saa8-sc-06",
+      "prompt": "Choose TWO volumes: one for the operating system and one for the logs.",
+      "options": [
+        {
+          "id": "a",
+          "text": "A gp2 volume for the log data",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "An sc1 volume for the log data",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A gp3 volume for the operating system",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "An st1 volume for the log data",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "An st1 volume for the operating system",
+          "correct": false
+        }
+      ],
+      "explanation": "SSD types can boot an instance and st1 cannot; st1 is the low-cost HDD type for frequently read logs.\n\"A gp2 volume for the log data\" is wrong: it is an SSD type, which costs more per GB than HDD for a sequential log scan.\n\"An sc1 volume for the log data\" is wrong: sc1 is for infrequently accessed data, and these logs are scanned daily.\n\"An st1 volume for the operating system\" is wrong: st1 cannot be a boot volume.",
+      "simpleExplanation": "A solid state startup disk and a throughput disk for logs.\n\"A gp2 volume for the log data\" is wrong: Solid state costs more.\n\"An sc1 volume for the log data\" is wrong: It is for rarely used data.\n\"An st1 volume for the operating system\" is wrong: It cannot start a server.",
+      "simplePrompt": "Pick two disks: one to start the server, one for the logs.",
+      "sources": [
+        "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volume-types.html",
+        "https://aws.amazon.com/ebs/pricing/"
+      ]
+    },
+    {
+      "id": "saa8-048",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Instance store and sharing"
+      ],
+      "compares": "saa8-cmp-disk",
+      "scenarioId": "saa8-sc-07",
+      "prompt": "Which storage should hold each node's data?",
+      "options": [
+        {
+          "id": "a",
+          "text": "The instance store volumes of each node",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "One io2 volume shared through Multi-Attach",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "One Regional EFS file system for all nodes",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A gp3 EBS volume attached to each node",
+          "correct": false
+        }
+      ],
+      "explanation": "Instance store is on disks in the host itself and suits data replicated across a fleet.\n\"One io2 volume shared through Multi-Attach\" is wrong: all nodes would depend on one volume in one AZ, and it needs a clustered file system.\n\"One Regional EFS file system for all nodes\" is wrong: it is a shared network file system, not local disks.\n\"A gp3 EBS volume attached to each node\" is wrong: it is network-attached block storage that persists on its own, which this design does not require.",
+      "simpleExplanation": "Local disks are fine because other nodes hold copies.\n\"One io2 volume shared through Multi-Attach\" is wrong: One shared disk for everyone.\n\"One Regional EFS file system for all nodes\" is wrong: It is shared over the network.\n\"A gp3 EBS volume attached to each node\" is wrong: Kept safe, but not the local disk asked for.",
+      "simplePrompt": "Where should each server keep its data?",
+      "sources": [
+        "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volumes.html",
+        "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volumes-multi.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/InstanceStorage.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instance-store-lifetime.html",
+        "https://docs.aws.amazon.com/efs/latest/ug/whatisefs.html"
+      ]
+    },
+    {
+      "id": "saa8-050",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "FSx"
+      ],
+      "compares": "saa8-cmp-file",
+      "scenarioId": "saa8-sc-08",
+      "prompt": "Which file system and deployment should be chosen?",
+      "options": [
+        {
+          "id": "a",
+          "text": "FSx for Windows, Multi-AZ",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "FSx for OpenZFS, Single-AZ (HA)",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "FSx for OpenZFS, Multi-AZ (HA)",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "FSx for Lustre, persistent",
+          "correct": false
+        }
+      ],
+      "explanation": "FSx for OpenZFS matches ZFS file servers and serves NFS, and its Multi-AZ (HA) deployment survives the loss of a zone.\n\"FSx for Windows, Multi-AZ\" is wrong: it matches Windows file servers with SMB shares.\n\"FSx for OpenZFS, Single-AZ (HA)\" is wrong: its high availability pair sits inside one zone.\n\"FSx for Lustre, persistent\" is wrong: it matches Lustre systems and is built for high-performance computing.",
+      "simpleExplanation": "Use the ZFS service with copies in two zones.\n\"FSx for Windows, Multi-AZ\" is wrong: It is for Windows.\n\"FSx for OpenZFS, Single-AZ (HA)\" is wrong: Only one zone.\n\"FSx for Lustre, persistent\" is wrong: It is for another kind of system.",
+      "simplePrompt": "Which service and setup should they pick?",
+      "sources": [
+        "https://aws.amazon.com/fsx/when-to-choose-fsx/",
+        "https://docs.aws.amazon.com/fsx/latest/LustreGuide/what-is.html",
+        "https://docs.aws.amazon.com/fsx/latest/LustreGuide/using-fsx-lustre.html",
+        "https://docs.aws.amazon.com/fsx/latest/OpenZFSGuide/what-is-fsx.html",
+        "https://docs.aws.amazon.com/fsx/latest/OpenZFSGuide/availability-durability.html"
+      ]
+    },
+    {
+      "id": "saa8-051",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Data transfer"
+      ],
+      "compares": "saa8-cmp-offline",
+      "scenarioId": "saa8-sc-09",
+      "prompt": "About how long does the first full copy take at the allowed speed?",
+      "options": [
+        {
+          "id": "a",
+          "text": "About 14 days",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "About 6 days",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "About 2 days",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "About 45 days",
+          "correct": false
+        }
+      ],
+      "explanation": "60 TB is 480 trillion bits; at 400 million bits a second that is 1.2 million seconds, about 14 days, so the network meets the deadline.\n\"About 6 days\" is wrong: that uses the whole 1 Gbps line, which is not allowed.\n\"About 2 days\" is wrong: that treats 400 megabits as 400 megabytes per second.\n\"About 45 days\" is wrong: that would be roughly 125 Mbps, far below the allowed speed.",
+      "simpleExplanation": "About two weeks, which fits in three.\n\"About 6 days\" is wrong: You may not use the whole line.\n\"About 2 days\" is wrong: Bits and bytes were mixed up.\n\"About 45 days\" is wrong: Too slow a figure.",
+      "simplePrompt": "At 400 Mbps, about how long does the first copy take?",
+      "sources": [
+        "https://docs.aws.amazon.com/decision-guides/latest/storage-on-aws-how-to-choose/choosing-aws-storage-service.html"
+      ]
+    },
+    {
+      "id": "saa8-053",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Data transfer"
+      ],
+      "compares": "saa8-cmp-transfer",
+      "scenarioId": "saa8-sc-09",
+      "prompt": "The auditor wants proof that both sides match after the last run; what should be done?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Set the task to verify only the transferred data",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Run the final task in Enhanced mode, which works in parallel",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Rely on the integrity checks made during transfer",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Set the task to verify all data at the end of the run",
+          "correct": true
+        }
+      ],
+      "explanation": "DataSync always checks integrity while transferring; the Verify all data setting also compares the entire source and destination at the end, and Enhanced mode does not support it.\n\"Set the task to verify only the transferred data\" is wrong: it compares what that run copied, not the whole source with the whole destination.\n\"Run the final task in Enhanced mode, which works in parallel\" is wrong: Enhanced mode does not support verifying all data.\n\"Rely on the integrity checks made during transfer\" is wrong: those do not compare the whole source with the whole destination.",
+      "simpleExplanation": "Switch on the check of all data at the end.\n\"Set the task to verify only the transferred data\" is wrong: It checks only what was just copied.\n\"Run the final task in Enhanced mode, which works in parallel\" is wrong: It cannot do the full compare.\n\"Rely on the integrity checks made during transfer\" is wrong: Not the final compare.",
+      "simplePrompt": "An auditor wants a final compare of both sides. What do you do?",
+      "sources": [
+        "https://docs.aws.amazon.com/datasync/latest/userguide/configure-data-verification-options.html",
+        "https://docs.aws.amazon.com/datasync/latest/userguide/choosing-task-mode.html"
+      ]
+    },
+    {
+      "id": "saa8-054",
+      "type": "scenario",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Data transfer"
+      ],
+      "compares": "saa8-cmp-offline",
+      "scenarioId": "saa8-sc-10",
+      "prompt": "Choose TWO steps it needs to take to upload the footage at an AWS site.",
+      "options": [
+        {
+          "id": "a",
+          "text": "Reserve a time and arrive with its own devices",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Order a Direct Connect port to be set up for the visit",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Order a Snowball Edge device to take to that site",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Set up a DataSync agent to register its drives",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Contact AWS Support to ask for access",
+          "correct": true
+        }
+      ],
+      "explanation": "Data Transfer Terminal is open to Enterprise Support customers and others must ask AWS Support; users reserve a slot and bring their own storage devices.\n\"Order a Direct Connect port to be set up for the visit\" is wrong: the site already provides a fast connection, while Direct Connect is a private link that is not a step for using it.\n\"Order a Snowball Edge device to take to that site\" is wrong: Snowball Edge is closed to new customers, and the company already has its own devices.\n\"Set up a DataSync agent to register its drives\" is wrong: an agent serves DataSync transfers and gives no access to a terminal.",
+      "simpleExplanation": "Ask AWS for access, then book a time and bring the drives.\n\"Order a Direct Connect port to be set up for the visit\" is wrong: The site already has the fast connection.\n\"Order a Snowball Edge device to take to that site\" is wrong: You bring your own drives.\n\"Set up a DataSync agent to register its drives\" is wrong: That is for network copies.",
+      "simplePrompt": "Choose two things it must do to use the AWS upload site.",
+      "sources": [
+        "https://aws.amazon.com/snowball/faqs/",
+        "https://docs.aws.amazon.com/datatransferterminal/latest/userguide/what-is-dtt.html",
+        "https://docs.aws.amazon.com/datasync/latest/userguide/do-i-need-datasync-agent.html",
+        "https://docs.aws.amazon.com/directconnect/latest/UserGuide/Welcome.html"
+      ]
+    },
+    {
+      "id": "saa8-055",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Data transfer"
+      ],
+      "compares": "saa8-cmp-transfer",
+      "scenarioId": "saa8-sc-11",
+      "prompt": "Which design meets these needs?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A DataSync task that pulls from each supplier into EFS",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A Transfer Family SFTP server that stores into Amazon S3",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "An S3 File Gateway on EC2 shared with the suppliers",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A Transfer Family SFTP server that stores into Amazon EFS",
+          "correct": true
+        }
+      ],
+      "explanation": "Transfer Family is a managed SFTP endpoint that can write to EFS, which the Linux instances mount.\n\"A DataSync task that pulls from each supplier into EFS\" is wrong: suppliers push with SFTP programs, and DataSync offers them no SFTP login.\n\"A Transfer Family SFTP server that stores into Amazon S3\" is wrong: the files would be objects in a bucket, and this design adds no file system for the instances to mount.\n\"An S3 File Gateway on EC2 shared with the suppliers\" is wrong: it offers NFS and SMB shares, not SFTP.",
+      "simpleExplanation": "A managed SFTP service writing into the shared folder.\n\"A DataSync task that pulls from each supplier into EFS\" is wrong: Suppliers cannot upload to it.\n\"A Transfer Family SFTP server that stores into Amazon S3\" is wrong: This design gives the app no shared folder.\n\"An S3 File Gateway on EC2 shared with the suppliers\" is wrong: It does not speak SFTP.",
+      "simplePrompt": "Which design works?",
+      "sources": [
+        "https://docs.aws.amazon.com/efs/latest/ug/whatisefs.html",
+        "https://docs.aws.amazon.com/filegateway/latest/files3/what-is-file-s3.html",
+        "https://docs.aws.amazon.com/datasync/latest/userguide/what-is-datasync.html",
+        "https://docs.aws.amazon.com/transfer/latest/userguide/what-is-aws-transfer-family.html",
+        "https://docs.aws.amazon.com/decision-guides/latest/storage-on-aws-how-to-choose/choosing-aws-storage-service.html"
+      ]
+    },
+    {
+      "id": "saa8-056",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Storage Gateway"
+      ],
+      "compares": "saa8-cmp-gateway",
+      "scenarioId": "saa8-sc-12",
+      "prompt": "Where should the tapes be archived?",
+      "options": [
+        {
+          "id": "a",
+          "text": "S3 Glacier Deep Archive",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "S3 Glacier Instant Retrieval",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "S3 Glacier Flexible Retrieval",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "S3 Standard-Infrequent Access",
+          "correct": false
+        }
+      ],
+      "explanation": "Tape Gateway can archive to S3 Glacier Flexible Retrieval, with retrieval typically in 3-5 hours.\n\"S3 Glacier Deep Archive\" is wrong: it is the other archive target, and the 3-5 hour figure belongs to Flexible Retrieval.\n\"S3 Glacier Instant Retrieval\" is wrong: it is not one of the two archive targets for virtual tapes.\n\"S3 Standard-Infrequent Access\" is wrong: it is a class that S3 File Gateway can write to, not a tape archive target.",
+      "simpleExplanation": "Its typical wait fits the need.\n\"S3 Glacier Deep Archive\" is wrong: It is the other, deeper archive.\n\"S3 Glacier Instant Retrieval\" is wrong: Tapes cannot be archived there.\n\"S3 Standard-Infrequent Access\" is wrong: It is not a tape archive.",
+      "simplePrompt": "Which archive should the old tapes go to?",
+      "sources": [
+        "https://docs.aws.amazon.com/filegateway/latest/files3/storage-classes.html",
+        "https://docs.aws.amazon.com/storagegateway/latest/tgw/StorageGatewayConcepts.html"
+      ]
+    },
+    {
+      "id": "saa8-057",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "EFS"
+      ],
+      "compares": "saa8-cmp-efs",
+      "scenarioId": "saa8-sc-13",
+      "prompt": "Which throughput setting suits this load?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Bursting, with speed tied to the stored amount",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Provisioned, set to the required figure",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Elastic, billed for each amount read and written",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Max I/O, chosen for many parallel clients",
+          "correct": false
+        }
+      ],
+      "explanation": "Provisioned throughput suits known needs where average use is above 5% of the peak, and here it is about 50%.\n\"Bursting, with speed tied to the stored amount\" is wrong: its speed follows the data stored rather than the known demand.\n\"Elastic, billed for each amount read and written\" is wrong: it is the recommended choice for spiky or unknown work; here the need is known and use is far above 5% of peak.\n\"Max I/O, chosen for many parallel clients\" is wrong: it is a previous-generation performance mode, not a throughput setting.",
+      "simpleExplanation": "The load is known and steady, so set the speed yourself.\n\"Bursting, with speed tied to the stored amount\" is wrong: Speed depends on size.\n\"Elastic, billed for each amount read and written\" is wrong: Better for unpredictable work.\n\"Max I/O, chosen for many parallel clients\" is wrong: It is not a speed setting.",
+      "simplePrompt": "Which speed setting suits a steady, known load?",
+      "sources": [
+        "https://docs.aws.amazon.com/efs/latest/ug/performance.html"
+      ]
+    },
+    {
+      "id": "saa8-058",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "FSx"
+      ],
+      "compares": "saa8-cmp-file",
+      "scenarioId": "saa8-sc-14",
+      "prompt": "Which managed setup fits best?",
+      "options": [
+        {
+          "id": "a",
+          "text": "FSx for NetApp ONTAP, Single-AZ",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "FSx for NetApp ONTAP, Multi-AZ",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "FSx for OpenZFS with its Multi-AZ pair",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "FSx for Windows File Server across two zones",
+          "correct": false
+        }
+      ],
+      "explanation": "FSx for NetApp ONTAP serves the same data over NFS and SMB, moves cold data to a cheaper capacity pool by itself, and has a Multi-AZ option.\n\"FSx for NetApp ONTAP, Single-AZ\" is wrong: it stays inside one Availability Zone, and work must continue if a zone fails.\n\"FSx for OpenZFS with its Multi-AZ pair\" is wrong: it serves NFS, so the Windows workstations would lose their SMB access.\n\"FSx for Windows File Server across two zones\" is wrong: it offers SMB shares, while the Linux servers here mount over NFS and the current filer points to NetApp ONTAP.",
+      "simpleExplanation": "One file system for both kinds of computer, with a second zone.\n\"FSx for NetApp ONTAP, Single-AZ\" is wrong: It stays in one zone.\n\"FSx for OpenZFS with its Multi-AZ pair\" is wrong: It does not speak the Windows protocol.\n\"FSx for Windows File Server across two zones\" is wrong: It does not serve the NFS mounts.",
+      "simplePrompt": "Which setup fits this firm?",
+      "sources": [
+        "https://aws.amazon.com/fsx/when-to-choose-fsx/",
+        "https://docs.aws.amazon.com/fsx/latest/ONTAPGuide/what-is-fsx-ontap.html",
+        "https://docs.aws.amazon.com/fsx/latest/ONTAPGuide/how-it-works-fsx-ontap.html",
+        "https://docs.aws.amazon.com/fsx/latest/ONTAPGuide/high-availability-AZ.html",
+        "https://docs.aws.amazon.com/fsx/latest/OpenZFSGuide/what-is-fsx.html"
+      ]
+    }
+  ]
+}
