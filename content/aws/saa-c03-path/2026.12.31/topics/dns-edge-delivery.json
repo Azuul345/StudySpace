@@ -1,0 +1,2368 @@
+{
+  "schemaVersion": 1,
+  "topicId": "dns-edge-delivery",
+  "domainId": "performance",
+  "name": "Route 53, CloudFront and Global Accelerator",
+  "lesson": {
+    "summary": "Route 53 turns names into addresses and can choose the answer by weight, speed, location or health. CloudFront caches and protects web content at edge locations. Global Accelerator puts fixed anycast addresses in front of Regional endpoints. Choose by what the traffic is, whether it can be cached and how failover must happen.",
+    "simpleSummary": "Route 53 is the phone book and can give different answers to different people. CloudFront keeps copies of pages near visitors. Global Accelerator gives two fixed doors into the AWS network.",
+    "mnemonic": "Name it (Route 53), keep it close (CloudFront), fix the door (Global Accelerator).",
+    "keyPoints": [
+      "Alias works at the zone apex and follows AWS targets; CNAME points at any name but not at the apex. Older notes list SPF records; today use TXT.",
+      "Routing: weighted shares, latency speed, geolocation where, geoproximity distance plus bias, IP-based networks, failover standby. AZ-affinity is a newer extra policy.",
+      "A calculated health check can watch up to 256 children. Private endpoint health checks now exist, using a health check source in the VPC.",
+      "Route 53 VPC Resolver (formerly Route 53 Resolver) answers VPC, private zone and public names in every VPC.",
+      "Lock origins down: OAC for S3 (OAI is legacy), VPC origins for private load balancers and instances, secret header plus prefix list for public ones.",
+      "Set the cache key with cache policies and forward extras with origin request policies. S3 Object Lambda is only for existing customers and select partners.",
+      "CloudFront offers pay-as-you-go or flat-rate plans with no overages. Data from AWS origins to CloudFront is free.",
+      "Global Accelerator: static anycast IPs, TCP or UDP, Regional endpoint groups, traffic dials and weights. CloudFront also has static IP lists on request (pay-as-you-go).",
+      "Amazon Application Recovery Controller (ARC, formerly Route 53 ARC) gives zonal shift and routing control. Its readiness check is closed to new customers; Region switch plan evaluation is suggested."
+    ],
+    "docLinks": [
+      "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/route-53-concepts.html",
+      "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy-simple.html",
+      "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/dns-failover.html",
+      "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resource-record-sets-choosing-alias-non-alias.html",
+      "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/DownloadDistS3AndCustomOrigins.html",
+      "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/controlling-the-cache-key.html",
+      "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/PrivateContent.html",
+      "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/edge-functions-choosing.html",
+      "https://docs.aws.amazon.com/global-accelerator/latest/dg/introduction-how-it-works.html",
+      "https://docs.aws.amazon.com/r53recovery/latest/dg/what-is-route53-recovery.html"
+    ],
+    "diagrams": [
+      "cloudfront-edge-caching",
+      "clf-global-traffic",
+      "saa-dns-routing-choice"
+    ]
+  },
+  "story": "Chapter 15: PhotoNest goes worldwide.\n\nMembers now sign in from four continents. In Sydney the gallery takes an age to open, because each photo travels from one Region. Tomas puts CloudFront in front, and popular pictures start arriving from nearby.\n\nThen someone finds that the photo bucket still answers directly. Tomas closes it so that the distribution is the sole reader, and private family albums get signed access, so a plain copied link no longer opens them.\n\nNext comes the question nobody likes: what if the whole home Region fails? They build a standby in a second Region and let Route 53 watch the first. When a rehearsal switches it off, DNS answers move, though a few visitors linger on the old address until their cached answer runs out.\n\nThe new live voting game needs something else. It sends UDP, and a sponsor's network only admits listed addresses, so Tomas adds Global Accelerator in front of it.\n\nThe last bill shows where the money goes, and the team starts choosing on purpose: what to cache, what to route and what to accelerate.",
+  "triggerWords": [
+    "UDP players worldwide, fixed IPs = Global Accelerator",
+    "country law decides which site = geolocation routing",
+    "widen one site's catchment = geoproximity routing",
+    "each user to the quickest Region = latency routing",
+    "standby only when the main fails = failover routing",
+    "new version for a few percent = weighted routing",
+    "several healthy IPs, no balancer = multivalue answer",
+    "bare domain to an AWS resource = alias",
+    "many private videos, same links = signed cookies",
+    "one file, client without cookies = signed URL",
+    "private bucket behind a CDN = origin access control",
+    "private ALB behind a CDN = VPC origin",
+    "tiny header rewrite at huge scale = CloudFront Functions",
+    "edge code reading the body = Lambda@Edge",
+    "far uploads into one bucket = S3 Transfer Acceleration",
+    "frequent asset updates = versioned file names",
+    "block whole countries at the edge = geographic restriction"
+  ],
+  "decisionCards": [
+    {
+      "id": "saa6-cmp-delivery",
+      "title": "CloudFront, Global Accelerator, Transfer Acceleration or replication",
+      "chooseWhen": [
+        "Ask whether content is cached, traffic is forwarded or data is copied."
+      ],
+      "purpose": "Getting content and traffic to and from distant places.",
+      "options": [
+        {
+          "name": "Amazon CloudFront",
+          "what": "Caches and delivers web content from edge locations.",
+          "chooseWhen": "Viewers far away request web content that can be served from an edge.",
+          "dontChooseWhen": "The protocol is not web traffic, such as a custom TCP or UDP one."
+        },
+        {
+          "name": "AWS Global Accelerator",
+          "what": "Static anycast IPs that carry TCP or UDP to Regional endpoints.",
+          "chooseWhen": "Non-HTTP traffic, self-service fixed IPs or failover between Regions without DNS.",
+          "dontChooseWhen": "You need caching, or the target is an S3 bucket."
+        },
+        {
+          "name": "S3 Transfer Acceleration",
+          "what": "A bucket setting that speeds long-distance transfers through edge locations.",
+          "chooseWhen": "Users worldwide upload to one bucket, or large files cross continents.",
+          "dontChooseWhen": "You need a second copy of the data."
+        },
+        {
+          "name": "S3 replication",
+          "what": "Copies new and updated objects to other buckets.",
+          "chooseWhen": "A Region needs its own copy of the data.",
+          "dontChooseWhen": "You only want viewers to load pages faster."
+        }
+      ]
+    },
+    {
+      "id": "saa6-cmp-location",
+      "title": "Latency, geolocation, geoproximity or IP-based routing",
+      "chooseWhen": [
+        "Ask whether speed, borders, distance or the network decides."
+      ],
+      "purpose": "Picking a Route 53 answer according to who is asking.",
+      "options": [
+        {
+          "name": "Latency",
+          "what": "Answers with the Region giving the lowest latency.",
+          "chooseWhen": "Speed is the goal and the app runs in several Regions.",
+          "dontChooseWhen": "A rule says who must go where."
+        },
+        {
+          "name": "Geolocation",
+          "what": "Answers by continent, country or US state of the query.",
+          "chooseWhen": "Law, rights or language follow borders; add a default record.",
+          "dontChooseWhen": "You want to grow or shrink an area gradually."
+        },
+        {
+          "name": "Geoproximity",
+          "what": "Answers by user and resource location, adjustable with bias.",
+          "chooseWhen": "You want to shift traffic by widening or narrowing an area.",
+          "dontChooseWhen": "Borders must be followed exactly."
+        },
+        {
+          "name": "IP-based",
+          "what": "Maps client CIDR blocks to endpoints.",
+          "chooseWhen": "You know the address ranges, for example of an internet provider.",
+          "dontChooseWhen": "The record is in a private hosted zone."
+        }
+      ]
+    },
+    {
+      "id": "saa6-cmp-availability",
+      "title": "Failover, weighted, latency or multivalue with health checks",
+      "chooseWhen": [
+        "Ask whether the other copy waits idle or serves all the time."
+      ],
+      "purpose": "Keeping DNS answers pointing at healthy resources.",
+      "options": [
+        {
+          "name": "Failover",
+          "what": "Active-passive: the secondary is answered when the primary is unhealthy.",
+          "chooseWhen": "A standby should take no traffic in normal times.",
+          "dontChooseWhen": "All copies should serve users."
+        },
+        {
+          "name": "Weighted",
+          "what": "Shares traffic by weight; weight 0 is held back.",
+          "chooseWhen": "A release or active-active split by proportion.",
+          "dontChooseWhen": "Users must reach the fastest copy."
+        },
+        {
+          "name": "Latency with health checks",
+          "what": "Active-active: healthy records compete on latency.",
+          "chooseWhen": "Several Regions serve all the time.",
+          "dontChooseWhen": "One Region must stay unused."
+        },
+        {
+          "name": "Multivalue answer",
+          "what": "Returns up to eight healthy records at random.",
+          "chooseWhen": "A simple spread over several addresses.",
+          "dontChooseWhen": "You need load balancer behaviour."
+        }
+      ]
+    },
+    {
+      "id": "saa6-cmp-alias",
+      "title": "Alias or CNAME record",
+      "chooseWhen": [
+        "Ask where the target is and whether the name is the apex."
+      ],
+      "purpose": "Pointing one DNS name at another target.",
+      "options": [
+        {
+          "name": "Alias record",
+          "what": "Route 53 extension that points at selected AWS resources or a same-zone record.",
+          "chooseWhen": "AWS targets, the zone apex, or free address queries to AWS resources.",
+          "dontChooseWhen": "The target is a name outside those."
+        },
+        {
+          "name": "CNAME record",
+          "what": "Standard record pointing at any DNS name.",
+          "chooseWhen": "The target is elsewhere, such as a vendor's hostname.",
+          "dontChooseWhen": "The name is the zone apex."
+        }
+      ]
+    },
+    {
+      "id": "saa6-cmp-private",
+      "title": "Signed URLs or signed cookies",
+      "chooseWhen": [
+        "Ask how many files, and whether links may change."
+      ],
+      "purpose": "Serving private content through CloudFront.",
+      "options": [
+        {
+          "name": "Signed URL",
+          "what": "The permission travels in the link itself.",
+          "chooseWhen": "A single file, or a client that cannot use cookies.",
+          "dontChooseWhen": "Links must stay unchanged."
+        },
+        {
+          "name": "Signed cookies",
+          "what": "The permission travels in cookies.",
+          "chooseWhen": "Many files, such as HLS video or a members' area.",
+          "dontChooseWhen": "The client does not support cookies."
+        }
+      ]
+    },
+    {
+      "id": "saa6-cmp-edge-code",
+      "title": "CloudFront Functions or Lambda@Edge",
+      "chooseWhen": [
+        "Ask how heavy the work is and what it must reach."
+      ],
+      "purpose": "Running your own code at the edge.",
+      "options": [
+        {
+          "name": "CloudFront Functions",
+          "what": "Lightweight JavaScript on viewer request and response.",
+          "chooseWhen": "Headers, redirects, cache keys and token checks at very high scale.",
+          "dontChooseWhen": "You need the request body, libraries or calls beyond the distribution's origins."
+        },
+        {
+          "name": "Lambda@Edge",
+          "what": "Node.js or Python on viewer and origin request and response events.",
+          "chooseWhen": "Body access, third-party libraries, the AWS SDK or calls anywhere.",
+          "dontChooseWhen": "The job is a small header change."
+        }
+      ]
+    },
+    {
+      "id": "saa6-cmp-origin",
+      "title": "Protecting and backing up CloudFront origins",
+      "chooseWhen": [
+        "Ask what the origin is and what happens when it fails."
+      ],
+      "purpose": "Keeping origins reachable through CloudFront only, and available.",
+      "options": [
+        {
+          "name": "Origin access control",
+          "what": "CloudFront signs requests to S3.",
+          "chooseWhen": "A private bucket behind a distribution.",
+          "dontChooseWhen": "The origin is an S3 website endpoint."
+        },
+        {
+          "name": "VPC origin",
+          "what": "CloudFront reaches into private subnets.",
+          "chooseWhen": "A private ALB, NLB or EC2 instance.",
+          "dontChooseWhen": "The origin is a Gateway Load Balancer."
+        },
+        {
+          "name": "Secret header and prefix list",
+          "what": "The load balancer checks a header; the security group admits CloudFront.",
+          "chooseWhen": "The load balancer must stay internet-facing.",
+          "dontChooseWhen": "It can be moved to private subnets and used as a VPC origin."
+        },
+        {
+          "name": "Origin group",
+          "what": "A primary and a secondary origin.",
+          "chooseWhen": "GET, HEAD and OPTIONS requests must survive origin errors.",
+          "dontChooseWhen": "POST requests must fail over."
+        }
+      ]
+    }
+  ],
+  "tryIt": {
+    "title": "Look around DNS and edge delivery",
+    "minutes": 10,
+    "steps": [
+      "Optional, and look only: create, change and save nothing. Sign in to an account you control with rights to view Route 53, CloudFront and Global Accelerator.",
+      "In Route 53, open a hosted zone if you have one. Find the NS and SOA records and note which records are aliases.",
+      "In a record's details, look at its routing policy and, for an alias, whether target health is evaluated.",
+      "Open Health checks. For any check, note whether it watches an endpoint, other checks or a CloudWatch alarm.",
+      "In CloudFront, open a distribution if one exists. Look at its origins, origin groups and behaviours, then close without saving.",
+      "In the same distribution, check which cache policy and origin request policy a behaviour uses.",
+      "Read the CloudFront pricing page and compare the flat-rate plans with pay-as-you-go. Choose and buy nothing.",
+      "Open the Global Accelerator console and, if an accelerator exists, note its static addresses, listeners and endpoint groups."
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "saa6-sc-01",
+      "text": "An online shop runs in two Regions, each behind an Application Load Balancer. The second Region is kept ready but should take no visitors while the first one works."
+    },
+    {
+      "id": "saa6-sc-02",
+      "text": "A training company streams each course as hundreds of small HLS video segments from S3 through CloudFront. Paying students must be able to play whole courses, and the player's links cannot be rewritten."
+    },
+    {
+      "id": "saa6-sc-03",
+      "text": "A vendor lets a customer download one large installer. The customer's download tool ignores cookies, and the offer must work only from a set date and only from the customer's office address range."
+    },
+    {
+      "id": "saa6-sc-05",
+      "text": "A news site has very heavy traffic through CloudFront. The team wants code at the edge for two jobs: rewriting a few request headers on arrival, and checking some logins with a third-party security library."
+    },
+    {
+      "id": "saa6-sc-06",
+      "text": "A company offers an HTTP API that receives orders as POST requests, on Application Load Balancers in two Regions. Partners allow-list fixed addresses, and traffic must move to the other Region quickly if one fails, without waiting for DNS caches."
+    },
+    {
+      "id": "saa6-sc-07",
+      "text": "A trading firm's client software talks to Network Load Balancers in Frankfurt and Ohio over its own TCP protocol. Traders are spread worldwide and their firewalls need addresses that stay the same."
+    },
+    {
+      "id": "saa6-sc-08",
+      "text": "A company runs a standard accelerator with endpoint groups in Frankfurt and Ohio. The Frankfurt Region is due for maintenance work."
+    },
+    {
+      "id": "saa6-sc-09",
+      "text": "A company's photo uploads land in an S3 bucket in one Region. The bucket already holds years of photos, and an analytics team in another Region needs its own copy of all of them in a bucket there."
+    },
+    {
+      "id": "saa6-sc-10",
+      "text": "A bank runs one stack in Frankfurt and one in Ireland. Regulation says visitors located in Germany must use the Frankfurt stack even when the other is faster. All other visitors use Ireland."
+    },
+    {
+      "id": "saa6-sc-11",
+      "text": "A game has servers in two US Regions, and each user goes to whichever is geographically closer. The western Region has spare capacity, and the team wants it to gradually take over users from a wider area."
+    },
+    {
+      "id": "saa6-sc-12",
+      "text": "A software company runs identical stacks behind load balancers in Virginia, London and Sydney. Each visitor should use the one that responds fastest, and a failed stack must drop out of DNS answers."
+    },
+    {
+      "id": "saa6-sc-13",
+      "text": "A company wants shop.example.com to lead to its Application Load Balancer. DNS must follow the balancer's address changes, and the company wants no charge for these lookups."
+    },
+    {
+      "id": "saa6-sc-16",
+      "text": "A shop's checkout runs through CloudFront, with a load balancer as the primary origin and an S3 bucket set as the backup for 503 errors."
+    }
+  ],
+  "questions": [
+    {
+      "id": "saa6-001",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "DNS records and zones"
+      ],
+      "statement": "A domain must be registered through Route 53 before Route 53 can answer DNS queries for it.",
+      "answer": false,
+      "explanation": "False. Registering a domain and hosting its DNS are separate choices, so a domain bought elsewhere can use Route 53 for DNS.",
+      "simpleExplanation": "False. Buying a name and hosting its DNS are two separate choices.",
+      "simplePrompt": "Route 53 can only answer for domains that were bought through Route 53.",
+      "sources": [
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/domain-register.html"
+      ]
+    },
+    {
+      "id": "saa6-002",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "DNS records and zones"
+      ],
+      "compares": "saa6-cmp-alias",
+      "prompt": "The name help.example.com must lead to a hostname run by a software vendor outside AWS. Which record fits?",
+      "options": [
+        {
+          "id": "a",
+          "text": "An A record holding the vendor's current address",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "An alias record holding the vendor's hostname",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A CNAME record holding the vendor's hostname",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "An NS record delegating the name to the vendor",
+          "correct": false
+        }
+      ],
+      "explanation": "A CNAME record can point to any DNS name, including one outside Route 53.\n\"An A record holding the vendor's current address\" is wrong: an A record stores IPv4 addresses, so it does not follow the vendor's hostname.\n\"An alias record holding the vendor's hostname\" is wrong: an alias points only to selected AWS resources or to a record in the same zone.\n\"An NS record delegating the name to the vendor\" is wrong: an NS record hands a subdomain to another hosted zone's name servers and does not forward to a hostname.",
+      "simpleExplanation": "A CNAME can point at any name anywhere.\n\"An A record holding the vendor's current address\" is wrong: It stores a number, not the name.\n\"An alias record holding the vendor's hostname\" is wrong: An alias is for AWS targets.\n\"An NS record delegating the name to the vendor\" is wrong: It hands over DNS control.",
+      "simplePrompt": "help.example.com must point to another company's hostname outside AWS. Which record?",
+      "sources": [
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resource-record-sets-choosing-alias-non-alias.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/ResourceRecordTypes.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/dns-routing-traffic-for-subdomains.html"
+      ]
+    },
+    {
+      "id": "saa6-003",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "DNS records and zones"
+      ],
+      "prompt": "Staff inside a VPC must get a private address for app.example.com while internet users get the public one. What should you set up?",
+      "options": [
+        {
+          "id": "a",
+          "text": "An IP-based record in a private zone for the VPC range",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Public and private hosted zones that share one name",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "A delegated subdomain zone for the internal staff",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A weighted pair of records for the two addresses",
+          "correct": false
+        }
+      ],
+      "explanation": "Split-view DNS uses a public and a private hosted zone with the same name, so the two audiences get different answers.\n\"An IP-based record in a private zone for the VPC range\" is wrong: IP-based routing is not supported in private hosted zones.\n\"A delegated subdomain zone for the internal staff\" is wrong: delegation moves a subdomain into its own zone; it does not give two answers for the same name.\n\"A weighted pair of records for the two addresses\" is wrong: weights split traffic in proportion, whether or not a query comes from the VPC.",
+      "simpleExplanation": "Two zones with the same name, one public and one private.\n\"An IP-based record in a private zone for the VPC range\" is wrong: Private zones cannot do that.\n\"A delegated subdomain zone for the internal staff\" is wrong: It gives one answer per name.\n\"A weighted pair of records for the two addresses\" is wrong: Shares ignore who asks.",
+      "simplePrompt": "Inside the VPC, app.example.com should give a private address. Outside, a public one. How?",
+      "sources": [
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/hosted-zone-private-considerations.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy-weighted.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/dns-routing-traffic-for-subdomains.html"
+      ]
+    },
+    {
+      "id": "saa6-004",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Routing policies"
+      ],
+      "compares": "saa6-cmp-location",
+      "prompt": "Subscribers of one internet provider, whose address ranges you know, must be sent to a dedicated endpoint. Which routing policy fits?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Geoproximity routing with a bias on the endpoint",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "IP-based routing with those ranges in a location",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Failover routing with that endpoint as primary",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Geolocation routing with a record for the country",
+          "correct": false
+        }
+      ],
+      "explanation": "IP-based routing maps client CIDR blocks to endpoints, for example by internet provider.\n\"Geoproximity routing with a bias on the endpoint\" is wrong: it decides by where users and resources are located, not by which network they belong to.\n\"Failover routing with that endpoint as primary\" is wrong: it chooses by the primary's health, not by who is asking.\n\"Geolocation routing with a record for the country\" is wrong: it decides by continent, country or US state and cannot single out one provider.",
+      "simpleExplanation": "This policy routes by the caller's address range.\n\"Geoproximity routing with a bias on the endpoint\" is wrong: It only knows distance.\n\"Failover routing with that endpoint as primary\" is wrong: It looks at health only.\n\"Geolocation routing with a record for the country\" is wrong: It only knows places.",
+      "simplePrompt": "Customers of one internet company must go to a special server. You know its address ranges. Which rule?",
+      "sources": [
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy-ipbased.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy-geo.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy-geoproximity.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy-failover.html"
+      ]
+    },
+    {
+      "id": "saa6-005",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Routing policies"
+      ],
+      "compares": "saa6-cmp-location",
+      "prompt": "A zone has geolocation records for Europe, for Germany and a default one. Which record answers a query from Germany?",
+      "options": [
+        {
+          "id": "a",
+          "text": "The record for Europe",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "The record for Germany",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "The default record",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "No answer, since the two records overlap",
+          "correct": false
+        }
+      ],
+      "explanation": "When geographic areas overlap, the smallest matching area wins, and the country is smaller than the continent.\n\"The record for Europe\" is wrong: it matches too, but it covers a larger area than the country record.\n\"The default record\" is wrong: it serves locations that no other geolocation record covers.\n\"No answer, since the two records overlap\" is wrong: overlap is allowed, and the smallest matching area wins.",
+      "simpleExplanation": "The most specific place wins.\n\"The record for Europe\" is wrong: Europe is bigger than Germany.\n\"The default record\" is wrong: It is for everyone not listed.\n\"No answer, since the two records overlap\" is wrong: The smaller area is used.",
+      "simplePrompt": "There are records for Europe, Germany and everyone else. Which one does a German user get?",
+      "sources": [
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy-geo.html"
+      ]
+    },
+    {
+      "id": "saa6-006",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Health checks and failover"
+      ],
+      "compares": "saa6-cmp-availability",
+      "statement": "In a weighted set, a record with weight 0 can still be returned when all records with nonzero weights are unhealthy.",
+      "answer": true,
+      "explanation": "True. Weight 0 stops normal traffic to a record, but Route 53 uses the zero-weighted records when all the nonzero ones are unhealthy.",
+      "simpleExplanation": "True. Weight 0 acts as a last resort.",
+      "simplePrompt": "A record with weight 0 can still be used if all the other records are unhealthy.",
+      "sources": [
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy-weighted.html"
+      ]
+    },
+    {
+      "id": "saa6-007",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Health checks and failover"
+      ],
+      "compares": "saa6-cmp-availability",
+      "prompt": "A primary site runs on five servers. Failover must happen once more than half of them are unhealthy. What should the failover record check?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A string matching check on the first server's home page",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A CloudWatch alarm check on one server's status",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A calculated health check needing three healthy children",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "A separate health check attached to each of five primaries",
+          "correct": false
+        }
+      ],
+      "explanation": "A calculated health check watches child checks and is healthy only while at least the chosen number of them are.\n\"A string matching check on the first server's home page\" is wrong: it tests the response of one endpoint and cannot count healthy servers.\n\"A CloudWatch alarm check on one server's status\" is wrong: it follows one alarm about one server and does not count healthy servers.\n\"A separate health check attached to each of five primaries\" is wrong: a primary made of several resources counts as healthy while at least one of them is.",
+      "simpleExplanation": "One parent check counts the healthy servers.\n\"A string matching check on the first server's home page\" is wrong: It looks at one server.\n\"A CloudWatch alarm check on one server's status\" is wrong: It looks at one server.\n\"A separate health check attached to each of five primaries\" is wrong: One healthy server would be enough.",
+      "simplePrompt": "Switch to the backup when more than half of five servers are down. What should Route 53 watch?",
+      "sources": [
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/health-checks-creating-values.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/dns-failover-determining-health-of-endpoints.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/dns-failover.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/dns-failover-private-hosted-zones.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/dns-failover-types.html"
+      ]
+    },
+    {
+      "id": "saa6-008",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Health checks and failover"
+      ],
+      "statement": "A Route 53 HTTPS health check fails as soon as the endpoint's TLS certificate expires.",
+      "answer": false,
+      "explanation": "False. HTTPS health checks do not validate certificates, so an expired one does not fail the check.",
+      "simpleExplanation": "False. The check ignores whether the certificate is valid.",
+      "simplePrompt": "An expired certificate makes the Route 53 HTTPS check fail.",
+      "sources": [
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/dns-failover-determining-health-of-endpoints.html"
+      ]
+    },
+    {
+      "id": "saa6-009",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Health checks and failover"
+      ],
+      "compares": "saa6-cmp-availability",
+      "prompt": "Failover alias records point at a load balancer in each of two Regions. How should Route 53 learn whether the primary is healthy?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Set a short TTL on the primary alias record",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Turn on Evaluate Target Health on the primary alias",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Create a TCP health check for each load balancer node address",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Put both load balancers in one simple record",
+          "correct": false
+        }
+      ],
+      "explanation": "For alias records to resources such as load balancers, you turn on Evaluate Target Health instead of creating a health check.\n\"Set a short TTL on the primary alias record\" is wrong: you cannot set the TTL of an alias to an AWS resource, and a TTL does not test health.\n\"Create a TCP health check for each load balancer node address\" is wrong: that approach suits resources that cannot be alias targets, and a load balancer can be one.\n\"Put both load balancers in one simple record\" is wrong: a simple alias record can have only one target and values are not health checked.",
+      "simpleExplanation": "Tick the option that uses the target's own health.\n\"Set a short TTL on the primary alias record\" is wrong: An alias has no TTL to set.\n\"Create a TCP health check for each load balancer node address\" is wrong: That is for plain servers.\n\"Put both load balancers in one simple record\" is wrong: Simple routing does not check health.",
+      "simplePrompt": "Two alias records point at two load balancers. How does Route 53 know if the main one works?",
+      "sources": [
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/dns-failover-simple-configs.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resource-record-sets-choosing-alias-non-alias.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy-simple.html"
+      ]
+    },
+    {
+      "id": "secure-workloads-012",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "CloudFront origins"
+      ],
+      "compares": "saa6-cmp-origin",
+      "prompt": "A static site is served by CloudFront from a private S3 bucket. Objects must be readable through the distribution only. What should you configure?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Origin access control plus a matching bucket policy",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "An origin request policy that adds a header",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A geographic restriction on the distribution",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Signed URLs on the distribution's cache behaviour",
+          "correct": false
+        }
+      ],
+      "explanation": "Origin access control makes CloudFront sign its requests to S3, so a bucket policy can allow just that distribution.\n\"An origin request policy that adds a header\" is wrong: it chooses which headers, cookies and query strings reach the origin and does not sign requests to S3.\n\"A geographic restriction on the distribution\" is wrong: it allows or blocks countries at CloudFront and does nothing about direct requests to S3.\n\"Signed URLs on the distribution's cache behaviour\" is wrong: they control which viewers may use CloudFront and leave direct access to the origin to be restricted separately.",
+      "simpleExplanation": "CloudFront signs its requests and the bucket allows only it.\n\"An origin request policy that adds a header\" is wrong: It does not sign anything.\n\"A geographic restriction on the distribution\" is wrong: It only filters countries.\n\"Signed URLs on the distribution's cache behaviour\" is wrong: They check viewers, not the bucket.",
+      "simplePrompt": "Files in a private bucket should be readable only through CloudFront. What do you set up?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-restricting-access-to-s3.html",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/PrivateContent.html",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/origin-request-understand-origin-request-policy.html",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/georestrictions.html"
+      ]
+    },
+    {
+      "id": "saa6-010",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "CloudFront origins"
+      ],
+      "compares": "saa6-cmp-origin",
+      "prompt": "What must change before origin access control can protect a bucket that the distribution reaches through its website endpoint?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Require HTTPS between CloudFront and that endpoint",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Point the origin at the regular S3 bucket instead",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Turn on Origin Shield in front of that endpoint",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Use an origin access identity with the same endpoint",
+          "correct": false
+        }
+      ],
+      "explanation": "A website endpoint counts as a custom origin, so the bucket has to be used as a regular S3 origin for origin access control.\n\"Require HTTPS between CloudFront and that endpoint\" is wrong: S3 website endpoints do not support HTTPS.\n\"Turn on Origin Shield in front of that endpoint\" is wrong: it adds a caching layer, and the origin is still a website endpoint that origin access control cannot use.\n\"Use an origin access identity with the same endpoint\" is wrong: neither origin access control nor origin access identity works with a website endpoint.",
+      "simpleExplanation": "Use the normal bucket origin, not the website one.\n\"Require HTTPS between CloudFront and that endpoint\" is wrong: That endpoint has no HTTPS.\n\"Turn on Origin Shield in front of that endpoint\" is wrong: It only adds caching.\n\"Use an origin access identity with the same endpoint\" is wrong: The older tool fails there too.",
+      "simplePrompt": "The bucket's website address is the origin. What change lets origin access control work?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-restricting-access-to-s3.html",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/using-https-cloudfront-to-custom-origin.html",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/origin-shield.html"
+      ]
+    },
+    {
+      "id": "saa6-011",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Caching and cost"
+      ],
+      "statement": "With a minimum TTL above 0, CloudFront caches an object for that time even if the origin sends Cache-Control: no-store.",
+      "answer": true,
+      "explanation": "True. A minimum TTL above 0 overrides no-cache, no-store and private directives from the origin.",
+      "simpleExplanation": "True. The minimum time beats the origin's request.",
+      "simplePrompt": "A minimum TTL above 0 keeps a file cached even when the origin says not to store it.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cache-key-understand-cache-policy.html"
+      ]
+    },
+    {
+      "id": "saa6-012",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Caching and cost"
+      ],
+      "prompt": "The origin needs a tracking header for its logs, but its value differs on almost every request. How should CloudFront pass it on without hurting the cache hit ratio?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Turn on Origin Shield in front of the origin",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "List the header in an origin request policy",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Add a separate cache behaviour for the logging path",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "List the header in the cache policy of the behaviour",
+          "correct": false
+        }
+      ],
+      "explanation": "An origin request policy forwards headers to the origin without adding them to the cache key.\n\"Turn on Origin Shield in front of the origin\" is wrong: it adds a caching layer and does not choose which headers reach the origin.\n\"Add a separate cache behaviour for the logging path\" is wrong: a behaviour applies settings to a URL path pattern and by itself forwards nothing extra.\n\"List the header in the cache policy of the behaviour\" is wrong: that adds it to the cache key, so requests with different values are cached separately.",
+      "simpleExplanation": "Forward it without making it part of the cache key.\n\"Turn on Origin Shield in front of the origin\" is wrong: It does not pick headers.\n\"Add a separate cache behaviour for the logging path\" is wrong: It only matches paths.\n\"List the header in the cache policy of the behaviour\" is wrong: Every value would be cached apart.",
+      "simplePrompt": "The server needs a header that is nearly always different. How to send it and still cache well?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/controlling-the-cache-key.html",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/origin-request-understand-origin-request-policy.html",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/origin-shield.html",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/DownloadDistValuesCacheBehavior.html"
+      ]
+    },
+    {
+      "id": "saa6-013",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Caching and cost"
+      ],
+      "prompt": "A site replaces its scripts several times a day, and some visitors keep receiving old copies from their browser cache. What should the team do?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Add an origin request policy for the scripts",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Raise the maximum TTL in the cache policy",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Create an invalidation for the changed paths",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Publish each release under versioned file names",
+          "correct": true
+        }
+      ],
+      "explanation": "Versioned file names give every release a new address, which browser and proxy caches have never seen.\n\"Add an origin request policy for the scripts\" is wrong: it chooses what reaches the origin and has no effect on cached copies.\n\"Raise the maximum TTL in the cache policy\" is wrong: longer caching at the edge does nothing to replace copies held in browsers.\n\"Create an invalidation for the changed paths\" is wrong: it removes objects from edge caches and cannot reach copies already in browsers.",
+      "simpleExplanation": "A new name means no old copy exists.\n\"Add an origin request policy for the scripts\" is wrong: It does not touch caches.\n\"Raise the maximum TTL in the cache policy\" is wrong: Browsers are not affected.\n\"Create an invalidation for the changed paths\" is wrong: It cannot clear browsers.",
+      "simplePrompt": "Scripts change often and browsers keep old ones. What should the team do?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Invalidation.html",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/controlling-the-cache-key.html",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/origin-request-understand-origin-request-policy.html"
+      ]
+    },
+    {
+      "id": "cost-network-012",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Caching and cost"
+      ],
+      "prompt": "A company serves downloads from S3 through CloudFront. Which statement about data transfer cost is correct?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Transfer from the bucket is billed only for requests that miss",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Delivery to viewers is free under each CloudFront pricing option",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Transfer from the bucket to CloudFront is billed at internet rates",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Transfer from the bucket to CloudFront is free",
+          "correct": true
+        }
+      ],
+      "explanation": "Data transfer from an AWS origin such as S3 to CloudFront is free.\n\"Transfer from the bucket is billed only for requests that miss\" is wrong: a cache miss does not add a transfer charge for this leg.\n\"Delivery to viewers is free under each CloudFront pricing option\" is wrong: pay-as-you-go bills for usage and paid flat-rate plans have a monthly price, so delivery is not free under every option.\n\"Transfer from the bucket to CloudFront is billed at internet rates\" is wrong: transfer from AWS origins to CloudFront is not charged.",
+      "simpleExplanation": "Moving data from S3 to CloudFront costs nothing.\n\"Transfer from the bucket is billed only for requests that miss\" is wrong: Misses cost no transfer either.\n\"Delivery to viewers is free under each CloudFront pricing option\" is wrong: Paid options still cost money.\n\"Transfer from the bucket to CloudFront is billed at internet rates\" is wrong: That leg is free.",
+      "simplePrompt": "Files go from S3 through CloudFront. Which statement about transfer cost is true?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/flat-rate-pricing-plan.html",
+        "https://aws.amazon.com/cloudfront/pricing/",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/DownloadDistValuesGeneral.html"
+      ]
+    },
+    {
+      "id": "saa6-014",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Access and edge code"
+      ],
+      "prompt": "A sign-up form sends a tax number that only one internal service may read, even though several applications handle the request. What should you use?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Signed cookies on the cache behaviour for the form",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "HTTPS from viewers and from CloudFront to the origin",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "CloudFront field-level encryption for the number",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Origin access control on the form's origin",
+          "correct": false
+        }
+      ],
+      "explanation": "Field-level encryption encrypts chosen POST fields at the edge, so only an application holding the private key can read them. AWS lists it as a legacy feature that needs pay-as-you-go pricing, not a flat-rate plan.\n\"Signed cookies on the cache behaviour for the form\" is wrong: they control who may access content and do not hide a field from the applications that receive it.\n\"HTTPS from viewers and from CloudFront to the origin\" is wrong: it protects data in transit, and every application that receives the request can still read the field.\n\"Origin access control on the form's origin\" is wrong: it signs CloudFront requests to an S3 bucket and does not hide a field from applications.",
+      "simpleExplanation": "Lock that one field at the edge. It works only with pay-as-you-go pricing.\n\"Signed cookies on the cache behaviour for the form\" is wrong: They only control access.\n\"HTTPS from viewers and from CloudFront to the origin\" is wrong: The apps still see it.\n\"Origin access control on the form's origin\" is wrong: That is for buckets.",
+      "simplePrompt": "Only one service may read a tax number sent in a form. What should you use?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/field-level-encryption.html",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-restricting-access-to-s3.html",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-choosing-signed-urls-cookies.html",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/flat-rate-pricing-plan.html"
+      ]
+    },
+    {
+      "id": "saa6-015",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Access and edge code"
+      ],
+      "prompt": "Only the files of one folder must be refused to viewers in certain cities, while the rest of the distribution stays open. What should you use?",
+      "options": [
+        {
+          "id": "a",
+          "text": "CloudFront geographic restrictions with a block list",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A separate cache policy for the restricted folder",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Route 53 IP-based records for the affected ranges",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A third-party geolocation service with signed URLs",
+          "correct": true
+        }
+      ],
+      "explanation": "CloudFront geographic restrictions act on whole countries and all files; for finer rules like this, AWS's guide points to a third-party geolocation service with signed URLs.\n\"CloudFront geographic restrictions with a block list\" is wrong: they block whole countries for all files in the distribution.\n\"A separate cache policy for the restricted folder\" is wrong: a cache policy sets the cache key and lifetimes and denies nobody.\n\"Route 53 IP-based records for the affected ranges\" is wrong: IP-based routing picks a DNS answer by client address range and does not filter files.",
+      "simpleExplanation": "The built-in block is too coarse.\n\"CloudFront geographic restrictions with a block list\" is wrong: They work on countries and everything.\n\"A separate cache policy for the restricted folder\" is wrong: It only controls caching.\n\"Route 53 IP-based records for the affected ranges\" is wrong: DNS cannot block a folder.",
+      "simplePrompt": "Block some cities from one folder only. What should you use?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/georestrictions.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy-ipbased.html",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/controlling-the-cache-key.html",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/PrivateContent.html"
+      ]
+    },
+    {
+      "id": "saa6-016",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Global Accelerator"
+      ],
+      "prompt": "An old application keeps session data in each server's memory and cannot be changed. It runs behind Global Accelerator. How can a user keep reaching the same server?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Leave client affinity at its default of None",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Set the endpoint group's traffic dial to 100",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Give one endpoint a higher weight than the others",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Set client affinity on the listener to Source IP",
+          "correct": true
+        }
+      ],
+      "explanation": "Setting client affinity to Source IP keeps a given client on the same endpoint.\n\"Leave client affinity at its default of None\" is wrong: the default hashes five values including ports, so new connections may reach other endpoints.\n\"Set the endpoint group's traffic dial to 100\" is wrong: the dial scales the share of traffic bound for a Region and is already 100 by default.\n\"Give one endpoint a higher weight than the others\" is wrong: weights set the share of traffic by ratio and do not tie a user to a server.",
+      "simpleExplanation": "Stick each user's address to one server.\n\"Leave client affinity at its default of None\" is wrong: New connections can move.\n\"Set the endpoint group's traffic dial to 100\" is wrong: It is about Regions.\n\"Give one endpoint a higher weight than the others\" is wrong: Weights only set shares.",
+      "simplePrompt": "An old app remembers users on each server and sits behind Global Accelerator. How to keep a user on one server?",
+      "sources": [
+        "https://docs.aws.amazon.com/global-accelerator/latest/dg/about-listeners-client-affinity.html",
+        "https://docs.aws.amazon.com/global-accelerator/latest/dg/about-endpoints-endpoint-weights.html",
+        "https://docs.aws.amazon.com/global-accelerator/latest/dg/about-endpoint-groups-traffic-dial.html"
+      ]
+    },
+    {
+      "id": "saa6-017",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Global Accelerator"
+      ],
+      "prompt": "A game service must place each group of players on one specific EC2 instance and port chosen by its own matchmaking code. What fits?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Endpoint weights inside an endpoint group",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "An Elastic IP endpoint for each game server",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A custom routing accelerator",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Client IP preservation for the endpoints",
+          "correct": false
+        }
+      ],
+      "explanation": "A custom routing accelerator maps users deterministically to a specific EC2 instance and port in VPC subnets.\n\"Endpoint weights inside an endpoint group\" is wrong: weights split traffic by ratio within a group.\n\"An Elastic IP endpoint for each game server\" is wrong: a standard accelerator chooses endpoints by location, health, dials and weights, not by your matchmaking code.\n\"Client IP preservation for the endpoints\" is wrong: preserving the address lets a server see it and does not let your code pick the instance and port.",
+      "simpleExplanation": "This accelerator type maps to an exact server and port.\n\"Endpoint weights inside an endpoint group\" is wrong: It only sets shares.\n\"An Elastic IP endpoint for each game server\" is wrong: Your code does not get to choose.\n\"Client IP preservation for the endpoints\" is wrong: It does not pick the server.",
+      "simplePrompt": "The game must send players to one exact server and port that it picks. What fits?",
+      "sources": [
+        "https://docs.aws.amazon.com/global-accelerator/latest/dg/about-custom-routing-accelerators.html",
+        "https://docs.aws.amazon.com/global-accelerator/latest/dg/preserve-client-ip-address.html",
+        "https://docs.aws.amazon.com/global-accelerator/latest/dg/about-endpoints-endpoint-weights.html",
+        "https://docs.aws.amazon.com/global-accelerator/latest/dg/about-endpoints.html",
+        "https://docs.aws.amazon.com/global-accelerator/latest/dg/introduction-how-it-works.html"
+      ]
+    },
+    {
+      "id": "saa6-018",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Health checks and failover"
+      ],
+      "prompt": "Choose TWO: what the course or exam may still expect for checking a resource that has a private address, and what AWS offers today.",
+      "options": [
+        {
+          "id": "a",
+          "text": "A health check that watches a CloudWatch alarm",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "An endpoint check from a health check source inside the VPC",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "A public check with string matching on the address",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A health check sent through a NAT gateway in the VPC",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "A health check run by a Resolver outbound endpoint",
+          "correct": false
+        }
+      ],
+      "explanation": "The older course answer is a health check on a CloudWatch alarm, because public checkers cannot reach private addresses; that still works. Today AWS also offers private endpoint health checks through a health check source in the VPC. The slides are older than the AWS page.\n\"A public check with string matching on the address\" is wrong: public endpoint checks come from checkers around the world, which cannot reach a private address.\n\"A health check sent through a NAT gateway in the VPC\" is wrong: private endpoint checks are set up with a health check source in the VPC, not through a NAT gateway.\n\"A health check run by a Resolver outbound endpoint\" is wrong: an outbound endpoint forwards DNS queries to other DNS servers and does not test resources.",
+      "simpleExplanation": "Older answer: watch an alarm. Today: there is also a source inside the VPC. The slides are older than the AWS page.\n\"A public check with string matching on the address\" is wrong: Outside checkers cannot reach it.\n\"A health check sent through a NAT gateway in the VPC\" is wrong: That is not how it is set up.\n\"A health check run by a Resolver outbound endpoint\" is wrong: It is for DNS queries.",
+      "simplePrompt": "A server has only a private address. Choose the older course answer and today's AWS option.",
+      "sources": [
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/dns-failover-private-hosted-zones.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/dns-failover-determining-health-of-endpoints.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/health-checks-creating-values.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/health-check-sources.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver.html"
+      ]
+    },
+    {
+      "id": "saa6-019",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Routing policies"
+      ],
+      "compares": "saa6-cmp-location",
+      "prompt": "Choose TWO: what the course or exam may still expect about geoproximity routing, and what AWS says today.",
+      "options": [
+        {
+          "id": "a",
+          "text": "A bias accepts positive values only",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Private hosted zones can use it as well",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Users in unmapped places need a default record",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Client address ranges must be listed for it",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Traffic Flow is required to set it up",
+          "correct": true
+        }
+      ],
+      "explanation": "The course answer is that geoproximity needs Traffic Flow. Today AWS offers ordinary geoproximity records, which private hosted zones also support, and only the maps need Traffic Flow. The slides are older than the AWS page.\n\"A bias accepts positive values only\" is wrong: a negative bias from -1 to -99 shrinks the area.\n\"Users in unmapped places need a default record\" is wrong: that describes geolocation routing, where uncovered locations get no answer without a default.\n\"Client address ranges must be listed for it\" is wrong: CIDR blocks belong to IP-based routing.",
+      "simpleExplanation": "Older answer: you need Traffic Flow. Today: ordinary records work, even in private zones. The slides are older than the AWS page.\n\"A bias accepts positive values only\" is wrong: A negative bias shrinks it.\n\"Users in unmapped places need a default record\" is wrong: That is geolocation.\n\"Client address ranges must be listed for it\" is wrong: That is another policy.",
+      "simplePrompt": "About geoproximity rules, choose the older course claim and today's AWS statement.",
+      "sources": [
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/hosted-zone-private-considerations.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy-geoproximity.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/traffic-flow.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy-ipbased.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy-geo.html"
+      ]
+    },
+    {
+      "id": "saa6-020",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "CloudFront origins"
+      ],
+      "compares": "saa6-cmp-origin",
+      "prompt": "Choose TWO: what older course questions may expect for limiting an S3 origin to CloudFront, and what AWS recommends today.",
+      "options": [
+        {
+          "id": "a",
+          "text": "A VPC origin that keeps the bucket in a private subnet",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "An origin access control with signed origin requests",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "An S3 access point limited to the distribution's VPC",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "An origin access identity named in the bucket policy",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "A security group that admits the CloudFront prefix list",
+          "correct": false
+        }
+      ],
+      "explanation": "Older questions expect an origin access identity (OAI). AWS now calls it legacy and recommends origin access control (OAC), which replaces it. The slides are older than the AWS page.\n\"A VPC origin that keeps the bucket in a private subnet\" is wrong: VPC origins reach load balancers and EC2 instances in private subnets, not buckets.\n\"An S3 access point limited to the distribution's VPC\" is wrong: a CloudFront distribution does not sit in a VPC of yours, and CloudFront is admitted through origin access control or the older identity.\n\"A security group that admits the CloudFront prefix list\" is wrong: a prefix list in a security group protects origins such as load balancers, not a bucket.",
+      "simpleExplanation": "Older answer: OAI. Today: OAC. The slides are older than the AWS page.\n\"A VPC origin that keeps the bucket in a private subnet\" is wrong: That is for load balancers and servers.\n\"An S3 access point limited to the distribution's VPC\" is wrong: CloudFront is not inside your VPC.\n\"A security group that admits the CloudFront prefix list\" is wrong: That is for servers.",
+      "simplePrompt": "To let only CloudFront read a bucket, choose the older course answer and today's advice.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-restricting-access-to-s3.html",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/LocationsOfEdgeServers.html",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-vpc-origins.html"
+      ]
+    },
+    {
+      "id": "saa6-021",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Access and edge code"
+      ],
+      "compares": "saa6-cmp-private",
+      "prompt": "For signing private CloudFront content, choose TWO: the older course answer and what AWS recommends today.",
+      "options": [
+        {
+          "id": "a",
+          "text": "An IAM user's access keys attached to the distribution",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A public certificate from ACM issued in us-east-1",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A Cognito user pool attached to the distribution",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A trusted key group attached to the distribution",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "A CloudFront key pair held by the AWS account",
+          "correct": true
+        }
+      ],
+      "explanation": "The older answer is a CloudFront key pair belonging to the AWS account, which needs the root user. AWS now recommends trusted key groups. The slides are older than the AWS page.\n\"An IAM user's access keys attached to the distribution\" is wrong: the signing methods for these links are trusted key groups and the older account key pairs, not IAM access keys.\n\"A public certificate from ACM issued in us-east-1\" is wrong: that certificate is for viewer HTTPS and does not sign private links.\n\"A Cognito user pool attached to the distribution\" is wrong: private content links are signed with keys from a key group or an account key pair, not by a user pool.",
+      "simpleExplanation": "Older answer: the account's key pair. Today: key groups. The slides are older than the AWS page.\n\"An IAM user's access keys attached to the distribution\" is wrong: IAM keys are not used here.\n\"A public certificate from ACM issued in us-east-1\" is wrong: It is for HTTPS.\n\"A Cognito user pool attached to the distribution\" is wrong: A user pool does not sign these links.",
+      "simplePrompt": "For signing private links, choose the older course answer and today's advice.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-trusted-signers.html",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cnames-and-https-requirements.html",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/PrivateContent.html"
+      ]
+    },
+    {
+      "id": "saa6-022",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "CloudFront origins"
+      ],
+      "compares": "saa6-cmp-origin",
+      "prompt": "Choose TWO: what older course material may expect for protecting a load balancer origin, and what AWS offers to keep it fully private today.",
+      "options": [
+        {
+          "id": "a",
+          "text": "A private origin reached through an origin access identity",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A public origin that admits only CloudFront edge addresses",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "A Gateway Load Balancer in private subnets as the origin",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A NAT gateway route that CloudFront uses to reach inside",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "A VPC origin pointing at a load balancer in a private subnet",
+          "correct": true
+        }
+      ],
+      "explanation": "The older approach leaves the origin public and admits only CloudFront edge addresses. Today VPC origins let CloudFront reach a load balancer or instance in a private subnet. The slides are older than the AWS page.\n\"A private origin reached through an origin access identity\" is wrong: an origin access identity applies to S3 buckets, not load balancers.\n\"A Gateway Load Balancer in private subnets as the origin\" is wrong: Gateway Load Balancers cannot be used as VPC origins.\n\"A NAT gateway route that CloudFront uses to reach inside\" is wrong: VPC origins need an internet gateway on the VPC and no route changes, not a NAT gateway.",
+      "simpleExplanation": "Older answer: public origin with an address list. Today: a private origin through a VPC origin. The slides are older than the AWS page.\n\"A private origin reached through an origin access identity\" is wrong: That is for buckets.\n\"A Gateway Load Balancer in private subnets as the origin\" is wrong: That type is not allowed.\n\"A NAT gateway route that CloudFront uses to reach inside\" is wrong: NAT plays no part.",
+      "simplePrompt": "To protect a server origin, choose the older course approach and today's private option.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-vpc-origins.html",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/LocationsOfEdgeServers.html",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-restricting-access-to-s3.html"
+      ]
+    },
+    {
+      "id": "saa6-023",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Access and edge code"
+      ],
+      "compares": "saa6-cmp-edge-code",
+      "prompt": "About network calls from CloudFront Functions, choose TWO: the older course claim and what AWS says today.",
+      "options": [
+        {
+          "id": "a",
+          "text": "Any number of calls to any address on the internet",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Calls through the AWS SDK to services in the account",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "They cannot make any network call",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "One call per run, made from the origin request event",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "One call per run to an origin of that distribution",
+          "correct": true
+        }
+      ],
+      "explanation": "The older answer is that CloudFront Functions have no network access. AWS now says a function may make one call per invocation to an origin of the same distribution. The slides are older than the AWS page.\n\"Any number of calls to any address on the internet\" is wrong: that freedom to call any destination is what Lambda@Edge offers.\n\"Calls through the AWS SDK to services in the account\" is wrong: using the AWS SDK is a reason to choose Lambda@Edge.\n\"One call per run, made from the origin request event\" is wrong: CloudFront Functions do not run on origin request events.",
+      "simpleExplanation": "Older answer: no network calls at all. Today: one call to an origin of the distribution. The slides are older than the AWS page.\n\"Any number of calls to any address on the internet\" is wrong: That is Lambda@Edge.\n\"Calls through the AWS SDK to services in the account\" is wrong: SDK use needs Lambda@Edge.\n\"One call per run, made from the origin request event\" is wrong: They only run on viewer events.",
+      "simplePrompt": "Can CloudFront Functions call other systems? Choose the older course claim and today's statement.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/edge-functions-choosing.html"
+      ]
+    },
+    {
+      "id": "saa6-024",
+      "type": "ordering",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "DNS records and zones"
+      ],
+      "prompt": "Following the order in AWS's guide, put these actions for moving a live domain's DNS to Route 53 in sequence.",
+      "steps": [
+        "Change the name server records at the registrar",
+        "Wait until the previous TTL has run out",
+        "Create the hosted zone and its records in Route 53",
+        "Shorten the TTL values, including on the NS record"
+      ],
+      "correctOrder": [
+        2,
+        3,
+        1,
+        0
+      ],
+      "explanation": "The new zone and records come first, then the old TTL values are shortened and allowed to expire, and only then are the name servers changed at the registrar.",
+      "simpleExplanation": "Copy, shorten, wait, switch.",
+      "simplePrompt": "In what order does AWS's guide move a busy domain's DNS to Route 53?",
+      "sources": [
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/hosted-zone-public-considerations.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/migrate-dns-domain-in-use.html"
+      ]
+    },
+    {
+      "id": "perf-network-017",
+      "type": "matching",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Choosing a service"
+      ],
+      "compares": "saa6-cmp-delivery",
+      "prompt": "Match each service to the problem it suits best.",
+      "pairs": [
+        {
+          "left": "Amazon CloudFront",
+          "right": "Keeping copies of pages close to viewers"
+        },
+        {
+          "left": "AWS Global Accelerator",
+          "right": "Two fixed addresses leading to Regional endpoints"
+        },
+        {
+          "left": "Amazon Route 53",
+          "right": "Choosing which DNS answer a user receives"
+        },
+        {
+          "left": "S3 Transfer Acceleration",
+          "right": "Sending large files across continents into a bucket"
+        }
+      ],
+      "explanation": "CloudFront caches near viewers, Global Accelerator offers fixed addresses in front of Regional endpoints, Route 53 answers DNS by policy, and Transfer Acceleration speeds long-distance S3 transfers.",
+      "simpleExplanation": "Cache, fixed front door, DNS answers, faster uploads.",
+      "simplePrompt": "Which service solves which problem?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/origin-shield.html",
+        "https://docs.aws.amazon.com/global-accelerator/latest/dg/what-is-global-accelerator.html",
+        "https://docs.aws.amazon.com/global-accelerator/latest/dg/introduction-how-it-works.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy-latency.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/transfer-acceleration.html",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Invalidation.html"
+      ]
+    },
+    {
+      "id": "saa6-025",
+      "type": "matching",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "CloudFront origins"
+      ],
+      "prompt": "Match each need with the CloudFront feature that meets it.",
+      "pairs": [
+        {
+          "left": "Origin group",
+          "right": "Try a second source when the first returns errors"
+        },
+        {
+          "left": "Origin Shield",
+          "right": "Cut duplicate fetches that reach the server"
+        },
+        {
+          "left": "Cache behaviour",
+          "right": "Apply other settings to addresses under /images/"
+        },
+        {
+          "left": "Geographic restriction",
+          "right": "Refuse viewers from a list of countries"
+        }
+      ],
+      "explanation": "An origin group provides a backup origin, Origin Shield adds a caching layer, a cache behaviour treats URL paths differently, and a geographic restriction blocks countries.",
+      "simpleExplanation": "Backup, extra cache, per-path rules, country block.",
+      "simplePrompt": "Which CloudFront feature solves which need?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/high_availability_origin_failover.html",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/origin-shield.html",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/DownloadDistValuesCacheBehavior.html",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/georestrictions.html"
+      ]
+    },
+    {
+      "id": "saa6-026",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "CloudFront origins"
+      ],
+      "compares": "saa6-cmp-origin",
+      "prompt": "An internet-facing load balancer behind CloudFront must refuse visitors who try to reach it directly. Which TWO measures help? (Choose two.)",
+      "options": [
+        {
+          "id": "a",
+          "text": "Forward only requests carrying a secret header CloudFront adds",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Allow inbound traffic only from the CloudFront managed prefix list",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Require signed cookies on the CloudFront distribution",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Turn on field-level encryption for the distribution",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Turn on a geographic restriction for the distribution",
+          "correct": false
+        }
+      ],
+      "explanation": "A secret header checked by the load balancer and a security group limited to the CloudFront prefix list both turn away direct visitors.\n\"Require signed cookies on the CloudFront distribution\" is wrong: signed cookies control viewers at CloudFront and leave the load balancer reachable directly.\n\"Turn on field-level encryption for the distribution\" is wrong: it encrypts chosen POST fields and does not stop requests sent straight to the load balancer.\n\"Turn on a geographic restriction for the distribution\" is wrong: it filters countries at CloudFront and not requests sent straight to the load balancer.",
+      "simpleExplanation": "Check a secret header and allow only CloudFront addresses.\n\"Require signed cookies on the CloudFront distribution\" is wrong: The back door stays open.\n\"Turn on field-level encryption for the distribution\" is wrong: It only hides some fields.\n\"Turn on a geographic restriction for the distribution\" is wrong: It does not guard the back door.",
+      "simplePrompt": "A public load balancer should accept only CloudFront traffic. Which two steps help?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/restrict-access-to-load-balancer.html",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/LocationsOfEdgeServers.html",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/field-level-encryption.html",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/PrivateContent.html",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/georestrictions.html"
+      ]
+    },
+    {
+      "id": "saa6-027",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Choosing a service"
+      ],
+      "prompt": "A partner's firewall can only allow listed addresses, and a company must use CloudFront for its cached website. Which TWO steps are required? (Choose two.)",
+      "options": [
+        {
+          "id": "a",
+          "text": "Set the distribution to use all edge locations",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Allocate Elastic IPs and attach them to the distribution",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Request an Anycast static IP list through AWS support",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Create a Global Accelerator in front of the distribution",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Point an alias record at the distribution's current addresses",
+          "correct": false
+        }
+      ],
+      "explanation": "CloudFront offers Anycast static IP lists on request to AWS support, and they require the price class that uses all edge locations.\n\"Allocate Elastic IPs and attach them to the distribution\" is wrong: CloudFront's fixed addresses come from Anycast static IP lists, not from Elastic IPs you attach.\n\"Create a Global Accelerator in front of the distribution\" is wrong: standard accelerator endpoints are load balancers, EC2 instances and Elastic IPs, not distributions.\n\"Point an alias record at the distribution's current addresses\" is wrong: an alias follows address changes, so it gives the partner no fixed list.",
+      "simpleExplanation": "Ask support for a fixed list and use all edge locations.\n\"Allocate Elastic IPs and attach them to the distribution\" is wrong: Elastic IPs are not used for this.\n\"Create a Global Accelerator in front of the distribution\" is wrong: It cannot point at CloudFront.\n\"Point an alias record at the distribution's current addresses\" is wrong: The addresses can still change.",
+      "simplePrompt": "A partner allows only listed addresses and the site must use CloudFront. Which two steps are needed?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/request-static-ips.html",
+        "https://docs.aws.amazon.com/global-accelerator/latest/dg/about-endpoints.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resource-record-sets-choosing-alias-non-alias.html"
+      ]
+    },
+    {
+      "id": "saa6-028",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Global Accelerator"
+      ],
+      "prompt": "A standard accelerator has endpoint groups in two Regions. Which TWO statements describe how it behaves? (Choose two.)",
+      "options": [
+        {
+          "id": "a",
+          "text": "Its static addresses remain while it is disabled",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Open connections to a failed endpoint move at once",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Its listeners accept web requests and nothing else",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "An unhealthy endpoint stops receiving new connections",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "A single endpoint group may span both of the Regions",
+          "correct": false
+        }
+      ],
+      "explanation": "Unhealthy endpoints get no new connections, and the static addresses stay for as long as the accelerator exists, even disabled.\n\"Open connections to a failed endpoint move at once\" is wrong: established connections continue until the idle timeout.\n\"Its listeners accept web requests and nothing else\" is wrong: listeners take TCP or UDP on the ports you choose.\n\"A single endpoint group may span both of the Regions\" is wrong: an endpoint group and its endpoints belong to one Region.",
+      "simpleExplanation": "Sick endpoints get no new users, and the addresses are kept.\n\"Open connections to a failed endpoint move at once\" is wrong: Open connections stay for a while.\n\"Its listeners accept web requests and nothing else\" is wrong: It takes TCP and UDP.\n\"A single endpoint group may span both of the Regions\" is wrong: A group is in one Region.",
+      "simplePrompt": "Which two statements about a standard accelerator are true?",
+      "sources": [
+        "https://docs.aws.amazon.com/global-accelerator/latest/dg/introduction-how-it-works.html",
+        "https://docs.aws.amazon.com/global-accelerator/latest/dg/what-is-global-accelerator.html",
+        "https://docs.aws.amazon.com/global-accelerator/latest/dg/about-listeners.html",
+        "https://docs.aws.amazon.com/global-accelerator/latest/dg/about-endpoint-groups.html"
+      ]
+    },
+    {
+      "id": "saa6-029",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Access and edge code"
+      ],
+      "compares": "saa6-cmp-edge-code",
+      "prompt": "Which TWO tasks call for Lambda@Edge rather than CloudFront Functions? (Choose two.)",
+      "options": [
+        {
+          "id": "a",
+          "text": "Changing an origin response before CloudFront caches it",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Normalising query strings before the cache lookup",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Adding a security header to each viewer response",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Checking the contents of an uploaded request body",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "Redirecting viewers to a new address path",
+          "correct": false
+        }
+      ],
+      "explanation": "Reading the request body and running code on origin events are beyond CloudFront Functions.\n\"Normalising query strings before the cache lookup\" is wrong: cache key normalisation is a typical CloudFront Functions job.\n\"Adding a security header to each viewer response\" is wrong: CloudFront Functions handle header changes on viewer events.\n\"Redirecting viewers to a new address path\" is wrong: redirects are a typical CloudFront Functions job.",
+      "simpleExplanation": "Body access and origin events need Lambda@Edge.\n\"Normalising query strings before the cache lookup\" is wrong: The light option does this.\n\"Adding a security header to each viewer response\" is wrong: The light option does this.\n\"Redirecting viewers to a new address path\" is wrong: The light option does this.",
+      "simplePrompt": "Which two jobs need Lambda@Edge?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/edge-functions-choosing.html"
+      ]
+    },
+    {
+      "id": "saa6-030",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Health checks and failover"
+      ],
+      "compares": "saa6-cmp-availability",
+      "scenarioId": "saa6-sc-01",
+      "prompt": "Which DNS setup meets this?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Latency records that evaluate each target's health",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A simple record listing both load balancers",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Multivalue answer records for the two Regions",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Failover records, one primary and one secondary",
+          "correct": true
+        }
+      ],
+      "explanation": "Failover routing is active-passive: the primary is answered while healthy and the secondary only otherwise.\n\"Latency records that evaluate each target's health\" is wrong: all healthy records are used, so the second Region would take visitors all the time.\n\"A simple record listing both load balancers\" is wrong: a simple alias record can have only one target and does no health checking.\n\"Multivalue answer records for the two Regions\" is wrong: multivalue returns healthy records at random, so both Regions would receive visitors.",
+      "simpleExplanation": "One main record and one backup record.\n\"Latency records that evaluate each target's health\" is wrong: Both would be in use.\n\"A simple record listing both load balancers\" is wrong: Simple cannot do this.\n\"Multivalue answer records for the two Regions\" is wrong: Both would be in use.",
+      "simplePrompt": "How should DNS be set up?",
+      "sources": [
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy-failover.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/dns-failover-types.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy-simple.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy-multivalue.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/dns-failover-simple-configs.html"
+      ]
+    },
+    {
+      "id": "saa6-031",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Health checks and failover"
+      ],
+      "compares": "saa6-cmp-availability",
+      "scenarioId": "saa6-sc-01",
+      "prompt": "How can operators move visitors to the second Region by a deliberate switch of their own?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Use ARC routing controls tied to health checks",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Edit the alias record's TTL during the incident",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Start an ARC zonal shift on the first load balancer",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Turn on string matching for both health checks",
+          "correct": false
+        }
+      ],
+      "explanation": "Amazon Application Recovery Controller routing controls are on/off switches tied to Route 53 health checks.\n\"Edit the alias record's TTL during the incident\" is wrong: the TTL of an alias to an AWS resource cannot be set.\n\"Start an ARC zonal shift on the first load balancer\" is wrong: a zonal shift moves traffic away from one Availability Zone, not to another Region.\n\"Turn on string matching for both health checks\" is wrong: string matching tests response content automatically and gives operators no switch.",
+      "simpleExplanation": "A controlled switch that drives the health checks.\n\"Edit the alias record's TTL during the incident\" is wrong: Alias TTL is fixed.\n\"Start an ARC zonal shift on the first load balancer\" is wrong: It works inside a Region.\n\"Turn on string matching for both health checks\" is wrong: It is not a manual switch.",
+      "simplePrompt": "Operators want an on and off switch to move visitors. What gives that?",
+      "sources": [
+        "https://docs.aws.amazon.com/r53recovery/latest/dg/routing-control.html",
+        "https://docs.aws.amazon.com/r53recovery/latest/dg/arc-zonal-shift.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resource-record-sets-choosing-alias-non-alias.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/dns-failover-determining-health-of-endpoints.html"
+      ]
+    },
+    {
+      "id": "saa6-032",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Access and edge code"
+      ],
+      "compares": "saa6-cmp-private",
+      "scenarioId": "saa6-sc-02",
+      "prompt": "How should students be granted access?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Allow only the students' countries on the distribution",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Issue a signed URL for each segment at playback",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Require a secret custom header from the player",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Issue signed cookies after the student signs in",
+          "correct": true
+        }
+      ],
+      "explanation": "Signed cookies grant access to many files without changing their URLs.\n\"Allow only the students' countries on the distribution\" is wrong: geographic restrictions act on countries, not on who has paid.\n\"Issue a signed URL for each segment at playback\" is wrong: it changes the links, which the player does not allow.\n\"Require a secret custom header from the player\" is wrong: that header technique protects a load balancer origin and is not viewer authorisation.",
+      "simpleExplanation": "One cookie covers many files and links stay the same.\n\"Allow only the students' countries on the distribution\" is wrong: Countries do not show who paid.\n\"Issue a signed URL for each segment at playback\" is wrong: Links would change.\n\"Require a secret custom header from the player\" is wrong: It is for origins.",
+      "simplePrompt": "How do paying students get access?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-choosing-signed-urls-cookies.html",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/restrict-access-to-load-balancer.html",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/georestrictions.html"
+      ]
+    },
+    {
+      "id": "saa6-033",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Access and edge code"
+      ],
+      "compares": "saa6-cmp-origin",
+      "scenarioId": "saa6-sc-02",
+      "prompt": "What stops someone from fetching the segments straight from S3?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Add a VPC origin that reaches into the bucket",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Turn on Origin Shield for the bucket origin",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Check each viewer with a CloudFront Function",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Restrict the bucket to the distribution with OAC",
+          "correct": true
+        }
+      ],
+      "explanation": "Origin access control lets the bucket policy admit only the chosen distribution.\n\"Add a VPC origin that reaches into the bucket\" is wrong: VPC origins reach load balancers and EC2 instances in private subnets, not buckets.\n\"Turn on Origin Shield for the bucket origin\" is wrong: it adds a caching layer in front of the origin and does not stop direct requests to the bucket.\n\"Check each viewer with a CloudFront Function\" is wrong: a token check at the edge guards requests to CloudFront and leaves the bucket's own address to be closed separately.",
+      "simpleExplanation": "Let only CloudFront read the bucket.\n\"Add a VPC origin that reaches into the bucket\" is wrong: That is for servers.\n\"Turn on Origin Shield for the bucket origin\" is wrong: It only caches.\n\"Check each viewer with a CloudFront Function\" is wrong: It does not close the bucket.",
+      "simplePrompt": "How do you stop direct downloads from the bucket?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/PrivateContent.html",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-restricting-access-to-s3.html",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/edge-functions-choosing.html",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-vpc-origins.html",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/origin-shield.html"
+      ]
+    },
+    {
+      "id": "saa6-034",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 3,
+      "tags": [
+        "Access and edge code"
+      ],
+      "compares": "saa6-cmp-private",
+      "scenarioId": "saa6-sc-03",
+      "prompt": "Which CloudFront mechanism should the vendor use?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Signed cookies with a custom policy",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A geographic restriction for the office",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A signed URL with a canned policy",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A signed URL with a custom policy",
+          "correct": true
+        }
+      ],
+      "explanation": "A signed URL suits a single file and a client without cookie support, and a custom policy adds a start time and an IP range.\n\"Signed cookies with a custom policy\" is wrong: the download tool ignores cookies.\n\"A geographic restriction for the office\" is wrong: geographic restrictions work on whole countries.\n\"A signed URL with a canned policy\" is wrong: a canned policy cannot set a start time or restrict client addresses.",
+      "simpleExplanation": "A signed link with its own rules.\n\"Signed cookies with a custom policy\" is wrong: The tool cannot use cookies.\n\"A geographic restriction for the office\" is wrong: It is too broad.\n\"A signed URL with a canned policy\" is wrong: The simple policy lacks those rules.",
+      "simplePrompt": "What should the vendor use?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-choosing-signed-urls-cookies.html",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-signed-urls.html",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/georestrictions.html"
+      ]
+    },
+    {
+      "id": "saa6-036",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Access and edge code"
+      ],
+      "compares": "saa6-cmp-edge-code",
+      "scenarioId": "saa6-sc-05",
+      "prompt": "Which option suits the header rewriting?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A cache policy that lists those headers",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "CloudFront Functions on the viewer request",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Lambda@Edge on the origin request event",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "An origin request policy on the behaviour",
+          "correct": false
+        }
+      ],
+      "explanation": "CloudFront Functions do sub-millisecond work such as header changes and scale to millions of requests per second.\n\"A cache policy that lists those headers\" is wrong: it sets the cache key and lifetimes and rewrites nothing.\n\"Lambda@Edge on the origin request event\" is wrong: it runs when CloudFront contacts the origin, not on each viewer request, and is meant for heavier work.\n\"An origin request policy on the behaviour\" is wrong: it chooses what is forwarded and does not run code to rewrite values.",
+      "simpleExplanation": "The light, fast edge option.\n\"A cache policy that lists those headers\" is wrong: It does not rewrite.\n\"Lambda@Edge on the origin request event\" is wrong: It skips cached requests.\n\"An origin request policy on the behaviour\" is wrong: It cannot edit values.",
+      "simplePrompt": "What should rewrite the headers?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/edge-functions-choosing.html",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/origin-request-understand-origin-request-policy.html",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/controlling-the-cache-key.html"
+      ]
+    },
+    {
+      "id": "saa6-037",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Access and edge code"
+      ],
+      "compares": "saa6-cmp-edge-code",
+      "scenarioId": "saa6-sc-05",
+      "prompt": "Which option suits the login check?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Lambda@Edge on the origin response event",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "CloudFront Functions on the viewer response",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A CloudFront Function that validates the token",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Lambda@Edge on the viewer request",
+          "correct": true
+        }
+      ],
+      "explanation": "Lambda@Edge runs Node.js or Python and is the choice when code needs third-party libraries.\n\"Lambda@Edge on the origin response event\" is wrong: it runs after the origin has answered, which is too late to decide whether a viewer may make the request.\n\"CloudFront Functions on the viewer response\" is wrong: it acts after the request is handled, and third-party libraries call for Lambda@Edge.\n\"A CloudFront Function that validates the token\" is wrong: it suits lightweight token checks, while third-party libraries call for Lambda@Edge.",
+      "simpleExplanation": "It can use outside libraries.\n\"Lambda@Edge on the origin response event\" is wrong: The origin has already replied.\n\"CloudFront Functions on the viewer response\" is wrong: Too late and too limited.\n\"A CloudFront Function that validates the token\" is wrong: It is for light checks.",
+      "simplePrompt": "What should run the login check?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/edge-functions-choosing.html",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/field-level-encryption.html"
+      ]
+    },
+    {
+      "id": "perf-network-016",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 3,
+      "tags": [
+        "Global Accelerator"
+      ],
+      "compares": "saa6-cmp-delivery",
+      "scenarioId": "saa6-sc-06",
+      "prompt": "Which entry point meets this with the least operational work?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Route 53 failover records that point at each load balancer",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A Global Accelerator with an endpoint group per Region",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Partners allow-listing each load balancer's current addresses",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "CloudFront with a static IP list and an origin group",
+          "correct": false
+        }
+      ],
+      "explanation": "Global Accelerator gives static anycast addresses and sends traffic to healthy Regional endpoints without relying on DNS changes.\n\"Route 53 failover records that point at each load balancer\" is wrong: clients would still depend on DNS answers, and the addresses behind the records are not fixed.\n\"Partners allow-listing each load balancer's current addresses\" is wrong: a load balancer's addresses can change, and switching Regions would be left to the partners.\n\"CloudFront with a static IP list and an origin group\" is wrong: origin failover applies only to GET, HEAD and OPTIONS, so the order requests would not fail over.",
+      "simpleExplanation": "Fixed addresses plus health-based Region failover.\n\"Route 53 failover records that point at each load balancer\" is wrong: DNS caching still matters.\n\"Partners allow-listing each load balancer's current addresses\" is wrong: Those addresses can change.\n\"CloudFront with a static IP list and an origin group\" is wrong: Orders are not retried.",
+      "simplePrompt": "What is the easiest front door that meets this?",
+      "sources": [
+        "https://docs.aws.amazon.com/global-accelerator/latest/dg/what-is-global-accelerator.html",
+        "https://docs.aws.amazon.com/global-accelerator/latest/dg/about-endpoints.html",
+        "https://docs.aws.amazon.com/global-accelerator/latest/dg/about-endpoints-endpoint-weights.unhealthy-endpoints.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy-failover.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resource-record-sets-choosing-alias-non-alias.html",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/high_availability_origin_failover.html",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/request-static-ips.html"
+      ]
+    },
+    {
+      "id": "saa6-038",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Choosing a service"
+      ],
+      "compares": "saa6-cmp-delivery",
+      "scenarioId": "saa6-sc-07",
+      "prompt": "Which service should sit in front of the load balancers?",
+      "options": [
+        {
+          "id": "a",
+          "text": "AWS Global Accelerator",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Amazon CloudFront",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A custom routing accelerator",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Route 53 failover routing",
+          "correct": false
+        }
+      ],
+      "explanation": "Global Accelerator takes TCP on chosen ports, gives static anycast addresses and sends users to healthy endpoints in either Region.\n\"Amazon CloudFront\" is wrong: it is built around web requests to origins, not a custom TCP protocol.\n\"A custom routing accelerator\" is wrong: it maps users to specific EC2 instances and ports in VPC subnets, not to load balancers.\n\"Route 53 failover routing\" is wrong: it answers DNS queries and gives no fixed addresses of its own.",
+      "simpleExplanation": "Fixed addresses for any TCP protocol.\n\"Amazon CloudFront\" is wrong: It is for web traffic.\n\"A custom routing accelerator\" is wrong: It is for picking single servers.\n\"Route 53 failover routing\" is wrong: DNS gives no fixed addresses.",
+      "simplePrompt": "What goes in front of the two load balancers?",
+      "sources": [
+        "https://docs.aws.amazon.com/global-accelerator/latest/dg/what-is-global-accelerator.html",
+        "https://docs.aws.amazon.com/global-accelerator/latest/dg/about-listeners.html",
+        "https://docs.aws.amazon.com/global-accelerator/latest/dg/about-endpoints.html",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/edge-functions-choosing.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy-failover.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resource-record-sets-choosing-alias-non-alias.html",
+        "https://docs.aws.amazon.com/global-accelerator/latest/dg/about-custom-routing-accelerators.html",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/DownloadDistS3AndCustomOrigins.html"
+      ]
+    },
+    {
+      "id": "saa6-039",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Global Accelerator"
+      ],
+      "compares": "saa6-cmp-delivery",
+      "scenarioId": "saa6-sc-08",
+      "prompt": "Before maintenance, how should the team cut Frankfurt's share of new connections to a fifth of what it normally receives?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Change the listener's client affinity to Source IP",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Lower the traffic dial of the Frankfurt endpoint group to 20",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Lengthen the health check interval for Frankfurt",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Lower the weight of the Frankfurt endpoint from 128 to 20",
+          "correct": false
+        }
+      ],
+      "explanation": "A traffic dial scales the share of traffic already bound for a Region, and only new connections are affected.\n\"Change the listener's client affinity to Source IP\" is wrong: affinity keeps a client on one endpoint and sets no share per Region.\n\"Lengthen the health check interval for Frankfurt\" is wrong: health checks find unhealthy endpoints and do not set traffic shares.\n\"Lower the weight of the Frankfurt endpoint from 128 to 20\" is wrong: weights split traffic among endpoints inside one group, so a lone endpoint keeps its group's traffic.",
+      "simpleExplanation": "The dial turns a Region's share down.\n\"Change the listener's client affinity to Source IP\" is wrong: It only keeps users in place.\n\"Lengthen the health check interval for Frankfurt\" is wrong: Checks do not set shares.\n\"Lower the weight of the Frankfurt endpoint from 128 to 20\" is wrong: Weights only work inside a group.",
+      "simplePrompt": "Send Frankfurt only a fifth of its usual new users. How?",
+      "sources": [
+        "https://docs.aws.amazon.com/global-accelerator/latest/dg/about-endpoint-groups-traffic-dial.html",
+        "https://docs.aws.amazon.com/global-accelerator/latest/dg/about-endpoints-endpoint-weights.html",
+        "https://docs.aws.amazon.com/global-accelerator/latest/dg/about-listeners-client-affinity.html",
+        "https://docs.aws.amazon.com/global-accelerator/latest/dg/about-endpoint-groups-health-check-options.html"
+      ]
+    },
+    {
+      "id": "saa6-040",
+      "type": "scenario",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Choosing a service"
+      ],
+      "compares": "saa6-cmp-delivery",
+      "scenarioId": "saa6-sc-09",
+      "prompt": "Which TWO actions give the team both the files already there and the ones still to come? (Choose two.)",
+      "options": [
+        {
+          "id": "a",
+          "text": "An S3 replication rule on the source bucket",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "S3 Transfer Acceleration on both of the buckets",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A CloudFront distribution over the source bucket",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "An origin group listing both of the buckets",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "An S3 Batch Replication job",
+          "correct": true
+        }
+      ],
+      "explanation": "S3 live replication copies new and updated objects asynchronously, and existing objects need S3 Batch Replication.\n\"S3 Transfer Acceleration on both of the buckets\" is wrong: it speeds long-distance transfers and makes no copy by itself.\n\"A CloudFront distribution over the source bucket\" is wrong: it caches copies at edge locations for viewers and fills no bucket.\n\"An origin group listing both of the buckets\" is wrong: an origin group switches origins on errors and copies nothing.",
+      "simpleExplanation": "A replication rule covers new files and a batch job covers old ones.\n\"S3 Transfer Acceleration on both of the buckets\" is wrong: It only speeds transfers.\n\"A CloudFront distribution over the source bucket\" is wrong: It only caches.\n\"An origin group listing both of the buckets\" is wrong: It copies nothing.",
+      "simplePrompt": "Which two steps copy the old files and the new ones?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication.html",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/DownloadDistS3AndCustomOrigins.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/transfer-acceleration.html",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/high_availability_origin_failover.html"
+      ]
+    },
+    {
+      "id": "saa6-042",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Routing policies"
+      ],
+      "compares": "saa6-cmp-location",
+      "scenarioId": "saa6-sc-10",
+      "prompt": "How should the DNS records be built?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Geoproximity records with a bias toward Frankfurt",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Weighted records that favour the Ireland stack",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Geolocation records for Germany plus a default one",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Latency records for the Frankfurt and Ireland Regions",
+          "correct": false
+        }
+      ],
+      "explanation": "Geolocation routes by where queries come from, and a default record covers every location without its own record.\n\"Geoproximity records with a bias toward Frankfurt\" is wrong: bias grows an area around a resource and does not follow national borders.\n\"Weighted records that favour the Ireland stack\" is wrong: weights split traffic in proportion, wherever the visitor is.\n\"Latency records for the Frankfurt and Ireland Regions\" is wrong: they pick the fastest Region, which may not be the required one for a German visitor.",
+      "simpleExplanation": "A rule for Germany and a default for the rest.\n\"Geoproximity records with a bias toward Frankfurt\" is wrong: It does not follow borders.\n\"Weighted records that favour the Ireland stack\" is wrong: Shares ignore location.\n\"Latency records for the Frankfurt and Ireland Regions\" is wrong: Speed is not the rule.",
+      "simplePrompt": "Which DNS rule meets this law?",
+      "sources": [
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy-geo.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy-latency.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy-geoproximity.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy-weighted.html"
+      ]
+    },
+    {
+      "id": "saa6-043",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Routing policies"
+      ],
+      "compares": "saa6-cmp-location",
+      "scenarioId": "saa6-sc-11",
+      "prompt": "What change achieves this?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Geoproximity records with a negative bias in the west",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Weighted records with a larger weight for the west",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Geolocation records that list every state by hand",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Geoproximity records with a positive bias in the west",
+          "correct": true
+        }
+      ],
+      "explanation": "Geoproximity routing uses locations, and a positive bias enlarges the area that a resource serves.\n\"Geoproximity records with a negative bias in the west\" is wrong: a negative bias shrinks the resource's area.\n\"Weighted records with a larger weight for the west\" is wrong: weights move a share of users from anywhere, not those in a widening area.\n\"Geolocation records that list every state by hand\" is wrong: geolocation follows fixed state borders and has no bias to adjust.",
+      "simpleExplanation": "A positive bias makes its area bigger.\n\"Geoproximity records with a negative bias in the west\" is wrong: That makes its area smaller.\n\"Weighted records with a larger weight for the west\" is wrong: Shares ignore location.\n\"Geolocation records that list every state by hand\" is wrong: It has no gradual control.",
+      "simplePrompt": "How can the western Region cover a bigger area?",
+      "sources": [
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy-geoproximity.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy-weighted.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy-geo.html"
+      ]
+    },
+    {
+      "id": "saa6-044",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Health checks and failover"
+      ],
+      "compares": "saa6-cmp-availability",
+      "scenarioId": "saa6-sc-12",
+      "prompt": "Which configuration meets this?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Latency alias records that evaluate target health",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Weighted alias records with equal weights",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Failover alias records with London as secondary",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Multivalue answer records for the three stacks",
+          "correct": false
+        }
+      ],
+      "explanation": "Latency records pick the Region with the lowest latency, and with target health evaluated an unhealthy stack is left out, which is active-active failover.\n\"Weighted alias records with equal weights\" is wrong: weights share traffic in proportion, whichever stack is fastest for the visitor.\n\"Failover alias records with London as secondary\" is wrong: failover is active-passive and does not choose by speed among three sites.\n\"Multivalue answer records for the three stacks\" is wrong: healthy records are returned at random, not by speed.",
+      "simpleExplanation": "Fastest site, and broken sites are skipped.\n\"Weighted alias records with equal weights\" is wrong: Shares ignore speed.\n\"Failover alias records with London as secondary\" is wrong: It has only a main and a backup.\n\"Multivalue answer records for the three stacks\" is wrong: The pick is random.",
+      "simplePrompt": "Which DNS setup sends people to the fastest working site?",
+      "sources": [
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy-latency.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/dns-failover-types.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/dns-failover-simple-configs.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy-failover.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy-weighted.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy-multivalue.html"
+      ]
+    },
+    {
+      "id": "saa6-045",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "DNS records and zones"
+      ],
+      "compares": "saa6-cmp-alias",
+      "scenarioId": "saa6-sc-13",
+      "prompt": "Which record should be created?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A plain A record",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "An NS record",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "An alias A record",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "A CNAME record",
+          "correct": false
+        }
+      ],
+      "explanation": "An alias record follows the load balancer's address changes, and alias address queries to AWS resources are free.\n\"A plain A record\" is wrong: it holds fixed IPv4 addresses and does not follow changes.\n\"An NS record\" is wrong: it delegates a subdomain to name servers and does not point at a load balancer.\n\"A CNAME record\" is wrong: it would follow the name, but its queries are charged.",
+      "simpleExplanation": "An alias tracks the address and costs nothing to query.\n\"A plain A record\" is wrong: It does not update.\n\"An NS record\" is wrong: It is for delegation.\n\"A CNAME record\" is wrong: Those lookups cost money.",
+      "simplePrompt": "Which DNS record should they make?",
+      "sources": [
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resource-record-sets-choosing-alias-non-alias.html",
+        "https://aws.amazon.com/route53/pricing/",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/ResourceRecordTypes.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/dns-routing-traffic-for-subdomains.html"
+      ]
+    },
+    {
+      "id": "saa6-046",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "DNS records and zones"
+      ],
+      "compares": "saa6-cmp-alias",
+      "prompt": "An alias record points at another record in the same hosted zone. Which TTL applies to the alias?",
+      "options": [
+        {
+          "id": "a",
+          "text": "The TTL of the record it points at",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "A TTL that you enter on the alias",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "The TTL of the zone's NS record",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "The TTL from the zone's SOA record",
+          "correct": false
+        }
+      ],
+      "explanation": "An alias to a record in the same zone uses that record's TTL.\n\"A TTL that you enter on the alias\" is wrong: an alias has no TTL field of its own to fill in here.\n\"The TTL of the zone's NS record\" is wrong: the NS record's TTL belongs to the name server list, not to the alias.\n\"The TTL from the zone's SOA record\" is wrong: the alias takes its value from the record it targets.",
+      "simpleExplanation": "It copies the target's TTL.\n\"A TTL that you enter on the alias\" is wrong: You cannot type one.\n\"The TTL of the zone's NS record\" is wrong: That is for name servers.\n\"The TTL from the zone's SOA record\" is wrong: It comes from the target.",
+      "simplePrompt": "An alias points to a record in the same zone. Which cache time is used?",
+      "sources": [
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resource-record-sets-choosing-alias-non-alias.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/migrate-dns-domain-in-use.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/hosted-zone-public-considerations.html"
+      ]
+    },
+    {
+      "id": "saa6-048",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Health checks and failover"
+      ],
+      "compares": "saa6-cmp-origin",
+      "scenarioId": "saa6-sc-16",
+      "prompt": "What happens to a checkout POST that gets a 503?",
+      "options": [
+        {
+          "id": "a",
+          "text": "It is not retried against the bucket",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "It is retried against the bucket at once",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "It flips later requests to the bucket first",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "It is answered from an earlier cached reply",
+          "correct": false
+        }
+      ],
+      "explanation": "Origin failover applies only to GET, HEAD and OPTIONS requests.\n\"It is retried against the bucket at once\" is wrong: failover applies to GET, HEAD and OPTIONS requests only.\n\"It flips later requests to the bucket first\" is wrong: each new request still tries the primary origin first.\n\"It is answered from an earlier cached reply\" is wrong: CloudFront does not cache responses to POST requests.",
+      "simpleExplanation": "Failover does not cover POST.\n\"It is retried against the bucket at once\" is wrong: POST is not covered.\n\"It flips later requests to the bucket first\" is wrong: The main server is still tried first.\n\"It is answered from an earlier cached reply\" is wrong: POST replies are not cached.",
+      "simplePrompt": "A checkout POST fails with a 503 error. What happens to it?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/high_availability_origin_failover.html",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/RequestAndResponseBehaviorCustomOrigin.html"
+      ]
+    }
+  ]
+}
