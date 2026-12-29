@@ -35,6 +35,43 @@
       "clf-lambda-flow",
       "dynamodb-capacity-modes",
       "saa-serverless-web-app"
+    ],
+    "sections": [
+      {
+        "title": "1. Where code can run",
+        "body": "- **Containers:** **ECS** (simpler) or **EKS** (when you need the Kubernetes API).\n- **Short event-driven code:** **Lambda**.\n- Choose by run time, hardware, traffic shape and who manages servers.\n- **ECS Express Mode** is the quickest start for a web app. App Runner, App2Container and Copilot CLI are closed or ended; **AWS Transform** containerizes source code."
+      },
+      {
+        "title": "2. ECS",
+        "body": "| Compute | Fits |\n| --- | --- |\n| **Fargate** | no instances; per-task billing |\n| **ECS Managed Instances** | chosen EC2 type, AWS patches |\n| **Your EC2** | custom machine image |\n| **ECS Anywhere** | your own servers; no load balancer integration |\n\n- **Task role:** for your code. **Task execution role:** pulls images, writes logs, fetches secrets.\n- **Capacity providers:** base on FARGATE plus weight on **FARGATE_SPOT**; managed scaling adds EC2 instances (service scaling only changes task count).\n- Shared storage: **EFS** (EBS task volumes are ephemeral).\n- **ECR lifecycle policy** removes old images."
+      },
+      {
+        "title": "3. EKS",
+        "body": "- Compute: managed or self-managed nodes, **Fargate profiles** (no EBS volumes), **Auto Mode**.\n- On premises: **Hybrid Nodes** (control plane in AWS, needs a link) or **EKS Anywhere** (runs disconnected).\n- **Pod Identity** gives pods IAM roles without an OIDC provider.\n- Hourly cluster fee for every cluster; much higher in **extended support**, so upgrade versions."
+      },
+      {
+        "title": "4. Lambda basics",
+        "body": "- Limits: **30 minutes** (older answer: 15), 10,240 MB, 6 MB synchronous, 1 MB asynchronous payload.\n- **Container images** up to 10 GB; zip plus layers 250 MB unzipped.\n- **On-failure destination** receives a record with the event and response; a DLQ gets only the event.\n- In a VPC, internet access needs private subnets with a **NAT gateway**.\n- **RDS Proxy** fixes too many connections.\n- **Lambda Managed Instances** (up to 90 minutes asynchronous) and **durable functions** (checkpointed, up to a year).",
+        "diagram": "clf-lambda-flow"
+      },
+      {
+        "title": "5. Lambda concurrency and cold starts",
+        "body": "| Setting | Effect | Cost |\n| --- | --- | --- |\n| **Reserved** | guarantees and caps | free |\n| **Provisioned** (on an alias or version) | environments ready; can be scheduled | extra |\n| **SnapStart** | restores a snapshot of startup | free on Java only; Python and .NET pay; no Node.js |"
+      },
+      {
+        "title": "6. DynamoDB",
+        "body": "- **On-demand** is the default and recommended; **provisioned** suits steady traffic. Auto scaling reacts too slowly to sudden spikes.\n- One **read unit** = one strongly consistent read of up to 4 KB per second (6 KB = 2 units).\n- **Point-in-time recovery:** per-second restore; also needed to **export to S3** for Athena.\n- **DAX:** microsecond cache for eventually consistent reads; not for strong or write-heavy.\n- **Global secondary index:** new partition key, add any time. A local one only at creation.\n- **TTL** deletes lazily, so filter expired items.\n- **Streams:** 24 hours, ordered, each record once, about two consumers. **Kinesis Data Streams for DynamoDB:** up to a year, many consumers, may reorder or duplicate.\n- **Global tables:** eventual by default; **strong consistency** mode over three Regions gives zero RPO.",
+        "diagram": "dynamodb-capacity-modes"
+      },
+      {
+        "title": "7. API Gateway and sign-in",
+        "body": "| API | Fits |\n| --- | --- |\n| **HTTP API** | cheap, JWT authorizers |\n| **REST API** | WAF, caching, **usage plans and API keys**, private endpoints |\n| **WebSocket** | server pushes messages |\n| **Function URL** | one function, plain HTTPS |\n\n- Payload limit **10 MB**: upload large files to S3 with a **presigned URL**. REST timeout 29 s by default.\n- **Cognito:** user pool signs in (ALB can authenticate with it), identity pool gives credentials; **dynamodb:LeadingKeys** limits users to their own items."
+      },
+      {
+        "title": "8. Workflows and design",
+        "body": "| Step Functions | Standard | Express |\n| --- | --- | --- |\n| Length | up to a year | five minutes |\n| Execution | once unless retried, full history | may repeat |\n| Fits | audits, approvals (**task token**), payments | high-volume, safe to repeat |\n\n- State data limit **256 KiB**: pass S3 references.\n- Long container jobs on uploads: **EventBridge starts a Fargate task**.\n- **AWS Auto Scaling scaling plans** set scaling across several resources.",
+        "diagram": "saa-serverless-web-app"
+      }
     ]
   },
   "story": "Chapter 19: PhotoNest splits into pieces.\n\nThe single application has grown awkward to release: a change to the print shop means redeploying everything. Maya cuts it into services, packs each into a container image and keeps the images in a registry. Nobody on the team knows Kubernetes, so ECS runs them, on Fargate at first. Each service gets its own role, and only that.\n\nThe small jobs do not need a service at all. A new photo triggers a function that makes the preview, and the database connections that once piled up now go through a proxy.\n\nThen the mobile app arrives. Tomas puts a public API in front, lets members sign up and sign in with Cognito, and has large uploads go straight to the bucket with a temporary link.\n\nLikes and album views move to a DynamoDB table. Traffic is anyone's guess, so they pay per request. Every change can set off another function.\n\nPrinting an order has many steps, and one of them takes money. Tomas stops chaining functions by hand and draws the whole flow as a workflow, where a failed step is visible and can be retried.",

@@ -34,6 +34,44 @@
       "gateway-endpoint-vs-nat",
       "clf-vpc-filters",
       "saa-hybrid-resiliency"
+    ],
+    "sections": [
+      {
+        "title": "1. Addresses, subnets and routes",
+        "body": "- A VPC IPv4 block is **/16 to /28**; each subnet loses **5 addresses** (first four and last), so a /28 gives 11.\n- A CIDR cannot be resized; **add a secondary block** that does not overlap (a 10.x VPC can add 10.x, not 172.16 or 192.168).\n- **Longest prefix wins.** For the same prefix from on premises, **Direct Connect is preferred over VPN**.\n- A subnet is public when it routes to an internet gateway.\n- Private addresses RFC 1918 are recommended."
+      },
+      {
+        "title": "2. Ways out to the internet",
+        "body": "| Need | Use |\n| --- | --- |\n| IPv4 outbound from private subnets | **NAT gateway** (hourly and per GB) |\n| IPv6 outbound only | **egress-only internet gateway** (free) |\n| IPv6-only host calling IPv4 | **DNS64 + NAT64** on a NAT gateway |\n| port forwarding | **NAT instance** built from your own Amazon Linux AMI |\n\n- A **zonal NAT gateway** is needed per AZ for resilience; a **regional** one spans AZs (AWS now suggests it) but does no private NAT.\n- A **private** NAT gateway connects overlapping ranges (zonal only).\n- Each NAT IPv4 address handles about 55,000 connections to one destination; add addresses or gateways."
+      },
+      {
+        "title": "3. Filtering traffic",
+        "body": "| Control | Works on |\n| --- | --- |\n| **Security group** | network interface; **stateful**, allow rules only |\n| **Network ACL** | subnet edge; **stateless**, numbered; needs an outbound rule for replies (ephemeral ports) |\n| **Network Firewall** | routed traffic; managed stateful IDS/IPS, Suricata rules |\n| **Gateway Load Balancer** | scales **third-party** firewall appliances transparently |\n| **DNS Firewall** | domains looked up; stops DNS exfiltration (ACLs cannot block the VPC resolver) |\n\n- **VPC Block Public Access:** one Region-wide switch for internet gateway traffic, with exclusions.\n- A peer security group can be referenced across accounts but **not across Regions**.",
+        "diagram": "clf-vpc-filters"
+      },
+      {
+        "title": "4. Private access to services",
+        "body": "- **Gateway endpoint:** **S3 and DynamoDB** only, free, route-table target; cannot be used from on premises or through peering.\n- **Interface endpoint:** private IPs in your subnets; hourly per AZ and per GB; reachable from on premises. Private DNS needs **enableDnsSupport and enableDnsHostnames**.\n- **Endpoint policy:** limits what can be reached through it (for example only your buckets).\n- **PrivateLink:** publish **one service** behind a Network or Gateway Load Balancer, even between overlapping ranges; newer **resource endpoints** reach one database. **Proxy protocol** passes consumer addresses.\n- **Session Manager** gives shell access with no inbound ports; EC2 Instance Connect Endpoint is for management, not bulk data.",
+        "diagram": "gateway-endpoint-vs-nat"
+      },
+      {
+        "title": "5. Connecting VPCs",
+        "body": "| Option | Use |\n| --- | --- |\n| **Peering** | a few VPCs, cheapest; **not transitive**; no overlapping CIDR |\n| **Transit Gateway** | Regional hub for many VPCs and sites; route tables isolate groups; multicast over VPC attachments |\n| **VPC sharing** | one VPC, accounts of the organization launch in its subnets |\n| **PrivateLink** | expose a single service |\n\n- Transit gateways peer (also across Regions) using **static routes** and can be shared with Resource Access Manager.\n- **Appliance mode** keeps both directions of a flow in one AZ through stateful firewalls.",
+        "diagram": "clf-vpc-links"
+      },
+      {
+        "title": "6. Connecting your sites",
+        "body": "- **Site-to-Site VPN:** IPsec over the internet, quick, per connection-hour; each tunnel 1.25 Gbps (up to 5 Gbps large tunnels on Transit Gateway); **ECMP** adds tunnels. **CloudHub** links branches through one virtual private gateway.\n- **Direct Connect:** dedicated line; port-hours plus per-GB **out** (in is free). **Not encrypted by default:** run a VPN over it, or **MACsec** on dedicated 10/100/400 Gbps.\n- Order: request port, AWS provisions, LOA-CFA orders the cross connect, create a virtual interface.\n- **Private VIF:** VPC private IPs. **Public VIF:** AWS public services. **Transit VIF:** transit gateways.\n- **Direct Connect gateway:** one connection to VPCs in several Regions.\n- Backup: a VPN is cheap; for resiliency use more than one location.\n- **Hybrid DNS:** Route 53 VPC Resolver **inbound** endpoints (queries into AWS) and **outbound** endpoints with rules.",
+        "diagram": "saa-hybrid-resiliency"
+      },
+      {
+        "title": "7. Network cost",
+        "body": "- Same-AZ traffic over **private** addresses is free; cross-AZ, cross-Region and public or Elastic IP traffic is charged.\n- EC2 to S3 in the same Region is free; first 100 GB a month out to the internet is free.\n- **Public IPv4** addresses bill hourly: turn them off on servers behind a load balancer.\n- S3 and DynamoDB traffic: **gateway endpoint** removes NAT processing charges. Dev environments can share one NAT gateway."
+      },
+      {
+        "title": "8. Seeing what happens",
+        "body": "| Question | Tool |\n| --- | --- |\n| what was accepted or rejected? | **VPC Flow Logs** (no performance impact; skips Amazon DNS and metadata calls) |\n| what is inside the packets? | **Traffic Mirroring** to an interface, NLB or GWLB endpoint |\n| what blocks A from reaching B? | **Reachability Analyzer** (from configuration) |\n| which paths break our rules? | **Network Access Analyzer** |"
+      }
     ]
   },
   "story": "Chapter 13: PhotoNest grows a network. The single VPC that held everything now has neighbours: separate accounts for the gallery, printing and data teams, each with a VPC of its own. Tomas draws the address plan first, because two teams had both picked the same range on a whiteboard.\n\nPrivate servers keep sending photos to storage through a NAT gateway, and Maya circles that line on the bill. A free gateway endpoint takes the traffic off it. The print partner wants to call one order service and nothing else, so they publish only that.\n\nAs the list of VPCs grows, the drawing turns into a web of links. They replace it with a hub whose route tables keep test systems away from production.\n\nThen the office and the old data center ask to join. A VPN over the existing internet line carries them while a dedicated line is ordered, and it stays on afterwards as the backup. Names have to resolve in both directions too. When something cannot connect, Tomas no longer guesses: he reads the flow logs and asks the analyzer which setting is in the way.",

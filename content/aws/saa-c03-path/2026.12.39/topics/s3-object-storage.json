@@ -34,6 +34,42 @@
     "diagrams": [
       "s3-storage-lifecycle",
       "saa-s3-encryption-choice"
+    ],
+    "sections": [
+      {
+        "title": "1. Storage classes",
+        "body": "| Class | Minimum | Retrieval |\n| --- | --- | --- |\n| **Standard** | none | milliseconds, frequent access |\n| **Standard-IA** | 30 days | milliseconds, fee per GB, 3+ zones |\n| **One Zone-IA** | 30 days | one zone only |\n| **Glacier Instant** | 90 days | milliseconds, about quarterly reads |\n| **Glacier Flexible** | 90 days | restore: expedited 1 to 5 min, standard 3 to 5 h, bulk 5 to 12 h |\n| **Glacier Deep Archive** | 180 days | restore: standard 12 h, bulk 48 h, no expedited |\n| **Express One Zone** | | single-digit ms, one zone, directory bucket |\n\n**Intelligent-Tiering** moves objects by use, with no retrieval fee but a monitoring fee; objects under 128 KB are not monitored. Optional archive tiers need a restore.",
+        "diagram": "s3-storage-lifecycle"
+      },
+      {
+        "title": "2. Lifecycle and versioned buckets",
+        "body": "- Rules move objects **downward** by age, or expire them. Since July 2026 IA moves can happen from day 0 (older answer: 30 days); minimum charges remain.\n- Under 128 KB is not transitioned by default.\n- In a versioned bucket, expiry adds only a delete marker: also expire **noncurrent versions** and **abort incomplete multipart uploads**.\n- A new default storage class affects **new writes only**; use a lifecycle rule for old objects."
+      },
+      {
+        "title": "3. Versioning and protection",
+        "body": "- A delete without a version ID adds a **delete marker**; delete the marker to restore.\n- **MFA Delete:** enabled by root; cannot be combined with lifecycle rules.\n- **Object Lock** protects a version: **governance** (bypass with permission), **compliance** (nobody), **legal hold** (no end date). A bucket **default retention** covers new versions. New versions can still be written.\n- Glacier **Vault Lock** is the older answer; use Object Lock."
+      },
+      {
+        "title": "4. Replication",
+        "body": "- Needs **versioning on both** buckets. Only new objects: **Batch Replication** for existing ones.\n- Delete markers are not replicated unless enabled; deleting by version ID never is.\n- SSE-KMS objects: opt in, name a destination key, grant decrypt and encrypt.\n- **Multi-Region Access Point:** one name for buckets in several Regions; pair with two-way replication."
+      },
+      {
+        "title": "5. Access control",
+        "body": "- **Block Public Access** on and **ACLs off** (bucket owner enforced) by default; IAM Access Analyzer finds external sharing.\n- **Access points:** one policy per team; a VPC origin refuses outside requests. The bucket policy and VPC endpoint policy must also allow.\n- **Presigned URL:** temporary link; ends when the signer's role session ends (console 12 h, SDK 7 days).\n- **Access Grants:** directory users to prefixes. **aws:SecureTransport** refuses HTTP; **s3:TlsVersion** sets minimum TLS.\n- **CORS:** lets a page on another origin call the bucket (permissions still apply).\n- **Gateway endpoint** same Region; **interface endpoint** works from peered Regions."
+      },
+      {
+        "title": "6. Encryption",
+        "body": "| Choice | Use |\n| --- | --- |\n| **SSE-S3** | default, nothing to manage |\n| **SSE-KMS** | your key policy and CloudTrail audit |\n| **DSSE-KMS** | two layers required |\n| **SSE-C** | you send the key per request; blocked on new buckets until enabled |\n| **Client-side** | S3 never sees plaintext |\n\n- **Bucket Key** cuts KMS costs up to 99% (not DSSE).\n- Cross-account reads need **kms:Decrypt** in the key policy and the role; objects under **aws/s3** cannot be shared.",
+        "diagram": "saa-s3-encryption-choice"
+      },
+      {
+        "title": "7. Events, websites and logs",
+        "body": "- Events go to SNS, SQS standard, Lambda or **EventBridge** (needed for FIFO queues).\n- Do not write output into the triggering prefix (endless loop).\n- Website endpoints are **HTTP only**; use Amplify Hosting or CloudFront.\n- **Server access logs:** another bucket, same Region and account, within hours."
+      },
+      {
+        "title": "8. Cost, analysis and performance",
+        "body": "| Need | Tool |\n| --- | --- |\n| organization-wide trends | **Storage Lens** |\n| when to move to Standard-IA | **Storage Class Analysis** |\n| list of objects with encryption status | **Inventory** |\n| act on millions of objects | **Batch Operations** |\n| find sensitive data | **Macie** (custom identifiers for your formats) |\n\n- **Requester Pays**, cost allocation **tags on buckets** (activate), combine tiny objects.\n- Each partitioned prefix: at least **3,500 writes and 11,000 reads** a second (older: 5,500); spread keys for more.\n- **Multipart** (from 100 MB; single PUT max 5 GB), **Transfer Acceleration**, **byte-range** downloads.\n- Read CSV rows with **Athena** (S3 Select is closed to new customers)."
+      }
     ]
   },
   "story": "Chapter 16: PhotoNest's attic.\n\nMillions of photos now sit in one bucket, and the bill grows every month. Maya first asks what is in there. Storage Lens, with its paid advanced metrics on, shows the big prefixes and a pile of abandoned uploads, and a lifecycle rule clears those away.\n\nOld albums are the next puzzle. Some are never opened again, some return on anniversaries, and nobody can guess which. Tomas chooses a class that watches each object and moves it for them.\n\nThen a clumsy script deletes a family album. Versioning was on, so removing the delete markers brings it back. Maya wants more than luck: signed release forms get a lock that even she cannot lift, and two copies of the originals live in two Regions.\n\nA parent asks who can see the children's photos. Tomas checks that public access is blocked, gives the print partner its own narrow door, and shares single pictures through links that expire.\n\nThe new bill is smaller, the album is back, and the parent gets a clear answer.",

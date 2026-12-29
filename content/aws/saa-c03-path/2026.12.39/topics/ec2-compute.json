@@ -33,6 +33,37 @@
     ],
     "diagrams": [
       "ec2-purchase-options"
+    ],
+    "sections": [
+      {
+        "title": "1. Which machine",
+        "body": "Choose the family by what the work **runs out of**, then size from real metrics.\n\n| Category | Suits |\n| --- | --- |\n| **General purpose** | balanced web servers, small databases |\n| **Compute optimized** | processor-bound batch, transcoding, game servers |\n| **Memory optimized** | large datasets held in memory |\n| **Storage optimized** | very heavy random I/O on local disks |\n| **Accelerated computing** | model training, co-processors |\n| **Burstable (T)** | idle most of the time with short spikes; earns CPU credits |\n\n- **Graviton** (Arm) can cost up to 20% less if your software supports Arm.\n- **Compute Optimizer** (opt in) recommends sizes from 14 days of metrics by default; enhanced infrastructure metrics extends to 93 days (paid)."
+      },
+      {
+        "title": "2. How to pay",
+        "body": "| Option | Discount and catch |\n| --- | --- |\n| **On-Demand** | no commitment; irregular work that cannot stop |\n| **Compute Savings Plan** | follows families, Regions, **Fargate and Lambda** |\n| **EC2 Instance Savings Plan** | one family and Region, any size or OS, higher discount (up to 72%) |\n| **Standard Reserved Instance** | 1 or 3 years; can be sold in the Marketplace |\n| **Convertible Reserved Instance** | exchangeable within EC2 (up to 66%), cannot be sold |\n| **Spot** | up to 90% off; can be interrupted |\n\nCommit for the steady part, use On-Demand or Spot above it. Scheduled Reserved Instances can no longer be bought. Stop test servers out of hours with **Instance Scheduler on AWS**.",
+        "diagram": "ec2-purchase-options"
+      },
+      {
+        "title": "3. Holding capacity and dedicated hardware",
+        "body": "A discount does **not** reserve capacity.\n\n- **Zonal Reserved Instance:** discount **and** capacity in one AZ. **Regional:** discount only, flexible.\n- **On-Demand Capacity Reservation:** holds capacity, billed at On-Demand rate used or not; Savings Plans can discount it. Immediate ones can be cancelled any time; future-dated need a commitment, 32+ vCPUs. **Capacity Blocks:** prepaid, for ML.\n- **Dedicated Host:** whole server, shows sockets and cores (per-core licences), billed per host; no Capacity Reservations.\n- **Dedicated Instance:** single-account hardware, billed per instance, no socket view or placement control."
+      },
+      {
+        "title": "4. Designing with Spot",
+        "body": "- Be flexible: **10 or more instance types** and all AZs.\n- **price-capacity-optimized** is the recommendation; **capacity-optimized** when interruption is costly; **lowest-price** (CLI default, older answer) has the highest risk.\n- Warning: **rebalance recommendation** can arrive before the **two-minute** interruption notice.\n- To resume with the disk: **persistent request** with **stop** behavior. To remove for good: **cancel the request, then terminate** (terminating alone reopens it).\n- Auto Scaling **mixed instances**: an On-Demand base plus Spot above.\n- **EC2 Fleet** or Auto Scaling; **Spot Fleet** is the legacy API older material names."
+      },
+      {
+        "title": "5. Placement, networking and addresses",
+        "body": "| Placement group | For |\n| --- | --- |\n| **Cluster** | lowest latency between nodes, one AZ |\n| **Spread** | a few critical servers on distinct hardware, max 7 running per AZ |\n| **Partition** | large data stores, separate racks per partition |\n\n- **Elastic Fabric Adapter:** OS-bypass for MPI/NCCL simulations.\n- A **secondary network interface** carries private IP, MAC and security groups to a standby in the same AZ.\n- **Elastic IP:** static public address you can remap. An auto-assigned public address is lost on stop. **Private addresses stay.**\n- AWS **charges for public IPv4** addresses it provides, in use or idle (older material says free while running)."
+      },
+      {
+        "title": "6. Stop, hibernate, terminate",
+        "body": "| Action | Memory | Disks and billing |\n| --- | --- | --- |\n| **Stop** | lost | EBS and private IP kept; instance charge ends; type can change |\n| **Hibernate** | saved to the root volume | kept; instance charge ends |\n| **Terminate** | lost | root volume deleted by default |\n\nHibernation must be **enabled at launch**, needs an **encrypted EBS root**, and on Linux under **150 GiB** of memory (Windows 16 GiB). Not on bare metal; many families now support it. The public IP changes on restart. **User data** runs only on first boot by default."
+      },
+      {
+        "title": "7. Connecting and setup",
+        "body": "- **Session Manager:** no inbound ports or SSH keys, IAM control, audit, also on-premises; needs SSM Agent and outbound HTTPS.\n- **EC2 Instance Connect:** browser SSH, needs port 22 from AWS. **Instance Connect Endpoint:** your own SSH client to instances without public IPs.\n- Scripts get AWS permission from an **instance profile**.\n- **IMDSv2** (token-based) is required on Amazon Linux 2023; an account default affects new instances only.\n- Amazon Linux 2 is end of support; AL2023 standard includes Instance Connect."
+      }
     ]
   },
   "story": "Chapter 12: PhotoNest opens the bill. With many accounts came many servers, and finance asks why each one is there. The web servers never sleep, so the team looks at a commitment, but wonders whether next year's move to Fargate would waste it. Photo processing can simply run again if cut off, so it looks like a job for Spot. The test servers idle all night. A new image-matching feature keeps everything in memory on a machine chosen in a hurry. And a partner insists on one fixed address. Before buying anything, PhotoNest writes down for every server: what it runs out of first, whether it may be interrupted, and how long it will be needed.",
