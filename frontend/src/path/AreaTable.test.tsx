@@ -31,12 +31,14 @@ describe('AreaTable', () => {
 describe('Chapters focus', () => {
   const sections = [
     { title: 'One', body: 'a', areas: ['First'] },
-    { title: 'Two', body: 'b', areas: ['Second'] },
+    { title: 'Two', body: 'b', areas: ['Second', 'Both'] },
+    { title: 'Three', body: 'c', areas: ['Both'] },
   ]
 
   it.each([
-    ['Second', [false, true]],
-    ['Unknown', [true, false]],
+    ['Second', [false, true, false]],
+    ['Both', [false, true, true]],
+    ['Unknown', [true, false, false]],
   ])('opens the chapter covering %s', (focus, open) => {
     const { container } = render(<Chapters sections={sections} focus={focus} />)
     expect([...container.querySelectorAll('details')].map((d) => d.open)).toEqual(open)

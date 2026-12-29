@@ -41,35 +41,40 @@
         "body": "You pay less to store data you agree to read rarely. The colder classes add retrieval fees, minimum periods and sometimes a wait, so frequent reading of cold data costs more, not less.\n\n- **Standard**: minimum: none; retrieval: milliseconds, frequent access\n- **Standard-IA**: minimum: 30 days; retrieval: milliseconds, fee per GB, 3+ zones\n- **One Zone-IA**: minimum: 30 days; retrieval: one zone only\n- **Glacier Instant**: minimum: 90 days; retrieval: milliseconds, about quarterly reads\n- **Glacier Flexible**: minimum: 90 days; retrieval: restore: expedited 1 to 5 min, standard 3 to 5 h, bulk 5 to 12 h\n- **Glacier Deep Archive**: minimum: 180 days; retrieval: restore: standard 12 h, bulk 48 h, no expedited\n- **Express One Zone**: retrieval: single-digit ms, one zone, directory bucket\n\n**Intelligent-Tiering** moves objects by use, with no retrieval fee but a monitoring fee; objects under 128 KB are not monitored. Optional archive tiers need a restore.",
         "diagram": "s3-storage-lifecycle",
         "areas": [
-          "Storage classes and lifecycle"
+          "Storage classes and lifecycle",
+          "Performance"
         ]
       },
       {
         "title": "2. Lifecycle and versioned buckets",
         "body": "Lifecycle rules do the tidying for you. Example: move logs to a cold class after a month and delete them after seven years.\n\n- Rules move objects **downward** by age, or expire them. Since July 2026 IA moves can happen from day 0 (older answer: 30 days); minimum charges remain.\n- Under 128 KB is not transitioned by default.\n- In a versioned bucket, expiry adds only a delete marker: also expire **noncurrent versions** and **abort incomplete multipart uploads**.\n- A new default storage class affects **new writes only**; use a lifecycle rule for old objects.",
         "areas": [
-          "Storage classes and lifecycle"
+          "Storage classes and lifecycle",
+          "Cost and analysis"
         ]
       },
       {
         "title": "3. Versioning and protection",
         "body": "Versioning keeps old copies so a mistake can be undone. Object Lock goes further and prevents deletion, for records that must not change.\n\n- A delete without a version ID adds a **delete marker**; delete the marker to restore.\n- **MFA Delete:** enabled by root; cannot be combined with lifecycle rules.\n- **Object Lock** protects a version: **governance** (bypass with permission), **compliance** (nobody), **legal hold** (no end date). A bucket **default retention** covers new versions. New versions can still be written.\n- Glacier **Vault Lock** is the older answer; use Object Lock.",
         "areas": [
-          "Object protection"
+          "Object protection",
+          "Versioning and replication"
         ]
       },
       {
         "title": "4. Replication",
         "body": "Replication copies new objects to another bucket, often in another Region, for safety or to be near users. It is not a backup of what was already there unless you ask for that.\n\n- Needs **versioning on both** buckets. Only new objects: **Batch Replication** for existing ones.\n- Delete markers are not replicated unless enabled; deleting by version ID never is.\n- SSE-KMS objects: opt in, name a destination key, grant decrypt and encrypt.\n- **Multi-Region Access Point:** one name for buckets in several Regions; pair with two-way replication.",
         "areas": [
-          "Versioning and replication"
+          "Versioning and replication",
+          "Encryption"
         ]
       },
       {
         "title": "5. Access control",
         "body": "Buckets are private unless you open them. Prefer one clear policy or access point per audience, and temporary links for one-off sharing.\n\n- **Block Public Access** on and **ACLs off** (bucket owner enforced) by default; IAM Access Analyzer finds external sharing.\n- **Access points:** one policy per team; a VPC origin refuses outside requests. The bucket policy and VPC endpoint policy must also allow.\n- **Presigned URL:** temporary link; ends when the signer's role session ends (console 12 h, SDK 7 days).\n- **Access Grants:** directory users to prefixes. **aws:SecureTransport** refuses HTTP; **s3:TlsVersion** sets minimum TLS.\n- **CORS:** lets a page on another origin call the bucket (permissions still apply).\n- **Gateway endpoint** same Region; **interface endpoint** works from peered Regions.",
         "areas": [
-          "Access control"
+          "Access control",
+          "Web, events and logging"
         ]
       },
       {
@@ -92,7 +97,8 @@
         "body": "Most savings come from seeing what you store and removing what nobody needs. For speed, work in parallel.\n\n- **organization-wide trends**: **Storage Lens**\n- **when to move to Standard-IA**: **Storage Class Analysis**\n- **list of objects with encryption status**: **Inventory**\n- **act on millions of objects**: **Batch Operations**\n- **find sensitive data**: **Macie** (custom identifiers for your formats)\n\n- **Requester Pays**, cost allocation **tags on buckets** (activate), combine tiny objects.\n- Each partitioned prefix: at least **3,500 writes and 11,000 reads** a second (older: 5,500); spread keys for more.\n- **Multipart** (from 100 MB; single PUT max 5 GB), **Transfer Acceleration**, **byte-range** downloads.\n- Read CSV rows with **Athena** (S3 Select is closed to new customers).",
         "areas": [
           "Cost and analysis",
-          "Performance"
+          "Performance",
+          "Access control"
         ]
       }
     ]

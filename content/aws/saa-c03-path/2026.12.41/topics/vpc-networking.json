@@ -45,7 +45,11 @@
       },
       {
         "title": "2. Ways out to the internet",
-        "body": "Servers without public addresses still need updates and outside services. A NAT gateway lets them start connections outward while nobody outside can start one inward.\n\n- **IPv4 outbound from private subnets**: **NAT gateway** (hourly and per GB)\n- **IPv6 outbound only**: **egress-only internet gateway** (free)\n- **IPv6-only host calling IPv4**: **DNS64 + NAT64** on a NAT gateway\n- **port forwarding**: **NAT instance** built from your own Amazon Linux AMI\n\n- A **zonal NAT gateway** is needed per AZ for resilience; a **regional** one spans AZs (AWS now suggests it) but does no private NAT.\n- A **private** NAT gateway connects overlapping ranges (zonal only).\n- Each NAT IPv4 address handles about 55,000 connections to one destination; add addresses or gateways.\n- A NAT gateway **can** be reached from on premises through a **transit gateway**, but not through peering or a virtual private gateway."
+        "body": "Servers without public addresses still need updates and outside services. A NAT gateway lets them start connections outward while nobody outside can start one inward.\n\n- **IPv4 outbound from private subnets**: **NAT gateway** (hourly and per GB)\n- **IPv6 outbound only**: **egress-only internet gateway** (free)\n- **IPv6-only host calling IPv4**: **DNS64 + NAT64** on a NAT gateway\n- **port forwarding**: **NAT instance** built from your own Amazon Linux AMI\n\n- A **zonal NAT gateway** is needed per AZ for resilience; a **regional** one spans AZs (AWS now suggests it) but does no private NAT.\n- A **private** NAT gateway connects overlapping ranges (zonal only).\n- Each NAT IPv4 address handles about 55,000 connections to one destination; add addresses or gateways.\n- A NAT gateway **can** be reached from on premises through a **transit gateway**, but not through peering or a virtual private gateway.",
+        "areas": [
+          "Network cost",
+          "Addressing and routing"
+        ]
       },
       {
         "title": "3. Filtering traffic",
@@ -60,7 +64,9 @@
         "body": "Without an endpoint, a private server reaches S3 through the NAT gateway, over public addresses, and you pay for it. An endpoint keeps that traffic inside AWS.\n\n- **Gateway endpoint:** **S3 and DynamoDB** only, free, route-table target; cannot be used from on premises or through peering.\n- **Interface endpoint:** private IPs in your subnets; hourly per AZ and per GB; reachable from on premises. Private DNS needs **enableDnsSupport and enableDnsHostnames**.\n- **Endpoint policy:** limits what can be reached through it (for example only your buckets).\n- **PrivateLink:** publish **one service** behind a Network or Gateway Load Balancer, even between overlapping ranges; newer **resource endpoints** reach one database. **Proxy protocol** passes consumer addresses.\n- **Session Manager** gives shell access with no inbound ports; EC2 Instance Connect Endpoint is for management, not bulk data.",
         "diagram": "gateway-endpoint-vs-nat",
         "areas": [
-          "Private access"
+          "Private access",
+          "VPC connectivity",
+          "Visibility"
         ]
       },
       {
@@ -68,7 +74,9 @@
         "body": "Choose by scale and by what you want to share. Two networks: peer them. Dozens: use a hub. Only one service: publish just that service, not the whole network.\n\n- **Peering**: a few VPCs, cheapest; **not transitive**; no overlapping CIDR\n- **Transit Gateway**: Regional hub for many VPCs and sites; route tables isolate groups; multicast over VPC attachments\n- **VPC sharing**: one VPC, accounts of the organization launch in its subnets\n- **PrivateLink**: expose a single service\n\n- Transit gateways peer (also across Regions) using **static routes** and can be shared with Resource Access Manager.\n- **Appliance mode** keeps both directions of a flow in one AZ through stateful firewalls.",
         "diagram": "clf-vpc-links",
         "areas": [
-          "VPC connectivity"
+          "VPC connectivity",
+          "Network cost",
+          "Addressing and routing"
         ]
       },
       {
@@ -76,7 +84,8 @@
         "body": "There are two roads from your office to AWS. A VPN is quick to set up and rides the public internet; Direct Connect is a private line that takes longer to order but is steady. Many companies run a line with a VPN as backup.\n\n- **Site-to-Site VPN:** IPsec over the internet, quick, per connection-hour; each tunnel 1.25 Gbps (up to 5 Gbps large tunnels on Transit Gateway); **ECMP** adds tunnels. **CloudHub** links branches through one virtual private gateway.\n- **Direct Connect:** dedicated line; port-hours plus per-GB **out** (in is free). **Not encrypted by default:** run a VPN over it, or **MACsec** on dedicated 10/100/400 Gbps.\n- Order: request port, AWS provisions, LOA-CFA orders the cross connect, create a virtual interface.\n- **Private VIF:** VPC private IPs. **Public VIF:** AWS public services. **Transit VIF:** transit gateways.\n- **Direct Connect gateway:** one connection to VPCs in several Regions.\n- Backup: a VPN is cheap; for resiliency use more than one location.\n- **Hybrid DNS:** Route 53 VPC Resolver **inbound** endpoints (queries into AWS) and **outbound** endpoints with rules.",
         "diagram": "saa-hybrid-resiliency",
         "areas": [
-          "Hybrid connectivity"
+          "Hybrid connectivity",
+          "Network cost"
         ]
       },
       {

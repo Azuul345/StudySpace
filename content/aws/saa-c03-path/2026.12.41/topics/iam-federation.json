@@ -57,7 +57,8 @@
         "body": "Picture a locked room with two kinds of rule. Some rules hand you a key, and others only say how far any key may reach. So a limit that says \"S3 is fine\" still gives you nothing until a policy actually grants S3. When a question asks why access fails, look for a deny first, then a ceiling, then a missing grant.\n\nOnly **identity-based** and **resource-based** policies grant. Everything else is a ceiling, and an **explicit deny** always wins.\n\n- **Permissions boundary**: one user or role; effective rights = overlap with its identity policy\n- **Service control policy (SCP)**: all principals in member accounts, root included\n- **Resource control policy (RCP)**: what can be done to resources, even by outsiders\n- **Session policy**: narrows one session; never adds\n\n- SCPs do **not** affect the management account or service-linked roles (keep workloads out of it). A deny anywhere above blocks; exempt a break-glass role with a condition on `aws:PrincipalArn`.\n- **Delegated role creation:** allow `iam:CreateRole` only with a required boundary (`iam:PermissionsBoundary`). A boundary cannot be put on a group.\n- **Allow list on an OU:** create the SCP, attach it, then detach **FullAWSAccess**, then test.",
         "diagram": "saa-permission-layers",
         "areas": [
-          "Policies and limits"
+          "Policies and limits",
+          "Credentials and auditing"
         ]
       },
       {

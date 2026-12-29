@@ -43,21 +43,25 @@
         "body": "A database model is a way of organising data, so the question is **how will you look things up?**\n\n- **Relational** (RDS, Aurora): tables of rows and columns, linked by keys, queried with SQL. A *primary key* identifies a row, a *foreign key* points to a row in another table, a *transaction* is changes that succeed or fail together. Pick it for queries that combine linked tables, such as orders, members and payments.\n- **Key-value** (DynamoDB): fetch an item by its key, grows by spreading data across more servers, fields may differ between records.\n- **Document** (DocumentDB): nested JSON-like records such as catalogues and profiles.\n- **Graph** (Neptune): *nodes* (things) joined by *edges* (relationships). Friend suggestions, fraud rings, anything that follows connections many steps.\n- **In-memory** (ElastiCache): popular results held in memory.",
         "diagram": "clf-db-choose-type",
         "areas": [
-          "Document and graph"
+          "Document and graph",
+          "DynamoDB and NoSQL",
+          "Relational: RDS and Aurora"
         ]
       },
       {
         "title": "2. Who runs the server",
         "body": "You can install a database yourself on a virtual server, or let AWS run it. Less control means less work.\n\n- **On EC2:** you choose and patch the operating system, back up and design high availability. AWS only looks after hardware, power and network.\n- **Amazon RDS:** AWS patches and backs up; you have **no access to the host**. Engines: **Db2, MariaDB, SQL Server, MySQL, Oracle, PostgreSQL**. The default choice for most relational work.\n- **RDS Custom:** automation **plus host access**, for software that needs operating system changes. What you change, you maintain.\n- **DynamoDB:** serverless, no servers or maintenance windows.\n\nWith any managed database you still **design the data, tune queries, choose the instance class and control access**.",
         "areas": [
-          "Managed and self-managed"
+          "Managed and self-managed",
+          "Relational: RDS and Aurora"
         ]
       },
       {
         "title": "3. RDS and Aurora",
         "body": "**Amazon Aurora** is AWS's own engine, compatible with MySQL and PostgreSQL. Its storage (the *cluster volume*) is shared by all instances, copied across **three Availability Zones** and grows by itself. **Aurora Replicas** read from that volume, can sit in other zones, and one is **promoted automatically** if the writer fails.\n\n**Aurora Serverless** scales capacity between a **minimum and maximum** you set, even mid-transaction, and can be mixed with provisioned instances. Good for unpredictable, spiky or rarely used systems. With a minimum of **zero** it can pause when nobody is connected (no instance charge; storage still billed), but the next connection waits while it resumes. An open connection or an RDS Proxy stops it pausing. Steady load: use provisioned.\n\n**RDS Proxy** sits between app and database and **pools connections**: useful when many short-lived functions connect, and it keeps the same endpoint through a failover. It can require IAM authentication. Usually no code change.",
         "areas": [
-          "Relational: RDS and Aurora"
+          "Relational: RDS and Aurora",
+          "Availability and read scaling"
         ]
       },
       {
@@ -81,7 +85,8 @@
         "body": "**DynamoDB** is serverless. Each item has a **primary key**; other attributes can differ. Data is copied across three zones. **No JOIN.** Supports **ACID transactions** across tables. Encrypted at rest by default; access controlled with **IAM** (no database passwords).\n\n**Reads** are *eventually consistent* by default; ask for a **strongly consistent** read to see the latest write (global secondary indexes only do eventual).\n\n**Capacity modes**\n\n- **On-demand** (default, recommended): pay per request, nothing to plan. Unpredictable or viral traffic.\n- **Provisioned:** you set capacity and pay for it used or not. Steady, forecastable traffic. **Auto scaling** follows a daily pattern within limits.\n\n**Features:** *global secondary index* (another way to query), *point-in-time recovery* (rewind), *DAX* (memory cache), *global tables* (write in several Regions).\n\n**Amazon Keyspaces** is serverless and **Apache Cassandra** compatible: same code and drivers, three copies across zones, on-demand or provisioned, no joins.",
         "diagram": "dynamodb-capacity-modes",
         "areas": [
-          "DynamoDB and NoSQL"
+          "DynamoDB and NoSQL",
+          "Access and encryption"
         ]
       },
       {

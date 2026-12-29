@@ -48,7 +48,8 @@
         "body": "A routing policy decides which answer a user gets for the same name. Read the question for the goal: share traffic, go fastest, obey a country rule or fail over.\n\n- **Simple**: one record, no health checks\n- **Weighted**: shares you choose (weight 0 used only if all others fail)\n- **Latency**: fastest Region\n- **Geolocation**: where the user is (smallest area wins; add a default)\n- **Geoproximity**: distance plus **bias**: positive grows the area\n- **IP-based**: client CIDR blocks (not private zones)\n- **Failover**: primary, else secondary (active-passive)\n- **Multivalue**: up to eight healthy records at random\n\nGeoproximity no longer needs Traffic Flow (only its maps do).",
         "diagram": "saa-dns-routing-choice",
         "areas": [
-          "Routing policies"
+          "Routing policies",
+          "Health checks and failover"
         ]
       },
       {
@@ -63,7 +64,9 @@
         "body": "CloudFront keeps copies close to viewers and fetches from your origin only on a miss. Then close the back door, so nobody can skip CloudFront and reach the origin directly.\n\n- **S3:** **origin access control (OAC)** plus a bucket policy (OAI is legacy); not the website endpoint.\n- **Private load balancer or instance:** **VPC origins**.\n- **Public load balancer:** allow only the CloudFront **prefix list** and require a secret header.\n- **Origin group:** backup origin, only for GET, HEAD, OPTIONS. **Origin Shield:** extra cache layer. **Behaviors:** settings per path.",
         "diagram": "cloudfront-edge-caching",
         "areas": [
-          "CloudFront origins"
+          "CloudFront origins",
+          "Health checks and failover",
+          "Access and edge code"
         ]
       },
       {

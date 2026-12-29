@@ -55,7 +55,10 @@
         "title": "3. Aurora",
         "body": "Aurora separates storage from the database servers. The data is shared, so adding a reader or failing over is quick, with no copying first.\n\nStorage is kept in **three zones**, one writer, up to **15 replicas**, failover usually under 60 s.\n\n- **Endpoints:** *cluster* follows the writer; *reader* balances replicas; *custom* targets chosen instances; *instance* targets one.\n- **Promotion:** lowest **tier** number first (0 is highest), then largest.\n- **Aurora serverless** scales 0 to 384 ACUs. Readers in tiers 0 and 1 scale with the writer. A small minimum avoids the roughly 15 s resume from zero.\n- **Aurora Auto Scaling** adds replicas; send reads to the reader endpoint.\n- **Global Database:** read-only clusters in other Regions, lag typically under a second. **Switchover** for planned moves, **failover** for outages.\n- Extras: zero-ETL to Redshift, machine learning from SQL, parallel query, write forwarding, **cloning** (copy-on-write).",
         "areas": [
-          "Aurora"
+          "Aurora",
+          "Cost",
+          "Availability",
+          "Connections and reads"
         ]
       },
       {
@@ -76,7 +79,8 @@
         "title": "6. Connections, reads and monitoring",
         "body": "A slow database usually has too many connections, too many repeated reads or a heavy query. Each has a different fix, so look before you change.\n\n- **Read replicas** take read queries; a **cache** answers repeated ones.\n- **RDS Proxy** pools connections and shortens failover reconnects (Multi-AZ cluster often under 35 s).\n- **CloudWatch Database Insights** replaced Performance Insights (ended July 31, 2026). Enhanced Monitoring shows the operating system.\n- **Upgrades:** rehearse with **blue/green**; old versions cost **Extended Support**.\n- **Storage:** gp3 has a 12,000 IOPS baseline from 400 GiB (PostgreSQL). Autoscaling stops at your maximum, triggers on low free space, and is limited in how often it changes.\n- **Autoscaling rule:** storage optimization must have finished, with fewer than four changes in 24 hours (older answer: wait six hours).",
         "areas": [
-          "Connections and reads"
+          "Connections and reads",
+          "Cost"
         ]
       },
       {
@@ -84,7 +88,8 @@
         "body": "A cache keeps hot answers in memory so the database is not asked again. The hard part is staleness: decide how old an answer may be.\n\n- **Valkey / Redis OSS**: replicas, failover, sorted sets (leaderboards), Global Datastore (node-based)\n- **Memcached**: simple, multithreaded, no replication\n- **MemoryDB**: durable database with a Redis-style API, not a cache\n\n- **ElastiCache Serverless** is recommended for most workloads.\n- **Lazy loading:** fill on a miss (only what is used, can be stale). **Write-through:** update on every write (fresh). **TTL:** expire old items.\n- Session store that survives failure: replica plus Multi-AZ.\n- **Append-only file (AOF)** persistence is what older material names; ElastiCache dropped it. Use **MemoryDB**, or durability on node-based Valkey 9.0 or later.",
         "diagram": "cache-and-read-replicas",
         "areas": [
-          "Caching"
+          "Caching",
+          "Availability"
         ]
       },
       {
