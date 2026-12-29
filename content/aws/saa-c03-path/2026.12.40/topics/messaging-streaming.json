@@ -39,38 +39,38 @@
     "sections": [
       {
         "title": "1. Which messaging service",
-        "body": "- **SQS**: consumers fetch, then delete\n- **SNS**: pushed to every subscriber\n- **EventBridge**: rules match content and pick targets\n- **Kinesis Data Streams**: ordered records, readable again\n- **Amazon MQ**: existing broker protocols",
+        "body": "Messaging lets one part of a system carry on when another is slow or down. The choice depends on who should receive each item and whether it must be readable again.\n\n- **SQS**: consumers fetch, then delete\n- **SNS**: pushed to every subscriber\n- **EventBridge**: rules match content and pick targets\n- **Kinesis Data Streams**: ordered records, readable again\n- **Amazon MQ**: existing broker protocols",
         "diagram": "clf-queue-topic-bus"
       },
       {
         "title": "2. SQS queues",
-        "body": "- **Standard:** at least once, best-effort order. **FIFO:** order per **message group**, deduplication of retried sends for 5 minutes. One group is handled one message at a time; other groups carry on.\n- **High throughput FIFO** goes far above the older 300 (3,000 batched) per second.\n- **Fair queues:** set a group ID on a standard queue so one tenant cannot starve others.\n- **Visibility timeout:** 30 s default, 12 h max. **Long polling:** up to 20 s.\n- **Delay queue** holds all new messages; a **message timer** holds one (up to 15 minutes).\n- Messages up to 1 MiB.\n- **Access policy:** allow `sns.amazonaws.com` to SendMessage with `aws:SourceArn`; cross-account needs queue policy **and** identity policy.",
+        "body": "A queue holds work until a worker takes it. The message is hidden while being worked on and deleted when done; if the worker dies, it reappears.\n\n- **Standard:** at least once, best-effort order. **FIFO:** order per **message group**, deduplication of retried sends for 5 minutes. One group is handled one message at a time; other groups carry on.\n- **High throughput FIFO** goes far above the older 300 (3,000 batched) per second.\n- **Fair queues:** set a group ID on a standard queue so one tenant cannot starve others.\n- **Visibility timeout:** 30 s default, 12 h max. **Long polling:** up to 20 s.\n- **Delay queue** holds all new messages; a **message timer** holds one (up to 15 minutes).\n- Messages up to 1 MiB.\n- **Access policy:** allow `sns.amazonaws.com` to SendMessage with `aws:SourceArn`; cross-account needs queue policy **and** identity policy.",
         "diagram": "sqs-decoupling"
       },
       {
         "title": "3. Failures and Lambda",
-        "body": "- After **maxReceiveCount** a message moves to a **dead-letter queue**. Give the DLQ **longer retention** than the source; **redrive** sends messages back.\n- Lambda: visibility timeout at least **six times** the function timeout; **ReportBatchItemFailures** returns only failed messages; **maximum concurrency** on the event source caps one queue.\n- Lambda polls SQS and Kinesis."
+        "body": "Something will eventually fail to process. Plan where it goes, so one bad message does not loop forever.\n\n- After **maxReceiveCount** a message moves to a **dead-letter queue**. Give the DLQ **longer retention** than the source; **redrive** sends messages back.\n- Lambda: visibility timeout at least **six times** the function timeout; **ReportBatchItemFailures** returns only failed messages; **maximum concurrency** on the event source caps one queue.\n- Lambda polls SQS and Kinesis."
       },
       {
         "title": "4. SNS",
-        "body": "- Fan out to queues; **filter policies** choose messages; **raw message delivery** removes the JSON envelope.\n- Messages 256 KiB, up to 1 MiB with **MaximumMessageSize**.\n- **FIFO topics** keep order with FIFO queues (not HTTPS).\n- HTTPS retries stop within an hour: for long outages, subscribe a **queue** and forward."
+        "body": "SNS is a megaphone: one publish, many receivers. Pair it with queues so a receiver that is down does not miss anything.\n\n- Fan out to queues; **filter policies** choose messages; **raw message delivery** removes the JSON envelope.\n- Messages 256 KiB, up to 1 MiB with **MaximumMessageSize**.\n- **FIFO topics** keep order with FIFO queues (not HTTPS).\n- HTTPS retries stop within an hour: for long outages, subscribe a **queue** and forward."
       },
       {
         "title": "5. EventBridge",
-        "body": "- Rules match content and can **transform** the input. New applications: the **Custom Event Bus** with subscribers (older rule bus: Classic).\n- **Pipes:** one source to one target, with enrichment (such as a DynamoDB stream).\n- **Scheduler:** runs tasks at set times."
+        "body": "EventBridge is a sorting office: it looks inside each event and forwards it to the right places.\n\n- Rules match content and can **transform** the input. New applications: the **Custom Event Bus** with subscribers (older rule bus: Classic).\n- **Pipes:** one source to one target, with enrichment (such as a DynamoDB stream).\n- **Scheduler:** runs tasks at set times."
       },
       {
         "title": "6. Kinesis Data Streams",
-        "body": "- **Shard:** 1 MB/s or 1,000 records/s in, 2 MB/s out. Size shards for both limits.\n- **Partition key** picks the shard: use many values; order per key.\n- Retention **24 h to 365 days**, enabling replay.\n- **Modes:** Provisioned, On-demand Standard, On-demand Advantage (account-wide, 50 enhanced fan-out consumers; otherwise 20).\n- **Enhanced fan-out:** each consumer gets 2 MB/s per shard. **ParallelizationFactor:** up to 10 batches per shard in Lambda.\n- On-demand streams now offer **queue consumers** (older answer: use SQS).\n- Private access: **interface endpoint** with endpoint policy; encryption covers data written afterwards.",
+        "body": "A stream is a log that several readers go through at their own pace. Order is kept inside a shard, and records stay after being read.\n\n- **Shard:** 1 MB/s or 1,000 records/s in, 2 MB/s out. Size shards for both limits.\n- **Partition key** picks the shard: use many values; order per key.\n- Retention **24 h to 365 days**, enabling replay.\n- **Modes:** Provisioned, On-demand Standard, On-demand Advantage (account-wide, 50 enhanced fan-out consumers; otherwise 20).\n- **Enhanced fan-out:** each consumer gets 2 MB/s per shard. **ParallelizationFactor:** up to 10 batches per shard in Lambda.\n- On-demand streams now offer **queue consumers** (older answer: use SQS).\n- Private access: **interface endpoint** with endpoint policy; encryption covers data written afterwards.",
         "diagram": "streaming-ingestion-pipeline"
       },
       {
         "title": "7. Firehose and analytics",
-        "body": "- **Firehose** buffers by size or time (raise both for bigger files), delivers to S3, Redshift and more with no consumer code; Lambda transforms; converts **JSON to Parquet or ORC** (turn CSV into JSON first).\n- **Managed Service for Apache Flink:** windowed analytics in Java, Python or SQL (replaces Kinesis Data Analytics SQL).\n- **MSK:** managed Kafka for existing Kafka clients."
+        "body": "Often you only need to load the stream somewhere. Firehose does that with no code; Flink is for calculating while the data flows.\n\n- **Firehose** buffers by size or time (raise both for bigger files), delivers to S3, Redshift and more with no consumer code; Lambda transforms; converts **JSON to Parquet or ORC** (turn CSV into JSON first).\n- **Managed Service for Apache Flink:** windowed analytics in Java, Python or SQL (replaces Kinesis Data Analytics SQL).\n- **MSK:** managed Kafka for existing Kafka clients."
       },
       {
         "title": "8. Amazon MQ",
-        "body": "Managed **ActiveMQ** or **RabbitMQ** so existing broker code moves unchanged (OpenWire: ActiveMQ; AMQP 0-9-1: RabbitMQ).\n\n- ActiveMQ HA: **active/standby** across two AZs on **EFS**; authenticate with its users or **LDAP**.\n- RabbitMQ HA: **three-node cluster**.\n- New work with no protocol to keep: **SQS**. Long workflows: **Step Functions** (Standard up to a year, Express up to 5 minutes)."
+        "body": "Use this when an application already speaks a broker protocol and you do not want to rewrite it.\n\nManaged **ActiveMQ** or **RabbitMQ** so existing broker code moves unchanged (OpenWire: ActiveMQ; AMQP 0-9-1: RabbitMQ).\n\n- ActiveMQ HA: **active/standby** across two AZs on **EFS**; authenticate with its users or **LDAP**.\n- RabbitMQ HA: **three-node cluster**.\n- New work with no protocol to keep: **SQS**. Long workflows: **Step Functions** (Standard up to a year, Express up to 5 minutes)."
       }
     ]
   },
