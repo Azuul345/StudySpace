@@ -37,34 +37,55 @@
     "sections": [
       {
         "title": "1. The Cloud Adoption Framework",
-        "body": "A move to the cloud is more than copying servers. **AWS CAF** is guidance (not a tool that moves anything) for finding and ranking opportunities, judging and improving cloud readiness, and evolving a roadmap.\n\n- **Business**: cloud spending tied to business results\n- **People**: culture, leadership, organization, workforce\n- **Governance**: coordinating initiatives, limiting risk; finance chiefs\n- **Platform**: hybrid cloud foundation, data architecture, modernizing applications; architects, engineers\n- **Security**: confidentiality, integrity, availability; compliance and audit leaders\n- **Operations**: delivering services as the business needs; IT service managers, reliability engineers\n\n- **Phases** (iterative): **Envision** (find opportunities), **Align** (find gaps across the perspectives), **Launch** (pilots in production), **Scale** (expand them).\n- **Transformation domains:** technology, process, organization, product."
+        "body": "A move to the cloud is more than copying servers. **AWS CAF** is guidance (not a tool that moves anything) for finding and ranking opportunities, judging and improving cloud readiness, and evolving a roadmap.\n\n- **Business**: cloud spending tied to business results\n- **People**: culture, leadership, organization, workforce\n- **Governance**: coordinating initiatives, limiting risk; finance chiefs\n- **Platform**: hybrid cloud foundation, data architecture, modernizing applications; architects, engineers\n- **Security**: confidentiality, integrity, availability; compliance and audit leaders\n- **Operations**: delivering services as the business needs; IT service managers, reliability engineers\n\n- **Phases** (iterative): **Envision** (find opportunities), **Align** (find gaps across the perspectives), **Launch** (pilots in production), **Scale** (expand them).\n- **Transformation domains:** technology, process, organization, product.",
+        "areas": [
+          "Cloud adoption framework"
+        ]
       },
       {
         "title": "2. The 7 Rs: what happens to each application",
         "body": "- **Retire**: meaning: shut down or archive; example or signal: nobody needs it; under 5% CPU and memory (\"zombie\"), 5 to 20% is \"idle\"; no inbound connection for 90 days; unsupported software\n- **Retain**: meaning: leave it for now; example or signal: data residency rules, recently upgraded, special hardware, not yet assessed\n- **Rehost**: meaning: lift and shift, no changes; example or signal: servers to EC2, fast, at scale; optimize later\n- **Relocate**: meaning: move to the cloud version of the same platform, or between VPCs, Regions, accounts; example or signal: no new hardware, no rewrite, same operations; the fastest way\n- **Repurchase**: meaning: switch product; example or signal: replace your tool with SaaS; needs training, data migration, sign-in setup\n- **Replatform**: meaning: move and optimize a bit; example or signal: SQL Server to Amazon RDS; Windows to Linux\n- **Refactor**: meaning: redesign; example or signal: monolith that cannot scale, unmaintainable code, very low test coverage\n\nIn **large** migrations AWS advises against refactoring during the move: rehost, replatform, relocate and retire, then modernize.",
-        "diagram": "clf-migration-strategies"
+        "diagram": "clf-migration-strategies",
+        "areas": [
+          "Migration strategies"
+        ]
       },
       {
         "title": "3. Planning and discovery",
-        "body": "Big migrations run in three phases: **assess** (readiness, business case), **mobilize** (landing zone, skills, a first few applications) and **migrate at scale**. Start planning early: hardware refreshes, expiring leases and an overloaded team add pressure.\n\n- **Migration Evaluator:** builds the cost case from your inventory, with a collector on one Windows VM (no agents) or uploaded exports. Quick Insights projects re-hosting cost; on request, a fuller **Business Case** adds licensing analysis.\n- **AWS Transform:** an agentic service that discovers, plans and moves: groups applications into waves by dependencies, sets up the landing zone and network, rehosts, and modernizes mainframe and .NET. People approve critical steps.\n- **Migration Hub** is closed to new customers (AWS points to AWS Transform).\n\nAWS service lifecycle: **maintenance** (no new customers), **sunset** (end date set), **full shutdown** (gone)."
+        "body": "Big migrations run in three phases: **assess** (readiness, business case), **mobilize** (landing zone, skills, a first few applications) and **migrate at scale**. Start planning early: hardware refreshes, expiring leases and an overloaded team add pressure.\n\n- **Migration Evaluator:** builds the cost case from your inventory, with a collector on one Windows VM (no agents) or uploaded exports. Quick Insights projects re-hosting cost; on request, a fuller **Business Case** adds licensing analysis.\n- **AWS Transform:** an agentic service that discovers, plans and moves: groups applications into waves by dependencies, sets up the landing zone and network, rehosts, and modernizes mainframe and .NET. People approve critical steps.\n- **Migration Hub** is closed to new customers (AWS points to AWS Transform).\n\nAWS service lifecycle: **maintenance** (no new customers), **sunset** (end date set), **full shutdown** (gone).",
+        "areas": [
+          "Planning and discovery"
+        ]
       },
       {
         "title": "4. Moving whole servers",
         "body": "**AWS Transform MGN** (formerly Application Migration Service) rehosts physical, virtual and cloud servers, keeping them running meanwhile.\n\n1. **Initialize** the target Region.\n2. An agent copies the disks **block by block** (initial sync), then ships changes to a **replication server** in your staging area.\n3. **Test** instances are launched and checked.\n4. **Cutover** instance is launched.\n5. **Finalize** stops replication and removes its resources; **archive** tidies the list.\n\nData is encrypted with TLS, stays in your VPC and can use VPN or Direct Connect. Servers can be grouped into **waves**. Test and cutover instances are billed.\n\nIt moves **servers**, not just files or database rows.",
-        "diagram": "clf-migration-tools"
+        "diagram": "clf-migration-tools",
+        "areas": [
+          "Moving servers"
+        ]
       },
       {
         "title": "5. Moving databases",
         "body": "**AWS DMS** moves data while the source stays in use. At least one end must be on AWS. Targets include RDS, Aurora, DynamoDB, Kafka and more.\n\n- **Full load**: nothing changes during the copy\n- **Full load + CDC**: copy, then keep applying changes until the switch\n- **CDC only**: data already loaded, only changes left\n\n- **CDC** (change data capture) reads the source's transaction logs; Oracle needs **supplemental logging**.\n- Also validates data, masks columns, consolidates databases and feeds data lakes. Views move only with full load.\n- The **replication instance** can be Multi-AZ (a standby); **DMS Serverless** sizes itself.\n\n**Different engines** (heterogeneous, such as SQL Server to Aurora MySQL): first convert the schema and stored code with **DMS Schema Conversion** (web, assessment report, optional generative AI). SQL inside Java, C++ or C# programs needs the downloadable **AWS SCT**. **Same engine family:** homogeneous data migrations use native tools, serverless.",
-        "diagram": "clf-database-migration"
+        "diagram": "clf-database-migration",
+        "areas": [
+          "Moving databases"
+        ]
       },
       {
         "title": "6. Moving files online",
-        "body": "- **AWS DataSync:** copies files and objects from NFS, SMB, HDFS, object storage and other clouds to AWS. Scheduled incremental runs, verification, include and exclude filters, bandwidth limits, compression, VPC endpoints. Writes straight to any S3 class, including Glacier. An agent is needed for on-premises storage, not between AWS services in one account. **Not for database tables.**\n- **AWS Transfer Family:** managed **SFTP, FTPS, FTP, AS2** and browser access into **S3 or EFS**. Partners keep their programs. FTP is unencrypted, so only inside a VPC. **AS2** is for business-to-business exchange. Fixed addresses: VPC endpoint with Elastic IPs. **SFTP connectors** go out and fetch from someone else's SFTP server.\n- **S3 Transfer Acceleration:** faster long-distance uploads to a bucket through edge locations."
+        "body": "- **AWS DataSync:** copies files and objects from NFS, SMB, HDFS, object storage and other clouds to AWS. Scheduled incremental runs, verification, include and exclude filters, bandwidth limits, compression, VPC endpoints. Writes straight to any S3 class, including Glacier. An agent is needed for on-premises storage, not between AWS services in one account. **Not for database tables.**\n- **AWS Transfer Family:** managed **SFTP, FTPS, FTP, AS2** and browser access into **S3 or EFS**. Partners keep their programs. FTP is unencrypted, so only inside a VPC. **AS2** is for business-to-business exchange. Fixed addresses: VPC endpoint with Elastic IPs. Users can be managed by the service itself, checked against **Microsoft Active Directory**, or checked by your own identity provider. **SFTP connectors** go out and fetch from someone else's SFTP server.\n- **S3 Transfer Acceleration:** faster long-distance uploads to a bucket through edge locations.",
+        "areas": [
+          "Online data transfer"
+        ]
       },
       {
         "title": "7. Moving data physically, and choosing",
-        "body": "Move data physically only when it is **one-off, unchanging**, and the network is too slow.\n\nEstimate the network time: total bytes divided by line speed times the share you can use.\n\n- **AWS Data Transfer Terminal:** bring your own devices to an AWS site. For **Enterprise Support** customers.\n- **Snowball Edge** is closed to new customers; AWS points to DataSync (online) or Outposts (compute on your site).\n- Rule of thumb: below 10 Mbps and 500 GB use ordinary unmanaged tools; above, use a managed transfer service."
+        "body": "Move data physically only when it is **one-off, unchanging**, and the network is too slow.\n\nEstimate the network time: total bytes divided by line speed times the share you can use.\n\n- **AWS Data Transfer Terminal:** bring your own devices to an AWS site. For **Enterprise Support** customers.\n- **Snowball Edge** is closed to new customers; AWS points to DataSync (online) or Outposts (compute on your site).\n- Rule of thumb: below 10 Mbps and 500 GB use ordinary unmanaged tools; above, use a managed transfer service.",
+        "areas": [
+          "Offline data transfer"
+        ]
       }
     ]
   },

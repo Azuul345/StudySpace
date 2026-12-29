@@ -6,6 +6,7 @@ import { ApiError, completePart, getPath, type PathData, type PathStep } from '.
 import { Async } from '../components/Async'
 import { useLoad } from '../components/useLoad'
 import { NameIt } from '../modes/NameIt'
+import { AreaTable } from '../path/AreaTable'
 import { Check } from '../path/Check'
 import { DecisionCard } from '../path/DecisionCard'
 import { StepSummary } from '../path/StepSummary'
@@ -237,6 +238,12 @@ export function PathPage() {
                       })}
                     </ul>
                     {other && <p className="muted">Other questions: {other.correct} / {other.total} correct</p>}
+                    {step.parts.length > 1 && step.areas?.some((a) => a.answered > 0) && (
+                      <details className="step-areas">
+                        <summary>Areas to review</summary>
+                        <AreaTable examCode={code} stepId={step.id} passMark={step.passMarkPercent} areas={step.areas} />
+                      </details>
+                    )}
                   </div>
                 </article>
                 )

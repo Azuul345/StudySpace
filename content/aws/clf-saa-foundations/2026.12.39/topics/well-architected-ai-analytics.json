@@ -39,38 +39,62 @@
       {
         "title": "1. The six pillars",
         "body": "The **Well-Architected Framework** is a way to judge a design. Each pillar has an aim and design principles.\n\n- **Operational excellence**: aim: run, observe and improve; ship quickly and safely; design principles to recognise: small reversible changes, observability, refine procedures, continuous integration and delivery\n- **Security**: aim: protect data and systems; design principles to recognise: strong identity foundation, traceability, security at all layers\n- **Reliability**: aim: work correctly when expected, recover; design principles to recognise: automatic recovery, tested recovery and backups, scale horizontally, manage change by automation\n- **Performance efficiency**: aim: meet requirements with the right resources; design principles to recognise: experiment more often, go global in minutes, pick suitable data stores and caching\n- **Cost optimization**: aim: business value at the lowest suitable price; design principles to recognise: consumption model, cost allocation, compare outcome with cost\n- **Sustainability**: aim: less environmental impact, mainly energy; design principles to recognise: high utilization, efficient new hardware and software\n\n**General principles** cover the whole Framework, such as *drive architectures using data* and *stop guessing capacity needs*.\n\nPillars are traded off by business need, but **security and operational excellence are generally not traded away**. To pick a pillar, ask what the stated **aim** is: a smaller bill (cost), less energy (sustainability), faster pages (performance), surviving failure (reliability).",
-        "diagram": "clf-wa-pillars"
+        "diagram": "clf-wa-pillars",
+        "areas": [
+          "Well-Architected pillars"
+        ]
       },
       {
         "title": "2. Reviewing a design",
-        "body": "A review is a **conversation about decisions, not an audit**. In the free **AWS Well-Architected Tool** you answer the questions yourself; it does not inspect or change your resources.\n\n- **Workload:** the resources and code that together deliver business value, in one account or several.\n- **Lens:** a set of questions and best practices (you can write custom ones).\n- **High risk issue:** a choice that might significantly harm the business.\n- **Improvement plan:** suggested steps for the risks found.\n- **Milestone:** a frozen record of the workload at one point, to compare with later.\n- **Workload report:** a document to download and share.\n\nDeleting a workload removes its data, milestones and shares for good; your AWS resources are untouched."
+        "body": "A review is a **conversation about decisions, not an audit**. In the free **AWS Well-Architected Tool** you answer the questions yourself; it does not inspect or change your resources.\n\n- **Workload:** the resources and code that together deliver business value, in one account or several.\n- **Lens:** a set of questions and best practices (you can write custom ones).\n- **High risk issue:** a choice that might significantly harm the business.\n- **Improvement plan:** suggested steps for the risks found.\n- **Milestone:** a frozen record of the workload at one point, to compare with later.\n- **Workload report:** a document to download and share.\n\nDeleting a workload removes its data, milestones and shares for good; your AWS resources are untouched.",
+        "areas": [
+          "Reviewing a design"
+        ]
       },
       {
         "title": "3. Building, releasing and tracing apps",
-        "body": "The release chain: **CodePipeline** runs the stages (source, build, test, approval, deploy), **CodeBuild** compiles and tests with no build servers to manage, **CodeDeploy** installs the version on EC2 or on-premises servers. **X-Ray** traces requests through services and databases to show where time goes.\n\n- **Elastic Beanstalk:** upload a web app; it provisions compute, load balancing, scaling and health monitoring.\n- **Amplify:** build and host web and mobile apps (such as Next.js) with sign-in and data, no infrastructure; preview deployments and one-step rollback.\n- **API Gateway:** publish REST, HTTP and WebSocket APIs.\n- **AppSync:** serverless **GraphQL**: one endpoint over several data sources."
+        "body": "The release chain: **CodePipeline** runs the stages (source, build, test, approval, deploy), **CodeBuild** compiles and tests with no build servers to manage, **CodeDeploy** installs the version on EC2 or on-premises servers. **X-Ray** traces requests through services and databases to show where time goes.\n\n- **Elastic Beanstalk:** upload a web app; it provisions compute, load balancing, scaling and health monitoring.\n- **Amplify:** build and host web and mobile apps (such as Next.js) with sign-in and data, no infrastructure; preview deployments and one-step rollback.\n- **API Gateway:** publish REST, HTTP and WebSocket APIs.\n- **AppSync:** serverless **GraphQL**: one endpoint over several data sources.",
+        "areas": [
+          "Building and debugging apps"
+        ]
       },
       {
         "title": "4. Email, contact centers, desktops and devices",
-        "body": "- **Amazon SES:** send transactional and marketing email from your domain, and receive mail.\n- **Amazon Connect Customer** (formerly Amazon Connect): cloud contact center with voice, chat, routing and supervisor analytics.\n- **Amazon WorkSpaces:** cloud desktops (Windows or Linux), billed monthly or hourly; a Personal desktop stays assigned to one person.\n- **WorkSpaces Applications:** streams single programs to a browser or device; data is not stored there.\n- **WorkSpaces Secure Browser** is closed to new customers.\n- **AWS IoT Core:** connects devices, with an MQTT message broker. A **device shadow** holds device state while offline; **rules** filter messages and pass them on, for example to Lambda."
+        "body": "- **Amazon SES:** send transactional and marketing email from your domain, and receive mail.\n- **Amazon Connect Customer** (formerly Amazon Connect): cloud contact center with voice, chat, routing and supervisor analytics.\n- **Amazon WorkSpaces:** cloud desktops (Windows or Linux), billed monthly or hourly; a Personal desktop stays assigned to one person, who can reach it from many devices.\n- **WorkSpaces Applications:** streams single programs to a browser or device; data is not stored there. With a browser you manage yourself (such as Chrome), it is one alternative to Secure Browser.\n- **WorkSpaces Secure Browser** is closed to new customers.\n- **AWS IoT Core:** connects devices, with an MQTT message broker. A **device shadow** holds device state while offline; **rules** filter messages and pass them on, for example to Lambda.",
+        "areas": [
+          "Business and end-user services"
+        ]
       },
       {
         "title": "5. AI and machine learning words",
         "body": "**AI** is the wide field; **ML** is one part that learns patterns from past data; **deep learning** is the part of ML using many-layered neural networks (**PyTorch**, **TensorFlow**).\n\nA traditional model does one task. A **foundation model** is very large and general-purpose; a **large language model** is one kind. **Generative AI** creates new content. **Prompt engineering** improves answers by changing what you send.\n\nThree levels of choice:\n\n1. **Ready-made AI services:** pre-trained for one task.\n2. **Amazon Bedrock:** serverless access to foundation models from several companies through one API.\n3. **SageMaker AI:** build, train and host **your own** models. **JumpStart** is its catalog of pretrained models you can fine-tune.",
-        "diagram": "clf-ai-layers"
+        "diagram": "clf-ai-layers",
+        "areas": [
+          "AI and ML basics"
+        ]
       },
       {
         "title": "6. Generative AI: RAG, fine-tuning and tools",
-        "body": "- **RAG:** the model looks things up in a trusted source before answering. Fresh documents are usable quickly and can be cited; helps with training cut-offs and made-up or outdated answers.\n- **Fine-tuning:** changes the model's parameters with your data; good for a house style, takes hours to days, no source references.\n- **Guardrails** (Bedrock): filter harmful content and protect sensitive information going in and out.\n- **Knowledge Bases:** bring your data into answers. **AgentCore:** build and run AI agents.\n\nNewer names: capabilities of Q Business point to **AWS Quick**; Q Developer's IDE plugins are succeeded by **Kiro**; Kendra users are pointed to **Bedrock Knowledge Bases**."
+        "body": "- **RAG:** the model looks things up in a trusted source before answering. Fresh documents are usable quickly and can be cited; helps with training cut-offs and made-up or outdated answers.\n- **Fine-tuning:** changes the model's parameters with your data; good for a house style, takes hours to days, no source references.\n- **Guardrails** (Bedrock): filter harmful content and protect sensitive information going in and out.\n- **Knowledge Bases:** bring your data into answers. **AgentCore:** build and run AI agents.\n\nNewer names: capabilities of Q Business point to **AWS Quick**; Q Developer's IDE plugins are succeeded by **Kiro**; Kendra users are pointed to **Bedrock Knowledge Bases**.",
+        "areas": [
+          "Generative AI"
+        ]
       },
       {
         "title": "7. Ready-made AI services",
-        "body": "- **text to speech**: **Polly**\n- **speech to text**: **Transcribe**\n- **translate text**: **Translate**\n- **two-way chat or voice bot that collects details**: **Lex**\n- **sentiment, entities, key phrases in text**: **Comprehend**\n- **text, handwriting, forms, invoices from scans**: **Textract**\n- **objects, unsafe content, faces in pictures (Custom Labels for your own objects)**: **Rekognition**\n- **recommendations for each user**: **Personalize**\n\nThey arrive trained; you adjust inputs and settings but do not get the model. Chains work: *Transcribe, then Translate, for subtitles.*",
-        "diagram": "clf-ai-pick-service"
+        "body": "- **text to speech**: **Polly**\n- **speech to text**: **Transcribe**\n- **translate text**: **Translate**\n- **two-way chat or voice bot that collects details**: **Lex**\n- **sentiment, entities, key phrases in text**: **Comprehend**\n- **text, handwriting, forms, invoices from scans**: **Textract**\n- **objects, unsafe content, and faces in pictures, including comparing two faces (Custom Labels for your own objects)**: **Rekognition**\n- **recommendations for each user**: **Personalize**\n\nThey arrive trained; you adjust inputs and settings but do not get the model. Chains work: *Transcribe, then Translate, for subtitles.*",
+        "diagram": "clf-ai-pick-service",
+        "areas": [
+          "AI services"
+        ]
       },
       {
         "title": "8. Data analytics",
-        "body": "Data is **kept, moved, prepared, queried and shown**.\n\n- **Data lake** (S3): raw data of any kind, structure applied on reading. **Data warehouse:** curated data, schema designed first, fast reporting.\n- **Kinesis Data Streams:** keeps records so several consumers read independently and can **replay**. (SQS deletes each job after processing.)\n- **Amazon Data Firehose:** delivers streams to S3, Redshift and more with no consumer code; buffers and can transform; no replay.\n- **Glue:** serverless prepare and combine; a **crawler** discovers structure.\n- **Athena:** serverless SQL directly on S3; you pay by data scanned, so **compress and partition**.\n- **Redshift:** warehouse for complex joins; **Spectrum** queries S3 without loading.\n- **EMR:** Spark and Hadoop on EC2, EKS or serverless, with control over software.\n- **OpenSearch Service:** search and near-live log analytics, with its own dashboards and a serverless option.\n- **Quick Sight:** interactive business dashboards, embeddable; queries directly or imports into **SPICE** memory.",
-        "diagram": "clf-analytics-pipeline"
+        "body": "Data is **kept, moved, prepared, queried and shown**.\n\n- **Data lake** (S3): raw data of any kind, structure applied on reading, so you need not know the questions in advance. **Data warehouse:** curated data, schema designed first, fast reporting.\n- **Kinesis Data Streams:** keeps records so several consumers read independently and can **replay**. (SQS deletes each job after processing.)\n- **Amazon Data Firehose:** delivers streams to S3, Redshift and more with no consumer code; buffers and can transform; no replay.\n- **Glue:** serverless prepare and combine; a **crawler** discovers structure.\n- **Athena:** serverless SQL directly on S3; you pay by data scanned, so **compress and partition**.\n- **Redshift:** warehouse for complex joins; **Spectrum** queries S3 without loading.\n- **EMR:** Spark and Hadoop on EC2, EKS or serverless, with control over software.\n- **OpenSearch Service:** search and near-live log analytics, with its own dashboards and a serverless option.\n- **Quick Sight:** interactive business dashboards, embeddable; queries directly or imports into **SPICE** memory.",
+        "diagram": "clf-analytics-pipeline",
+        "areas": [
+          "Data analytics"
+        ]
       }
     ]
   },

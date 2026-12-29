@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as client from '../api/client'
 import { splitSummary, StepSummary } from './StepSummary'
@@ -25,7 +26,7 @@ const path = (topicIds: number[]): client.PathData => ({
 const setup = (lesson: Partial<client.Lesson> = {}, onComplete = vi.fn().mockResolvedValue(undefined)) => {
   vi.mocked(client.getPath).mockResolvedValue(path([7]))
   vi.mocked(client.getTopic).mockResolvedValue(topic(lesson))
-  render(<StepSummary examCode="CLF-SAA" stepId="step-1" part="summary" onComplete={onComplete} />)
+  render(<StepSummary examCode="CLF-SAA" stepId="step-1" part="summary" onComplete={onComplete} />, { wrapper: MemoryRouter })
   return onComplete
 }
 
@@ -96,7 +97,7 @@ describe('StepSummary', () => {
 
   it('says so when the step has no lesson', async () => {
     vi.mocked(client.getPath).mockResolvedValue(path([]))
-    render(<StepSummary examCode="CLF-SAA" stepId="step-1" part="summary" onComplete={vi.fn()} />)
+    render(<StepSummary examCode="CLF-SAA" stepId="step-1" part="summary" onComplete={vi.fn()} />, { wrapper: MemoryRouter })
     expect(await screen.findByText(/no summary/i)).toBeInTheDocument()
   })
 })

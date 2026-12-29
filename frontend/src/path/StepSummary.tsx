@@ -1,5 +1,6 @@
 import { expandAcronyms as x } from '../glossary/expand'
 import { useCallback, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { ApiError, getPath, getTopic, type Lesson, type TopicDetail } from '../api/client'
 import { Async } from '../components/Async'
 import { Chapters } from '../components/Chapters'
@@ -32,6 +33,7 @@ export function splitSummary(lesson: Pick<Lesson, 'summary' | 'simpleSummary' | 
 
 function TopicSummary({ topic }: { topic: TopicDetail }) {
   const [mode, setMode] = useStudyMode()
+  const area = useSearchParams()[0].get('area')
   const lesson = topic.lesson
   if (!lesson) return null
   const text = splitSummary(lesson)
@@ -42,7 +44,7 @@ function TopicSummary({ topic }: { topic: TopicDetail }) {
       {text.simple && <ModeSwitch mode={mode} onChange={setMode} />}
       <Markdown source={mode === 'simple' && text.simple ? text.simple : text.professional} />
       <Mnemonic text={text.mnemonic} />
-      <Chapters sections={lesson.sections} diagrams={lesson.diagrams} />
+      <Chapters sections={lesson.sections} diagrams={lesson.diagrams} focus={area} />
       {lesson.story && (
         <>
           <h3>Running example</h3>

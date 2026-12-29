@@ -40,33 +40,54 @@
       {
         "title": "1. Which kind of storage",
         "body": "Ask who needs to read it. One server wanting a disk points to block storage, many servers sharing files to a file system, and web-scale objects to S3.\n\n- **EBS:** network block volume for one instance (usually), in one AZ; persists.\n- **Instance store:** disks on the host, fastest, lost when the instance stops; for rebuildable data.\n- **EFS / FSx:** shared file systems.\n- **S3:** objects.",
-        "diagram": "clf-storage-types"
+        "diagram": "clf-storage-types",
+        "areas": [
+          "Instance store and sharing"
+        ]
       },
       {
         "title": "2. EBS volume types",
-        "body": "Volume types trade price for speed. Solid-state types suit many small random reads and writes; disk types suit long sequential reads.\n\n- **gp3**: general SSD; IOPS bought apart from size, up to 80,000 (older: 16,000, still on Outposts); 0.25 MiB/s per IOPS, max 2,000 MiB/s\n- **gp2**: older; 3 IOPS per GiB, 16,000 max\n- **io2**: sub-millisecond, 99.999% durability, up to 256,000 IOPS (io1: 64,000)\n- **st1**: cheap HDD for large sequential reads; cannot boot\n- **sc1**: cheapest, cold HDD; cannot boot\n\n- **Multi-AZ** volumes (gp3, io2) copy synchronously to a second zone. **Multi-Attach** (io1, io2) is same-AZ, needs a clustered file system, cannot boot.\n- Volumes cannot shrink; unattached volumes still bill."
+        "body": "Volume types trade price for speed. Solid-state types suit many small random reads and writes; disk types suit long sequential reads.\n\n- **gp3**: general SSD; IOPS bought apart from size, up to 80,000 (older: 16,000, still on Outposts); 0.25 MiB/s per IOPS, max 2,000 MiB/s\n- **gp2**: older; 3 IOPS per GiB, 16,000 max\n- **io2**: sub-millisecond, 99.999% durability, up to 256,000 IOPS (io1: 64,000)\n- **st1**: cheap HDD for large sequential reads; cannot boot\n- **sc1**: cheapest, cold HDD; cannot boot\n\n- **Multi-AZ** volumes (gp3, io2) copy synchronously to a second zone. **Multi-Attach** (io1, io2) is same-AZ, needs a clustered file system, cannot boot.\n- Volumes cannot shrink; unattached volumes still bill.",
+        "areas": [
+          "EBS volumes"
+        ]
       },
       {
         "title": "3. Snapshots and encryption",
-        "body": "A snapshot is a backup of a volume stored in S3. Only changed blocks are saved after the first one.\n\n- Incremental. **Archive tier:** up to 75% cheaper, restore up to 72 h, then create a volume.\n- **Fast snapshot restore:** full speed from the first minute (billed per AZ). **Recycle Bin:** undo deletions, 1 to 365 days.\n- Consistent snapshot: **flush and pause writes** first.\n- **Encryption by default** is per Region. Encrypt an existing volume via a snapshot.\n- Sharing: copy under a **customer managed key** and share the key; aws/ebs cannot be shared."
+        "body": "A snapshot is a backup of a volume stored in S3. Only changed blocks are saved after the first one.\n\n- Incremental. **Archive tier:** up to 75% cheaper, restore up to 72 h, then create a volume.\n- **Fast snapshot restore:** full speed from the first minute (billed per AZ). **Recycle Bin:** undo deletions, 1 to 365 days.\n- Consistent snapshot: **flush and pause writes** first.\n- **Encryption by default** is per Region. Encrypt an existing volume via a snapshot.\n- Sharing: copy under a **customer managed key** and share the key; aws/ebs cannot be shared.",
+        "areas": [
+          "Snapshots and encryption"
+        ]
       },
       {
         "title": "4. EFS",
-        "body": "EFS is one shared folder many Linux servers mount at once. It grows and shrinks by itself, so you pay for what you store.\n\nNFS for Linux (not Windows instances). **Regional** (multi-AZ) or **One Zone** (cheaper, recreatable data).\n\n- **Lifecycle** moves idle files to **IA** and **Archive**; applications do not change.\n- **Throughput:** **Elastic** for spiky or unknown; **Provisioned** when average use is above 5% of peak; Bursting grows with stored data.\n- **General Purpose** mode is recommended (Max I/O is previous generation).\n- **TLS** encrypts in transit; allow **TCP 2049** at mount targets; use the mount target in your own AZ.\n- At-rest encryption: from December 2026 every new file system (older: an option).\n- By default a file in IA or Archive **stays there when read**; the lifecycle policy can move it back on first access."
+        "body": "EFS is one shared folder many Linux servers mount at once. It grows and shrinks by itself, so you pay for what you store.\n\nNFS for Linux (not Windows instances). **Regional** (multi-AZ) or **One Zone** (cheaper, recreatable data).\n\n- **Lifecycle** moves idle files to **IA** and **Archive**; applications do not change.\n- **Throughput:** **Elastic** for spiky or unknown; **Provisioned** when average use is above 5% of peak; Bursting grows with stored data.\n- **General Purpose** mode is recommended (Max I/O is previous generation).\n- **TLS** encrypts in transit; allow **TCP 2049** at mount targets; use the mount target in your own AZ.\n- At-rest encryption: from December 2026 every new file system (older: an option).\n- By default a file in IA or Archive **stays there when read**; the lifecycle policy can move it back on first access.",
+        "areas": [
+          "EFS"
+        ]
       },
       {
         "title": "5. FSx family",
-        "body": "FSx offers familiar file systems, run for you. Pick by what the existing applications expect.\n\n- **Windows File Server**: SMB, Active Directory, Multi-AZ, deduplication; **DFS Namespaces** joins several\n- **NetApp ONTAP**: NFS **and** SMB (also iSCSI), cold data to a cheaper pool\n- **OpenZFS**: NFS, ZFS replacement; Multi-AZ (HA)\n- **Lustre**: HPC, sub-millisecond; **scratch** for short runs, **persistent** for long; links to S3 (SSD class)"
+        "body": "FSx offers familiar file systems, run for you. Pick by what the existing applications expect.\n\n- **Windows File Server**: SMB, Active Directory, Multi-AZ, deduplication; **DFS Namespaces** joins several\n- **NetApp ONTAP**: NFS **and** SMB (also iSCSI), cold data to a cheaper pool\n- **OpenZFS**: NFS, ZFS replacement; Multi-AZ (HA)\n- **Lustre**: HPC, sub-millisecond; **scratch** for short runs, **persistent** for long; links to S3 (SSD class)",
+        "areas": [
+          "FSx"
+        ]
       },
       {
         "title": "6. Storage Gateway",
         "body": "Storage Gateway is a local doorway to cloud storage, so on-site programs keep using file shares, disks or tapes.\n\n- **S3 File Gateway:** files become objects (NFS, SMB). Glacier Deep Archive objects must be restored first.\n- **Volume Gateway:** iSCSI. **Cached** (data in S3, up to 32 TiB each) or **stored** (all on site, up to 16 TiB).\n- **Tape Gateway:** virtual tapes; archive to Glacier Flexible Retrieval (3 to 5 h) or Deep Archive.\n- FSx File Gateway is closed to new customers: use FSx for Windows directly.",
-        "diagram": "clf-storage-gateway"
+        "diagram": "clf-storage-gateway",
+        "areas": [
+          "Storage Gateway"
+        ]
       },
       {
         "title": "7. Moving data",
         "body": "Divide the size by the speed of the line first. If it takes days, send it online; if it takes far too long, carry or ship devices.\n\n- **DataSync:** online bulk and scheduled copies; agent for on-premises storage, not between AWS services. **Verify all data** compares both sides (not in Enhanced mode).\n- **Transfer Family:** SFTP, FTPS, FTP, AS2, web apps into **S3 or EFS**.\n- **Data Transfer Terminal:** bring your devices to an AWS site (Enterprise Support, or ask AWS Support).\n- **Snowball Edge** is closed to new customers (support ends December 31, 2026); Snowcone is gone.\n\n**Estimate:** bits divided by bits per second. *60 TB at 400 Mbps is about 14 days.*\n- An agent is also needed between **other clouds and EFS or FSx**.",
-        "diagram": "saa-data-transfer-choice"
+        "diagram": "saa-data-transfer-choice",
+        "areas": [
+          "Data transfer"
+        ]
       }
     ]
   },
