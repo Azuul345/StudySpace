@@ -1,0 +1,2376 @@
+{
+  "schemaVersion": 1,
+  "topicId": "data-analytics-ml",
+  "domainId": "performance",
+  "name": "Data stores, analytics and machine learning",
+  "lesson": {
+    "summary": "Match the store and the engine to the job. Documents, graphs, Cassandra tables and time series each have a purpose-built database. Files in S3 form a data lake that Glue describes, Athena and Redshift query and Lake Formation guards. EMR, Glue and Flink process data; Kinesis, Firehose and MSK bring it in. Ready-made AI services read text, documents, speech and images without training a model.",
+    "simpleSummary": "Pick the right tool for each kind of data. Special databases hold documents, links between things or readings over time. Files in S3 can be queried with SQL. Some services clean data, some carry it in, and some read text, pictures and sound for you.",
+    "mnemonic": "Bring it in, lay it in the lake, label it (Glue), ask it (Athena or Redshift), show it (Quick Sight).",
+    "keyPoints": [
+      "DocumentDB for MongoDB-style documents, Neptune for graphs, Keyspaces for Cassandra, Timestream for InfluxDB for time series. LiveAnalytics is closed to new customers; QLDB has ended.",
+      "Athena bills by data scanned: partition, use Parquet or ORC, and limit scans per workgroup.",
+      "Redshift: Serverless or provisioned RG and RA3 nodes (DC2 is gone). Multi-AZ is for provisioned RA3 or RG. Data sharing gives live access without copies.",
+      "OpenSearch searches and analyses logs; UltraWarm stays queryable, cold storage does not. EMR nodes: primary (once called master), core, task.",
+      "Glue crawlers fill the Data Catalog and bookmarks skip processed data; Lake Formation filters rows, columns and cells.",
+      "Process only as often as consumers need. Scheduled jobs are batch; stream when results are needed within moments, as is often the case for clickstreams, logs and IoT readings.",
+      "Secure ingestion: interface endpoints, presigned URLs, IAM-signed API calls, device certificates, DataSync over a VPC endpoint.",
+      "Renamed: Data Firehose (was Kinesis Data Firehose), SageMaker AI (was SageMaker), Connect Customer (was Amazon Connect), Quick Sight (was QuickSight), OpenSearch Service (was Elasticsearch Service), Managed Service for Apache Flink (was Kinesis Data Analytics, whose SQL version has ended).",
+      "Closed to new customers: Kendra, Forecast, Fraud Detector, A2I human review, Comprehend topic modeling, Rekognition streaming video. Rekognition People Pathing has ended.",
+      "ElastiCache runs Valkey, Memcached or Redis OSS, and AWS now also offers DynamoDB caching on ElastiCache Serverless for Valkey beside DAX."
+    ],
+    "docLinks": [
+      "https://docs.aws.amazon.com/neptune-analytics/latest/userguide/what-is-neptune-analytics.html",
+      "https://docs.aws.amazon.com/athena/latest/ug/workgroups-manage-queries-control-costs.html",
+      "https://docs.aws.amazon.com/redshift/latest/mgmt/serverless-billing.html",
+      "https://docs.aws.amazon.com/redshift/latest/dg/c-spectrum-overview.html",
+      "https://docs.aws.amazon.com/glue/latest/dg/components-overview.html",
+      "https://docs.aws.amazon.com/lake-formation/latest/dg/data-filtering.html",
+      "https://docs.aws.amazon.com/managed-flink/latest/java/how-sources.html",
+      "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/analytics-on-aws-how-to-choose.html",
+      "https://docs.aws.amazon.com/AmazonS3/latest/userguide/privatelink-interface-endpoints.html",
+      "https://docs.aws.amazon.com/sagemaker/latest/dg/deploy-model-options.html"
+    ],
+    "diagrams": [
+      "clf-analytics-pipeline",
+      "streaming-ingestion-pipeline",
+      "clf-ai-pick-service"
+    ]
+  },
+  "story": "Chapter 20: PhotoNest asks its data questions.\n\nThe app now records every upload, view and order, and Maya keeps asking what it all means. Running those questions against the live order database slows checkout, so Tomas stops doing that.\n\nThe events flow into S3 as files. A Glue crawler writes down their shape, and Athena answers the occasional question in place. Monthly sales reporting gets a warehouse in Redshift, and Quick Sight turns it into charts the print partners can read.\n\nTwo features need their own stores. Suggesting whom to follow means walking through connections, so it goes to a graph database. The readings from the print shop's machines, stamped with time, go to a time-series database.\n\nPrivacy comes next. A new analyst may see sales by country but not customers' addresses, so Lake Formation filters what each role can read.\n\nThen members ask for smarter albums. Rekognition tags pictures and flags unsuitable ones, Comprehend reads the mood of reviews, and Textract pulls totals from supplier invoices. Nobody at PhotoNest trains a model.",
+  "triggerWords": [
+    "MongoDB drivers, managed = Amazon DocumentDB",
+    "friends of friends, fraud rings = Amazon Neptune",
+    "Cassandra code, no servers = Amazon Keyspaces",
+    "occasional SQL on S3 files = Amazon Athena",
+    "warehouse reads lake files = Redshift (Spectrum on RA3)",
+    "log search and dashboards = Amazon OpenSearch Service",
+    "own Hadoop settings = Amazon EMR",
+    "non-coder cleans data = Glue DataBrew",
+    "replayable event stream = Kinesis Data Streams",
+    "stream to storage, no code = Amazon Data Firehose",
+    "keep Kafka tools = Amazon MSK",
+    "stateful stream calculations = Apache Flink",
+    "forms and tables from scans = Amazon Textract",
+    "mood of written reviews = sentiment analysis",
+    "audio into text = Amazon Transcribe",
+    "embeddable business charts = Quick Sight"
+  ],
+  "decisionCards": [
+    {
+      "id": "saa11-cmp-databases",
+      "title": "Which purpose-built database",
+      "chooseWhen": [
+        "The data has a shape or an existing API that a relational table does not suit."
+      ],
+      "purpose": "Match the data model and the client code to a managed database.",
+      "options": [
+        {
+          "name": "Amazon DocumentDB",
+          "what": "Document database with MongoDB-compatible APIs.",
+          "chooseWhen": "Code uses MongoDB drivers.",
+          "dontChooseWhen": "The data is a graph or the code speaks Cassandra."
+        },
+        {
+          "name": "Amazon Neptune",
+          "what": "Graph database with Gremlin, openCypher and SPARQL.",
+          "chooseWhen": "Questions follow links between items.",
+          "dontChooseWhen": "Lookups are by key with no relationships to walk."
+        },
+        {
+          "name": "Amazon Keyspaces",
+          "what": "Serverless Cassandra-compatible tables.",
+          "chooseWhen": "Existing Cassandra drivers must keep working.",
+          "dontChooseWhen": "No Cassandra code exists and key-value access is enough."
+        },
+        {
+          "name": "Timestream for InfluxDB",
+          "what": "Managed InfluxDB for time series.",
+          "chooseWhen": "A new customer stores readings stamped with time.",
+          "dontChooseWhen": "The data is not organised by time."
+        }
+      ]
+    },
+    {
+      "id": "saa11-cmp-query",
+      "title": "Athena, Redshift or OpenSearch",
+      "chooseWhen": [
+        "Someone needs to ask questions of stored data."
+      ],
+      "purpose": "Choose between querying files, running a warehouse and searching.",
+      "options": [
+        {
+          "name": "Amazon Athena",
+          "what": "Serverless SQL over data in S3, billed by data scanned.",
+          "chooseWhen": "Queries are occasional and the data already sits in S3.",
+          "dontChooseWhen": "A busy warehouse with loaded tables is needed."
+        },
+        {
+          "name": "Amazon Redshift",
+          "what": "Data warehouse; it also reads S3 in place (Spectrum on RA3, a built-in lake engine on Serverless and RG).",
+          "chooseWhen": "Heavy repeated reporting, or joins of warehouse tables with S3 files.",
+          "dontChooseWhen": "A few ad hoc questions on files are all you need."
+        },
+        {
+          "name": "Amazon OpenSearch Service",
+          "what": "Managed search and log analytics with dashboards; it also supports SQL.",
+          "chooseWhen": "New logs must be searchable quickly.",
+          "dontChooseWhen": "The job is relational reporting across business tables."
+        }
+      ]
+    },
+    {
+      "id": "saa11-cmp-processing",
+      "title": "Glue, EMR or Flink",
+      "chooseWhen": [
+        "Data must be transformed or computed over."
+      ],
+      "purpose": "Pick the processing engine by workload and how much you manage.",
+      "options": [
+        {
+          "name": "AWS Glue",
+          "what": "Serverless ETL with a Data Catalog and crawlers.",
+          "chooseWhen": "ETL jobs without servers, where bookmarks or Flex help.",
+          "dontChooseWhen": "You need your own cluster software and settings."
+        },
+        {
+          "name": "Amazon EMR",
+          "what": "Big data frameworks on EC2, EKS or serverless.",
+          "chooseWhen": "Existing Spark or Hive work, or control over the cluster.",
+          "dontChooseWhen": "A simple catalog and ETL job is enough."
+        },
+        {
+          "name": "Managed Service for Apache Flink",
+          "what": "Managed Flink applications with checkpoints and snapshots.",
+          "chooseWhen": "Stateful calculations on streams from Kinesis or MSK.",
+          "dontChooseWhen": "Data is processed on a schedule in batches."
+        }
+      ]
+    },
+    {
+      "id": "saa11-cmp-streaming",
+      "title": "Kinesis, Firehose or MSK",
+      "chooseWhen": [
+        "Data arrives continuously and must be carried somewhere."
+      ],
+      "purpose": "Pick how streaming data is ingested.",
+      "options": [
+        {
+          "name": "Kinesis Data Streams",
+          "what": "AWS stream with retention of 24 hours to 365 days.",
+          "chooseWhen": "Your own consumers read and re-read records.",
+          "dontChooseWhen": "Existing Kafka clients must stay unchanged."
+        },
+        {
+          "name": "Amazon Data Firehose",
+          "what": "Managed delivery of streaming data to destinations.",
+          "chooseWhen": "Records only need delivering to storage or a search domain.",
+          "dontChooseWhen": "Consumers must replay records."
+        },
+        {
+          "name": "Amazon MSK",
+          "what": "Managed Apache Kafka, serverless or provisioned.",
+          "chooseWhen": "Kafka tools and topics are already in use.",
+          "dontChooseWhen": "Nothing depends on Kafka and you want the AWS-native stream."
+        }
+      ]
+    },
+    {
+      "id": "saa11-cmp-ml",
+      "title": "Which AI service for the input",
+      "chooseWhen": [
+        "A feature needs ready-made intelligence on text, pages, audio or images."
+      ],
+      "purpose": "Choose by what goes in: text, scanned pages, sound or pictures.",
+      "options": [
+        {
+          "name": "Amazon Comprehend",
+          "what": "Language analysis of text; Comprehend Medical for clinical notes.",
+          "chooseWhen": "You have text and want entities, sentiment or PII.",
+          "dontChooseWhen": "The input is audio, or a scanned page you have not turned into text (only trained custom recognizers read those)."
+        },
+        {
+          "name": "Amazon Textract",
+          "what": "Text, forms, tables and queries from documents.",
+          "chooseWhen": "Data is locked in scans.",
+          "dontChooseWhen": "The text is already digital and needs meaning."
+        },
+        {
+          "name": "Amazon Transcribe",
+          "what": "Speech to text, with call analytics.",
+          "chooseWhen": "You start from audio.",
+          "dontChooseWhen": "You need spoken output."
+        },
+        {
+          "name": "Amazon Rekognition",
+          "what": "Image and video analysis with custom labels.",
+          "chooseWhen": "You start from pictures or video.",
+          "dontChooseWhen": "You need fields from a document."
+        }
+      ]
+    },
+    {
+      "id": "saa11-cmp-ingestion",
+      "title": "Securing an ingestion path",
+      "chooseWhen": [
+        "Data enters AWS and the sender or the route must be controlled."
+      ],
+      "purpose": "Protect the point where data comes in.",
+      "options": [
+        {
+          "name": "Interface endpoint",
+          "what": "Private addresses for an AWS service.",
+          "chooseWhen": "Senders in a VPC or connected network must avoid the internet.",
+          "dontChooseWhen": "The senders are members of the public on the internet."
+        },
+        {
+          "name": "Presigned URL",
+          "what": "Time-limited permission for a specific S3 object request.",
+          "chooseWhen": "Outsiders upload without AWS credentials.",
+          "dontChooseWhen": "You need the network route itself to be private; a presigned URL does not set the route."
+        },
+        {
+          "name": "IAM-signed API calls",
+          "what": "API Gateway authorization with signed requests.",
+          "chooseWhen": "Callers hold AWS credentials.",
+          "dontChooseWhen": "Callers are anonymous members of the public."
+        },
+        {
+          "name": "Device certificates",
+          "what": "X.509 certificates for IoT Core clients.",
+          "chooseWhen": "Devices publish readings.",
+          "dontChooseWhen": "The sender is a person using a browser."
+        }
+      ]
+    }
+  ],
+  "tryIt": {
+    "title": "Look around the data and AI consoles",
+    "minutes": 10,
+    "steps": [
+      "Optional, and look only: create, run and save nothing. Sign in to an account you control with rights to view these services.",
+      "In Athena, open the query editor and look at which workgroup is selected and whether it sets a data limit. Run no query.",
+      "In Glue, open the Data Catalog and, if a table exists, note its columns and partition keys.",
+      "In Lake Formation, look for the pages for data filters and LF-Tags. If a dialog asks you to add or change anything, cancel it.",
+      "In the Redshift console, note whether any provisioned cluster or Serverless workgroup exists. Create nothing.",
+      "Open the MSK console and compare the cluster types offered in the documentation: Serverless, and provisioned Standard or Express brokers.",
+      "In the Textract documentation, compare Queries, AnalyzeExpense and AnalyzeID. Upload nothing.",
+      "In the SageMaker AI documentation, read the four inference options and note which can scale to zero or need no endpoint."
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "saa11-sc-01",
+      "text": "A telecom firm runs its own Apache Cassandra clusters for device session records and wants to stop operating them. Applications in two Regions must both write to the data."
+    },
+    {
+      "id": "saa11-sc-02",
+      "text": "A payments firm keeps accounts, cards and devices and the links between them in Amazon Neptune, and searches them for fraud rings."
+    },
+    {
+      "id": "saa11-sc-03",
+      "text": "A retailer's product catalog runs on Amazon DocumentDB. Shoppers on three continents should read it quickly, and order updates still need ACID transactions."
+    },
+    {
+      "id": "saa11-sc-04",
+      "text": "A retailer keeps years of clickstream files in S3, loads current sales into Amazon Redshift, and collects application logs in CloudWatch Logs."
+    },
+    {
+      "id": "saa11-sc-05",
+      "text": "A broadcaster processes viewing data. It has a set of Apache Spark and Hive batch jobs, some Glue jobs, and a live audience counter written for Apache Flink."
+    },
+    {
+      "id": "saa11-sc-06",
+      "text": "A logistics firm streams vehicle readings through self-managed Apache Kafka and is moving to Amazon MSK."
+    },
+    {
+      "id": "saa11-sc-07",
+      "text": "An insurer receives claims as scanned forms in many layouts, along with doctors' typed notes."
+    },
+    {
+      "id": "saa11-sc-08",
+      "text": "A hotel chain records its phone support conversations, checks photos sent by franchisees, and has years of internal policy documents that staff struggle to search."
+    },
+    {
+      "id": "saa11-sc-09",
+      "text": "A manufacturer's plants connect to AWS over Direct Connect. Company policy bans sending production data across the public internet."
+    },
+    {
+      "id": "saa11-sc-10",
+      "text": "A farm equipment maker is connecting thousands of field sensors that will publish readings to AWS IoT Core."
+    }
+  ],
+  "questions": [
+    {
+      "id": "perf-ingestion-004",
+      "type": "ordering",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Data lakes and ETL"
+      ],
+      "compares": "saa11-cmp-query",
+      "prompt": "Put the steps in order to query raw CSV files in S3 with SQL without managing servers.",
+      "steps": [
+        "Query the table with Amazon Athena",
+        "Run an AWS Glue crawler to populate the Data Catalog",
+        "Land the CSV files in an S3 bucket"
+      ],
+      "correctOrder": [
+        2,
+        1,
+        0
+      ],
+      "explanation": "The files must first be in S3, then a Glue crawler records their structure in the Data Catalog, and then Athena queries the table.",
+      "simpleExplanation": "First store the files, then describe them, then query them.",
+      "simplePrompt": "Put the steps in order to ask SQL questions about CSV files in S3.",
+      "sources": [
+        "https://docs.aws.amazon.com/glue/latest/dg/components-overview.html",
+        "https://docs.aws.amazon.com/glue/latest/dg/define-crawler.html",
+        "https://docs.aws.amazon.com/athena/latest/ug/data-sources-glue.html",
+        "https://docs.aws.amazon.com/athena/latest/ug/what-is.html"
+      ]
+    },
+    {
+      "id": "saa11-014",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Purpose-built databases"
+      ],
+      "compares": "saa11-cmp-databases",
+      "prompt": "Choose TWO: what the course or exam may still expect for a time-series database, and what AWS offers a new customer today.",
+      "options": [
+        {
+          "id": "a",
+          "text": "Amazon DynamoDB tables keyed by time",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Amazon Keyspaces with time-ordered rows",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Amazon Redshift materialized views",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Amazon Timestream for InfluxDB",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "Amazon Timestream for LiveAnalytics",
+          "correct": true
+        }
+      ],
+      "explanation": "Older material expects Timestream for LiveAnalytics, which closed to new customers on 2025-06-20. New customers are pointed to Timestream for InfluxDB. The slides are older than the AWS page.\n\"Amazon DynamoDB tables keyed by time\" is wrong: DynamoDB is a key-value database, not a purpose-built time-series one.\n\"Amazon Keyspaces with time-ordered rows\" is wrong: it is a Cassandra-compatible service, not a time-series database.\n\"Amazon Redshift materialized views\" is wrong: these store query results in a data warehouse.",
+      "simpleExplanation": "Older answer: LiveAnalytics. Today: the InfluxDB kind. The slides are older than the AWS page.\n\"Amazon DynamoDB tables keyed by time\" is wrong: It is a key-value store.\n\"Amazon Keyspaces with time-ordered rows\" is wrong: It is made for Cassandra code.\n\"Amazon Redshift materialized views\" is wrong: That is a warehouse feature.",
+      "simplePrompt": "For data stamped with time, choose the older course answer and what a new customer uses today.",
+      "sources": [
+        "https://docs.aws.amazon.com/timestream/latest/developerguide/AmazonTimestreamForLiveAnalytics-availability-change.html",
+        "https://docs.aws.amazon.com/timestream/latest/developerguide/timestream-for-influxdb.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/provisioned-capacity-mode.html",
+        "https://docs.aws.amazon.com/keyspaces/latest/devguide/how-it-works.html",
+        "https://docs.aws.amazon.com/redshift/latest/dg/materialized-view-streaming-ingestion.html"
+      ]
+    },
+    {
+      "id": "saa11-015",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": true,
+      "difficulty": 3,
+      "tags": [
+        "Queries and warehousing"
+      ],
+      "compares": "saa11-cmp-query",
+      "prompt": "Choose TWO: what the course or exam may still expect about querying S3 from Redshift, and what AWS says today.",
+      "options": [
+        {
+          "id": "a",
+          "text": "S3 files are reached through federated queries",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "RA3 nodes read S3 with no charge based on bytes",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A provisioned cluster is needed to query S3 data",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Serverless queries S3 with a built-in lake engine",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "S3 data must be loaded with COPY before a query",
+          "correct": false
+        }
+      ],
+      "explanation": "Older material says Redshift Spectrum needs a provisioned cluster. Today Redshift Serverless and RG nodes query S3 with an integrated engine. The slides are older than the AWS page.\n\"S3 files are reached through federated queries\" is wrong: federated queries reach live databases; Redshift reads S3 files through external tables, using Spectrum on RA3 or the built-in lake engine on Serverless and RG.\n\"RA3 nodes read S3 with no charge based on bytes\" is wrong: RA3 uses the separate Spectrum fleet, which is billed per byte scanned.\n\"S3 data must be loaded with COPY before a query\" is wrong: querying S3 data without loading it is what this Redshift feature does.",
+      "simpleExplanation": "Older claim: you need a cluster. Today: Serverless can read S3 itself. The slides are older than the AWS page.\n\"S3 files are reached through federated queries\" is wrong: Redshift reads S3 files through external tables instead.\n\"RA3 nodes read S3 with no charge based on bytes\" is wrong: RA3 pays per byte.\n\"S3 data must be loaded with COPY before a query\" is wrong: No loading is needed.",
+      "simplePrompt": "About reading S3 data from Redshift, choose the older course claim and today's AWS statement.",
+      "sources": [
+        "https://docs.aws.amazon.com/redshift/latest/dg/c-spectrum-overview.html",
+        "https://docs.aws.amazon.com/redshift/latest/gsg/data-lake.html",
+        "https://aws.amazon.com/redshift/pricing/",
+        "https://docs.aws.amazon.com/redshift/latest/dg/federated-overview.html"
+      ]
+    },
+    {
+      "id": "saa11-016",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Search and dashboards"
+      ],
+      "prompt": "For Quick Sight users and groups, choose TWO: the older course answer and what AWS recommends today.",
+      "options": [
+        {
+          "id": "a",
+          "text": "IAM Identity Center, where groups are then managed",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Users and groups that live only inside Quick Sight",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "A Cognito user pool chosen as the identity store",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "AWS Resource Access Manager shares holding the groups",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "IAM user groups that Quick Sight reads directly",
+          "correct": false
+        }
+      ],
+      "explanation": "Older material says Quick Sight users and groups exist only inside Quick Sight. Today AWS recommends IAM Identity Center, and groups are then managed there. The slides are older than the AWS page.\n\"A Cognito user pool chosen as the identity store\" is wrong: Cognito is not among the listed identity options.\n\"AWS Resource Access Manager shares holding the groups\" is wrong: that service shares resources across accounts and is not among the identity options.\n\"IAM user groups that Quick Sight reads directly\" is wrong: the identity options do not include reading IAM user groups.",
+      "simpleExplanation": "Older answer: managed inside the tool. Today: Identity Center. The slides are older than the AWS page.\n\"A Cognito user pool chosen as the identity store\" is wrong: It is not on the list.\n\"AWS Resource Access Manager shares holding the groups\" is wrong: It is not an identity option.\n\"IAM user groups that Quick Sight reads directly\" is wrong: That is not an option.",
+      "simplePrompt": "For dashboard users and groups, choose the older course answer and today's advice.",
+      "sources": [
+        "https://docs.aws.amazon.com/quicksight/latest/user/identity.html",
+        "https://docs.aws.amazon.com/lake-formation/latest/dg/cross-account-permissions.html"
+      ]
+    },
+    {
+      "id": "saa11-017",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Machine learning"
+      ],
+      "compares": "saa11-cmp-ml",
+      "prompt": "Choose TWO: what the course or exam may still expect for grouping documents by topic, and where AWS points new customers today.",
+      "options": [
+        {
+          "id": "a",
+          "text": "A document query run in Amazon Textract",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "An index of the files in Amazon Kendra",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A key phrase job run in Amazon Comprehend",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A topic modeling job in Amazon Comprehend",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "A foundation model used through Amazon Bedrock",
+          "correct": true
+        }
+      ],
+      "explanation": "Older material expects Comprehend topic modeling, which is closed to new customers. AWS points them to Amazon Bedrock. The slides are older than the AWS page.\n\"A document query run in Amazon Textract\" is wrong: it asks for specific data on a page.\n\"An index of the files in Amazon Kendra\" is wrong: Kendra is an enterprise search service and is closed to new customers.\n\"A key phrase job run in Amazon Comprehend\" is wrong: key phrases pick out phrases in each text and do not group a collection by subject.",
+      "simpleExplanation": "Older answer: Comprehend topics. Today: Bedrock. The slides are older than the AWS page.\n\"A document query run in Amazon Textract\" is wrong: It reads pages.\n\"An index of the files in Amazon Kendra\" is wrong: It is for search, and closed.\n\"A key phrase job run in Amazon Comprehend\" is wrong: It only finds phrases.",
+      "simplePrompt": "To group documents by subject, choose the older course answer and today's direction.",
+      "sources": [
+        "https://docs.aws.amazon.com/comprehend/latest/dg/comprehend-availability-change.html",
+        "https://docs.aws.amazon.com/comprehend/latest/dg/what-is.html",
+        "https://docs.aws.amazon.com/textract/latest/dg/what-is.html",
+        "https://docs.aws.amazon.com/kendra/latest/dg/kendra-availability-change.html"
+      ]
+    },
+    {
+      "id": "saa11-020",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Secure ingestion"
+      ],
+      "compares": "saa11-cmp-ingestion",
+      "prompt": "Partners must send files with FTPS into AWS through Transfer Family. Which TWO statements are correct?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A public endpoint would serve SFTP only",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "The server needs an endpoint inside a VPC",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "A public endpoint accepts FTPS with a certificate",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A gateway endpoint in the VPC carries the partners",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "Plain FTP may use the same internet-facing address",
+          "correct": false
+        }
+      ],
+      "explanation": "FTPS needs a VPC endpoint, because a public endpoint supports SFTP only.\n\"A public endpoint accepts FTPS with a certificate\" is wrong: public endpoints do not offer FTPS at all.\n\"A gateway endpoint in the VPC carries the partners\" is wrong: gateway endpoints are route table entries for reaching S3 from inside a VPC, not a server address.\n\"Plain FTP may use the same internet-facing address\" is wrong: plain FTP is allowed only on a VPC internal endpoint.",
+      "simpleExplanation": "FTPS goes through a VPC endpoint; public ones are for SFTP.\n\"A public endpoint accepts FTPS with a certificate\" is wrong: Public means SFTP only.\n\"A gateway endpoint in the VPC carries the partners\" is wrong: That is for reaching S3.\n\"Plain FTP may use the same internet-facing address\" is wrong: Plain FTP stays internal.",
+      "simplePrompt": "Partners use FTPS with Transfer Family. Choose two true statements.",
+      "sources": [
+        "https://docs.aws.amazon.com/transfer/latest/userguide/sftp-for-transfer-family.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/privatelink-interface-endpoints.html"
+      ]
+    },
+    {
+      "id": "saa11-021",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Big data processing"
+      ],
+      "compares": "saa11-cmp-processing",
+      "prompt": "A Spark job runs for two hours each night on EMR, and its results must outlive the cluster. Which TWO choices keep cost low without risking the loss of a run?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A cluster that terminates after its last step",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "A long-running cluster left up between nights",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "The primary node run as a Spot Instance",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Input and output data kept in Amazon S3",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "Results written to HDFS on the core nodes",
+          "correct": false
+        }
+      ],
+      "explanation": "A transient cluster stops after the last step, and S3 keeps the data after the cluster is gone.\n\"A long-running cluster left up between nights\" is wrong: it bills until it is shut down.\n\"The primary node run as a Spot Instance\" is wrong: losing the primary ends the cluster.\n\"Results written to HDFS on the core nodes\" is wrong: HDFS is ephemeral and disappears with the cluster.",
+      "simpleExplanation": "Shut the cluster down after the job and keep data in S3.\n\"A long-running cluster left up between nights\" is wrong: It costs money all day.\n\"The primary node run as a Spot Instance\" is wrong: The whole job can fail.\n\"Results written to HDFS on the core nodes\" is wrong: It is lost with the cluster.",
+      "simplePrompt": "A Spark job runs two hours a night. Results must be kept. Which two choices save money without risking the run?",
+      "sources": [
+        "https://docs.aws.amazon.com/emr/latest/ManagementGuide/emr-plan-longrunning-transient.html",
+        "https://docs.aws.amazon.com/emr/latest/ManagementGuide/emr-plan-file-systems.html",
+        "https://docs.aws.amazon.com/emr/latest/ManagementGuide/emr-plan-instances-guidelines.html"
+      ]
+    },
+    {
+      "id": "saa11-022",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Search and dashboards"
+      ],
+      "prompt": "A DynamoDB table must feed an OpenSearch Service domain, including existing items, with a zero-ETL integration. Which TWO features does this rely on?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Point-in-time recovery on the table",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "DAX caching in front of the table",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "DynamoDB Streams on the table",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "On-demand backups of the table",
+          "correct": false
+        },
+        {
+          "id": "e",
+          "text": "A global table in a second Region",
+          "correct": false
+        }
+      ],
+      "explanation": "The initial export needs point-in-time recovery, and ongoing changes come from DynamoDB Streams through an ingestion pipeline.\n\"DAX caching in front of the table\" is wrong: it is a cache for reads and sends nothing to a search domain.\n\"On-demand backups of the table\" is wrong: the initial copy uses an export that depends on point-in-time recovery, not on these backups.\n\"A global table in a second Region\" is wrong: the integration works within one Region and account.",
+      "simpleExplanation": "Recovery feeds the first copy and streams feed the changes.\n\"DAX caching in front of the table\" is wrong: It only speeds reads.\n\"On-demand backups of the table\" is wrong: The export uses something else.\n\"A global table in a second Region\" is wrong: It must stay in one Region.",
+      "simplePrompt": "Old and new table items must reach OpenSearch with no custom code. Which two DynamoDB features are needed?",
+      "sources": [
+        "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/configure-client-ddb.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DAX.concepts.html"
+      ]
+    },
+    {
+      "id": "saa11-023",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Data lakes and ETL"
+      ],
+      "prompt": "A data lake has hundreds of tables that several AWS accounts must use, with access that follows each table's classification. Which TWO steps fit?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Write one S3 bucket policy entry per table",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Add a data filter for each account and table",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Share the tagged resources with those accounts",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Grant permissions by LF-Tags on the resources",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "Copy every table into a bucket in each account",
+          "correct": false
+        }
+      ],
+      "explanation": "LF-Tags match tags on catalog resources to grants, which scales to many objects, and Lake Formation shares them with other accounts through AWS Resource Access Manager.\n\"Write one S3 bucket policy entry per table\" is wrong: this grants object access and does not follow catalog classifications.\n\"Add a data filter for each account and table\" is wrong: data filters limit columns and rows, and one per pair does not scale with hundreds of tables.\n\"Copy every table into a bucket in each account\" is wrong: copies multiply storage and drift from the source.",
+      "simpleExplanation": "Label the tables, grant by label and share with the accounts.\n\"Write one S3 bucket policy entry per table\" is wrong: It manages files, not tables.\n\"Add a data filter for each account and table\" is wrong: Too many to manage.\n\"Copy every table into a bucket in each account\" is wrong: Copies get out of date.",
+      "simplePrompt": "Many tables must be shared with other accounts, based on labels. Which two steps fit?",
+      "sources": [
+        "https://docs.aws.amazon.com/lake-formation/latest/dg/tag-based-access-control.html",
+        "https://docs.aws.amazon.com/lake-formation/latest/dg/cross-account-permissions.html",
+        "https://docs.aws.amazon.com/lake-formation/latest/dg/data-filtering.html"
+      ]
+    },
+    {
+      "id": "perf-ingestion-010",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Data lakes and ETL"
+      ],
+      "prompt": "A nightly AWS Glue ETL job reads an S3 prefix that receives new files every day. Each run currently reprocesses all historical files. Which feature makes the job process only new data?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A scheduled Glue crawler",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Glue job bookmarks",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Flex execution for the job",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Glue streaming checkpoints",
+          "correct": false
+        }
+      ],
+      "explanation": "Job bookmarks let a Glue job keep track of data it has already processed; they are off until you turn them on.\n\"A scheduled Glue crawler\" is wrong: a crawler infers schemas and writes tables to the Data Catalog; it does not tell a job which files are done.\n\"Flex execution for the job\" is wrong: Flex is an execution choice for jobs that are not urgent and does not select which files are read.\n\"Glue streaming checkpoints\" is wrong: checkpoints track progress in streaming jobs, which read from streams rather than run nightly over a prefix.",
+      "simpleExplanation": "A bookmark remembers what was already read.\n\"A scheduled Glue crawler\" is wrong: A crawler only describes data.\n\"Flex execution for the job\" is wrong: It is about how the job runs.\n\"Glue streaming checkpoints\" is wrong: Those are for streaming jobs.",
+      "simplePrompt": "A nightly Glue job reads all old files again every time. What makes it read only new ones?",
+      "sources": [
+        "https://docs.aws.amazon.com/glue/latest/dg/monitor-continuations.html",
+        "https://docs.aws.amazon.com/glue/latest/dg/add-job.html",
+        "https://docs.aws.amazon.com/glue/latest/dg/add-job-streaming.html",
+        "https://docs.aws.amazon.com/glue/latest/dg/components-overview.html"
+      ]
+    },
+    {
+      "id": "perf-ingestion-013",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Queries and warehousing"
+      ],
+      "compares": "saa11-cmp-query",
+      "prompt": "Athena queries filter by date on a large table in S3, but each query scans all objects. Which change reduces the data scanned the most with the least effort?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Buy an Athena capacity reservation for the analysts",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Add a Lake Formation row filter to the table",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Run the queries on the newest Athena engine version",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Partition the data on that column and register partitions",
+          "correct": true
+        }
+      ],
+      "explanation": "Partitioning by date and registering the partitions lets Athena read only the data for the dates a query filters on.\n\"Buy an Athena capacity reservation for the analysts\" is wrong: a reservation changes how Athena is billed, not how much data a query reads.\n\"Add a Lake Formation row filter to the table\" is wrong: a data filter is a security grant on what users may see, not a way to lay out data for faster queries.\n\"Run the queries on the newest Athena engine version\" is wrong: the engine version does not change how the data is split in S3.",
+      "simpleExplanation": "Split the data by date and tell Athena about the parts.\n\"Buy an Athena capacity reservation for the analysts\" is wrong: It changes the billing.\n\"Add a Lake Formation row filter to the table\" is wrong: It is for access control.\n\"Run the queries on the newest Athena engine version\" is wrong: The files stay as they are.",
+      "simplePrompt": "Athena reads every file even though queries ask for certain dates. What cuts the reading?",
+      "sources": [
+        "https://docs.aws.amazon.com/athena/latest/ug/partitions.html",
+        "https://docs.aws.amazon.com/lake-formation/latest/dg/data-filtering.html",
+        "https://aws.amazon.com/athena/pricing/",
+        "https://docs.aws.amazon.com/athena/latest/ug/release-notes.html",
+        "https://docs.aws.amazon.com/athena/latest/ug/performance-tuning.html"
+      ]
+    },
+    {
+      "id": "saa11-001",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Queries and warehousing"
+      ],
+      "compares": "saa11-cmp-query",
+      "prompt": "Several teams share one AWS account for Athena. One team's careless queries keep running up the bill, and they must be cut off without affecting the others. What should you set up?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Partition projection on each team's tables",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A separate query result bucket for each team",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A workgroup for each team with a data scan limit",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "An Athena capacity reservation for each team",
+          "correct": false
+        }
+      ],
+      "explanation": "A workgroup per team carries its own settings and a scanned-data limit that can cancel a query.\n\"Partition projection on each team's tables\" is wrong: it computes partition locations from table settings and stops nothing.\n\"A separate query result bucket for each team\" is wrong: separate buckets keep output apart and put no limit on scanning.\n\"An Athena capacity reservation for each team\" is wrong: it bills for dedicated capacity instead of per terabyte and is not a cap on what a query scans.",
+      "simpleExplanation": "Give each team a workgroup with a reading limit.\n\"Partition projection on each team's tables\" is wrong: It does not stop queries.\n\"A separate query result bucket for each team\" is wrong: It only separates output.\n\"An Athena capacity reservation for each team\" is wrong: It buys capacity.",
+      "simplePrompt": "Teams share Athena. One team's costly queries must be cut off. What do you set up?",
+      "sources": [
+        "https://docs.aws.amazon.com/athena/latest/ug/workgroups-manage-queries-control-costs.html",
+        "https://aws.amazon.com/athena/pricing/",
+        "https://docs.aws.amazon.com/athena/latest/ug/partition-projection.html",
+        "https://docs.aws.amazon.com/athena/latest/ug/managed-results.html"
+      ]
+    },
+    {
+      "id": "saa11-002",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Queries and warehousing"
+      ],
+      "compares": "saa11-cmp-query",
+      "prompt": "A finance warehouse is busy for a few unpredictable hours a day and idle otherwise. The team does not want to size nodes or pause anything by hand. Which option fits?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A long-running Amazon EMR cluster",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A provisioned Redshift RG cluster",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Amazon Redshift Serverless",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "A provisioned RA3 cluster with Multi-AZ",
+          "correct": false
+        }
+      ],
+      "explanation": "Redshift Serverless adjusts capacity without clusters to size and charges nothing for compute while idle.\n\"A long-running Amazon EMR cluster\" is wrong: a long-running cluster bills until it is shut down and is a big data platform rather than a warehouse.\n\"A provisioned Redshift RG cluster\" is wrong: you choose its nodes, and compute is billed until the cluster is paused.\n\"A provisioned RA3 cluster with Multi-AZ\" is wrong: Multi-AZ adds availability across two zones, needs node sizing and cannot be paused.",
+      "simpleExplanation": "The serverless warehouse costs no compute when nobody uses it.\n\"A long-running Amazon EMR cluster\" is wrong: It keeps costing money.\n\"A provisioned Redshift RG cluster\" is wrong: You must size and pause it.\n\"A provisioned RA3 cluster with Multi-AZ\" is wrong: It cannot be paused.",
+      "simplePrompt": "A warehouse is used only now and then. Nobody wants to pick server sizes or switch it off. What fits?",
+      "sources": [
+        "https://docs.aws.amazon.com/redshift/latest/mgmt/serverless-billing.html",
+        "https://docs.aws.amazon.com/redshift/latest/mgmt/working-with-clusters.html",
+        "https://docs.aws.amazon.com/redshift/latest/mgmt/overview-multi-az.html",
+        "https://docs.aws.amazon.com/emr/latest/ManagementGuide/emr-plan-longrunning-transient.html",
+        "https://docs.aws.amazon.com/redshift/latest/mgmt/serverless-billing-on-demand.html"
+      ]
+    },
+    {
+      "id": "saa11-003",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Queries and warehousing"
+      ],
+      "prompt": "A research team in another AWS account must query a company's Redshift tables with its own compute and always see current data. What should you use?",
+      "options": [
+        {
+          "id": "a",
+          "text": "An UNLOAD to S3 that the other team then loads",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Cross-Region copies of the automated snapshots",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Redshift data sharing to the other account",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Concurrency scaling on the company's warehouse",
+          "correct": false
+        }
+      ],
+      "explanation": "Data sharing gives live, copy-free access across clusters, Serverless workgroups and accounts.\n\"An UNLOAD to S3 that the other team then loads\" is wrong: this creates a second copy that falls behind the source.\n\"Cross-Region copies of the automated snapshots\" is wrong: snapshot copies are point-in-time backups sent to another Region, not live tables.\n\"Concurrency scaling on the company's warehouse\" is wrong: it adds temporary capacity for queued queries and grants no access to another account.",
+      "simpleExplanation": "Sharing lets others read the same live data.\n\"An UNLOAD to S3 that the other team then loads\" is wrong: That makes a copy.\n\"Cross-Region copies of the automated snapshots\" is wrong: A snapshot is old data.\n\"Concurrency scaling on the company's warehouse\" is wrong: It only adds power.",
+      "simplePrompt": "Another account must read up-to-date warehouse tables with its own computing power. What do you use?",
+      "sources": [
+        "https://docs.aws.amazon.com/redshift/latest/dg/datashare-overview.html",
+        "https://docs.aws.amazon.com/redshift/latest/mgmt/cross-region-snapshot-copy.html",
+        "https://docs.aws.amazon.com/redshift/latest/mgmt/enhanced-vpc-routing.html",
+        "https://docs.aws.amazon.com/redshift/latest/dg/concurrency-scaling.html"
+      ]
+    },
+    {
+      "id": "saa11-004",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Search and dashboards"
+      ],
+      "prompt": "An OpenSearch Service domain holds a year of read-only logs that are still searched now and then. Which storage lowers cost while keeping them directly searchable?",
+      "options": [
+        {
+          "id": "a",
+          "text": "UltraWarm storage for the older indexes",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "A serverless collection fed by the domain",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Cold storage for the older indexes",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Extra EBS volume space on the data nodes",
+          "correct": false
+        }
+      ],
+      "explanation": "UltraWarm keeps read-only indexes in S3 with caching, so they stay searchable.\n\"A serverless collection fed by the domain\" is wrong: moving a domain to a collection requires reindexing, which is a migration rather than a storage tier.\n\"Cold storage for the older indexes\" is wrong: cold indexes have no compute and must move back to warm before they can be queried.\n\"Extra EBS volume space on the data nodes\" is wrong: this keeps old data on the costlier storage that instances use.",
+      "simpleExplanation": "Warm storage is cheaper and can still be searched.\n\"A serverless collection fed by the domain\" is wrong: That means moving everything.\n\"Cold storage for the older indexes\" is wrong: They must be moved back first.\n\"Extra EBS volume space on the data nodes\" is wrong: That is the expensive place.",
+      "simplePrompt": "Old logs in OpenSearch are rarely searched. Which cheaper storage still lets you search them right away?",
+      "sources": [
+        "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/ultrawarm.html",
+        "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/cold-storage.html",
+        "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/serverless-comparison.html",
+        "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/serverless-overview.html"
+      ]
+    },
+    {
+      "id": "saa11-005",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Data lakes and ETL"
+      ],
+      "prompt": "A Glue job reads records in which one field is sometimes text and sometimes a number, and no schema is known in advance. What should the job use?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A Spark DataFrame with one inferred schema",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Job bookmarks on the source",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A crawler run before every job",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A Glue DynamicFrame for the records",
+          "correct": true
+        }
+      ],
+      "explanation": "A DynamicFrame needs no upfront schema and records conflicting types as a choice type.\n\"A Spark DataFrame with one inferred schema\" is wrong: it works to a single schema instead of keeping both types of the field.\n\"Job bookmarks on the source\" is wrong: bookmarks skip data that was already processed and do nothing about types.\n\"A crawler run before every job\" is wrong: a crawler infers schemas for Data Catalog tables; it does not resolve mixed types while the job runs.",
+      "simpleExplanation": "This Glue structure copes with mixed types.\n\"A Spark DataFrame with one inferred schema\" is wrong: It wants one fixed shape.\n\"Job bookmarks on the source\" is wrong: They track what was read.\n\"A crawler run before every job\" is wrong: A crawler only describes data.",
+      "simplePrompt": "A field holds text in some records and numbers in others. What should the Glue job use?",
+      "sources": [
+        "https://docs.aws.amazon.com/glue/latest/dg/aws-glue-api-crawler-pyspark-extensions-dynamic-frame.html",
+        "https://docs.aws.amazon.com/glue/latest/dg/components-overview.html",
+        "https://docs.aws.amazon.com/glue/latest/dg/monitor-continuations.html"
+      ]
+    },
+    {
+      "id": "saa11-006",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Data lakes and ETL"
+      ],
+      "prompt": "Analysts query one data lake table. Each may see only their own country's rows and never the salary column. What provides this?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Lake Formation LF-Tags on the database",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "An S3 bucket policy for each country's analysts",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Lake Formation data filters on the table",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "An Athena workgroup for each country",
+          "correct": false
+        }
+      ],
+      "explanation": "Lake Formation data filters restrict columns, rows and cells through SELECT grants.\n\"Lake Formation LF-Tags on the database\" is wrong: tags match grants to catalog resources; they do not pick out rows by their values.\n\"An S3 bucket policy for each country's analysts\" is wrong: a bucket policy controls access to objects, not to rows and columns inside them.\n\"An Athena workgroup for each country\" is wrong: a workgroup controls query settings and limits, not which rows are visible.",
+      "simpleExplanation": "Data filters hide rows and columns.\n\"Lake Formation LF-Tags on the database\" is wrong: Tags do not select rows.\n\"An S3 bucket policy for each country's analysts\" is wrong: It only controls files.\n\"An Athena workgroup for each country\" is wrong: It does not filter data.",
+      "simplePrompt": "Each analyst may see only some rows and not the salary column. What does this?",
+      "sources": [
+        "https://docs.aws.amazon.com/lake-formation/latest/dg/data-filtering.html",
+        "https://docs.aws.amazon.com/lake-formation/latest/dg/tag-based-access-control.html",
+        "https://docs.aws.amazon.com/athena/latest/ug/workgroups-manage-queries-control-costs.html"
+      ]
+    },
+    {
+      "id": "saa11-007",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Streaming"
+      ],
+      "compares": "saa11-cmp-streaming",
+      "prompt": "Producers that sign in with SASL/SCRAM and Kafka ACLs are to move to MSK Serverless. What must change?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Authentication and permissions move to IAM",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Clients switch to mutual TLS certificates",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "SASL/SCRAM stays and only the ACLs are dropped",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "The password moves into Secrets Manager",
+          "correct": false
+        }
+      ],
+      "explanation": "MSK Serverless requires IAM access control and does not support Kafka ACLs.\n\"Clients switch to mutual TLS certificates\" is wrong: mutual TLS is offered on provisioned clusters, while Serverless requires IAM.\n\"SASL/SCRAM stays and only the ACLs are dropped\" is wrong: Serverless requires IAM access control for clients.\n\"The password moves into Secrets Manager\" is wrong: that is how SASL/SCRAM works on provisioned clusters, which is not what Serverless accepts.",
+      "simpleExplanation": "Serverless Kafka on AWS uses IAM for access.\n\"Clients switch to mutual TLS certificates\" is wrong: That is for provisioned clusters.\n\"SASL/SCRAM stays and only the ACLs are dropped\" is wrong: Passwords are not enough there.\n\"The password moves into Secrets Manager\" is wrong: Serverless does not use passwords.",
+      "simplePrompt": "Kafka clients use a username and password with Kafka permission lists. They move to MSK Serverless. What changes?",
+      "sources": [
+        "https://docs.aws.amazon.com/msk/latest/developerguide/serverless.html",
+        "https://docs.aws.amazon.com/msk/latest/developerguide/kafka_apis_iam.html",
+        "https://docs.aws.amazon.com/msk/latest/developerguide/msk-password.html"
+      ]
+    },
+    {
+      "id": "saa11-008",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Secure ingestion"
+      ],
+      "compares": "saa11-cmp-ingestion",
+      "prompt": "Visitors without AWS credentials must upload large videos from their browsers straight into a private S3 bucket, for a limited time. What should the application give them?",
+      "options": [
+        {
+          "id": "a",
+          "text": "An SFTP login on a Transfer Family server",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "An interface endpoint with private addresses",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A presigned URL created by the application",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "An IAM user with access keys for each visitor",
+          "correct": false
+        }
+      ],
+      "explanation": "A presigned URL grants time-limited access to S3 using the permissions of whoever signed it.\n\"An SFTP login on a Transfer Family server\" is wrong: that is a file transfer protocol for SFTP clients, not an upload from a web browser.\n\"An interface endpoint with private addresses\" is wrong: private addresses are reachable from the VPC and connected networks, not from public browsers.\n\"An IAM user with access keys for each visitor\" is wrong: this hands long-term credentials to the public.",
+      "simpleExplanation": "A signed link lets them upload for a while.\n\"An SFTP login on a Transfer Family server\" is wrong: Browsers do not use it.\n\"An interface endpoint with private addresses\" is wrong: Public users cannot reach it.\n\"An IAM user with access keys for each visitor\" is wrong: That gives away lasting keys.",
+      "simplePrompt": "People without AWS accounts must upload into a private bucket for a short time. What do you give them?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/privatelink-interface-endpoints.html",
+        "https://docs.aws.amazon.com/transfer/latest/userguide/sftp-for-transfer-family.html"
+      ]
+    },
+    {
+      "id": "saa11-009",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Machine learning"
+      ],
+      "prompt": "A model receives files of several hundred megabytes at irregular times. Each takes minutes to process, and nothing should run between bursts. Which SageMaker AI option fits?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Asynchronous inference",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Serverless inference",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Real-time inference",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Batch transform",
+          "correct": false
+        }
+      ],
+      "explanation": "Asynchronous inference queues requests, accepts up to 1 GB and can scale to zero.\n\"Serverless inference\" is wrong: it suits intermittent traffic, but the queued option is the one for very large inputs and long processing.\n\"Real-time inference\" is wrong: it keeps a persistent endpoint for low-latency answers.\n\"Batch transform\" is wrong: it processes a stored dataset offline without an endpoint, not requests as they arrive.",
+      "simpleExplanation": "Requests wait in a queue and the servers can drop to none.\n\"Serverless inference\" is wrong: It is for lighter requests.\n\"Real-time inference\" is wrong: It runs all the time.\n\"Batch transform\" is wrong: It is for whole datasets.",
+      "simplePrompt": "Very big inputs arrive now and then and take minutes each. Nothing should run in between. Which model hosting fits?",
+      "sources": [
+        "https://docs.aws.amazon.com/sagemaker/latest/dg/deploy-model-options.html"
+      ]
+    },
+    {
+      "id": "saa11-010",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Streaming"
+      ],
+      "compares": "saa11-cmp-streaming",
+      "prompt": "Shops send sales files all day, but managers read a single report once, at the start of each day. Which ingestion approach follows AWS analytics guidance?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A batch job that runs on a daily schedule",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "A batch job that runs every few minutes",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A Kinesis stream with consumers running all day",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "An S3 event that rebuilds the report per file",
+          "correct": false
+        }
+      ],
+      "explanation": "Guidance is to process at the lowest frequency consumers need, so a scheduled batch run is enough.\n\"A batch job that runs every few minutes\" is wrong: the report is read once a day, so runs this frequent add no value.\n\"A Kinesis stream with consumers running all day\" is wrong: continuous processing adds no value when the output is read once a day.\n\"An S3 event that rebuilds the report per file\" is wrong: rebuilding on each arrival is far more often than the report is read.",
+      "simpleExplanation": "Process only as often as people need it.\n\"A batch job that runs every few minutes\" is wrong: That is far more often than needed.\n\"A Kinesis stream with consumers running all day\" is wrong: Nobody reads it that often.\n\"An S3 event that rebuilds the report per file\" is wrong: That is more often than needed.",
+      "simplePrompt": "Data arrives all day but the report is read once a day. How should it be processed?",
+      "sources": [
+        "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/analytics-on-aws-how-to-choose.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/analytics-lens/best-practice-13.1-remove-unused-data-and-infrastructure..html"
+      ]
+    },
+    {
+      "id": "saa11-011",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Queries and warehousing"
+      ],
+      "compares": "saa11-cmp-query",
+      "statement": "An Athena federated query connector can be used to insert rows into the connected database.",
+      "answer": false,
+      "explanation": "False. Federated queries read from other sources and do not support writes such as inserts.",
+      "simpleExplanation": "False. These connectors only read.",
+      "simplePrompt": "You can use an Athena connector to add rows to another database.",
+      "sources": [
+        "https://docs.aws.amazon.com/athena/latest/ug/federated-queries.html"
+      ]
+    },
+    {
+      "id": "saa11-012",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Streaming"
+      ],
+      "compares": "saa11-cmp-streaming",
+      "statement": "Amazon Redshift can read a Kinesis data stream into a materialized view without first staging the records in S3.",
+      "answer": true,
+      "explanation": "True. Streaming ingestion loads from Kinesis Data Streams or MSK straight into a materialized view.",
+      "simpleExplanation": "True. The records go straight into a stored view.",
+      "simplePrompt": "Redshift can take data from a Kinesis stream without saving it to S3 first.",
+      "sources": [
+        "https://docs.aws.amazon.com/redshift/latest/dg/materialized-view-streaming-ingestion.html"
+      ]
+    },
+    {
+      "id": "saa11-013",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Machine learning"
+      ],
+      "compares": "saa11-cmp-ml",
+      "prompt": "A shop translates product pages on demand, but its own product names keep being translated wrongly. What should it add?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A custom terminology list",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "A custom classification model",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A custom transcription vocabulary",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A custom pronunciation lexicon",
+          "correct": false
+        }
+      ],
+      "explanation": "Custom terminology controls how specific terms are translated.\n\"A custom classification model\" is wrong: a classifier sorts documents into categories and does not steer translations.\n\"A custom transcription vocabulary\" is wrong: Transcribe turns speech into text and does not translate pages.\n\"A custom pronunciation lexicon\" is wrong: Polly turns text into speech and does not translate pages.",
+      "simpleExplanation": "A word list tells the translator what to keep.\n\"A custom classification model\" is wrong: It sorts text.\n\"A custom transcription vocabulary\" is wrong: That is for audio.\n\"A custom pronunciation lexicon\" is wrong: That is for spoken output.",
+      "simplePrompt": "A translation tool keeps changing the shop's product names. What should be added?",
+      "sources": [
+        "https://docs.aws.amazon.com/translate/latest/dg/customizing-translations.html",
+        "https://docs.aws.amazon.com/comprehend/latest/dg/what-is.html",
+        "https://docs.aws.amazon.com/transcribe/latest/dg/call-analytics.html",
+        "https://docs.aws.amazon.com/polly/latest/dg/voice-engines-polly.html"
+      ]
+    },
+    {
+      "id": "saa11-024",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Purpose-built databases"
+      ],
+      "compares": "saa11-cmp-databases",
+      "scenarioId": "saa11-sc-01",
+      "prompt": "Which design meets this with the least change?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Amazon DynamoDB with global tables",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Amazon DocumentDB with a global cluster",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Amazon Keyspaces with multi-Region replication",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Apache Cassandra on Amazon EC2 in each Region",
+          "correct": false
+        }
+      ],
+      "explanation": "Keyspaces works with existing Cassandra drivers and its multi-Region replication is active-active.\n\"Amazon DynamoDB with global tables\" is wrong: it can write in several Regions, but the Cassandra code would have to be rewritten.\n\"Amazon DocumentDB with a global cluster\" is wrong: it is a document database with one write Region.\n\"Apache Cassandra on Amazon EC2 in each Region\" is wrong: the firm would still be operating the clusters itself.",
+      "simpleExplanation": "It speaks the same language and writes in both Regions.\n\"Amazon DynamoDB with global tables\" is wrong: The code would change.\n\"Amazon DocumentDB with a global cluster\" is wrong: Only one Region can write.\n\"Apache Cassandra on Amazon EC2 in each Region\" is wrong: They would still run it.",
+      "simplePrompt": "What needs the least change?",
+      "sources": [
+        "https://docs.aws.amazon.com/keyspaces/latest/devguide/how-it-works.html",
+        "https://docs.aws.amazon.com/keyspaces/latest/devguide/multiRegion-replication.html",
+        "https://docs.aws.amazon.com/documentdb/latest/devguide/global-clusters.html"
+      ]
+    },
+    {
+      "id": "saa11-025",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 3,
+      "tags": [
+        "Purpose-built databases"
+      ],
+      "compares": "saa11-cmp-databases",
+      "scenarioId": "saa11-sc-02",
+      "prompt": "Where should the fraud team run heavy graph algorithms across the whole dataset in memory?",
+      "options": [
+        {
+          "id": "a",
+          "text": "In a Neptune ML training job",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "On Neptune Serverless capacity",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "In Neptune Analytics",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "On more Neptune read replicas",
+          "correct": false
+        }
+      ],
+      "explanation": "Neptune Analytics is the separate in-memory engine for graph algorithms and analytics.\n\"In a Neptune ML training job\" is wrong: model training is not the engine for graph algorithms, which is Neptune Analytics.\n\"On Neptune Serverless capacity\" is wrong: it scales the database's compute but remains the transactional engine.\n\"On more Neptune read replicas\" is wrong: replicas serve more reads of the transactional database, not in-memory algorithm runs.",
+      "simpleExplanation": "There is a separate graph engine for analysis.\n\"In a Neptune ML training job\" is wrong: That trains models.\n\"On Neptune Serverless capacity\" is wrong: It only scales size.\n\"On more Neptune read replicas\" is wrong: They only serve reads.",
+      "simplePrompt": "The team wants to run heavy calculations over the whole graph. Where?",
+      "sources": [
+        "https://docs.aws.amazon.com/neptune-analytics/latest/userguide/what-is-neptune-analytics.html",
+        "https://docs.aws.amazon.com/neptune/latest/userguide/intro.html",
+        "https://docs.aws.amazon.com/neptune/latest/userguide/neptune-serverless-capacity-scaling.html"
+      ]
+    },
+    {
+      "id": "saa11-026",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Purpose-built databases"
+      ],
+      "compares": "saa11-cmp-databases",
+      "scenarioId": "saa11-sc-02",
+      "prompt": "How can another system receive the graph's changes in their exact order?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Poll the Neptune Streams log over its HTTP API",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Query a read replica for rows changed recently",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Turn on DynamoDB Streams for the graph data",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Attach a native Lambda trigger to the cluster",
+          "correct": false
+        }
+      ],
+      "explanation": "Neptune Streams is a strictly ordered change log that a consumer reads over an HTTP REST API.\n\"Query a read replica for rows changed recently\" is wrong: a replica shows current data and gives no ordered record of changes.\n\"Turn on DynamoDB Streams for the graph data\" is wrong: that feature captures changes in DynamoDB tables only.\n\"Attach a native Lambda trigger to the cluster\" is wrong: Neptune has no native Lambda trigger.",
+      "simpleExplanation": "Read the database's ordered change log.\n\"Query a read replica for rows changed recently\" is wrong: It shows no history.\n\"Turn on DynamoDB Streams for the graph data\" is wrong: It is for another database.\n\"Attach a native Lambda trigger to the cluster\" is wrong: No such trigger exists.",
+      "simplePrompt": "Another system needs every change in order. How?",
+      "sources": [
+        "https://docs.aws.amazon.com/neptune/latest/userguide/streams.html",
+        "https://docs.aws.amazon.com/neptune/latest/userguide/intro.html",
+        "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/configure-client-ddb.html"
+      ]
+    },
+    {
+      "id": "saa11-027",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Purpose-built databases"
+      ],
+      "compares": "saa11-cmp-databases",
+      "scenarioId": "saa11-sc-03",
+      "prompt": "Which setup fits?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A serverless cluster with a higher capacity limit",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A global cluster with read-only secondary Regions",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "An elastic cluster spread over many shards",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Fifteen replicas added in the home Region",
+          "correct": false
+        }
+      ],
+      "explanation": "A global cluster serves reads from other Regions with typically under a second of lag, and keeps one write Region.\n\"A serverless cluster with a higher capacity limit\" is wrong: more capacity scales compute in place and does not bring data closer.\n\"An elastic cluster spread over many shards\" is wrong: elastic clusters lack ACID transactions and global clusters.\n\"Fifteen replicas added in the home Region\" is wrong: replicas there do not shorten the distance to other continents.",
+      "simpleExplanation": "One writing Region, readers elsewhere.\n\"A serverless cluster with a higher capacity limit\" is wrong: Size does not fix distance.\n\"An elastic cluster spread over many shards\" is wrong: It loses transactions.\n\"Fifteen replicas added in the home Region\" is wrong: They stay far away.",
+      "simplePrompt": "What setup works?",
+      "sources": [
+        "https://docs.aws.amazon.com/documentdb/latest/devguide/global-clusters.html",
+        "https://docs.aws.amazon.com/documentdb/latest/devguide/docdb-using-elastic-clusters.html",
+        "https://docs.aws.amazon.com/documentdb/latest/devguide/how-it-works.html",
+        "https://docs.aws.amazon.com/documentdb/latest/devguide/docdb-serverless-how-it-works.html"
+      ]
+    },
+    {
+      "id": "saa11-028",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Queries and warehousing"
+      ],
+      "compares": "saa11-cmp-query",
+      "scenarioId": "saa11-sc-04",
+      "prompt": "What should analysts on a provisioned RA3 cluster use to join the old files with its sales tables?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A zero-ETL integration from the S3 bucket",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Redshift Spectrum over the files in S3",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "An Athena federated query to the warehouse",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A Glue ETL job that converts the files to Parquet",
+          "correct": false
+        }
+      ],
+      "explanation": "Redshift Spectrum queries S3 data in place from Redshift.\n\"A zero-ETL integration from the S3 bucket\" is wrong: the listed zero-ETL sources are databases and applications, not an S3 file collection.\n\"An Athena federated query to the warehouse\" is wrong: that query runs from Athena, not from the analysts' warehouse sessions.\n\"A Glue ETL job that converts the files to Parquet\" is wrong: it rewrites the files in S3 in another format and does not by itself let warehouse sessions join them.",
+      "simpleExplanation": "The warehouse can read S3 files directly.\n\"A zero-ETL integration from the S3 bucket\" is wrong: It is for databases.\n\"An Athena federated query to the warehouse\" is wrong: It starts in the wrong place.\n\"A Glue ETL job that converts the files to Parquet\" is wrong: It only changes the file format.",
+      "simplePrompt": "Analysts want to join old S3 files with tables on an RA3 warehouse cluster. What do they use?",
+      "sources": [
+        "https://docs.aws.amazon.com/redshift/latest/dg/c-spectrum-overview.html",
+        "https://docs.aws.amazon.com/athena/latest/ug/federated-queries.html",
+        "https://docs.aws.amazon.com/redshift/latest/mgmt/zero-etl-using.html",
+        "https://docs.aws.amazon.com/prescriptive-guidance/latest/patterns/three-aws-glue-etl-job-types-for-converting-data-to-apache-parquet.html"
+      ]
+    },
+    {
+      "id": "saa11-029",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Search and dashboards"
+      ],
+      "compares": "saa11-cmp-query",
+      "scenarioId": "saa11-sc-04",
+      "prompt": "What should feed the domain so that engineers can search new log lines soon after they are written?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A nightly export of the log groups to S3",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A CloudWatch Logs subscription to the domain",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "An Athena table defined over the log bucket",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Saved queries in CloudWatch Logs Insights",
+          "correct": false
+        }
+      ],
+      "explanation": "A CloudWatch Logs subscription can stream to OpenSearch in near real time through Lambda.\n\"A nightly export of the log groups to S3\" is wrong: a nightly batch leaves new lines unsearchable for hours.\n\"An Athena table defined over the log bucket\" is wrong: it lets you query files with SQL and feeds nothing into a search domain.\n\"Saved queries in CloudWatch Logs Insights\" is wrong: queries saved there send nothing to the domain.",
+      "simpleExplanation": "A subscription pushes new lines as they arrive.\n\"A nightly export of the log groups to S3\" is wrong: That is too slow.\n\"An Athena table defined over the log bucket\" is wrong: It does not send data.\n\"Saved queries in CloudWatch Logs Insights\" is wrong: Nothing reaches OpenSearch.",
+      "simplePrompt": "New log lines must be searchable in OpenSearch quickly. What sends them?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/CWL_OpenSearch_Stream.html",
+        "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/integrations.html"
+      ]
+    },
+    {
+      "id": "saa11-030",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Search and dashboards"
+      ],
+      "compares": "saa11-cmp-query",
+      "scenarioId": "saa11-sc-04",
+      "prompt": "Which feature lets the team explore the S3 clickstream files from OpenSearch with the least setup?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Direct query through Data Catalog tables",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Cold storage attached to the domain",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "An OpenSearch Ingestion pipeline",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "UltraWarm nodes pointed at the bucket",
+          "correct": false
+        }
+      ],
+      "explanation": "OpenSearch direct query analyses S3 data in place through Glue Data Catalog tables.\n\"Cold storage attached to the domain\" is wrong: it holds the domain's own old indexes, not outside files.\n\"An OpenSearch Ingestion pipeline\" is wrong: it loads streaming data into the domain, so a pipeline must be built and the data copied.\n\"UltraWarm nodes pointed at the bucket\" is wrong: UltraWarm stores read-only indexes of the domain and does not read your files.",
+      "simpleExplanation": "It reads the files where they are.\n\"Cold storage attached to the domain\" is wrong: It is for its own indexes.\n\"An OpenSearch Ingestion pipeline\" is wrong: That is more work.\n\"UltraWarm nodes pointed at the bucket\" is wrong: It is for its own indexes.",
+      "simplePrompt": "What is the easiest way to look at the S3 files from OpenSearch?",
+      "sources": [
+        "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/direct-query.html",
+        "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/integrations.html",
+        "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/cold-storage.html",
+        "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/ultrawarm.html"
+      ]
+    },
+    {
+      "id": "saa11-031",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Big data processing"
+      ],
+      "compares": "saa11-cmp-processing",
+      "scenarioId": "saa11-sc-05",
+      "prompt": "Where should the Spark and Hive jobs move so that the team only has to submit them?",
+      "options": [
+        {
+          "id": "a",
+          "text": "To EMR on Amazon EKS",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "To Athena for Apache Spark",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "To a transient EMR cluster",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "To Amazon EMR Serverless",
+          "correct": true
+        }
+      ],
+      "explanation": "EMR Serverless runs Spark or Hive without a cluster to manage.\n\"To EMR on Amazon EKS\" is wrong: it takes Spark and Flink jobs, not Hive jobs, and runs them on an EKS cluster that someone must operate.\n\"To Athena for Apache Spark\" is wrong: it runs Spark from notebooks or Spark Connect, which leaves the Hive jobs without a home.\n\"To a transient EMR cluster\" is wrong: it ends after the job, but its nodes and settings are still yours to configure.",
+      "simpleExplanation": "This option runs both with no servers to look after.\n\"To EMR on Amazon EKS\" is wrong: A cluster remains.\n\"To Athena for Apache Spark\" is wrong: It covers Spark, not Hive.\n\"To a transient EMR cluster\" is wrong: You still set up a cluster.",
+      "simplePrompt": "Where can the Spark and Hive jobs run so the team just sends in the jobs?",
+      "sources": [
+        "https://docs.aws.amazon.com/emr/latest/EMR-Serverless-UserGuide/emr-serverless.html",
+        "https://docs.aws.amazon.com/emr/latest/EMR-on-EKS-DevelopmentGuide/emr-eks.html",
+        "https://docs.aws.amazon.com/emr/latest/ManagementGuide/emr-plan-longrunning-transient.html",
+        "https://docs.aws.amazon.com/athena/latest/ug/notebooks-spark-release-versions.html",
+        "https://docs.aws.amazon.com/emr/latest/EMR-on-EKS-DevelopmentGuide/emr-eks-jobs-CLI.html",
+        "https://docs.aws.amazon.com/emr/latest/EMR-on-EKS-DevelopmentGuide/run-flink-jobs.html"
+      ]
+    },
+    {
+      "id": "saa11-033",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 3,
+      "tags": [
+        "Big data processing"
+      ],
+      "compares": "saa11-cmp-processing",
+      "scenarioId": "saa11-sc-05",
+      "prompt": "What should the team take before upgrading the audience counter, so it can restore the counter's state?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A Glue job bookmark for the source",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "The latest automatic Flink checkpoint",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Longer retention on the source stream",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A snapshot of the Flink application",
+          "correct": true
+        }
+      ],
+      "explanation": "Snapshots are application state backups used to restore a Flink application. AWS now labels application snapshots as legacy and also offers enhanced snapshots.\n\"A Glue job bookmark for the source\" is wrong: bookmarks belong to Glue jobs and hold no Flink state.\n\"The latest automatic Flink checkpoint\" is wrong: checkpoints are automatic and exist for recovery from failures, not as your chosen restore point.\n\"Longer retention on the source stream\" is wrong: longer retention keeps input records but not the application's computed state.",
+      "simpleExplanation": "A snapshot is the saved state you restore from.\n\"A Glue job bookmark for the source\" is wrong: That is for Glue.\n\"The latest automatic Flink checkpoint\" is wrong: Those are automatic.\n\"Longer retention on the source stream\" is wrong: It keeps only input.",
+      "simplePrompt": "Before an upgrade they want a saved copy of the app's memory. What do they take?",
+      "sources": [
+        "https://docs.aws.amazon.com/managed-flink/latest/java/how-fault.html",
+        "https://docs.aws.amazon.com/glue/latest/dg/monitor-continuations.html",
+        "https://docs.aws.amazon.com/streams/latest/dev/kinesis-extended-retention.html"
+      ]
+    },
+    {
+      "id": "saa11-034",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Streaming"
+      ],
+      "compares": "saa11-cmp-streaming",
+      "scenarioId": "saa11-sc-06",
+      "prompt": "Which choice adjusts by itself to unpredictable traffic within service quotas?",
+      "options": [
+        {
+          "id": "a",
+          "text": "MSK Provisioned with Standard brokers",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "MSK Provisioned with Express brokers",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "An MSK Serverless cluster",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "A Kinesis data stream in on-demand mode",
+          "correct": false
+        }
+      ],
+      "explanation": "MSK Serverless scales capacity automatically within its quotas.\n\"MSK Provisioned with Standard brokers\" is wrong: you manage the storage and decide the brokers.\n\"MSK Provisioned with Express brokers\" is wrong: they scale faster and manage storage, but you still choose the brokers.\n\"A Kinesis data stream in on-demand mode\" is wrong: it scales itself but is not Apache Kafka, so producers and consumers would change.",
+      "simpleExplanation": "The serverless kind grows and shrinks by itself.\n\"MSK Provisioned with Standard brokers\" is wrong: You plan the servers.\n\"MSK Provisioned with Express brokers\" is wrong: You still pick servers.\n\"A Kinesis data stream in on-demand mode\" is wrong: It is not Kafka.",
+      "simplePrompt": "Traffic goes up and down in ways nobody can guess. Which choice copes by itself?",
+      "sources": [
+        "https://docs.aws.amazon.com/msk/latest/developerguide/serverless.html",
+        "https://docs.aws.amazon.com/msk/latest/developerguide/msk-broker-types-express.html",
+        "https://docs.aws.amazon.com/msk/latest/developerguide/limits.html",
+        "https://docs.aws.amazon.com/streams/latest/dev/how-do-i-size-a-stream.html"
+      ]
+    },
+    {
+      "id": "saa11-035",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Streaming"
+      ],
+      "compares": "saa11-cmp-streaming",
+      "scenarioId": "saa11-sc-06",
+      "prompt": "What should a provisioned Standard-broker cluster enable to keep topics for months at lower storage cost?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Larger broker storage volumes",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Tiered storage on the cluster",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "A move to Express brokers",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Log compaction on the topics",
+          "correct": false
+        }
+      ],
+      "explanation": "Tiered storage adds a low-cost tier for Standard brokers on provisioned clusters.\n\"Larger broker storage volumes\" is wrong: this keeps everything on the costlier broker storage.\n\"A move to Express brokers\" is wrong: this replaces the brokers, and tiered storage is a feature of Standard brokers.\n\"Log compaction on the topics\" is wrong: compacted topics cannot use tiered storage.",
+      "simpleExplanation": "Old data moves to cheaper storage.\n\"Larger broker storage volumes\" is wrong: That costs more.\n\"A move to Express brokers\" is wrong: It swaps the servers.\n\"Log compaction on the topics\" is wrong: It rules out the cheaper tier.",
+      "simplePrompt": "A cluster must keep messages for months more cheaply. What do you turn on?",
+      "sources": [
+        "https://docs.aws.amazon.com/msk/latest/developerguide/msk-tiered-storage.html",
+        "https://docs.aws.amazon.com/msk/latest/developerguide/msk-broker-types-express.html"
+      ]
+    },
+    {
+      "id": "saa11-036",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Streaming"
+      ],
+      "compares": "saa11-cmp-streaming",
+      "scenarioId": "saa11-sc-06",
+      "prompt": "What should copy readings from topics into S3 without the firm writing its own consumer?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Tiered storage turned on for the topics",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Redshift streaming ingestion",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A source connector on MSK Connect",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A sink connector on MSK Connect",
+          "correct": true
+        }
+      ],
+      "explanation": "MSK Connect runs Kafka Connect connectors, including sink connectors.\n\"Tiered storage turned on for the topics\" is wrong: it moves older data to a low-cost tier of the cluster and writes nothing to the firm's bucket.\n\"Redshift streaming ingestion\" is wrong: it loads topics into a materialized view in Redshift, not into S3.\n\"A source connector on MSK Connect\" is wrong: a source connector brings data into Kafka, which is the opposite direction.",
+      "simpleExplanation": "A ready-made connector moves the data.\n\"Tiered storage turned on for the topics\" is wrong: The data stays in the cluster.\n\"Redshift streaming ingestion\" is wrong: It goes to the warehouse.\n\"A source connector on MSK Connect\" is wrong: That goes the wrong way.",
+      "simplePrompt": "Data in Kafka topics must land in S3 without writing a reader program. What do you use?",
+      "sources": [
+        "https://docs.aws.amazon.com/msk/latest/developerguide/msk-connect-connectors.html",
+        "https://docs.aws.amazon.com/redshift/latest/dg/materialized-view-streaming-ingestion.html",
+        "https://docs.aws.amazon.com/msk/latest/developerguide/msk-tiered-storage.html"
+      ]
+    },
+    {
+      "id": "saa11-037",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Machine learning"
+      ],
+      "compares": "saa11-cmp-ml",
+      "scenarioId": "saa11-sc-07",
+      "prompt": "How can it pull just the policy number and incident date out of each form?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Run Rekognition text detection on each scan",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Run Comprehend entity detection on the scans",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Run Textract AnalyzeExpense on each form",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Run Textract Queries on each form",
+          "correct": true
+        }
+      ],
+      "explanation": "Textract Queries asks a document for specific pieces of data.\n\"Run Rekognition text detection on each scan\" is wrong: it finds text in pictures but is not built to return named fields from forms.\n\"Run Comprehend entity detection on the scans\" is wrong: its pre-trained entity detection takes plain text, and reading scans would need a custom recognizer that you train first.\n\"Run Textract AnalyzeExpense on each form\" is wrong: it is built for invoices and receipts.",
+      "simpleExplanation": "You ask the document a question.\n\"Run Rekognition text detection on each scan\" is wrong: It only spots words.\n\"Run Comprehend entity detection on the scans\" is wrong: You would have to train it first.\n\"Run Textract AnalyzeExpense on each form\" is wrong: That is for bills.",
+      "simplePrompt": "How can it get only two specific values from each scanned form?",
+      "sources": [
+        "https://docs.aws.amazon.com/textract/latest/dg/what-is.html",
+        "https://docs.aws.amazon.com/textract/latest/dg/document-history.html",
+        "https://docs.aws.amazon.com/comprehend/latest/dg/what-is.html",
+        "https://docs.aws.amazon.com/rekognition/latest/dg/what-is.html",
+        "https://docs.aws.amazon.com/comprehend/latest/APIReference/API_DetectEntities.html"
+      ]
+    },
+    {
+      "id": "saa11-038",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Machine learning"
+      ],
+      "compares": "saa11-cmp-ml",
+      "scenarioId": "saa11-sc-07",
+      "prompt": "Which service should pick out drug names and diagnoses from the doctors' notes?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Amazon Transcribe",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Amazon Comprehend Medical",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Amazon Comprehend",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Amazon Textract",
+          "correct": false
+        }
+      ],
+      "explanation": "Comprehend Medical extracts medical entities and health information from clinical text in US English.\n\"Amazon Transcribe\" is wrong: it turns speech into text, and there is no audio here.\n\"Amazon Comprehend\" is wrong: its standard detection is general text analysis, not clinical entities.\n\"Amazon Textract\" is wrong: it extracts text and layout from documents, and the notes are already typed.",
+      "simpleExplanation": "This one understands medical writing.\n\"Amazon Transcribe\" is wrong: It is for sound.\n\"Amazon Comprehend\" is wrong: It is for general text.\n\"Amazon Textract\" is wrong: It reads pages.",
+      "simplePrompt": "Which service finds drug names and illnesses in doctors' notes?",
+      "sources": [
+        "https://docs.aws.amazon.com/comprehend-medical/latest/dev/comprehendmedical-howitworks.html",
+        "https://docs.aws.amazon.com/comprehend/latest/dg/what-is.html",
+        "https://docs.aws.amazon.com/textract/latest/dg/what-is.html",
+        "https://docs.aws.amazon.com/transcribe/latest/dg/call-analytics.html"
+      ]
+    },
+    {
+      "id": "saa11-039",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Machine learning"
+      ],
+      "compares": "saa11-cmp-ml",
+      "scenarioId": "saa11-sc-08",
+      "prompt": "Managers want each two-channel recording's mood, the talk time per side and card numbers removed. What fits with the least building?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Standard Amazon Transcribe with PII redaction",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Amazon Transcribe with Amazon Comprehend",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Amazon Lex with Amazon Connect Customer",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Amazon Transcribe Call Analytics",
+          "correct": true
+        }
+      ],
+      "explanation": "Transcribe Call Analytics adds sentiment, talk time, redaction and summaries to call transcripts.\n\"Standard Amazon Transcribe with PII redaction\" is wrong: redaction hides the card numbers but reports neither mood nor talk time.\n\"Amazon Transcribe with Amazon Comprehend\" is wrong: this can judge sentiment, but talk time and the joining of the steps would be yours to build.\n\"Amazon Lex with Amazon Connect Customer\" is wrong: Lex builds bots and Connect Customer is a whole contact center, which is far more to set up than analyzing existing recordings.",
+      "simpleExplanation": "One call analysis feature gives all of it.\n\"Standard Amazon Transcribe with PII redaction\" is wrong: It only hides data.\n\"Amazon Transcribe with Amazon Comprehend\" is wrong: You would build more.\n\"Amazon Lex with Amazon Connect Customer\" is wrong: That means setting up a whole call center.",
+      "simplePrompt": "Managers want mood, speaking time and hidden card numbers for each two-channel recording. What needs the least work?",
+      "sources": [
+        "https://docs.aws.amazon.com/transcribe/latest/dg/call-analytics.html",
+        "https://docs.aws.amazon.com/comprehend/latest/dg/what-is.html",
+        "https://docs.aws.amazon.com/lexv2/latest/dg/what-is.html",
+        "https://docs.aws.amazon.com/connect/latest/adminguide/what-is-amazon-connect.html",
+        "https://docs.aws.amazon.com/connect/latest/adminguide/analyze-conversations.html"
+      ]
+    },
+    {
+      "id": "saa11-040",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Machine learning"
+      ],
+      "compares": "saa11-cmp-ml",
+      "scenarioId": "saa11-sc-08",
+      "prompt": "What should check each photo for the company logo?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Rekognition Custom Labels",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Rekognition content moderation",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Rekognition's ready-made labels",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Rekognition face collection search",
+          "correct": false
+        }
+      ],
+      "explanation": "Rekognition Custom Labels trains on your own objects and logos.\n\"Rekognition content moderation\" is wrong: it flags unsafe content and does not look for your logo.\n\"Rekognition's ready-made labels\" is wrong: the pre-trained labels do not know a company's own logo.\n\"Rekognition face collection search\" is wrong: it works with faces, not a company's logo.",
+      "simpleExplanation": "You train it to know your logo.\n\"Rekognition content moderation\" is wrong: It looks for unsafe pictures.\n\"Rekognition's ready-made labels\" is wrong: It was not taught your logo.\n\"Rekognition face collection search\" is wrong: That is about people.",
+      "simplePrompt": "Photos must be checked for the company logo. What do you use?",
+      "sources": [
+        "https://docs.aws.amazon.com/rekognition/latest/dg/what-is.html"
+      ]
+    },
+    {
+      "id": "saa11-041",
+      "type": "scenario",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Machine learning"
+      ],
+      "compares": "saa11-cmp-ml",
+      "scenarioId": "saa11-sc-08",
+      "prompt": "For the document search, choose TWO: the older course answer and where AWS points new customers today.",
+      "options": [
+        {
+          "id": "a",
+          "text": "A Textract query over each file",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A Glue Data Catalog of the files",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "An index built with Amazon Kendra",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "A Bedrock Managed Knowledge Base",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "A Comprehend topic modeling job",
+          "correct": false
+        }
+      ],
+      "explanation": "Older material expects Amazon Kendra, which closed to new customers on 2026-07-30. AWS points them to Bedrock Managed Knowledge Base. The slides are older than the AWS page.\n\"A Textract query over each file\" is wrong: it pulls data from a document you give it and is not a search across a library.\n\"A Glue Data Catalog of the files\" is wrong: it stores table metadata and is not a search across document text.\n\"A Comprehend topic modeling job\" is wrong: it grouped documents by theme, answered no searches and is closed to new customers.",
+      "simpleExplanation": "Older answer: Kendra. Today: a Bedrock knowledge base. The slides are older than the AWS page.\n\"A Textract query over each file\" is wrong: It reads one file.\n\"A Glue Data Catalog of the files\" is wrong: It only describes data.\n\"A Comprehend topic modeling job\" is wrong: It does not search.",
+      "simplePrompt": "For searching company documents, choose the older course answer and today's direction.",
+      "sources": [
+        "https://docs.aws.amazon.com/kendra/latest/dg/kendra-availability-change.html",
+        "https://docs.aws.amazon.com/comprehend/latest/dg/comprehend-availability-change.html",
+        "https://docs.aws.amazon.com/textract/latest/dg/what-is.html",
+        "https://docs.aws.amazon.com/glue/latest/dg/components-overview.html"
+      ]
+    },
+    {
+      "id": "saa11-042",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Secure ingestion"
+      ],
+      "compares": "saa11-cmp-ingestion",
+      "scenarioId": "saa11-sc-09",
+      "prompt": "How should plant file servers be copied to S3 with DataSync?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Use a DataSync endpoint inside a VPC",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Add an S3 gateway endpoint for the agents",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Point DataSync at an S3 interface endpoint",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Use the DataSync public endpoint with TLS",
+          "correct": false
+        }
+      ],
+      "explanation": "DataSync can use a VPC endpoint reached over Direct Connect, which keeps traffic off the public internet.\n\"Add an S3 gateway endpoint for the agents\" is wrong: a gateway endpoint cannot be used from on premises.\n\"Point DataSync at an S3 interface endpoint\" is wrong: that endpoint gives private access to S3, while DataSync uses its own VPC endpoint to stay off the internet.\n\"Use the DataSync public endpoint with TLS\" is wrong: the traffic is encrypted but still crosses the public internet.",
+      "simpleExplanation": "Send it through a private address in the VPC.\n\"Add an S3 gateway endpoint for the agents\" is wrong: Plants cannot use it.\n\"Point DataSync at an S3 interface endpoint\" is wrong: That endpoint is for S3, not DataSync.\n\"Use the DataSync public endpoint with TLS\" is wrong: It still uses the internet.",
+      "simplePrompt": "How can DataSync copy the files privately?",
+      "sources": [
+        "https://docs.aws.amazon.com/datasync/latest/userguide/choose-service-endpoint.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/privatelink-interface-endpoints.html"
+      ]
+    },
+    {
+      "id": "saa11-043",
+      "type": "scenario",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Secure ingestion"
+      ],
+      "compares": "saa11-cmp-ingestion",
+      "scenarioId": "saa11-sc-09",
+      "prompt": "Plant applications also post readings to an API, so which TWO measures keep it off the internet and admit only callers holding AWS credentials?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A public API protected by an API key",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A public API that requires client certificates",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A private HTTP API behind an interface endpoint",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A private REST API behind an interface endpoint",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "IAM authorization with signed requests",
+          "correct": true
+        }
+      ],
+      "explanation": "A private REST API is reached through an interface endpoint under a resource policy, and IAM authorization requires signed requests.\n\"A public API protected by an API key\" is wrong: the endpoint stays public and a key is not request signing.\n\"A public API that requires client certificates\" is wrong: the data would still cross the public internet.\n\"A private HTTP API behind an interface endpoint\" is wrong: private APIs in API Gateway are REST only.",
+      "simpleExplanation": "Make the API private and require IAM signing.\n\"A public API protected by an API key\" is wrong: It is still public.\n\"A public API that requires client certificates\" is wrong: It is still public.\n\"A private HTTP API behind an interface endpoint\" is wrong: Only REST can be private.",
+      "simplePrompt": "An API must not be on the internet and only known AWS identities may call it. Which two measures?",
+      "sources": [
+        "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-private-apis.html",
+        "https://docs.aws.amazon.com/apigateway/latest/developerguide/permissions.html"
+      ]
+    },
+    {
+      "id": "saa11-044",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Secure ingestion"
+      ],
+      "compares": "saa11-cmp-ingestion",
+      "scenarioId": "saa11-sc-10",
+      "prompt": "Which way of proving identity is typical for such devices?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A Cognito user pool sign-in for each sensor",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A presigned URL renewed by each sensor",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "An X.509 client certificate on each sensor",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "IAM user access keys stored on each sensor",
+          "correct": false
+        }
+      ],
+      "explanation": "IoT Core typically authenticates devices with X.509 client certificates.\n\"A Cognito user pool sign-in for each sensor\" is wrong: IoT Core accepts Cognito identities, but certificates are the typical way for devices.\n\"A presigned URL renewed by each sensor\" is wrong: presigned URLs grant access to S3 objects, not a connection to IoT Core.\n\"IAM user access keys stored on each sensor\" is wrong: lasting user keys on field hardware are a risk and are not the usual device method.",
+      "simpleExplanation": "Each device has its own certificate.\n\"A Cognito user pool sign-in for each sensor\" is wrong: That is not the usual way for devices.\n\"A presigned URL renewed by each sensor\" is wrong: That is for S3.\n\"IAM user access keys stored on each sensor\" is wrong: Keys could be stolen.",
+      "simplePrompt": "How do devices usually prove who they are?",
+      "sources": [
+        "https://docs.aws.amazon.com/iot/latest/developerguide/client-authentication.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html"
+      ]
+    },
+    {
+      "id": "saa11-045",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Purpose-built databases"
+      ],
+      "prompt": "A new application needs a relational engine for heavy JSON handling, map queries and custom extensions. Which does AWS suggest?",
+      "options": [
+        {
+          "id": "a",
+          "text": "MariaDB",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "MySQL",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "PostgreSQL",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Amazon DocumentDB",
+          "correct": false
+        }
+      ],
+      "explanation": "AWS suggests PostgreSQL for JSON, geospatial data, complex queries and custom extensions.\n\"MariaDB\" is wrong: AWS guidance points these needs to PostgreSQL.\n\"MySQL\" is wrong: AWS suggests it for broad compatibility and simple transactional web and content apps.\n\"Amazon DocumentDB\" is wrong: it is a document database, not a relational engine.",
+      "simpleExplanation": "This engine is the choice for those advanced needs.\n\"MariaDB\" is wrong: AWS suggests another engine here.\n\"MySQL\" is wrong: It suits simpler web apps.\n\"Amazon DocumentDB\" is wrong: It is not relational.",
+      "simplePrompt": "An app needs rich JSON, location queries and add-ons in a relational database. Which engine?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/gettingstartedguide/choosing-engine.html",
+        "https://docs.aws.amazon.com/documentdb/latest/devguide/functional-differences.html",
+        "https://docs.aws.amazon.com/keyspaces/latest/devguide/how-it-works.html"
+      ]
+    },
+    {
+      "id": "saa11-046",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Purpose-built databases"
+      ],
+      "prompt": "A DynamoDB table serves 10 strongly consistent reads each second of items that are 6 KB. How many read capacity units does it need?",
+      "options": [
+        {
+          "id": "a",
+          "text": "10",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "15",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "60",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "20",
+          "correct": true
+        }
+      ],
+      "explanation": "One unit is one strongly consistent read per second up to 4 KB, so 6 KB rounds up to two units and 10 reads need 20.\n\"10\" is wrong: one unit covers two eventually consistent reads, so this is the figure for reads that may be stale.\n\"15\" is wrong: each item's size rounds up to the next 4 KB before multiplying.\n\"60\" is wrong: this counts a unit per KB, and 1 KB is the size step for writes.",
+      "simpleExplanation": "Each 6 KB read takes two units, so 10 reads take 20.\n\"10\" is wrong: That is for reads that may be slightly old.\n\"15\" is wrong: Each item is rounded up first.\n\"60\" is wrong: That is how writes are counted.",
+      "simplePrompt": "10 up-to-date reads per second, each item 6 KB. How many read units?",
+      "sources": [
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/provisioned-capacity-mode.html"
+      ]
+    },
+    {
+      "id": "saa11-047",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Purpose-built databases"
+      ],
+      "prompt": "An app rereads the same DynamoDB items constantly and accepts slightly old values. The team wants faster reads with little code change. What should it add?",
+      "options": [
+        {
+          "id": "a",
+          "text": "An ElastiCache cache that the app manages",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Strongly consistent reads on the table",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A global table replica in a second Region",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A DAX cluster in front of the table",
+          "correct": true
+        }
+      ],
+      "explanation": "DAX caches DynamoDB items and query results and is used through its own client.\n\"An ElastiCache cache that the app manages\" is wrong: the application would need its own caching logic, which means more code.\n\"Strongly consistent reads on the table\" is wrong: these pass through to DynamoDB and are not served from a cache.\n\"A global table replica in a second Region\" is wrong: it replicates the table to another Region and is not a read cache.",
+      "simpleExplanation": "A cache made for DynamoDB answers the repeat reads.\n\"An ElastiCache cache that the app manages\" is wrong: You would write the cache logic.\n\"Strongly consistent reads on the table\" is wrong: They do not use a cache.\n\"A global table replica in a second Region\" is wrong: It is a copy, not a cache.",
+      "simplePrompt": "The same table items are read again and again, and slightly old data is fine. How can reads be faster with little work?",
+      "sources": [
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DAX.concepts.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/evaluate-dax-suitability.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/GlobalTables.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DAX.html"
+      ]
+    },
+    {
+      "id": "saa11-048",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Purpose-built databases"
+      ],
+      "compares": "saa11-cmp-databases",
+      "prompt": "A faulty batch overwrote rows in an Amazon Keyspaces table an hour ago. Point-in-time recovery was already on. What can the team do?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Turn on Time to Live to expire the bad rows",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Replay the old values from a DynamoDB stream",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Read the old rows from a replica in another Region",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Restore the table to a second before the batch",
+          "correct": true
+        }
+      ],
+      "explanation": "Point-in-time recovery restores the table to any second in the last 35 days since it was enabled.\n\"Turn on Time to Live to expire the bad rows\" is wrong: expiring rows removes data and does not bring back the earlier values.\n\"Replay the old values from a DynamoDB stream\" is wrong: that stream belongs to DynamoDB tables, not to Keyspaces.\n\"Read the old rows from a replica in another Region\" is wrong: multi-Region replication copies writes to the other Regions, so it is no record of earlier values.",
+      "simpleExplanation": "Bring the table back as it was before the job.\n\"Turn on Time to Live to expire the bad rows\" is wrong: Deleting does not restore.\n\"Replay the old values from a DynamoDB stream\" is wrong: That is another database.\n\"Read the old rows from a replica in another Region\" is wrong: The other copies changed too.",
+      "simplePrompt": "A bad job damaged a Keyspaces table an hour ago and recovery was switched on. What now?",
+      "sources": [
+        "https://docs.aws.amazon.com/keyspaces/latest/devguide/PointInTimeRecovery.html",
+        "https://docs.aws.amazon.com/keyspaces/latest/devguide/multiRegion-replication.html",
+        "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/configure-client-ddb.html"
+      ]
+    },
+    {
+      "id": "saa11-049",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Purpose-built databases"
+      ],
+      "compares": "saa11-cmp-databases",
+      "prompt": "After a move from MongoDB to Amazon DocumentDB, a screen that lists records shows them in a different sequence. What is the fix?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Add replicas and read from the primary",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Move the data into an elastic cluster",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Index each field and rely on the index order",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "State the sort order in the query",
+          "correct": true
+        }
+      ],
+      "explanation": "DocumentDB does not guarantee an implicit sort order, so the query has to ask for one.\n\"Add replicas and read from the primary\" is wrong: more instances add capacity and do not define result order.\n\"Move the data into an elastic cluster\" is wrong: elastic clusters are for sharding and do not set a result order.\n\"Index each field and rely on the index order\" is wrong: without a sort in the query, no order is guaranteed.",
+      "simpleExplanation": "Ask for the order in the query.\n\"Add replicas and read from the primary\" is wrong: More copies do not sort.\n\"Move the data into an elastic cluster\" is wrong: That is for scale.\n\"Index each field and rely on the index order\" is wrong: An index alone promises no order.",
+      "simplePrompt": "After moving to DocumentDB, a list comes out mixed up. What fixes it?",
+      "sources": [
+        "https://docs.aws.amazon.com/documentdb/latest/devguide/functional-differences.html",
+        "https://docs.aws.amazon.com/documentdb/latest/devguide/docdb-using-elastic-clusters.html",
+        "https://docs.aws.amazon.com/documentdb/latest/devguide/how-it-works.html"
+      ]
+    }
+  ]
+}

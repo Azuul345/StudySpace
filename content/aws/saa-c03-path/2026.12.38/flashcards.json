@@ -1754,6 +1754,194 @@
         "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/express-service-overview.html",
         "https://docs.aws.amazon.com/lambda/latest/dg/urls-configuration.html"
       ]
+    },
+    {
+      "id": "saa11-fc-01",
+      "term": "Columnar format",
+      "definition": "Keeps all the values of one field side by side, so a query can read just what it needs.",
+      "distractors": [
+        "Stores each record whole, one after another, so an entire row can be written or fetched quickly.",
+        "Groups files into folders by a value, so queries skip the other folders."
+      ],
+      "sources": [
+        "https://docs.aws.amazon.com/athena/latest/ug/columnar-storage.html"
+      ]
+    },
+    {
+      "id": "saa11-fc-02",
+      "term": "Partition projection",
+      "definition": "Works out partition locations from table settings instead of a catalog lookup.",
+      "distractors": [
+        "Records partition locations in the catalog after a crawler has scanned them.",
+        "Adds partitions to the catalog by scanning folder names when a repair command is run."
+      ],
+      "sources": [
+        "https://docs.aws.amazon.com/athena/latest/ug/partition-projection.html",
+        "https://docs.aws.amazon.com/athena/latest/ug/partitions.html"
+      ]
+    },
+    {
+      "id": "saa11-fc-03",
+      "term": "Data Catalog",
+      "definition": "Persistent store of table definitions and other metadata that query and ETL services use.",
+      "distractors": [
+        "Scheduled program that scans stored data, infers its structure and writes the resulting tables.",
+        "Named grouping that gives a team its own query settings and data scan limits."
+      ],
+      "sources": [
+        "https://docs.aws.amazon.com/glue/latest/dg/components-overview.html",
+        "https://docs.aws.amazon.com/athena/latest/ug/workgroups-manage-queries-control-costs.html"
+      ]
+    },
+    {
+      "id": "saa11-fc-04",
+      "term": "Job bookmark",
+      "definition": "Saved progress that lets an ETL job skip the data it already handled in earlier runs.",
+      "distractors": [
+        "Saved copy of the state of a stream application, which is used to restore that application later.",
+        "Saved query output that can be refreshed as the source data changes."
+      ],
+      "sources": [
+        "https://docs.aws.amazon.com/glue/latest/dg/monitor-continuations.html",
+        "https://docs.aws.amazon.com/managed-flink/latest/java/how-fault.html"
+      ]
+    },
+    {
+      "id": "saa11-fc-05",
+      "term": "Materialized view",
+      "definition": "Stored result of a query, which Redshift can fill from a stream.",
+      "distractors": [
+        "Saved query that runs again in full each time something refers to it.",
+        "External table definition that points at files which stay in S3."
+      ],
+      "sources": [
+        "https://docs.aws.amazon.com/redshift/latest/dg/materialized-view-streaming-ingestion.html",
+        "https://docs.aws.amazon.com/redshift/latest/dg/c-spectrum-overview.html"
+      ]
+    },
+    {
+      "id": "saa11-fc-06",
+      "term": "Transient cluster",
+      "definition": "Cluster that shuts itself down once the last of its steps has finished running.",
+      "distractors": [
+        "Cluster that stays up and keeps billing between steps until a person or a tool shuts it down.",
+        "Cluster that adds temporary capacity when queries start to queue."
+      ],
+      "sources": [
+        "https://docs.aws.amazon.com/emr/latest/ManagementGuide/emr-plan-longrunning-transient.html",
+        "https://docs.aws.amazon.com/redshift/latest/dg/concurrency-scaling.html"
+      ]
+    },
+    {
+      "id": "saa11-fc-07",
+      "term": "Task node",
+      "definition": "EMR node that adds compute and stores no HDFS data.",
+      "distractors": [
+        "EMR node that runs tasks and also holds part of the HDFS data.",
+        "EMR node that manages the cluster and coordinates the others."
+      ],
+      "sources": [
+        "https://docs.aws.amazon.com/emr/latest/ManagementGuide/emr-master-core-task-nodes.html"
+      ]
+    },
+    {
+      "id": "saa11-fc-08",
+      "term": "Batch processing",
+      "definition": "Handling data collected over a period in runs that happen on a schedule.",
+      "distractors": [
+        "Handling each record continuously as it keeps arriving, within moments of when it was produced.",
+        "Handling a request the moment a waiting user sends it."
+      ],
+      "sources": [
+        "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/analytics-on-aws-how-to-choose.html",
+        "https://docs.aws.amazon.com/sagemaker/latest/dg/deploy-model-options.html"
+      ]
+    },
+    {
+      "id": "saa11-fc-09",
+      "term": "Zero-ETL integration",
+      "definition": "Managed feed from a source into an analytics store, set up without writing code.",
+      "distractors": [
+        "Connector that reads another source during the query and copies none of its data across.",
+        "Live access to another warehouse's tables without copying any of the data."
+      ],
+      "sources": [
+        "https://docs.aws.amazon.com/redshift/latest/mgmt/zero-etl-using.html",
+        "https://docs.aws.amazon.com/athena/latest/ug/federated-queries.html",
+        "https://docs.aws.amazon.com/redshift/latest/dg/datashare-overview.html"
+      ]
+    },
+    {
+      "id": "saa11-fc-10",
+      "term": "Data filter",
+      "definition": "Lake Formation rule that limits which columns, rows or cells a permission grant shows.",
+      "distractors": [
+        "Lake Formation label that is matched between resources and grants, to manage access to many tables.",
+        "Lake Formation template that generates workflows to bring data into the lake."
+      ],
+      "sources": [
+        "https://docs.aws.amazon.com/lake-formation/latest/dg/data-filtering.html",
+        "https://docs.aws.amazon.com/lake-formation/latest/dg/tag-based-access-control.html",
+        "https://docs.aws.amazon.com/lake-formation/latest/dg/how-it-works-terminology.html"
+      ]
+    },
+    {
+      "id": "saa11-fc-11",
+      "term": "Asynchronous inference",
+      "definition": "Takes in large model requests and works through them in turn; can scale to zero.",
+      "distractors": [
+        "Offline scoring of a whole stored dataset without keeping any endpoint running for it.",
+        "Persistent endpoint that answers each request with low latency."
+      ],
+      "sources": [
+        "https://docs.aws.amazon.com/sagemaker/latest/dg/deploy-model-options.html"
+      ]
+    },
+    {
+      "id": "saa11-svc-lake-formation",
+      "term": "AWS Lake Formation",
+      "definition": "Governs who may see which databases, tables, rows and columns in a data lake.",
+      "distractors": [
+        "Runs serverless jobs that extract data from one store, transform it and load the result into another.",
+        "Runs SQL queries directly against files that are stored in Amazon S3."
+      ],
+      "deck": "services",
+      "sources": [
+        "https://docs.aws.amazon.com/lake-formation/latest/dg/data-filtering.html",
+        "https://docs.aws.amazon.com/lake-formation/latest/dg/cross-account-permissions.html",
+        "https://docs.aws.amazon.com/prescriptive-guidance/latest/patterns/three-aws-glue-etl-job-types-for-converting-data-to-apache-parquet.html",
+        "https://aws.amazon.com/athena/pricing/"
+      ]
+    },
+    {
+      "id": "saa11-svc-timestream-influxdb",
+      "term": "Amazon Timestream for InfluxDB",
+      "definition": "Managed database for measurements recorded one after another.",
+      "distractors": [
+        "Managed database for documents that works with MongoDB drivers.",
+        "Serverless database for tables that works with Cassandra drivers."
+      ],
+      "deck": "services",
+      "sources": [
+        "https://docs.aws.amazon.com/timestream/latest/developerguide/timestream-for-influxdb.html",
+        "https://docs.aws.amazon.com/documentdb/latest/devguide/functional-differences.html",
+        "https://docs.aws.amazon.com/keyspaces/latest/devguide/how-it-works.html"
+      ]
+    },
+    {
+      "id": "saa11-svc-comprehend-medical",
+      "term": "Amazon Comprehend Medical",
+      "definition": "Picks out health terms and patient details from notes written by clinicians.",
+      "distractors": [
+        "Extracts printed text, handwriting, forms and tables from pages that were scanned.",
+        "Turns recorded speech into written text, either live or from stored files."
+      ],
+      "deck": "services",
+      "sources": [
+        "https://docs.aws.amazon.com/comprehend-medical/latest/dev/comprehendmedical-howitworks.html",
+        "https://docs.aws.amazon.com/textract/latest/dg/what-is.html",
+        "https://docs.aws.amazon.com/transcribe/latest/dg/call-analytics.html"
+      ]
     }
   ]
 }
