@@ -39,38 +39,64 @@
     "sections": [
       {
         "title": "1. Where code can run",
-        "body": "A container packs a program with everything it needs, so it runs the same anywhere. Functions go further: you hand over the code only.\n\n- **Containers:** **ECS** (simpler) or **EKS** (when you need the Kubernetes API).\n- **Short event-driven code:** **Lambda**.\n- Choose by run time, hardware, traffic shape and who manages servers.\n- **ECS Express Mode** is the quickest start for a web app. App Runner, App2Container and Copilot CLI are closed or ended; **AWS Transform** containerizes source code."
+        "body": "A container packs a program with everything it needs, so it runs the same anywhere. Functions go further: you hand over the code only.\n\n- **Containers:** **ECS** (simpler) or **EKS** (when you need the Kubernetes API).\n- **Short event-driven code:** **Lambda**.\n- Choose by run time, hardware, traffic shape and who manages servers.\n- **ECS Express Mode** is the quickest start for a web app. App Runner, App2Container and Copilot CLI are closed or ended; **AWS Transform** containerizes source code.",
+        "areas": [
+          "ECS and EKS"
+        ]
       },
       {
         "title": "2. ECS",
-        "body": "ECS is the AWS way to run containers. You describe a task, say how many you want, and choose who owns the servers underneath.\n\n- **Fargate**: no instances; per-task billing\n- **ECS Managed Instances**: chosen EC2 type, AWS patches\n- **Your EC2**: custom machine image\n- **ECS Anywhere**: your own servers; no load balancer integration\n\n- **Task role:** for your code. **Task execution role:** pulls images, writes logs, fetches secrets.\n- **Capacity providers:** base on FARGATE plus weight on **FARGATE_SPOT**; managed scaling adds EC2 instances (service scaling only changes task count).\n- Shared storage: **EFS** (EBS task volumes are ephemeral).\n- **ECR lifecycle policy** removes old images."
+        "body": "ECS is the AWS way to run containers. You describe a task, say how many you want, and choose who owns the servers underneath.\n\n- **Fargate**: no instances; per-task billing\n- **ECS Managed Instances**: chosen EC2 type, AWS patches\n- **Your EC2**: custom machine image\n- **ECS Anywhere**: your own servers; no load balancer integration\n\n- **Task role:** for your code. **Task execution role:** pulls images, writes logs, fetches secrets.\n- **Capacity providers:** base on FARGATE plus weight on **FARGATE_SPOT**; managed scaling adds EC2 instances (service scaling only changes task count).\n- Shared storage: **EFS** (EBS task volumes are ephemeral).\n- **ECR lifecycle policy** removes old images.",
+        "areas": [
+          "ECS and EKS"
+        ]
       },
       {
         "title": "3. EKS",
-        "body": "EKS is managed Kubernetes. Choose it when your team or tools already depend on Kubernetes.\n\n- Compute: managed or self-managed nodes, **Fargate profiles** (no EBS volumes), **Auto Mode**.\n- On premises: **Hybrid Nodes** (control plane in AWS, needs a link) or **EKS Anywhere** (runs disconnected).\n- **Pod Identity** gives pods IAM roles without an OIDC provider.\n- Hourly cluster fee for every cluster; much higher in **extended support**, so upgrade versions."
+        "body": "EKS is managed Kubernetes. Choose it when your team or tools already depend on Kubernetes.\n\n- Compute: managed or self-managed nodes, **Fargate profiles** (no EBS volumes), **Auto Mode**.\n- On premises: **Hybrid Nodes** (control plane in AWS, needs a link) or **EKS Anywhere** (runs disconnected).\n- **Pod Identity** gives pods IAM roles without an OIDC provider.\n- Hourly cluster fee for every cluster; much higher in **extended support**, so upgrade versions.",
+        "areas": [
+          "ECS and EKS"
+        ]
       },
       {
         "title": "4. Lambda basics",
         "body": "Lambda runs your code when something happens and bills only while it runs. Each environment handles one request at a time.\n\n- Limits: **30 minutes** (older answer: 15), 10,240 MB, 6 MB synchronous, 1 MB asynchronous payload.\n- **Container images** up to 10 GB; zip plus layers 250 MB unzipped.\n- **On-failure destination** receives a record with the event and response; a DLQ gets only the event.\n- In a VPC, internet access needs private subnets with a **NAT gateway**.\n- **RDS Proxy** fixes too many connections.\n- **Lambda Managed Instances** (up to 90 minutes asynchronous) and **durable functions** (checkpointed, up to a year).",
-        "diagram": "clf-lambda-flow"
+        "diagram": "clf-lambda-flow",
+        "areas": [
+          "Lambda"
+        ]
       },
       {
         "title": "5. Lambda concurrency and cold starts",
-        "body": "A cold start is the delay while a new environment is prepared. Concurrency settings decide how many copies may run and how many are ready.\n\n- **Reserved**: effect: guarantees and caps; cost: free\n- **Provisioned** (on an alias or version): effect: environments ready; can be scheduled; cost: extra\n- **SnapStart**: effect: restores a snapshot of startup; cost: free on Java only; Python and .NET pay; no Node.js"
+        "body": "A cold start is the delay while a new environment is prepared. Concurrency settings decide how many copies may run and how many are ready.\n\n- **Reserved**: effect: guarantees and caps; cost: free\n- **Provisioned** (on an alias or version): effect: environments ready; can be scheduled; cost: extra\n- **SnapStart**: effect: restores a snapshot of startup; cost: free on Java only; Python and .NET pay; no Node.js",
+        "areas": [
+          "Lambda"
+        ]
       },
       {
         "title": "6. DynamoDB",
         "body": "DynamoDB is a key-value database with no servers. You design around the questions you will ask, because it reads fast by key and poorly by anything else.\n\n- **On-demand** is the default and recommended; **provisioned** suits steady traffic. Auto scaling reacts too slowly to sudden spikes.\n- One **read unit** = one strongly consistent read of up to 4 KB per second (6 KB = 2 units).\n- **Point-in-time recovery:** per-second restore; also needed to **export to S3** for Athena.\n- **DAX:** microsecond cache for eventually consistent reads; not for strong or write-heavy.\n- **Global secondary index:** new partition key, add any time. A local one only at creation.\n- **TTL** deletes lazily, so filter expired items.\n- **Streams:** 24 hours, ordered, each record once, about two consumers. **Kinesis Data Streams for DynamoDB:** up to a year, many consumers, may reorder or duplicate.\n- **Global tables:** eventual by default; **strong consistency** mode over three Regions gives zero RPO.",
-        "diagram": "dynamodb-capacity-modes"
+        "diagram": "dynamodb-capacity-modes",
+        "areas": [
+          "DynamoDB"
+        ]
       },
       {
         "title": "7. API Gateway and sign-in",
-        "body": "API Gateway is the front door for your functions; Cognito checks who is calling.\n\n- **HTTP API**: cheap, JWT authorizers\n- **REST API**: WAF, caching, **usage plans and API keys**, private endpoints\n- **WebSocket**: server pushes messages\n- **Function URL**: one function, plain HTTPS\n\n- Payload limit **10 MB**: upload large files to S3 with a **presigned URL**. REST timeout 29 s by default.\n- **Cognito:** user pool signs in (ALB can authenticate with it), identity pool gives credentials; **dynamodb:LeadingKeys** limits users to their own items."
+        "body": "API Gateway is the front door for your functions; Cognito checks who is calling.\n\n- **HTTP API**: cheap, JWT authorizers\n- **REST API**: WAF, caching, **usage plans and API keys**, private endpoints\n- **WebSocket**: server pushes messages\n- **Function URL**: one function, plain HTTPS\n\n- Payload limit **10 MB**: upload large files to S3 with a **presigned URL**. REST timeout 29 s by default.\n- **Cognito:** user pool signs in (ALB can authenticate with it), identity pool gives credentials; **dynamodb:LeadingKeys** limits users to their own items.",
+        "areas": [
+          "API Gateway",
+          "Cognito"
+        ]
       },
       {
         "title": "8. Workflows and design",
         "body": "When a job has several steps, let a workflow hold the order, retries and waiting, so your code does not have to.\n\n- **Length**: standard: up to a year; express: five minutes\n- **Execution**: standard: once unless retried, full history; express: may repeat\n- **Fits**: standard: audits, approvals (**task token**), payments; express: high-volume, safe to repeat\n\n- State data limit **256 KiB**: pass S3 references.\n- Long container jobs on uploads: **EventBridge starts a Fargate task**.\n- **AWS Auto Scaling scaling plans** set scaling across several resources.",
-        "diagram": "saa-serverless-web-app"
+        "diagram": "saa-serverless-web-app",
+        "areas": [
+          "Step Functions",
+          "Serverless design"
+        ]
       }
     ]
   },

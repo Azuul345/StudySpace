@@ -228,6 +228,7 @@ public static class PathEndpoints
                 percent = s.Percent, bestCheckScore = s.BestCheckScore, complete = s.Complete,
                 status = s.Status, warnOnContinue = s.WarnOnContinue,
                 questions = QuestionCounts(counted.Where(q => topicsByStep[s.Slug].Contains(q.TopicId)).ToList()),
+                areas = AreaCounts(counted.Where(q => topicsByStep[s.Slug].Contains(q.TopicId)).ToList()),
             }),
             overallPercent = view.OverallPercent,
             stepsDone = view.StepsDone, stepsTotal = view.StepsTotal, stepsExpected = view.StepsExpected,
@@ -236,7 +237,13 @@ public static class PathEndpoints
         };
     }
 
-    private sealed record Counted(int TopicId, string Section, bool Correct);
+    private sealed record Counted(int TopicId, string Section, bool Correct, bool Answered, string? Area);
+
+    /// Per study area (a question's first tag): how many were ever answered, and how many of those were right last time.
+    private static IEnumerable<object> AreaCounts(IReadOnlyList<Counted> questions) => questions
+        .Where(q => q.Area is not null)
+        .GroupBy(q => q.Area!)
+        .Select(g => (object)new { area = g.Key, total = g.Count(), answered = g.Count(q => q.Answered), correct = g.Count(q => q.Correct) });
 
     private const string OtherSection = "other";
     private static readonly string[] Sections = [PathParts.Single, PathParts.Multi, PathParts.Scenario, PathParts.Check, OtherSection];
@@ -247,7 +254,7 @@ public static class PathEndpoints
     {
         var questions = await db.Questions
             .Where(q => q.ExamId == examId && q.VerificationStatus == VerificationStatus.Verified)
-            .Select(q => new { q.Id, q.TopicId, q.Part, q.Type, q.CheckPool })
+            .Select(q => new { q.Id, q.TopicId, q.Part, q.Type, q.CheckPool, q.TagsJson })
             .ToListAsync(ct);
         // Ordered in memory: SQLite cannot compare DateTimeOffset.
         var latest = (await db.AnswerRecords.Where(a => a.Confirmed)
@@ -260,7 +267,8 @@ public static class PathEndpoints
         {
             var part = q.Part ?? (q.Type == "matching" ? PathParts.Multi : OtherSection);
             var section = q.CheckPool ? PathParts.Check : Sections.Contains(part) ? part : OtherSection;
-            return new Counted(q.TopicId, section, latest.GetValueOrDefault(q.Id));
+            var area = System.Text.Json.JsonSerializer.Deserialize<List<string>>(q.TagsJson)?.FirstOrDefault();
+            return new Counted(q.TopicId, section, latest.GetValueOrDefault(q.Id), latest.ContainsKey(q.Id), area);
         }).ToList();
     }
 

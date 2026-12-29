@@ -38,7 +38,7 @@ export interface Lesson {
   keyPoints: string[]
   docLinks: string[]
   diagrams?: string[]
-  sections?: { title: string; body: string; diagram?: string | null }[]
+  sections?: { title: string; body: string; diagram?: string | null; areas?: string[] | null }[]
   simpleSummary?: string | null
   mnemonic?: string | null
   story?: string
@@ -337,6 +337,15 @@ export interface PathStep {
   warnOnContinue: boolean
   topicIds: number[]
   questions?: StepQuestions
+  areas?: AreaCount[]
+}
+
+/// A study area of a step: correct counts the questions whose latest answer was right.
+export interface AreaCount {
+  area: string
+  total: number
+  answered: number
+  correct: number
 }
 
 export interface PathData {

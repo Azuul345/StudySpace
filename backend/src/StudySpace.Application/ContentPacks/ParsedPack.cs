@@ -47,7 +47,7 @@ public sealed record ParsedTopic(
     ParsedTryIt? TryIt = null,
     IReadOnlyList<ParsedSection>? Sections = null);
 
-public sealed record ParsedSection(string Title, string Body, string? Diagram = null);
+public sealed record ParsedSection(string Title, string Body, string? Diagram = null, IReadOnlyList<string>? Areas = null);
 
 public sealed record ParsedScenario(string Id, string Text);
 

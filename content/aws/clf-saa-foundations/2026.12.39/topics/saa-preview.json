@@ -22,15 +22,31 @@
       },
       {
         "title": "2. Compute, cost and storage choices",
-        "body": "- **Instance families:** memory optimized for big in-memory data, compute optimized for processor-bound work, storage optimized for heavy local disk, general purpose for balance.\n- **Containers without servers:** Fargate. A Lambda call is too short for jobs of hours.\n- **Discounts:** a **Compute Savings Plan** follows you across families, Regions, Fargate and Lambda; an EC2 Instance Savings Plan or Reserved Instance does not cover Fargate.\n- **Scratch space:** **instance store** is fast, temporary and included in the price; EBS persists and costs extra.\n- **Copy objects to another Region automatically:** S3 Cross-Region Replication (lifecycle rules only move or expire)."
+        "body": "- **Instance families:** memory optimized for big in-memory data, compute optimized for processor-bound work, storage optimized for heavy local disk, general purpose for balance.\n- **Containers without servers:** Fargate. A Lambda call is too short for jobs of hours.\n- **Discounts:** a **Compute Savings Plan** follows you across families, Regions, Fargate and Lambda; an EC2 Instance Savings Plan or Reserved Instance does not cover Fargate.\n- **Scratch space:** **instance store** is fast, temporary and included in the price; EBS persists and costs extra.\n- **Copy objects to another Region automatically:** S3 Cross-Region Replication (lifecycle rules only move or expire).",
+        "areas": [
+          "compute",
+          "cost",
+          "storage"
+        ]
       },
       {
         "title": "3. Networking and database choices",
-        "body": "- **Outbound only over IPv6:** egress-only internet gateway.\n- **Two VPCs:** **peering** (cheap). Many VPCs: Transit Gateway. Offering one service privately: PrivateLink.\n- **Several healthy IP addresses in DNS:** Route 53 **multivalue answer** routing.\n- **Automatic failover for RDS for Oracle:** **Multi-AZ DB instance**. Read replicas are for read traffic and are promoted by hand.\n- **Least management:** RDS. RDS Custom or EC2 only if you need the operating system.\n- **Database already copied, only changes left:** DMS **CDC only**."
+        "body": "- **Outbound only over IPv6:** egress-only internet gateway.\n- **Two VPCs:** **peering** (cheap). Many VPCs: Transit Gateway. Offering one service privately: PrivateLink.\n- **Several healthy IP addresses in DNS:** Route 53 **multivalue answer** routing.\n- **Automatic failover for RDS for Oracle:** **Multi-AZ DB instance**. Read replicas are for read traffic and are promoted by hand.\n- **Least management:** RDS. RDS Custom or EC2 only if you need the operating system.\n- **Database already copied, only changes left:** DMS **CDC only**.",
+        "areas": [
+          "networking",
+          "database",
+          "migration"
+        ]
       },
       {
         "title": "4. Security, reliability and monitoring choices",
-        "body": "- **Scan EC2 and ECR images for vulnerabilities:** Inspector (GuardDuty finds threats, Macie sensitive data, Detective investigates).\n- **Refuse plain HTTP to S3:** bucket policy denying when `aws:SecureTransport` is false.\n- **Own key policy with yearly rotation:** KMS customer managed key.\n- **Jobs that must be retried if a worker dies:** SQS.\n- **Survive a whole Region being down:** Multi-Region (Multi-AZ covers only zones).\n- **Memory alarm:** CloudWatch agent plus alarm.\n- **React to planned maintenance:** EventBridge rule on AWS Health events."
+        "body": "- **Scan EC2 and ECR images for vulnerabilities:** Inspector (GuardDuty finds threats, Macie sensitive data, Detective investigates).\n- **Refuse plain HTTP to S3:** bucket policy denying when `aws:SecureTransport` is false.\n- **Own key policy with yearly rotation:** KMS customer managed key.\n- **Jobs that must be retried if a worker dies:** SQS.\n- **Survive a whole Region being down:** Multi-Region (Multi-AZ covers only zones).\n- **Memory alarm:** CloudWatch agent plus alarm.\n- **React to planned maintenance:** EventBridge rule on AWS Health events.",
+        "areas": [
+          "security",
+          "decoupling",
+          "resilience",
+          "monitoring"
+        ]
       }
     ]
   },

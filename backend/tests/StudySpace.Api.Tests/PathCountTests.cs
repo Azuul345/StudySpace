@@ -22,7 +22,8 @@ public class PathCountTests : ApiTestBase
             : f.Name != "topics/secure.json" ? f : f with
         {
             Content = f.Content
-                .Replace("\"id\": \"q-mcq\",", "\"id\": \"q-mcq\", \"part\": \"single\",", StringComparison.Ordinal)
+                .Replace("\"tags\": []", "\"tags\": [ \"Sharing\" ]", StringComparison.Ordinal)
+                .Replace("\"id\": \"q-mcq\",","\"id\": \"q-mcq\", \"part\": \"single\",", StringComparison.Ordinal)
                 .Replace("\"id\": \"q-multi\",", "\"id\": \"q-multi\", \"part\": \"multi\",", StringComparison.Ordinal)
                 .Replace("\"id\": \"q-scn1\",", "\"id\": \"q-scn1\", \"part\": \"scenario\",", StringComparison.Ordinal)
                 .Replace("\"id\": \"q-scn2\",", "\"id\": \"q-scn2\", \"part\": \"scenario\", \"checkPool\": true,", StringComparison.Ordinal)
@@ -83,6 +84,18 @@ public class PathCountTests : ApiTestBase
         var counts = await Counts();
         Assert.Equal((1, 8), Pair(counts));
         Assert.Equal((1, 1), Section(counts, "single"));
+    }
+
+    [Fact]
+    public async Task Get_Areas_CountAnsweredAndRightPerFirstTag()
+    {
+        await Play("Pick b.", Pick("b"));
+
+        var areas = (await Json(await Client.GetAsync("/api/v1/exams/API-1/path"))).GetProperty("steps")[0].GetProperty("areas").EnumerateArray().ToList();
+
+        Assert.Equal(8, areas.Sum(a => a.GetProperty("total").GetInt32()));
+        Assert.Equal(1, areas.Sum(a => a.GetProperty("answered").GetInt32()));
+        Assert.Equal(1, areas.Sum(a => a.GetProperty("correct").GetInt32()));
     }
 
     [Fact]

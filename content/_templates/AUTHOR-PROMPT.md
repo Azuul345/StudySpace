@@ -32,7 +32,7 @@ You are the **author** for part of a certification study pack.
 - `tags` are AWS service names such as `S3`, `IAM`, `VPC`.
 
 ## Lesson chapters
-Write `lesson.sections`: one chapter per subtopic (the question tags), each with `title`, `body` (Markdown, plain words) and optionally one `diagram` from `lesson.diagrams`. Open each chapter with the problem it solves and a short example, then the facts. Every question in the topic must be answerable from a chapter, without copying question wording.
+Write `lesson.sections`: one chapter per subtopic (the question tags), each with `title`, `body` (Markdown, plain words) and optionally one `diagram` from `lesson.diagrams`, plus `areas`: the first tags whose questions that chapter answers. Every first tag in the topic must be listed on a chapter. Open each chapter with the problem it solves and a short example, then the facts. Every question in the topic must be answerable from a chapter, without copying question wording.
 
 ## Self-check before you finish
 Run the validator and fix every error it reports:

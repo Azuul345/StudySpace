@@ -38,34 +38,59 @@
     "sections": [
       {
         "title": "1. DNS records and zones",
-        "body": "DNS turns a name into an address. A hosted zone holds the records for a domain. The record type decides what the name may point to.\n\n- Registering a domain and hosting its DNS are separate choices.\n- **Alias:** points to AWS resources (or a record in the same zone), works at the **zone apex**, follows address changes, free for AWS targets. No TTL of its own.\n- **CNAME:** any DNS name, not at the apex, charged. **A** = IPv4 addresses. **NS** delegates a subdomain. Use **TXT** instead of SPF.\n- **Split-view:** public and private hosted zones with the same name.\n- **Moving a live domain:** create zone and records, shorten TTLs (NS too), wait out the old TTL, change name servers at the registrar."
+        "body": "DNS turns a name into an address. A hosted zone holds the records for a domain. The record type decides what the name may point to.\n\n- Registering a domain and hosting its DNS are separate choices.\n- **Alias:** points to AWS resources (or a record in the same zone), works at the **zone apex**, follows address changes, free for AWS targets. No TTL of its own.\n- **CNAME:** any DNS name, not at the apex, charged. **A** = IPv4 addresses. **NS** delegates a subdomain. Use **TXT** instead of SPF.\n- **Split-view:** public and private hosted zones with the same name.\n- **Moving a live domain:** create zone and records, shorten TTLs (NS too), wait out the old TTL, change name servers at the registrar.",
+        "areas": [
+          "DNS records and zones"
+        ]
       },
       {
         "title": "2. Routing policies",
         "body": "A routing policy decides which answer a user gets for the same name. Read the question for the goal: share traffic, go fastest, obey a country rule or fail over.\n\n- **Simple**: one record, no health checks\n- **Weighted**: shares you choose (weight 0 used only if all others fail)\n- **Latency**: fastest Region\n- **Geolocation**: where the user is (smallest area wins; add a default)\n- **Geoproximity**: distance plus **bias**: positive grows the area\n- **IP-based**: client CIDR blocks (not private zones)\n- **Failover**: primary, else secondary (active-passive)\n- **Multivalue**: up to eight healthy records at random\n\nGeoproximity no longer needs Traffic Flow (only its maps do).",
-        "diagram": "saa-dns-routing-choice"
+        "diagram": "saa-dns-routing-choice",
+        "areas": [
+          "Routing policies",
+          "Health checks and failover"
+        ]
       },
       {
         "title": "3. Health checks and failover",
-        "body": "Failover needs a way to notice failure. A health check tests an endpoint, and DNS stops giving out an unhealthy answer. Clients keep old answers until they expire, so it is not instant.\n\n- **Calculated** check: healthy while at least N children are.\n- Aliases to load balancers: turn on **Evaluate Target Health**.\n- HTTPS checks do **not** validate certificates.\n- **Private** resources: a CloudWatch alarm check, or a health check source in the VPC.\n- **Active-active:** latency or weighted records with health; **active-passive:** failover.\n- **ARC routing controls:** manual switches between Regions; **zonal shift** moves traffic out of one AZ."
+        "body": "Failover needs a way to notice failure. A health check tests an endpoint, and DNS stops giving out an unhealthy answer. Clients keep old answers until they expire, so it is not instant.\n\n- **Calculated** check: healthy while at least N children are.\n- Aliases to load balancers: turn on **Evaluate Target Health**.\n- HTTPS checks do **not** validate certificates.\n- **Private** resources: a CloudWatch alarm check, or a health check source in the VPC.\n- **Active-active:** latency or weighted records with health; **active-passive:** failover.\n- **ARC routing controls:** manual switches between Regions; **zonal shift** moves traffic out of one AZ.",
+        "areas": [
+          "Health checks and failover"
+        ]
       },
       {
         "title": "4. CloudFront and its origins",
         "body": "CloudFront keeps copies close to viewers and fetches from your origin only on a miss. Then close the back door, so nobody can skip CloudFront and reach the origin directly.\n\n- **S3:** **origin access control (OAC)** plus a bucket policy (OAI is legacy); not the website endpoint.\n- **Private load balancer or instance:** **VPC origins**.\n- **Public load balancer:** allow only the CloudFront **prefix list** and require a secret header.\n- **Origin group:** backup origin, only for GET, HEAD, OPTIONS. **Origin Shield:** extra cache layer. **Behaviors:** settings per path.",
-        "diagram": "cloudfront-edge-caching"
+        "diagram": "cloudfront-edge-caching",
+        "areas": [
+          "CloudFront origins",
+          "Health checks and failover",
+          "Access and edge code"
+        ]
       },
       {
         "title": "5. Caching and cost",
-        "body": "Every cache hit is work and money saved at the origin. The cache key decides whether two requests count as the same thing: the more it includes, the fewer hits.\n\n- **Cache policy** = cache key and TTLs; **origin request policy** = extra headers forwarded without splitting the cache.\n- A minimum TTL above 0 overrides no-store.\n- **Versioned file names** beat invalidation, which cannot reach browser caches.\n- AWS origin to CloudFront transfer is free."
+        "body": "Every cache hit is work and money saved at the origin. The cache key decides whether two requests count as the same thing: the more it includes, the fewer hits.\n\n- **Cache policy** = cache key and TTLs; **origin request policy** = extra headers forwarded without splitting the cache.\n- A minimum TTL above 0 overrides no-store.\n- **Versioned file names** beat invalidation, which cannot reach browser caches.\n- AWS origin to CloudFront transfer is free.",
+        "areas": [
+          "Caching and cost"
+        ]
       },
       {
         "title": "6. Private content and edge code",
-        "body": "Private content needs a ticket. Edge code is for small jobs done before a request reaches your servers.\n\n- **one file, client without cookies, start date, IP range**: **signed URL**, custom policy\n- **many files, links unchanged**: **signed cookies**\n- **hide one POST field**: field-level encryption (legacy)\n- **block countries**: geographic restriction\n- **block cities or folders**: third-party geolocation with signed URLs\n\nSign with **trusted key groups**. **CloudFront Functions:** tiny header, redirect and cache key work on viewer events. **Lambda@Edge:** Node.js or Python, libraries, origin events, request bodies.\n- CloudFront Functions may make **one** call per run to an origin of that distribution (older answer: no network access).\n- Older answer for signing: a CloudFront **key pair** held by the account, which needs the root user."
+        "body": "Private content needs a ticket. Edge code is for small jobs done before a request reaches your servers.\n\n- **one file, client without cookies, start date, IP range**: **signed URL**, custom policy\n- **many files, links unchanged**: **signed cookies**\n- **hide one POST field**: field-level encryption (legacy)\n- **block countries**: geographic restriction\n- **block cities or folders**: third-party geolocation with signed URLs\n\nSign with **trusted key groups**. **CloudFront Functions:** tiny header, redirect and cache key work on viewer events. **Lambda@Edge:** Node.js or Python, libraries, origin events, request bodies.\n- CloudFront Functions may make **one** call per run to an origin of that distribution (older answer: no network access).\n- Older answer for signing: a CloudFront **key pair** held by the account, which needs the root user.",
+        "areas": [
+          "Access and edge code"
+        ]
       },
       {
         "title": "7. Global Accelerator",
         "body": "DNS failover waits for cached answers to expire. Global Accelerator keeps the same two addresses and moves traffic inside the AWS network instead.\n\nTwo **static anycast IPs** in front of Regional endpoints, **TCP or UDP**, no DNS waiting.\n\n- **Endpoint group** per Region; **traffic dial** shifts a Region's share; **weights** split within it.\n- **Client affinity Source IP** keeps a user on one endpoint.\n- **Custom routing** accelerator maps users to a chosen instance and port.\n- Only new connections move; the addresses remain even when disabled.\n\n**Choose:** cached web content is CloudFront (static IP list on request); custom TCP or UDP with fixed addresses is Global Accelerator; choosing by name is Route 53; long-distance uploads are S3 Transfer Acceleration. S3 copies across Regions: replication rule, plus **Batch Replication** for existing objects.\n- CloudFront's static IP list is requested through AWS Support and needs the price class with all edge locations.",
-        "diagram": "clf-global-traffic"
+        "diagram": "clf-global-traffic",
+        "areas": [
+          "Global Accelerator",
+          "Choosing a service"
+        ]
       }
     ]
   },

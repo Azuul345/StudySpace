@@ -53,7 +53,7 @@ export function Check({ examCode, stepId, part }: PartProps) {
               after={
                 <>
                   {result?.step && <Result examCode={examCode} stepId={stepId} path={result.path} step={result.step} percent={result.percent} onRetry={retry} />}
-                  {finished && (result || error) && <CheckAreas steps={result?.step?.parts.length === 1 ? result.path.steps : undefined} examCode={examCode} stepId={stepId} passMark={result?.step?.passMarkPercent ?? 80} questions={a.questions} summary={finished} />}
+                  {finished && (result || error) && <CheckAreas steps={result?.step?.parts.length === 1 ? result.path.steps : undefined} examCode={examCode} stepId={stepId} passMark={result?.step?.passMarkPercent ?? 80} questions={a.questions} summary={finished} whole={result?.step?.areas} />}
                 </>
               }
             />

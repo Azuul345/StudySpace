@@ -16,7 +16,7 @@ public class LessonSectionsTests
     }
 
     private const string Sections =
-        "\"diagrams\": [ \"clf-s3\" ], \"sections\": [ { \"title\": \"Buckets\", \"body\": \"One.\\n\\n- two\", \"diagram\": \"clf-s3\" }, { \"title\": \"Keys\", \"body\": \"Three.\" } ]";
+        "\"diagrams\": [ \"clf-s3\" ], \"sections\": [ { \"title\": \"Buckets\", \"body\": \"One.\\n\\n- two\", \"diagram\": \"clf-s3\", \"areas\": [ \"S3\" ] }, { \"title\": \"Keys\", \"body\": \"Three.\", \"areas\": [ \"IAM\" ] } ]";
 
     [Fact]
     public void Validate_Sections_Accepted()
@@ -37,6 +37,20 @@ public class LessonSectionsTests
     {
         var result = PackValidator.Validate(Pack(fields));
         Assert.Contains(result.Errors, e => e.File == TopicFile);
+    }
+
+    [Fact]
+    public void Validate_AreaWithoutChapter_Rejected()
+    {
+        var result = PackValidator.Validate(Pack("\"sections\": [ { \"title\": \"A\", \"body\": \"x\" } ]"));
+        Assert.Contains(result.Errors, e => e.File == TopicFile && e.Message.StartsWith("No chapter covers", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Validate_AreaNoQuestionHas_Rejected()
+    {
+        var result = PackValidator.Validate(Pack(Sections.Replace("\"areas\": [", "\"areas\": [ \"Typo\",", StringComparison.Ordinal)));
+        Assert.Contains(result.Errors, e => e.File == TopicFile && e.Message.Contains("'Typo'", StringComparison.Ordinal));
     }
 
     [Fact]

@@ -213,6 +213,8 @@ public static class PackValidator
         c.Text(root, string.Empty, "name", 120);
         ValidateOptionalTopicFields(c, root, cardIds);
 
+        // Study areas the chapters claim; null when the lesson has no chapters.
+        HashSet<string>? covered = null;
         if (c.Object(root, string.Empty, "lesson", ["summary", "keyPoints", "docLinks", "diagrams", "simpleSummary", "mnemonic", "sections"]) is { } lesson)
         {
             c.Text(lesson, "lesson", "summary", 1000);
@@ -235,12 +237,25 @@ public static class PackValidator
                 var listed = lesson.TryGetProperty("diagrams", out var ids) && ids.ValueKind == JsonValueKind.Array
                     ? ids.EnumerateArray().Select(d => d.ToString()).ToHashSet(StringComparer.Ordinal)
                     : [];
+                covered = new HashSet<string>(StringComparer.Ordinal);
                 for (var i = 0; i < sections.Length; i++)
                 {
                     var path = $"lesson.sections[{i}]";
-                    if (!c.ObjectAt(sections[i], path, ["title", "body", "diagram"]))
+                    if (!c.ObjectAt(sections[i], path, ["title", "body", "diagram", "areas"]))
                     {
                         continue;
+                    }
+
+                    if (sections[i].TryGetProperty("areas", out var areasElement)
+                        && c.ArrayAt(areasElement, $"{path}.areas", 1, 10) is { } areas)
+                    {
+                        for (var a = 0; a < areas.Length; a++)
+                        {
+                            if (c.TextAt(areas[a], $"{path}.areas[{a}]", 40) is { } area)
+                            {
+                                covered.Add(area);
+                            }
+                        }
                     }
 
                     c.Text(sections[i], path, "title", 120);
@@ -300,6 +315,30 @@ public static class PackValidator
                     compares.Add((file.Name, $"{path}.compares", cardId));
                 }
             }
+
+            if (covered is not null)
+            {
+                CheckAreasCovered(c, questions, covered);
+            }
+        }
+    }
+
+    /// A question's first tag is its study area. With chapters, every area needs one, so a weak area leads somewhere.
+    private static void CheckAreasCovered(PackChecker c, IEnumerable<JsonElement> questions, HashSet<string> covered)
+    {
+        var used = questions
+            .Select(q => q.ValueKind == JsonValueKind.Object && q.TryGetProperty("tags", out var tags) && tags.ValueKind == JsonValueKind.Array
+                && tags.GetArrayLength() > 0 && tags[0].ValueKind == JsonValueKind.String ? tags[0].GetString() : null)
+            .OfType<string>()
+            .ToHashSet(StringComparer.Ordinal);
+        foreach (var area in used.Except(covered).Order(StringComparer.Ordinal))
+        {
+            c.Error("lesson.sections", $"No chapter covers the area '{area}'. Add it to a chapter's areas.");
+        }
+
+        foreach (var area in covered.Except(used).Order(StringComparer.Ordinal))
+        {
+            c.Error("lesson.sections", $"No question has the area '{area}' as its first tag.");
         }
     }
 

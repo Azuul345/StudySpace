@@ -41,38 +41,68 @@
       {
         "title": "1. Which kind of database",
         "body": "A database model is a way of organising data, so the question is **how will you look things up?**\n\n- **Relational** (RDS, Aurora): tables of rows and columns, linked by keys, queried with SQL. A *primary key* identifies a row, a *foreign key* points to a row in another table, a *transaction* is changes that succeed or fail together. Pick it for queries that combine linked tables, such as orders, members and payments.\n- **Key-value** (DynamoDB): fetch an item by its key, grows by spreading data across more servers, fields may differ between records.\n- **Document** (DocumentDB): nested JSON-like records such as catalogues and profiles.\n- **Graph** (Neptune): *nodes* (things) joined by *edges* (relationships). Friend suggestions, fraud rings, anything that follows connections many steps.\n- **In-memory** (ElastiCache): popular results held in memory.",
-        "diagram": "clf-db-choose-type"
+        "diagram": "clf-db-choose-type",
+        "areas": [
+          "Document and graph",
+          "DynamoDB and NoSQL",
+          "Relational: RDS and Aurora"
+        ]
       },
       {
         "title": "2. Who runs the server",
-        "body": "You can install a database yourself on a virtual server, or let AWS run it. Less control means less work.\n\n- **On EC2:** you choose and patch the operating system, back up and design high availability. AWS only looks after hardware, power and network.\n- **Amazon RDS:** AWS patches and backs up; you have **no access to the host**. Engines: **Db2, MariaDB, SQL Server, MySQL, Oracle, PostgreSQL**. The default choice for most relational work.\n- **RDS Custom:** automation **plus host access**, for software that needs operating system changes. What you change, you maintain.\n- **DynamoDB:** serverless, no servers or maintenance windows.\n\nWith any managed database you still **design the data, tune queries, choose the instance class and control access**."
+        "body": "You can install a database yourself on a virtual server, or let AWS run it. Less control means less work.\n\n- **On EC2:** you choose and patch the operating system, back up and design high availability. AWS only looks after hardware, power and network.\n- **Amazon RDS:** AWS patches and backs up; you have **no access to the host**. Engines: **Db2, MariaDB, SQL Server, MySQL, Oracle, PostgreSQL**. The default choice for most relational work.\n- **RDS Custom:** automation **plus host access**, for software that needs operating system changes. What you change, you maintain.\n- **DynamoDB:** serverless, no servers or maintenance windows.\n\nWith any managed database you still **design the data, tune queries, choose the instance class and control access**.",
+        "areas": [
+          "Managed and self-managed",
+          "Relational: RDS and Aurora"
+        ]
       },
       {
         "title": "3. RDS and Aurora",
-        "body": "**Amazon Aurora** is AWS's own engine, compatible with MySQL and PostgreSQL. Its storage (the *cluster volume*) is shared by all instances, copied across **three Availability Zones** and grows by itself. **Aurora Replicas** read from that volume, can sit in other zones, and one is **promoted automatically** if the writer fails.\n\n**Aurora Serverless** scales capacity between a **minimum and maximum** you set, even mid-transaction, and can be mixed with provisioned instances. Good for unpredictable, spiky or rarely used systems. With a minimum of **zero** it can pause when nobody is connected (no instance charge; storage still billed), but the next connection waits while it resumes. An open connection or an RDS Proxy stops it pausing. Steady load: use provisioned.\n\n**RDS Proxy** sits between app and database and **pools connections**: useful when many short-lived functions connect, and it keeps the same endpoint through a failover. It can require IAM authentication. Usually no code change."
+        "body": "**Amazon Aurora** is AWS's own engine, compatible with MySQL and PostgreSQL. Its storage (the *cluster volume*) is shared by all instances, copied across **three Availability Zones** and grows by itself. **Aurora Replicas** read from that volume, can sit in other zones, and one is **promoted automatically** if the writer fails.\n\n**Aurora Serverless** scales capacity between a **minimum and maximum** you set, even mid-transaction, and can be mixed with provisioned instances. Good for unpredictable, spiky or rarely used systems. With a minimum of **zero** it can pause when nobody is connected (no instance charge; storage still billed), but the next connection waits while it resumes. An open connection or an RDS Proxy stops it pausing. Steady load: use provisioned.\n\n**RDS Proxy** sits between app and database and **pools connections**: useful when many short-lived functions connect, and it keeps the same endpoint through a failover. It can require IAM authentication. Usually no code change.",
+        "areas": [
+          "Relational: RDS and Aurora",
+          "Availability and read scaling"
+        ]
       },
       {
         "title": "4. Surviving failures and spreading reads",
         "body": "Two different goals: **stay up** (standby) and **read more** (replica).\n\n- **Multi-AZ DB instance:** one standby in another zone, **serves no reads**, takes over automatically.\n- **Multi-AZ DB cluster:** one writer and **two readable standbys** in three zones.\n- **Read replica:** read-only, updated **asynchronously** so it can lag, can be **promoted** by you, can be in another Region. Does not fail over by itself; RDS does not add them for you.\n\n**Examples.** A nightly report slows checkout: send it to a read replica. Staff on another continent: a replica in their Region. Need failover *and* shared reads: Multi-AZ cluster.",
-        "diagram": "clf-db-standby-vs-replica"
+        "diagram": "clf-db-standby-vs-replica",
+        "areas": [
+          "Availability and read scaling"
+        ]
       },
       {
         "title": "5. Caching",
         "body": "If the same result is asked thousands of times, do not compute it thousands of times. **Amazon ElastiCache** keeps it in memory (engines **Valkey**, **Memcached**, and Redis OSS), as node clusters or serverless. It replaces failed nodes; filling it is your application's job.\n\n- **Lazy loading:** on a miss, the application reads the database and puts the result in the cache. Data can go stale.\n- **Write-through:** update the cache on every database write.\n- **TTL (time to live):** expire entries so they never get too old.\n\n**DAX (DynamoDB Accelerator)** is the in-memory cache built for DynamoDB. A cache suits repeated identical reads; a read replica suits varied queries.",
-        "diagram": "cache-and-read-replicas"
+        "diagram": "cache-and-read-replicas",
+        "areas": [
+          "In-memory caching"
+        ]
       },
       {
         "title": "6. DynamoDB and Keyspaces",
         "body": "**DynamoDB** is serverless. Each item has a **primary key**; other attributes can differ. Data is copied across three zones. **No JOIN.** Supports **ACID transactions** across tables. Encrypted at rest by default; access controlled with **IAM** (no database passwords).\n\n**Reads** are *eventually consistent* by default; ask for a **strongly consistent** read to see the latest write (global secondary indexes only do eventual).\n\n**Capacity modes**\n\n- **On-demand** (default, recommended): pay per request, nothing to plan. Unpredictable or viral traffic.\n- **Provisioned:** you set capacity and pay for it used or not. Steady, forecastable traffic. **Auto scaling** follows a daily pattern within limits.\n\n**Features:** *global secondary index* (another way to query), *point-in-time recovery* (rewind), *DAX* (memory cache), *global tables* (write in several Regions).\n\n**Amazon Keyspaces** is serverless and **Apache Cassandra** compatible: same code and drivers, three copies across zones, on-demand or provisioned, no joins.",
-        "diagram": "dynamodb-capacity-modes"
+        "diagram": "dynamodb-capacity-modes",
+        "areas": [
+          "DynamoDB and NoSQL",
+          "Access and encryption"
+        ]
       },
       {
         "title": "7. Backups",
-        "body": "Replicas and standbys copy mistakes too. A backup lets you go **back in time**.\n\n- **RDS automated backups:** taken in a backup window, kept for a retention period (maximum 35 days), restore to **any moment** in it.\n- **Manual snapshot:** stays until you delete it, even after the database is gone. Use it to keep a copy for a year.\n- **DynamoDB point-in-time recovery:** rewind one table.\n- **AWS Backup:** central **backup plans** across services, resources picked by tag, copies to other Regions and accounts, one view for an auditor. **Vault Lock** stops deletion. It does not replace or govern each service's own backups."
+        "body": "Replicas and standbys copy mistakes too. A backup lets you go **back in time**.\n\n- **RDS automated backups:** taken in a backup window, kept for a retention period (maximum 35 days), restore to **any moment** in it.\n- **Manual snapshot:** stays until you delete it, even after the database is gone. Use it to keep a copy for a year.\n- **DynamoDB point-in-time recovery:** rewind one table.\n- **AWS Backup:** central **backup plans** across services, resources picked by tag, copies to other Regions and accounts, one view for an auditor. **Vault Lock** stops deletion. It does not replace or govern each service's own backups.",
+        "areas": [
+          "Backups"
+        ]
       },
       {
         "title": "8. Access, encryption and document data",
-        "body": "**Protecting an RDS database:** a *security group* limits who can connect, a *KMS key* encrypts stored data and copies, *SSL/TLS* protects data on the way, an *IAM policy* controls who manages the resources.\n\n**Amazon DocumentDB** works with MongoDB code, drivers and tools. Storage grows automatically and it runs inside your VPC. Choose it when an app already talks to MongoDB.\n\n**Neptune** is queried with graph languages such as Gremlin."
+        "body": "**Protecting an RDS database:** a *security group* limits who can connect, a *KMS key* encrypts stored data and copies, *SSL/TLS* protects data on the way, an *IAM policy* controls who manages the resources.\n\n**Amazon DocumentDB** works with MongoDB code, drivers and tools. Storage grows automatically and it runs inside your VPC. Choose it when an app already talks to MongoDB.\n\n**Neptune** is queried with graph languages such as Gremlin.",
+        "areas": [
+          "Access and encryption",
+          "Document and graph"
+        ]
       }
     ]
   },
