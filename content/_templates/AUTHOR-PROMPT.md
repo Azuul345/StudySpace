@@ -31,6 +31,9 @@ You are the **author** for part of a certification study pack.
 - Difficulty 1 (recall) to 3 (multi-service trade-off). Aim for roughly 25% / 50% / 25%.
 - `tags` are AWS service names such as `S3`, `IAM`, `VPC`.
 
+## Lesson chapters
+Write `lesson.sections`: one chapter per subtopic (the question tags), each with `title`, `body` (Markdown, plain words) and optionally one `diagram` from `lesson.diagrams`. Open each chapter with the problem it solves and a short example, then the facts. Every question in the topic must be answerable from a chapter, without copying question wording.
+
 ## Self-check before you finish
 Run the validator and fix every error it reports:
 
