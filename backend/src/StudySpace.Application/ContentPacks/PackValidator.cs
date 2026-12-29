@@ -213,7 +213,7 @@ public static class PackValidator
         c.Text(root, string.Empty, "name", 120);
         ValidateOptionalTopicFields(c, root, cardIds);
 
-        if (c.Object(root, string.Empty, "lesson", ["summary", "keyPoints", "docLinks", "diagrams", "simpleSummary", "mnemonic"]) is { } lesson)
+        if (c.Object(root, string.Empty, "lesson", ["summary", "keyPoints", "docLinks", "diagrams", "simpleSummary", "mnemonic", "sections"]) is { } lesson)
         {
             c.Text(lesson, "lesson", "summary", 1000);
             OptionalText(c, lesson, "lesson", "simpleSummary", 1000);
@@ -227,6 +227,31 @@ public static class PackValidator
             }
 
             UrlArray(c, lesson, "lesson", "docLinks", 1, 10);
+
+            // Optional chapters. A chapter may hold one of the lesson's diagrams.
+            if (lesson.TryGetProperty("sections", out var sectionsElement)
+                && c.ArrayAt(sectionsElement, "lesson.sections", 1, 16) is { } sections)
+            {
+                var listed = lesson.TryGetProperty("diagrams", out var ids) && ids.ValueKind == JsonValueKind.Array
+                    ? ids.EnumerateArray().Select(d => d.ToString()).ToHashSet(StringComparer.Ordinal)
+                    : [];
+                for (var i = 0; i < sections.Length; i++)
+                {
+                    var path = $"lesson.sections[{i}]";
+                    if (!c.ObjectAt(sections[i], path, ["title", "body", "diagram"]))
+                    {
+                        continue;
+                    }
+
+                    c.Text(sections[i], path, "title", 120);
+                    c.Text(sections[i], path, "body", 6000);
+                    if (sections[i].TryGetProperty("diagram", out var diagram)
+                        && (diagram.ValueKind != JsonValueKind.String || !listed.Remove(diagram.GetString()!)))
+                    {
+                        c.Error(PackChecker.Join(path, "diagram"), "Use an id from lesson.diagrams, in one section only.");
+                    }
+                }
+            }
 
             // Optional: ids of diagrams the app draws itself. The pack never carries markup.
             if (lesson.TryGetProperty("diagrams", out var diagramsElement)

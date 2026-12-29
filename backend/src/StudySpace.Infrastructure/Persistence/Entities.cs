@@ -44,6 +44,7 @@ public class LessonEntity
     public string KeyPointsJson { get; set; } = "[]";
     public string DocLinksJson { get; set; } = "[]";
     public string DiagramsJson { get; set; } = "[]";
+    public string SectionsJson { get; set; } = "[]";
     public string SimpleSummary { get; set; } = "";
     public string Mnemonic { get; set; } = "";
     public string Story { get; set; } = "";

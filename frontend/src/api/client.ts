@@ -38,6 +38,7 @@ export interface Lesson {
   keyPoints: string[]
   docLinks: string[]
   diagrams?: string[]
+  sections?: { title: string; body: string; diagram?: string | null }[]
   simpleSummary?: string | null
   mnemonic?: string | null
   story?: string

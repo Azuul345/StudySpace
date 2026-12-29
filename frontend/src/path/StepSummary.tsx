@@ -2,13 +2,12 @@ import { expandAcronyms as x } from '../glossary/expand'
 import { useCallback, useState } from 'react'
 import { ApiError, getPath, getTopic, type Lesson, type TopicDetail } from '../api/client'
 import { Async } from '../components/Async'
+import { Chapters } from '../components/Chapters'
 import { Markdown } from '../components/Markdown'
 import { Mnemonic } from '../components/Mnemonic'
 import { ModeSwitch } from '../components/ModeSwitch'
 import { useStudyMode } from '../components/studyMode'
 import { useLoad } from '../components/useLoad'
-import { Diagram } from '../diagrams/Diagram'
-import { diagramRegistry } from '../diagrams/registry'
 import type { PartProps } from '../pages/PathPage'
 
 const LABELS = { professional: 'Professional:', simple: 'Simple:', mnemonic: 'Mnemonic:' } as const
@@ -36,7 +35,6 @@ function TopicSummary({ topic }: { topic: TopicDetail }) {
   const lesson = topic.lesson
   if (!lesson) return null
   const text = splitSummary(lesson)
-  const diagrams = (lesson.diagrams ?? []).flatMap((id) => (diagramRegistry[id] ? [{ id, def: diagramRegistry[id] }] : []))
   const triggers = lesson.triggerWords ?? []
   return (
     <div className="lesson">
@@ -44,9 +42,7 @@ function TopicSummary({ topic }: { topic: TopicDetail }) {
       {text.simple && <ModeSwitch mode={mode} onChange={setMode} />}
       <Markdown source={mode === 'simple' && text.simple ? text.simple : text.professional} />
       <Mnemonic text={text.mnemonic} />
-      {diagrams.map(({ id, def }) => (
-        <Diagram key={id} def={def} />
-      ))}
+      <Chapters sections={lesson.sections} diagrams={lesson.diagrams} />
       {lesson.story && (
         <>
           <h3>Running example</h3>

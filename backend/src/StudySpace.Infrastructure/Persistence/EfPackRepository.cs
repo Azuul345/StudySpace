@@ -92,6 +92,7 @@ public sealed class EfPackRepository(StudySpaceDbContext db) : IPackRepository
             topic.Lesson.KeyPointsJson = JsonSerializer.Serialize(parsed.KeyPoints);
             topic.Lesson.DocLinksJson = JsonSerializer.Serialize(parsed.DocLinks);
             topic.Lesson.DiagramsJson = JsonSerializer.Serialize(parsed.Diagrams ?? []);
+            topic.Lesson.SectionsJson = JsonSerializer.Serialize(parsed.Sections ?? []);
             topic.Lesson.SimpleSummary = parsed.SimpleSummary ?? "";
             topic.Lesson.Mnemonic = parsed.Mnemonic ?? "";
             topic.Lesson.Story = parsed.Story ?? "";
