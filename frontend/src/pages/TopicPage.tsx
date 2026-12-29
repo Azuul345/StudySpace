@@ -3,12 +3,11 @@ import { useCallback } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { getTopic } from '../api/client'
 import { Async } from '../components/Async'
+import { Chapters } from '../components/Chapters'
 import { Markdown } from '../components/Markdown'
 import { Mnemonic } from '../components/Mnemonic'
 import { ModeSwitch } from '../components/ModeSwitch'
 import { useStudyMode } from '../components/studyMode'
-import { Diagram } from '../diagrams/Diagram'
-import { diagramRegistry } from '../diagrams/registry'
 import { useLoad } from '../components/useLoad'
 import { BackToPath } from '../path/PathNav'
 
@@ -31,7 +30,6 @@ export function TopicPage() {
       <Async state={topic}>
         {(t) => {
           const links = t.lesson ? httpsOnly(t.lesson.docLinks) : []
-          const diagrams = (t.lesson?.diagrams ?? []).flatMap((d) => (diagramRegistry[d] ? [{ id: d, def: diagramRegistry[d] }] : []))
           return (
             <>
               <header className="page-head">
@@ -59,6 +57,7 @@ export function TopicPage() {
                   {t.lesson.simpleSummary && <ModeSwitch mode={mode} onChange={setMode} />}
                   <Markdown source={mode === 'simple' && t.lesson.simpleSummary ? t.lesson.simpleSummary : t.lesson.summary} />
                   <Mnemonic text={t.lesson.mnemonic} />
+                  <Chapters sections={t.lesson.sections} diagrams={t.lesson.diagrams} />
                   <h2>Key points</h2>
                   <ul className="keypoints">
                     {t.lesson.keyPoints.map((k) => (
@@ -67,9 +66,6 @@ export function TopicPage() {
                       </li>
                     ))}
                   </ul>
-                  {diagrams.map(({ id: key, def }) => (
-                    <Diagram key={key} def={def} />
-                  ))}
                   {links.length > 0 && (
                     <>
                       <h2>Documentation</h2>

@@ -44,7 +44,10 @@ public sealed record ParsedTopic(
     string? Story = null,
     IReadOnlyList<string>? TriggerWords = null,
     IReadOnlyList<ParsedDecisionCard>? DecisionCards = null,
-    ParsedTryIt? TryIt = null);
+    ParsedTryIt? TryIt = null,
+    IReadOnlyList<ParsedSection>? Sections = null);
+
+public sealed record ParsedSection(string Title, string Body, string? Diagram = null);
 
 public sealed record ParsedScenario(string Id, string Text);
 

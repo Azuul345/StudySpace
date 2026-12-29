@@ -63,6 +63,9 @@ public static class PackParser
                 : null,
             root.TryGetProperty("tryIt", out var tryIt)
                 ? new ParsedTryIt(Str(tryIt, "title"), tryIt.GetProperty("minutes").GetInt32(), Strings(tryIt, "steps"))
+                : null,
+            lesson.TryGetProperty("sections", out var sections)
+                ? sections.EnumerateArray().Select(s => new ParsedSection(Str(s, "title"), Str(s, "body"), OptionalText(s, "diagram"))).ToList()
                 : null);
     }
 

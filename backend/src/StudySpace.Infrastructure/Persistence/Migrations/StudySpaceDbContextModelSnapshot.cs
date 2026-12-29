@@ -320,6 +320,10 @@ namespace StudySpace.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("SectionsJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("SimpleSummary")
                         .IsRequired()
                         .HasColumnType("TEXT");

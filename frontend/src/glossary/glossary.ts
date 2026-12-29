@@ -58,6 +58,7 @@ export const GLOSSARY: Record<string, string | [string, string]> = {
   CLB: 'Classic Load Balancer',
   RCU: 'Read Capacity Unit',
   RPO: 'Recovery Point Objective',
+  RTO: 'Recovery Time Objective',
   SNI: 'Server Name Indication',
   GENEVE: 'Generic Network Virtualization Encapsulation',
   AMI: 'Amazon Machine Image',
