@@ -38,11 +38,11 @@
     "sections": [
       {
         "title": "1. Which home for the database",
-        "body": "| Option | When |\n| --- | --- |\n| **RDS** (Db2, MariaDB, SQL Server, MySQL, Oracle, PostgreSQL) | managed, no host access |\n| **Aurora** (MySQL or PostgreSQL compatible) | faster failover, growing storage, many replicas |\n| **RDS Custom** (Oracle, SQL Server) | you need the operating system; the Oracle version ends March 31, 2027 |\n| **Database on EC2** | full control, you do everything |\n\n**Babelfish** lets SQL Server client apps talk to Aurora PostgreSQL with few code changes."
+        "body": "- **RDS** (Db2, MariaDB, SQL Server, MySQL, Oracle, PostgreSQL): managed, no host access\n- **Aurora** (MySQL or PostgreSQL compatible): faster failover, growing storage, many replicas\n- **RDS Custom** (Oracle, SQL Server): you need the operating system; the Oracle version ends March 31, 2027\n- **Database on EC2**: full control, you do everything\n\n**Babelfish** lets SQL Server client apps talk to Aurora PostgreSQL with few code changes."
       },
       {
         "title": "2. Availability and read copies",
-        "body": "| Feature | Copies |\n| --- | --- |\n| **Multi-AZ DB instance** | one synchronous standby, **no reads**, failover 60 to 120 s |\n| **Multi-AZ DB cluster** (MySQL, PostgreSQL) | two **readable** standbys; a commit needs one acknowledgement |\n| **Read replica** | asynchronous, up to 15 (Db2: 3), serves reads, can be **promoted** |\n\nA cross-Region read replica is a running disaster recovery copy of the same engine; promoting it makes it writable after a reboot. A Multi-AZ standby never covers another Region.",
+        "body": "- **Multi-AZ DB instance**: one synchronous standby, **no reads**, failover 60 to 120 s\n- **Multi-AZ DB cluster** (MySQL, PostgreSQL): two **readable** standbys; a commit needs one acknowledgement\n- **Read replica**: asynchronous, up to 15 (Db2: 3), serves reads, can be **promoted**\n\nA cross-Region read replica is a running disaster recovery copy of the same engine; promoting it makes it writable after a reboot. A Multi-AZ standby never covers another Region.",
         "diagram": "saa-database-copies"
       },
       {
@@ -63,7 +63,7 @@
       },
       {
         "title": "7. Caching",
-        "body": "| Engine | Notes |\n| --- | --- |\n| **Valkey / Redis OSS** | replicas, failover, sorted sets (leaderboards), Global Datastore (node-based) |\n| **Memcached** | simple, multithreaded, no replication |\n| **MemoryDB** | durable database with a Redis-style API, not a cache |\n\n- **ElastiCache Serverless** is recommended for most workloads.\n- **Lazy loading:** fill on a miss (only what is used, can be stale). **Write-through:** update on every write (fresh). **TTL:** expire old items.\n- Session store that survives failure: replica plus Multi-AZ.",
+        "body": "- **Valkey / Redis OSS**: replicas, failover, sorted sets (leaderboards), Global Datastore (node-based)\n- **Memcached**: simple, multithreaded, no replication\n- **MemoryDB**: durable database with a Redis-style API, not a cache\n\n- **ElastiCache Serverless** is recommended for most workloads.\n- **Lazy loading:** fill on a miss (only what is used, can be stale). **Write-through:** update on every write (fresh). **TTL:** expire old items.\n- Session store that survives failure: replica plus Multi-AZ.",
         "diagram": "cache-and-read-replicas"
       },
       {

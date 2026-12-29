@@ -38,7 +38,7 @@
     "sections": [
       {
         "title": "1. Storage classes",
-        "body": "| Class | Minimum | Retrieval |\n| --- | --- | --- |\n| **Standard** | none | milliseconds, frequent access |\n| **Standard-IA** | 30 days | milliseconds, fee per GB, 3+ zones |\n| **One Zone-IA** | 30 days | one zone only |\n| **Glacier Instant** | 90 days | milliseconds, about quarterly reads |\n| **Glacier Flexible** | 90 days | restore: expedited 1 to 5 min, standard 3 to 5 h, bulk 5 to 12 h |\n| **Glacier Deep Archive** | 180 days | restore: standard 12 h, bulk 48 h, no expedited |\n| **Express One Zone** | | single-digit ms, one zone, directory bucket |\n\n**Intelligent-Tiering** moves objects by use, with no retrieval fee but a monitoring fee; objects under 128 KB are not monitored. Optional archive tiers need a restore.",
+        "body": "- **Standard**: minimum: none; retrieval: milliseconds, frequent access\n- **Standard-IA**: minimum: 30 days; retrieval: milliseconds, fee per GB, 3+ zones\n- **One Zone-IA**: minimum: 30 days; retrieval: one zone only\n- **Glacier Instant**: minimum: 90 days; retrieval: milliseconds, about quarterly reads\n- **Glacier Flexible**: minimum: 90 days; retrieval: restore: expedited 1 to 5 min, standard 3 to 5 h, bulk 5 to 12 h\n- **Glacier Deep Archive**: minimum: 180 days; retrieval: restore: standard 12 h, bulk 48 h, no expedited\n- **Express One Zone**: retrieval: single-digit ms, one zone, directory bucket\n\n**Intelligent-Tiering** moves objects by use, with no retrieval fee but a monitoring fee; objects under 128 KB are not monitored. Optional archive tiers need a restore.",
         "diagram": "s3-storage-lifecycle"
       },
       {
@@ -59,7 +59,7 @@
       },
       {
         "title": "6. Encryption",
-        "body": "| Choice | Use |\n| --- | --- |\n| **SSE-S3** | default, nothing to manage |\n| **SSE-KMS** | your key policy and CloudTrail audit |\n| **DSSE-KMS** | two layers required |\n| **SSE-C** | you send the key per request; blocked on new buckets until enabled |\n| **Client-side** | S3 never sees plaintext |\n\n- **Bucket Key** cuts KMS costs up to 99% (not DSSE).\n- Cross-account reads need **kms:Decrypt** in the key policy and the role; objects under **aws/s3** cannot be shared.",
+        "body": "- **SSE-S3**: default, nothing to manage\n- **SSE-KMS**: your key policy and CloudTrail audit\n- **DSSE-KMS**: two layers required\n- **SSE-C**: you send the key per request; blocked on new buckets until enabled\n- **Client-side**: S3 never sees plaintext\n\n- **Bucket Key** cuts KMS costs up to 99% (not DSSE).\n- Cross-account reads need **kms:Decrypt** in the key policy and the role; objects under **aws/s3** cannot be shared.",
         "diagram": "saa-s3-encryption-choice"
       },
       {
@@ -68,7 +68,7 @@
       },
       {
         "title": "8. Cost, analysis and performance",
-        "body": "| Need | Tool |\n| --- | --- |\n| organization-wide trends | **Storage Lens** |\n| when to move to Standard-IA | **Storage Class Analysis** |\n| list of objects with encryption status | **Inventory** |\n| act on millions of objects | **Batch Operations** |\n| find sensitive data | **Macie** (custom identifiers for your formats) |\n\n- **Requester Pays**, cost allocation **tags on buckets** (activate), combine tiny objects.\n- Each partitioned prefix: at least **3,500 writes and 11,000 reads** a second (older: 5,500); spread keys for more.\n- **Multipart** (from 100 MB; single PUT max 5 GB), **Transfer Acceleration**, **byte-range** downloads.\n- Read CSV rows with **Athena** (S3 Select is closed to new customers)."
+        "body": "- **organization-wide trends**: **Storage Lens**\n- **when to move to Standard-IA**: **Storage Class Analysis**\n- **list of objects with encryption status**: **Inventory**\n- **act on millions of objects**: **Batch Operations**\n- **find sensitive data**: **Macie** (custom identifiers for your formats)\n\n- **Requester Pays**, cost allocation **tags on buckets** (activate), combine tiny objects.\n- Each partitioned prefix: at least **3,500 writes and 11,000 reads** a second (older: 5,500); spread keys for more.\n- **Multipart** (from 100 MB; single PUT max 5 GB), **Transfer Acceleration**, **byte-range** downloads.\n- Read CSV rows with **Athena** (S3 Select is closed to new customers)."
       }
     ]
   },

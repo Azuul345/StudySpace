@@ -40,7 +40,7 @@
     "sections": [
       {
         "title": "1. Picking a load balancer",
-        "body": "| Type | Layer and traffic | Traits |\n| --- | --- | --- |\n| **Application** | 7, HTTP/HTTPS | rules, many certificates by SNI, user sign-in, Lambda targets |\n| **Network** | 4, TCP/UDP/TLS | one static or Elastic IP per subnet, custom protocols |\n| **Gateway** | 3, all packets | third-party appliances, **GENEVE** |\n| **Classic** | older | no SNI or target groups; migrate |\n\n**Targets:** instance or **ip** (also on-premises private addresses). The target type cannot be changed later. One instance can be in several groups on different ports.",
+        "body": "- **Application**: layer and traffic: 7, HTTP/HTTPS; traits: rules, many certificates by SNI, user sign-in, Lambda targets\n- **Network**: layer and traffic: 4, TCP/UDP/TLS; traits: one static or Elastic IP per subnet, custom protocols\n- **Gateway**: layer and traffic: 3, all packets; traits: third-party appliances, **GENEVE**\n- **Classic**: layer and traffic: older; traits: no SNI or target groups; migrate\n\n**Targets:** instance or **ip** (also on-premises private addresses). The target type cannot be changed later. One instance can be in several groups on different ports.",
         "diagram": "clf-elb-types"
       },
       {
@@ -58,7 +58,7 @@
       },
       {
         "title": "5. Instance lifecycle",
-        "body": "| Need | Feature |\n| --- | --- |\n| roll out a new AMI | **instance refresh** with checkpoints |\n| faster scale-out | **pre-baked AMI** (EC2 Image Builder) or **warm pool** |\n| save data before removal | **termination lifecycle hook** |\n| Spot at risk | **Capacity Rebalancing** |\n\nA warm pool can be stopped (cheapest), hibernated or running, and does **not** work with Spot in mixed groups.",
+        "body": "- **roll out a new AMI**: **instance refresh** with checkpoints\n- **faster scale-out**: **pre-baked AMI** (EC2 Image Builder) or **warm pool**\n- **save data before removal**: **termination lifecycle hook**\n- **Spot at risk**: **Capacity Rebalancing**\n\nA warm pool can be stopped (cheapest), hibernated or running, and does **not** work with Spot in mixed groups.",
         "diagram": "saa-instance-lifecycle"
       },
       {
@@ -72,7 +72,7 @@
       },
       {
         "title": "8. Elastic Beanstalk releases",
-        "body": "| Policy | What happens |\n| --- | --- |\n| **All at once** | fastest, downtime |\n| **Rolling** | batches, less capacity |\n| **Rolling with additional batch** | full capacity, small extra cost |\n| **Immutable** | new full set, removed if unhealthy |\n| **Traffic splitting** | share of real users; needs ALB |\n| **Blue/green** | second environment, test, swap URLs, keep old until DNS expires |\n\nStandard mode runs on EC2, Cluster mode on EKS. Custom Packer platforms are retired; use a Docker platform branch."
+        "body": "- **All at once**: fastest, downtime\n- **Rolling**: batches, less capacity\n- **Rolling with additional batch**: full capacity, small extra cost\n- **Immutable**: new full set, removed if unhealthy\n- **Traffic splitting**: share of real users; needs ALB\n- **Blue/green**: second environment, test, swap URLs, keep old until DNS expires\n\nStandard mode runs on EC2, Cluster mode on EKS. Custom Packer platforms are retired; use a Docker platform branch."
       }
     ]
   },

@@ -42,11 +42,11 @@
       },
       {
         "title": "2. Ways out to the internet",
-        "body": "| Need | Use |\n| --- | --- |\n| IPv4 outbound from private subnets | **NAT gateway** (hourly and per GB) |\n| IPv6 outbound only | **egress-only internet gateway** (free) |\n| IPv6-only host calling IPv4 | **DNS64 + NAT64** on a NAT gateway |\n| port forwarding | **NAT instance** built from your own Amazon Linux AMI |\n\n- A **zonal NAT gateway** is needed per AZ for resilience; a **regional** one spans AZs (AWS now suggests it) but does no private NAT.\n- A **private** NAT gateway connects overlapping ranges (zonal only).\n- Each NAT IPv4 address handles about 55,000 connections to one destination; add addresses or gateways."
+        "body": "- **IPv4 outbound from private subnets**: **NAT gateway** (hourly and per GB)\n- **IPv6 outbound only**: **egress-only internet gateway** (free)\n- **IPv6-only host calling IPv4**: **DNS64 + NAT64** on a NAT gateway\n- **port forwarding**: **NAT instance** built from your own Amazon Linux AMI\n\n- A **zonal NAT gateway** is needed per AZ for resilience; a **regional** one spans AZs (AWS now suggests it) but does no private NAT.\n- A **private** NAT gateway connects overlapping ranges (zonal only).\n- Each NAT IPv4 address handles about 55,000 connections to one destination; add addresses or gateways."
       },
       {
         "title": "3. Filtering traffic",
-        "body": "| Control | Works on |\n| --- | --- |\n| **Security group** | network interface; **stateful**, allow rules only |\n| **Network ACL** | subnet edge; **stateless**, numbered; needs an outbound rule for replies (ephemeral ports) |\n| **Network Firewall** | routed traffic; managed stateful IDS/IPS, Suricata rules |\n| **Gateway Load Balancer** | scales **third-party** firewall appliances transparently |\n| **DNS Firewall** | domains looked up; stops DNS exfiltration (ACLs cannot block the VPC resolver) |\n\n- **VPC Block Public Access:** one Region-wide switch for internet gateway traffic, with exclusions.\n- A peer security group can be referenced across accounts but **not across Regions**.",
+        "body": "- **Security group**: network interface; **stateful**, allow rules only\n- **Network ACL**: subnet edge; **stateless**, numbered; needs an outbound rule for replies (ephemeral ports)\n- **Network Firewall**: routed traffic; managed stateful IDS/IPS, Suricata rules\n- **Gateway Load Balancer**: scales **third-party** firewall appliances transparently\n- **DNS Firewall**: domains looked up; stops DNS exfiltration (ACLs cannot block the VPC resolver)\n\n- **VPC Block Public Access:** one Region-wide switch for internet gateway traffic, with exclusions.\n- A peer security group can be referenced across accounts but **not across Regions**.",
         "diagram": "clf-vpc-filters"
       },
       {
@@ -56,7 +56,7 @@
       },
       {
         "title": "5. Connecting VPCs",
-        "body": "| Option | Use |\n| --- | --- |\n| **Peering** | a few VPCs, cheapest; **not transitive**; no overlapping CIDR |\n| **Transit Gateway** | Regional hub for many VPCs and sites; route tables isolate groups; multicast over VPC attachments |\n| **VPC sharing** | one VPC, accounts of the organization launch in its subnets |\n| **PrivateLink** | expose a single service |\n\n- Transit gateways peer (also across Regions) using **static routes** and can be shared with Resource Access Manager.\n- **Appliance mode** keeps both directions of a flow in one AZ through stateful firewalls.",
+        "body": "- **Peering**: a few VPCs, cheapest; **not transitive**; no overlapping CIDR\n- **Transit Gateway**: Regional hub for many VPCs and sites; route tables isolate groups; multicast over VPC attachments\n- **VPC sharing**: one VPC, accounts of the organization launch in its subnets\n- **PrivateLink**: expose a single service\n\n- Transit gateways peer (also across Regions) using **static routes** and can be shared with Resource Access Manager.\n- **Appliance mode** keeps both directions of a flow in one AZ through stateful firewalls.",
         "diagram": "clf-vpc-links"
       },
       {
@@ -70,7 +70,7 @@
       },
       {
         "title": "8. Seeing what happens",
-        "body": "| Question | Tool |\n| --- | --- |\n| what was accepted or rejected? | **VPC Flow Logs** (no performance impact; skips Amazon DNS and metadata calls) |\n| what is inside the packets? | **Traffic Mirroring** to an interface, NLB or GWLB endpoint |\n| what blocks A from reaching B? | **Reachability Analyzer** (from configuration) |\n| which paths break our rules? | **Network Access Analyzer** |"
+        "body": "- **what was accepted or rejected?**: **VPC Flow Logs** (no performance impact; skips Amazon DNS and metadata calls)\n- **what is inside the packets?**: **Traffic Mirroring** to an interface, NLB or GWLB endpoint\n- **what blocks A from reaching B?**: **Reachability Analyzer** (from configuration)\n- **which paths break our rules?**: **Network Access Analyzer**"
       }
     ]
   },

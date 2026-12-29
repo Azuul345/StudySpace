@@ -39,7 +39,7 @@
     "sections": [
       {
         "title": "1. Purpose-built databases",
-        "body": "| Need | Database |\n| --- | --- |\n| MongoDB-style documents | **DocumentDB** (no implicit sort order: state it) |\n| relationships, fraud rings | **Neptune** |\n| Cassandra | **Keyspaces** (multi-Region, both write; point-in-time restore, 35 days) |\n| time series | **Timestream for InfluxDB** (LiveAnalytics closed to new customers) |\n| JSON, maps, custom extensions, relational | **PostgreSQL** |\n\n- **DocumentDB global cluster:** one write Region, read-only secondaries; elastic clusters lack ACID and global.\n- **Neptune Analytics:** in-memory graph algorithms. **Neptune Streams:** ordered change log over HTTP.\n- **DynamoDB:** strong read unit = 4 KB per second (6 KB = 2). **DAX** caches repeated reads with little code change."
+        "body": "- **MongoDB-style documents**: **DocumentDB** (no implicit sort order: state it)\n- **relationships, fraud rings**: **Neptune**\n- **Cassandra**: **Keyspaces** (multi-Region, both write; point-in-time restore, 35 days)\n- **time series**: **Timestream for InfluxDB** (LiveAnalytics closed to new customers)\n- **JSON, maps, custom extensions, relational**: **PostgreSQL**\n\n- **DocumentDB global cluster:** one write Region, read-only secondaries; elastic clusters lack ACID and global.\n- **Neptune Analytics:** in-memory graph algorithms. **Neptune Streams:** ordered change log over HTTP.\n- **DynamoDB:** strong read unit = 4 KB per second (6 KB = 2). **DAX** caches repeated reads with little code change."
       },
       {
         "title": "2. Data lake and ETL",
@@ -65,7 +65,7 @@
       },
       {
         "title": "7. Ready-made AI services",
-        "body": "| Task | Service |\n| --- | --- |\n| specific fields from forms | **Textract Queries** (invoices: AnalyzeExpense) |\n| medical terms in notes | **Comprehend Medical** |\n| calls: mood, talk time, redaction | **Transcribe Call Analytics** |\n| your logo in photos | **Rekognition Custom Labels** |\n| keep product names in translation | **custom terminology** |\n\n- **SageMaker AI inference:** real-time, serverless (intermittent), **asynchronous** (large inputs, up to 1 GB, scales to zero), batch transform (stored data).\n- Closed to new customers: **Kendra** (use Bedrock Managed Knowledge Base), **Comprehend topic modeling** (use Bedrock).",
+        "body": "- **specific fields from forms**: **Textract Queries** (invoices: AnalyzeExpense)\n- **medical terms in notes**: **Comprehend Medical**\n- **calls: mood, talk time, redaction**: **Transcribe Call Analytics**\n- **your logo in photos**: **Rekognition Custom Labels**\n- **keep product names in translation**: **custom terminology**\n\n- **SageMaker AI inference:** real-time, serverless (intermittent), **asynchronous** (large inputs, up to 1 GB, scales to zero), batch transform (stored data).\n- Closed to new customers: **Kendra** (use Bedrock Managed Knowledge Base), **Comprehend topic modeling** (use Bedrock).",
         "diagram": "clf-ai-pick-service"
       },
       {

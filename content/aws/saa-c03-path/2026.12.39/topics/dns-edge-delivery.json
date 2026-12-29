@@ -42,7 +42,7 @@
       },
       {
         "title": "2. Routing policies",
-        "body": "| Policy | Answers by |\n| --- | --- |\n| **Simple** | one record, no health checks |\n| **Weighted** | shares you choose (weight 0 used only if all others fail) |\n| **Latency** | fastest Region |\n| **Geolocation** | where the user is (smallest area wins; add a default) |\n| **Geoproximity** | distance plus **bias**: positive grows the area |\n| **IP-based** | client CIDR blocks (not private zones) |\n| **Failover** | primary, else secondary (active-passive) |\n| **Multivalue** | up to eight healthy records at random |\n\nGeoproximity no longer needs Traffic Flow (only its maps do).",
+        "body": "- **Simple**: one record, no health checks\n- **Weighted**: shares you choose (weight 0 used only if all others fail)\n- **Latency**: fastest Region\n- **Geolocation**: where the user is (smallest area wins; add a default)\n- **Geoproximity**: distance plus **bias**: positive grows the area\n- **IP-based**: client CIDR blocks (not private zones)\n- **Failover**: primary, else secondary (active-passive)\n- **Multivalue**: up to eight healthy records at random\n\nGeoproximity no longer needs Traffic Flow (only its maps do).",
         "diagram": "saa-dns-routing-choice"
       },
       {
@@ -60,7 +60,7 @@
       },
       {
         "title": "6. Private content and edge code",
-        "body": "| Need | Use |\n| --- | --- |\n| one file, client without cookies, start date, IP range | **signed URL**, custom policy |\n| many files, links unchanged | **signed cookies** |\n| hide one POST field | field-level encryption (legacy) |\n| block countries | geographic restriction |\n| block cities or folders | third-party geolocation with signed URLs |\n\nSign with **trusted key groups**. **CloudFront Functions:** tiny header, redirect and cache key work on viewer events. **Lambda@Edge:** Node.js or Python, libraries, origin events, request bodies."
+        "body": "- **one file, client without cookies, start date, IP range**: **signed URL**, custom policy\n- **many files, links unchanged**: **signed cookies**\n- **hide one POST field**: field-level encryption (legacy)\n- **block countries**: geographic restriction\n- **block cities or folders**: third-party geolocation with signed URLs\n\nSign with **trusted key groups**. **CloudFront Functions:** tiny header, redirect and cache key work on viewer events. **Lambda@Edge:** Node.js or Python, libraries, origin events, request bodies."
       },
       {
         "title": "7. Global Accelerator",

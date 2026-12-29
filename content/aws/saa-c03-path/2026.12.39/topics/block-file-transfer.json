@@ -44,7 +44,7 @@
       },
       {
         "title": "2. EBS volume types",
-        "body": "| Type | Use |\n| --- | --- |\n| **gp3** | general SSD; IOPS bought apart from size, up to 80,000 (older: 16,000, still on Outposts); 0.25 MiB/s per IOPS, max 2,000 MiB/s |\n| **gp2** | older; 3 IOPS per GiB, 16,000 max |\n| **io2** | sub-millisecond, 99.999% durability, up to 256,000 IOPS (io1: 64,000) |\n| **st1** | cheap HDD for large sequential reads; cannot boot |\n| **sc1** | cheapest, cold HDD; cannot boot |\n\n- **Multi-AZ** volumes (gp3, io2) copy synchronously to a second zone. **Multi-Attach** (io1, io2) is same-AZ, needs a clustered file system, cannot boot.\n- Volumes cannot shrink; unattached volumes still bill."
+        "body": "- **gp3**: general SSD; IOPS bought apart from size, up to 80,000 (older: 16,000, still on Outposts); 0.25 MiB/s per IOPS, max 2,000 MiB/s\n- **gp2**: older; 3 IOPS per GiB, 16,000 max\n- **io2**: sub-millisecond, 99.999% durability, up to 256,000 IOPS (io1: 64,000)\n- **st1**: cheap HDD for large sequential reads; cannot boot\n- **sc1**: cheapest, cold HDD; cannot boot\n\n- **Multi-AZ** volumes (gp3, io2) copy synchronously to a second zone. **Multi-Attach** (io1, io2) is same-AZ, needs a clustered file system, cannot boot.\n- Volumes cannot shrink; unattached volumes still bill."
       },
       {
         "title": "3. Snapshots and encryption",
@@ -56,7 +56,7 @@
       },
       {
         "title": "5. FSx family",
-        "body": "| File system | For |\n| --- | --- |\n| **Windows File Server** | SMB, Active Directory, Multi-AZ, deduplication; **DFS Namespaces** joins several |\n| **NetApp ONTAP** | NFS **and** SMB (also iSCSI), cold data to a cheaper pool |\n| **OpenZFS** | NFS, ZFS replacement; Multi-AZ (HA) |\n| **Lustre** | HPC, sub-millisecond; **scratch** for short runs, **persistent** for long; links to S3 (SSD class) |"
+        "body": "- **Windows File Server**: SMB, Active Directory, Multi-AZ, deduplication; **DFS Namespaces** joins several\n- **NetApp ONTAP**: NFS **and** SMB (also iSCSI), cold data to a cheaper pool\n- **OpenZFS**: NFS, ZFS replacement; Multi-AZ (HA)\n- **Lustre**: HPC, sub-millisecond; **scratch** for short runs, **persistent** for long; links to S3 (SSD class)"
       },
       {
         "title": "6. Storage Gateway",

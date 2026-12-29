@@ -47,7 +47,7 @@
       },
       {
         "title": "3. Permission layers: who grants, who only limits",
-        "body": "Only **identity-based** and **resource-based** policies grant. Everything else is a ceiling, and an **explicit deny** always wins.\n\n| Layer | Limits |\n| --- | --- |\n| **Permissions boundary** | one user or role; effective rights = overlap with its identity policy |\n| **Service control policy (SCP)** | all principals in member accounts, root included |\n| **Resource control policy (RCP)** | what can be done to resources, even by outsiders |\n| **Session policy** | narrows one session; never adds |\n\n- SCPs do **not** affect the management account or service-linked roles (keep workloads out of it). A deny anywhere above blocks; exempt a break-glass role with a condition on `aws:PrincipalArn`.\n- **Delegated role creation:** allow `iam:CreateRole` only with a required boundary (`iam:PermissionsBoundary`). A boundary cannot be put on a group.\n- **Allow list on an OU:** create the SCP, attach it, then detach **FullAWSAccess**, then test.",
+        "body": "Only **identity-based** and **resource-based** policies grant. Everything else is a ceiling, and an **explicit deny** always wins.\n\n- **Permissions boundary**: one user or role; effective rights = overlap with its identity policy\n- **Service control policy (SCP)**: all principals in member accounts, root included\n- **Resource control policy (RCP)**: what can be done to resources, even by outsiders\n- **Session policy**: narrows one session; never adds\n\n- SCPs do **not** affect the management account or service-linked roles (keep workloads out of it). A deny anywhere above blocks; exempt a break-glass role with a condition on `aws:PrincipalArn`.\n- **Delegated role creation:** allow `iam:CreateRole` only with a required boundary (`iam:PermissionsBoundary`). A boundary cannot be put on a group.\n- **Allow list on an OU:** create the SCP, attach it, then detach **FullAWSAccess**, then test.",
         "diagram": "saa-permission-layers"
       },
       {
@@ -57,7 +57,7 @@
       },
       {
         "title": "5. Signing in staff and pipelines",
-        "body": "| Need | Use |\n| --- | --- |\n| staff across many accounts | **IAM Identity Center** with permission sets |\n| one account, existing SAML provider | **IAM SAML provider** and roles |\n| CI pipeline such as GitHub Actions | **IAM OIDC provider** and a role |\n\nA **permission set** is a template; assigning it creates a managed role in each account. It can include a boundary; sessions run up to 12 hours. **Attribute-based access control:** pass attributes as session tags and match `aws:PrincipalTag`."
+        "body": "- **staff across many accounts**: **IAM Identity Center** with permission sets\n- **one account, existing SAML provider**: **IAM SAML provider** and roles\n- **CI pipeline such as GitHub Actions**: **IAM OIDC provider** and a role\n\nA **permission set** is a template; assigning it creates a managed role in each account. It can include a boundary; sessions run up to 12 hours. **Attribute-based access control:** pass attributes as session tags and match `aws:PrincipalTag`."
       },
       {
         "title": "6. Application users with Cognito",
@@ -65,7 +65,7 @@
       },
       {
         "title": "7. Directory services",
-        "body": "| Option | What it is |\n| --- | --- |\n| **AD Connector** | proxy to your own Active Directory; nothing copied; can use your RADIUS MFA |\n| **AWS Managed Microsoft AD** | a real domain in AWS; supports trusts; Windows and RDS for SQL Server |\n| **Simple AD** | small Samba directory without trusts; closed to new customers from July 30, 2026 |\n\nIdentity Center with Managed AD needs a **two-way trust**, and the directory must be in the management or delegated administrator account. Older course material may still expect Simple AD."
+        "body": "- **AD Connector**: proxy to your own Active Directory; nothing copied; can use your RADIUS MFA\n- **AWS Managed Microsoft AD**: a real domain in AWS; supports trusts; Windows and RDS for SQL Server\n- **Simple AD**: small Samba directory without trusts; closed to new customers from July 30, 2026\n\nIdentity Center with Managed AD needs a **two-way trust**, and the directory must be in the management or delegated administrator account. Older course material may still expect Simple AD."
       },
       {
         "title": "8. Many accounts and governance",
@@ -73,7 +73,7 @@
       },
       {
         "title": "9. Auditing access",
-        "body": "| Question | Tool |\n| --- | --- |\n| who outside the organization has access? | **IAM Access Analyzer** (zone of trust = organization) |\n| which users have passwords, keys, MFA? | **credential report** (CSV) |\n| which services has a role not used? | **last accessed information** |\n\nLast accessed includes denied attempts and ignores resource-based policies, so check **CloudTrail**; Access Analyzer can draft a policy from CloudTrail activity and validates policies."
+        "body": "- **who outside the organization has access?**: **IAM Access Analyzer** (zone of trust = organization)\n- **which users have passwords, keys, MFA?**: **credential report** (CSV)\n- **which services has a role not used?**: **last accessed information**\n\nLast accessed includes denied attempts and ignores resource-based policies, so check **CloudTrail**; Access Analyzer can draft a policy from CloudTrail activity and validates policies."
       }
     ]
   },

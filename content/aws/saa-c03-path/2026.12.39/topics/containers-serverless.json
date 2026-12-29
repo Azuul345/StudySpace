@@ -43,7 +43,7 @@
       },
       {
         "title": "2. ECS",
-        "body": "| Compute | Fits |\n| --- | --- |\n| **Fargate** | no instances; per-task billing |\n| **ECS Managed Instances** | chosen EC2 type, AWS patches |\n| **Your EC2** | custom machine image |\n| **ECS Anywhere** | your own servers; no load balancer integration |\n\n- **Task role:** for your code. **Task execution role:** pulls images, writes logs, fetches secrets.\n- **Capacity providers:** base on FARGATE plus weight on **FARGATE_SPOT**; managed scaling adds EC2 instances (service scaling only changes task count).\n- Shared storage: **EFS** (EBS task volumes are ephemeral).\n- **ECR lifecycle policy** removes old images."
+        "body": "- **Fargate**: no instances; per-task billing\n- **ECS Managed Instances**: chosen EC2 type, AWS patches\n- **Your EC2**: custom machine image\n- **ECS Anywhere**: your own servers; no load balancer integration\n\n- **Task role:** for your code. **Task execution role:** pulls images, writes logs, fetches secrets.\n- **Capacity providers:** base on FARGATE plus weight on **FARGATE_SPOT**; managed scaling adds EC2 instances (service scaling only changes task count).\n- Shared storage: **EFS** (EBS task volumes are ephemeral).\n- **ECR lifecycle policy** removes old images."
       },
       {
         "title": "3. EKS",
@@ -56,7 +56,7 @@
       },
       {
         "title": "5. Lambda concurrency and cold starts",
-        "body": "| Setting | Effect | Cost |\n| --- | --- | --- |\n| **Reserved** | guarantees and caps | free |\n| **Provisioned** (on an alias or version) | environments ready; can be scheduled | extra |\n| **SnapStart** | restores a snapshot of startup | free on Java only; Python and .NET pay; no Node.js |"
+        "body": "- **Reserved**: effect: guarantees and caps; cost: free\n- **Provisioned** (on an alias or version): effect: environments ready; can be scheduled; cost: extra\n- **SnapStart**: effect: restores a snapshot of startup; cost: free on Java only; Python and .NET pay; no Node.js"
       },
       {
         "title": "6. DynamoDB",
@@ -65,11 +65,11 @@
       },
       {
         "title": "7. API Gateway and sign-in",
-        "body": "| API | Fits |\n| --- | --- |\n| **HTTP API** | cheap, JWT authorizers |\n| **REST API** | WAF, caching, **usage plans and API keys**, private endpoints |\n| **WebSocket** | server pushes messages |\n| **Function URL** | one function, plain HTTPS |\n\n- Payload limit **10 MB**: upload large files to S3 with a **presigned URL**. REST timeout 29 s by default.\n- **Cognito:** user pool signs in (ALB can authenticate with it), identity pool gives credentials; **dynamodb:LeadingKeys** limits users to their own items."
+        "body": "- **HTTP API**: cheap, JWT authorizers\n- **REST API**: WAF, caching, **usage plans and API keys**, private endpoints\n- **WebSocket**: server pushes messages\n- **Function URL**: one function, plain HTTPS\n\n- Payload limit **10 MB**: upload large files to S3 with a **presigned URL**. REST timeout 29 s by default.\n- **Cognito:** user pool signs in (ALB can authenticate with it), identity pool gives credentials; **dynamodb:LeadingKeys** limits users to their own items."
       },
       {
         "title": "8. Workflows and design",
-        "body": "| Step Functions | Standard | Express |\n| --- | --- | --- |\n| Length | up to a year | five minutes |\n| Execution | once unless retried, full history | may repeat |\n| Fits | audits, approvals (**task token**), payments | high-volume, safe to repeat |\n\n- State data limit **256 KiB**: pass S3 references.\n- Long container jobs on uploads: **EventBridge starts a Fargate task**.\n- **AWS Auto Scaling scaling plans** set scaling across several resources.",
+        "body": "- **Length**: standard: up to a year; express: five minutes\n- **Execution**: standard: once unless retried, full history; express: may repeat\n- **Fits**: standard: audits, approvals (**task token**), payments; express: high-volume, safe to repeat\n\n- State data limit **256 KiB**: pass S3 references.\n- Long container jobs on uploads: **EventBridge starts a Fargate task**.\n- **AWS Auto Scaling scaling plans** set scaling across several resources.",
         "diagram": "saa-serverless-web-app"
       }
     ]
