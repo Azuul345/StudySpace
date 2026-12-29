@@ -34,6 +34,44 @@
       "https://docs.aws.amazon.com/sns/latest/dg/welcome.html",
       "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-event-bus.html",
       "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel04-bp02.html"
+    ],
+    "sections": [
+      {
+        "title": "1. Scaling: bigger or more",
+        "body": "When more people arrive, you need more capacity. You can make one computer bigger or add more computers.\n\n- **Vertical scaling:** a more powerful machine. Demand can still outgrow it, and one failure takes everything.\n- **Horizontal scaling:** more machines. One failure affects only part of the work, so this is usually better.\n- **Elasticity:** add resources when needed and give them back when not.\n\nFor any server to answer any request, make the web tier **stateless**: keep sessions outside the servers (for example in a DynamoDB table). Then you can add or replace servers freely. Sticky sessions do the opposite: they tie a user to one server."
+      },
+      {
+        "title": "2. EC2 Auto Scaling groups",
+        "body": "An **Auto Scaling group** keeps the right number of servers. You set **minimum, desired and maximum** capacity; it works toward *desired*, which must lie between the other two. No extra charge beyond the resources.\n\n- It **replaces unhealthy instances**, even with no scaling policy. By default only EC2 status checks count; turn on **load balancer health checks** so it also replaces instances the balancer reports unhealthy.\n- It spreads instances across Availability Zones and launches elsewhere if a zone fails to launch.\n- It registers new instances with its target group automatically.\n- A **launch template** says what to start: image, type, key pair, security groups. It is needed to mix Spot and On-Demand or several types (new accounts cannot create the old launch configurations).\n- **Lifecycle hook:** pause a launch or termination to run your own steps.\n- **Warm pool:** prepared instances for apps that boot slowly.\n- **Instance warmup:** how long before a new instance's metrics count.",
+        "diagram": "auto-scaling-target-tracking"
+      },
+      {
+        "title": "3. When to scale",
+        "body": "Match the policy to how predictable the load is.\n\n- **Manual:** you change desired capacity yourself.\n- **Scheduled:** you know the time and size. *A contest opens Friday at 09:00.*\n- **Predictive:** learns daily and weekly patterns (needs at least 24 hours of data) and adds capacity **ahead** of them. Starts in forecast-only mode and only scales out.\n- **Target tracking:** hold a metric near a target, such as average CPU. It creates the alarms itself. *Unpredictable ups and downs.*\n- **Step scaling:** your own alarms; a bigger breach adds more. *One server for a mild rush, several for a severe one.*\n- **Simple scaling:** one adjustment, then waits for the **cooldown**. Target tracking and step scaling do not wait.\n\n**Queue workers:** scale on **backlog per worker** (messages divided by instances), not the raw queue length."
+      },
+      {
+        "title": "4. Load balancing",
+        "body": "A load balancer is the front door that spreads traffic over healthy targets in several zones. It does not fix or add servers.\n\n- **Application Load Balancer** (layer 7, HTTP and HTTPS): listener rules route by URL path or host, redirect, or send a fixed response; each listener has a default rule that cannot be deleted. Needs at least two zones. An HTTPS listener ends TLS on the balancer.\n- **Network Load Balancer** (layer 4, TCP and UDP): one static IP per zone (or an Elastic IP), picks targets by flow hash. A **TCP listener** passes encryption through untouched; a TLS listener decrypts on the balancer. Cross-zone balancing is off by default. Security groups can only be attached if added at creation.\n- **Gateway Load Balancer** (layer 3): runs third-party virtual firewalls.\n\nFixed IP addresses **and** path routing: a Network Load Balancer with an Application Load Balancer as its target. Targets need only private IPs. **Deregistration delay** lets in-flight requests finish before a server is removed.",
+        "diagram": "clf-elb-types"
+      },
+      {
+        "title": "5. Loose coupling",
+        "body": "In a tightly coupled system one slow or broken part breaks the others. Put something between them.\n\n- If the person is **waiting for the answer** (checking a card, a password, a username), call directly.\n- If they are not (statistics, thumbnails, monthly reports), put the work on a **queue** and process it later. Saving a profile then works even when the recorder is down.",
+        "diagram": "sqs-decoupling"
+      },
+      {
+        "title": "6. Queues with SQS",
+        "body": "A queue holds messages until a worker takes them. Workers **pull**, process and then **delete**.\n\n- After receiving, the message is hidden for the **visibility timeout** (30 seconds by default, up to 12 hours). If it is not deleted it reappears. Too short a timeout means two workers do the same job; a worker can extend it, or set it to 0 to release it.\n- **Retention:** 4 days by default, up to 14. **Delay queue:** up to 15 minutes before first delivery.\n- **Long polling** waits for messages and reduces empty replies.\n- **Dead-letter queue:** after *maxReceiveCount* tries, failing messages move aside for inspection. You create it yourself, same account and Region.\n- Maximum message 1 MB; put bigger files in S3 and send a reference.\n- Encrypt with KMS, send over HTTPS, share with an access policy (the owner pays).\n\n**Standard queue:** nearly unlimited throughput, but can deliver twice and out of order. **FIFO queue:** keeps order **within a message group** and removes duplicates, with throughput limits (raise with batching and high throughput mode). *One group per member keeps each member's purchases in order without blocking others.* SQS cannot choose a consumer by content."
+      },
+      {
+        "title": "7. Topics with SNS",
+        "body": "A topic **pushes** one message to many subscribers: queues, Lambda, HTTPS, email, text, mobile push.\n\n- By default every subscriber gets everything; a **filter policy** on the subscription matches attributes or the body. *Billing only wants refunds.*\n- **Fan-out:** one topic with a queue per consumer, so each gets its own copy and works at its own pace, even when offline for a while.\n- Failed deliveries are discarded after retries unless the subscription has a **dead-letter queue**. Retries to SQS and Lambda last longest (days).\n- **FIFO topics:** keep order, deliver to SQS queues only (not email or HTTPS), and can archive messages for replay.",
+        "diagram": "clf-queue-topic-bus"
+      },
+      {
+        "title": "8. Events with EventBridge",
+        "body": "EventBridge routes **events** to targets by their content.\n\n- AWS services send events to the **default event bus**. SaaS partners use a **partner event bus**; you can also create custom ones.\n- A **rule with an event pattern** chooses which events go to which target.\n- **Archive and replay** resends old events; the **schema registry** holds event structures and code bindings.\n- The newer Custom Event Bus keeps events up to 365 days and offers FIFO delivery within a group, one target per subscriber.\n- **EventBridge Scheduler:** run something once or repeatedly at set times, with retries, at least once.\n\n**Which one?** Queue: hold work for one kind of worker. Topic: tell many at once. Event bus: route by what happened."
+      }
     ]
   },
   "story": "Chapter 7: PhotoNest survives being popular. A well-known traveller shares an album, and by lunchtime the site crawls. Tomas's first idea is a much bigger server. Maya asks what happens when that one is also too small, or simply breaks.\n\nSo they stop thinking of one precious machine. They run several ordinary web servers that remember nothing about their visitors, let a group add and remove them as demand moves, and put a load balancer at the front door.\n\nThe next trouble hides inside the app. Uploading a photo waits for the preview, the tags and the backup, and when one of them stalls, everything stalls. They begin to leave notes instead of waiting: a line of jobs for the workers, an announcement that several listeners hear, a sorting desk for news from the payment company.\n\nNot everything can wait. A member paying for a photo book wants an answer now. By autumn, Maya and Tomas ask two questions before connecting any two parts: does someone need the reply this very moment, and what should happen if the other side is not there?",
