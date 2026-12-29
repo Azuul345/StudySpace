@@ -35,6 +35,43 @@
       "clf-analytics-pipeline",
       "streaming-ingestion-pipeline",
       "clf-ai-pick-service"
+    ],
+    "sections": [
+      {
+        "title": "1. Purpose-built databases",
+        "body": "- **MongoDB-style documents**: **DocumentDB** (no implicit sort order: state it)\n- **relationships, fraud rings**: **Neptune**\n- **Cassandra**: **Keyspaces** (multi-Region, both write; point-in-time restore, 35 days)\n- **time series**: **Timestream for InfluxDB** (LiveAnalytics closed to new customers)\n- **JSON, maps, custom extensions, relational**: **PostgreSQL**\n\n- **DocumentDB global cluster:** one write Region, read-only secondaries; elastic clusters lack ACID and global.\n- **Neptune Analytics:** in-memory graph algorithms. **Neptune Streams:** ordered change log over HTTP.\n- **DynamoDB:** strong read unit = 4 KB per second (6 KB = 2). **DAX** caches repeated reads with little code change."
+      },
+      {
+        "title": "2. Data lake and ETL",
+        "body": "Files land in **S3**, a **Glue crawler** fills the **Data Catalog**, **Athena** or Redshift queries them.\n\n- **Job bookmarks:** process only new data (turn on).\n- **DynamicFrame:** no schema needed; mixed types become a choice.\n- **Lake Formation:** filters **rows, columns, cells**; **LF-Tags** grant by classification across many tables and accounts.\n- Process only as often as consumers need: a daily report means a daily batch.",
+        "diagram": "clf-analytics-pipeline"
+      },
+      {
+        "title": "3. Querying and warehousing",
+        "body": "- **Athena** bills by data scanned: **partition**, use Parquet or ORC, set a **workgroup scan limit** per team. Federated queries read other sources but cannot write.\n- **Redshift Serverless:** no nodes to size. Provisioned: **RG** and **RA3**; Multi-AZ on those.\n- **Data sharing:** live, copy-free access across accounts.\n- Query S3: **Spectrum** (RA3) or the built-in lake engine (Serverless, RG).\n- Stream straight into a materialized view from Kinesis or MSK."
+      },
+      {
+        "title": "4. Search and dashboards",
+        "body": "- **OpenSearch:** logs and search. **UltraWarm** stays searchable; **cold** must be moved back first.\n- Near-live logs: **CloudWatch Logs subscription**. S3 files in place: **direct query** via Data Catalog.\n- DynamoDB zero-ETL needs **point-in-time recovery and Streams**.\n- **Quick Sight** users: AWS recommends IAM Identity Center."
+      },
+      {
+        "title": "5. Big data processing",
+        "body": "- **EMR** nodes: primary, core, task. **Transient** cluster plus data in **S3** (HDFS dies with the cluster); losing the primary ends it.\n- **EMR Serverless:** submit Spark or Hive, no cluster.\n- **Managed Service for Apache Flink:** take a **snapshot** before upgrades."
+      },
+      {
+        "title": "6. Streaming with Kafka",
+        "body": "- **MSK Serverless:** scales by itself; **IAM** access control only (no Kafka ACLs).\n- Provisioned **Standard** brokers: **tiered storage** keeps months cheaply (not compacted topics).\n- **MSK Connect:** sink connectors write to S3; source connectors bring data in.",
+        "diagram": "streaming-ingestion-pipeline"
+      },
+      {
+        "title": "7. Ready-made AI services",
+        "body": "- **specific fields from forms**: **Textract Queries** (invoices: AnalyzeExpense)\n- **medical terms in notes**: **Comprehend Medical**\n- **calls: mood, talk time, redaction**: **Transcribe Call Analytics**\n- **your logo in photos**: **Rekognition Custom Labels**\n- **keep product names in translation**: **custom terminology**\n\n- **SageMaker AI inference:** real-time, serverless (intermittent), **asynchronous** (large inputs, up to 1 GB, scales to zero), batch transform (stored data).\n- Closed to new customers: **Kendra** (use Bedrock Managed Knowledge Base), **Comprehend topic modeling** (use Bedrock).",
+        "diagram": "clf-ai-pick-service"
+      },
+      {
+        "title": "8. Secure ingestion",
+        "body": "- **Transfer Family:** FTPS needs a **VPC endpoint** (public is SFTP only).\n- Browser uploads: **presigned URL**.\n- Off the internet: **DataSync VPC endpoint** over Direct Connect; **private REST API** with interface endpoint and **IAM** signing.\n- IoT devices: **X.509 certificates**."
+      }
     ]
   },
   "story": "Chapter 20: PhotoNest asks its data questions.\n\nThe app now records every upload, view and order, and Maya keeps asking what it all means. Running those questions against the live order database slows checkout, so Tomas stops doing that.\n\nThe events flow into S3 as files. A Glue crawler writes down their shape, and Athena answers the occasional question in place. Monthly sales reporting gets a warehouse in Redshift, and Quick Sight turns it into charts the print partners can read.\n\nTwo features need their own stores. Suggesting whom to follow means walking through connections, so it goes to a graph database. The readings from the print shop's machines, stamped with time, go to a time-series database.\n\nPrivacy comes next. A new analyst may see sales by country but not customers' addresses, so Lake Formation filters what each role can read.\n\nThen members ask for smarter albums. Rekognition tags pictures and flags unsuitable ones, Comprehend reads the mood of reviews, and Textract pulls totals from supplier invoices. Nobody at PhotoNest trains a model.",

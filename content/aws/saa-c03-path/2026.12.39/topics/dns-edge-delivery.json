@@ -34,6 +34,39 @@
       "cloudfront-edge-caching",
       "clf-global-traffic",
       "saa-dns-routing-choice"
+    ],
+    "sections": [
+      {
+        "title": "1. DNS records and zones",
+        "body": "- Registering a domain and hosting its DNS are separate choices.\n- **Alias:** points to AWS resources (or a record in the same zone), works at the **zone apex**, follows address changes, free for AWS targets. No TTL of its own.\n- **CNAME:** any DNS name, not at the apex, charged. **A** = IPv4 addresses. **NS** delegates a subdomain. Use **TXT** instead of SPF.\n- **Split-view:** public and private hosted zones with the same name.\n- **Moving a live domain:** create zone and records, shorten TTLs (NS too), wait out the old TTL, change name servers at the registrar."
+      },
+      {
+        "title": "2. Routing policies",
+        "body": "- **Simple**: one record, no health checks\n- **Weighted**: shares you choose (weight 0 used only if all others fail)\n- **Latency**: fastest Region\n- **Geolocation**: where the user is (smallest area wins; add a default)\n- **Geoproximity**: distance plus **bias**: positive grows the area\n- **IP-based**: client CIDR blocks (not private zones)\n- **Failover**: primary, else secondary (active-passive)\n- **Multivalue**: up to eight healthy records at random\n\nGeoproximity no longer needs Traffic Flow (only its maps do).",
+        "diagram": "saa-dns-routing-choice"
+      },
+      {
+        "title": "3. Health checks and failover",
+        "body": "- **Calculated** check: healthy while at least N children are.\n- Aliases to load balancers: turn on **Evaluate Target Health**.\n- HTTPS checks do **not** validate certificates.\n- **Private** resources: a CloudWatch alarm check, or a health check source in the VPC.\n- **Active-active:** latency or weighted records with health; **active-passive:** failover.\n- **ARC routing controls:** manual switches between Regions; **zonal shift** moves traffic out of one AZ."
+      },
+      {
+        "title": "4. CloudFront and its origins",
+        "body": "- **S3:** **origin access control (OAC)** plus a bucket policy (OAI is legacy); not the website endpoint.\n- **Private load balancer or instance:** **VPC origins**.\n- **Public load balancer:** allow only the CloudFront **prefix list** and require a secret header.\n- **Origin group:** backup origin, only for GET, HEAD, OPTIONS. **Origin Shield:** extra cache layer. **Behaviors:** settings per path.",
+        "diagram": "cloudfront-edge-caching"
+      },
+      {
+        "title": "5. Caching and cost",
+        "body": "- **Cache policy** = cache key and TTLs; **origin request policy** = extra headers forwarded without splitting the cache.\n- A minimum TTL above 0 overrides no-store.\n- **Versioned file names** beat invalidation, which cannot reach browser caches.\n- AWS origin to CloudFront transfer is free."
+      },
+      {
+        "title": "6. Private content and edge code",
+        "body": "- **one file, client without cookies, start date, IP range**: **signed URL**, custom policy\n- **many files, links unchanged**: **signed cookies**\n- **hide one POST field**: field-level encryption (legacy)\n- **block countries**: geographic restriction\n- **block cities or folders**: third-party geolocation with signed URLs\n\nSign with **trusted key groups**. **CloudFront Functions:** tiny header, redirect and cache key work on viewer events. **Lambda@Edge:** Node.js or Python, libraries, origin events, request bodies."
+      },
+      {
+        "title": "7. Global Accelerator",
+        "body": "Two **static anycast IPs** in front of Regional endpoints, **TCP or UDP**, no DNS waiting.\n\n- **Endpoint group** per Region; **traffic dial** shifts a Region's share; **weights** split within it.\n- **Client affinity Source IP** keeps a user on one endpoint.\n- **Custom routing** accelerator maps users to a chosen instance and port.\n- Only new connections move; the addresses remain even when disabled.\n\n**Choose:** cached web content is CloudFront (static IP list on request); custom TCP or UDP with fixed addresses is Global Accelerator; choosing by name is Route 53; long-distance uploads are S3 Transfer Acceleration. S3 copies across Regions: replication rule, plus **Batch Replication** for existing objects.",
+        "diagram": "clf-global-traffic"
+      }
     ]
   },
   "story": "Chapter 15: PhotoNest goes worldwide.\n\nMembers now sign in from four continents. In Sydney the gallery takes an age to open, because each photo travels from one Region. Tomas puts CloudFront in front, and popular pictures start arriving from nearby.\n\nThen someone finds that the photo bucket still answers directly. Tomas closes it so that the distribution is the sole reader, and private family albums get signed access, so a plain copied link no longer opens them.\n\nNext comes the question nobody likes: what if the whole home Region fails? They build a standby in a second Region and let Route 53 watch the first. When a rehearsal switches it off, DNS answers move, though a few visitors linger on the old address until their cached answer runs out.\n\nThe new live voting game needs something else. It sends UDP, and a sponsor's network only admits listed addresses, so Tomas adds Global Accelerator in front of it.\n\nThe last bill shows where the money goes, and the team starts choosing on purpose: what to cache, what to route and what to accelerate.",

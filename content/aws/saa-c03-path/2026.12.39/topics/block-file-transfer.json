@@ -35,6 +35,39 @@
       "clf-storage-types",
       "clf-storage-gateway",
       "saa-data-transfer-choice"
+    ],
+    "sections": [
+      {
+        "title": "1. Which kind of storage",
+        "body": "- **EBS:** network block volume for one instance (usually), in one AZ; persists.\n- **Instance store:** disks on the host, fastest, lost when the instance stops; for rebuildable data.\n- **EFS / FSx:** shared file systems.\n- **S3:** objects.",
+        "diagram": "clf-storage-types"
+      },
+      {
+        "title": "2. EBS volume types",
+        "body": "- **gp3**: general SSD; IOPS bought apart from size, up to 80,000 (older: 16,000, still on Outposts); 0.25 MiB/s per IOPS, max 2,000 MiB/s\n- **gp2**: older; 3 IOPS per GiB, 16,000 max\n- **io2**: sub-millisecond, 99.999% durability, up to 256,000 IOPS (io1: 64,000)\n- **st1**: cheap HDD for large sequential reads; cannot boot\n- **sc1**: cheapest, cold HDD; cannot boot\n\n- **Multi-AZ** volumes (gp3, io2) copy synchronously to a second zone. **Multi-Attach** (io1, io2) is same-AZ, needs a clustered file system, cannot boot.\n- Volumes cannot shrink; unattached volumes still bill."
+      },
+      {
+        "title": "3. Snapshots and encryption",
+        "body": "- Incremental. **Archive tier:** up to 75% cheaper, restore up to 72 h, then create a volume.\n- **Fast snapshot restore:** full speed from the first minute (billed per AZ). **Recycle Bin:** undo deletions, 1 to 365 days.\n- Consistent snapshot: **flush and pause writes** first.\n- **Encryption by default** is per Region. Encrypt an existing volume via a snapshot.\n- Sharing: copy under a **customer managed key** and share the key; aws/ebs cannot be shared."
+      },
+      {
+        "title": "4. EFS",
+        "body": "NFS for Linux (not Windows instances). **Regional** (multi-AZ) or **One Zone** (cheaper, recreatable data).\n\n- **Lifecycle** moves idle files to **IA** and **Archive**; applications do not change.\n- **Throughput:** **Elastic** for spiky or unknown; **Provisioned** when average use is above 5% of peak; Bursting grows with stored data.\n- **General Purpose** mode is recommended (Max I/O is previous generation).\n- **TLS** encrypts in transit; allow **TCP 2049** at mount targets; use the mount target in your own AZ.\n- At-rest encryption: from December 2026 every new file system (older: an option)."
+      },
+      {
+        "title": "5. FSx family",
+        "body": "- **Windows File Server**: SMB, Active Directory, Multi-AZ, deduplication; **DFS Namespaces** joins several\n- **NetApp ONTAP**: NFS **and** SMB (also iSCSI), cold data to a cheaper pool\n- **OpenZFS**: NFS, ZFS replacement; Multi-AZ (HA)\n- **Lustre**: HPC, sub-millisecond; **scratch** for short runs, **persistent** for long; links to S3 (SSD class)"
+      },
+      {
+        "title": "6. Storage Gateway",
+        "body": "- **S3 File Gateway:** files become objects (NFS, SMB). Glacier Deep Archive objects must be restored first.\n- **Volume Gateway:** iSCSI. **Cached** (data in S3, up to 32 TiB each) or **stored** (all on site, up to 16 TiB).\n- **Tape Gateway:** virtual tapes; archive to Glacier Flexible Retrieval (3 to 5 h) or Deep Archive.\n- FSx File Gateway is closed to new customers: use FSx for Windows directly.",
+        "diagram": "clf-storage-gateway"
+      },
+      {
+        "title": "7. Moving data",
+        "body": "- **DataSync:** online bulk and scheduled copies; agent for on-premises storage, not between AWS services. **Verify all data** compares both sides (not in Enhanced mode).\n- **Transfer Family:** SFTP, FTPS, FTP, AS2, web apps into **S3 or EFS**.\n- **Data Transfer Terminal:** bring your devices to an AWS site (Enterprise Support, or ask AWS Support).\n- **Snowball Edge** is closed to new customers (support ends December 31, 2026); Snowcone is gone.\n\n**Estimate:** bits divided by bits per second. *60 TB at 400 Mbps is about 14 days.*",
+        "diagram": "saa-data-transfer-choice"
+      }
     ]
   },
   "story": "Chapter 17: PhotoNest takes on a studio.\n\nThe web servers now have to read the same album templates, so Tomas stops copying folders between disks and mounts one shared file system across both zones. The database keeps its own volume, and a nightly snapshot schedule replaces the reminder stuck to Maya's monitor.\n\nThen PhotoNest buys a small design studio. It arrives with a Windows file server full of client folders, a shelf of backup tapes and an owner who likes both exactly as they are. Tomas asks what each thing is used for before naming any service: who opens the files, from where, over which protocol, and what must survive if a building or a zone is lost.\n\nThe studio also brings an archive of finished footage, far bigger than anyone guessed. Maya wants it moved by the end of the month. Tomas writes the line speed on the whiteboard, turns terabytes into bits, divides, and circles the answer. It does not fit.\n\nSo the decision splits. Files that keep changing go over the network, with a limit so the office can still work. The frozen archive travels another way. And the tapes can become virtual ones without anyone learning new backup software.",

@@ -36,6 +36,44 @@
       "saa-instance-lifecycle",
       "auto-scaling-target-tracking",
       "multi-az-web-tier"
+    ],
+    "sections": [
+      {
+        "title": "1. Picking a load balancer",
+        "body": "- **Application**: layer and traffic: 7, HTTP/HTTPS; traits: rules, many certificates by SNI, user sign-in, Lambda targets\n- **Network**: layer and traffic: 4, TCP/UDP/TLS; traits: one static or Elastic IP per subnet, custom protocols\n- **Gateway**: layer and traffic: 3, all packets; traits: third-party appliances, **GENEVE**\n- **Classic**: layer and traffic: older; traits: no SNI or target groups; migrate\n\n**Targets:** instance or **ip** (also on-premises private addresses). The target type cannot be changed later. One instance can be in several groups on different ports.",
+        "diagram": "clf-elb-types"
+      },
+      {
+        "title": "2. Load balancer features",
+        "body": "- **Rules** (ALB) match host, path, query string; **authentication** action signs users in first.\n- **X-Forwarded-For** carries the client address (ALB). NLB: **client IP preservation** (off by default for TCP IP targets) or **proxy protocol v2**.\n- **Slow start** ramps new targets; **deregistration delay** lets requests finish.\n- **Cross-zone:** ALB on; NLB and GWLB off by default (inter-AZ charges when on).\n- **GWLB flow stickiness:** 5-tuple by default; can be 2-tuple (same pair, same appliance).\n- ALB **fails open** when all targets are unhealthy. NLB health checks can be TCP, HTTP or HTTPS.\n- Security: instances allow only the **ALB's security group**."
+      },
+      {
+        "title": "3. Auto Scaling groups and health",
+        "body": "- **Launch templates** replace launch configurations (new accounts cannot create them).\n- By default only **EC2 status checks** replace instances; turn on **ELB health checks** for application failures.\n- Set a **health check grace period** (none by default from the CLI). The health page should not depend on the database.\n- **EC2 automatic recovery:** hardware fault; same ID and IP, same AZ.\n- Termination order: balance AZs, then oldest launch template.\n- Rebalancing can briefly exceed the maximum."
+      },
+      {
+        "title": "4. Scaling policies",
+        "body": "- **Target tracking** (recommended): metric that changes with capacity, such as CPU or **requests per target**. With several, all must agree before scaling in.\n- **Step:** bigger breach, more capacity. **Scheduled:** known times. **Predictive:** forecasts, only scales out; start in **forecast-only** mode; set it directly on the group.\n- **Simple scaling** waits for a **cooldown** (300 s): use target tracking or step with **instance warmup**.\n- Policies never exceed the **maximum**.\n- **Application Auto Scaling:** ECS tasks, DynamoDB and more. **Scaling plans:** many tagged resources at once.",
+        "diagram": "auto-scaling-target-tracking"
+      },
+      {
+        "title": "5. Instance lifecycle",
+        "body": "- **roll out a new AMI**: **instance refresh** with checkpoints\n- **faster scale-out**: **pre-baked AMI** (EC2 Image Builder) or **warm pool**\n- **save data before removal**: **termination lifecycle hook**\n- **Spot at risk**: **Capacity Rebalancing**\n\nA warm pool can be stopped (cheapest), hibernated or running, and does **not** work with Spot in mixed groups.",
+        "diagram": "saa-instance-lifecycle"
+      },
+      {
+        "title": "6. Surviving failures",
+        "body": "- **Static stability:** run spare capacity beforehand. To keep 4 through loss of one of 3 AZs, run 6. Keep quota headroom.\n- A single-instance app: **group of exactly one** across AZs.\n- **Immutable** replacement reduces drift and keeps the old version for rollback.\n- Protect dependencies: **retry with backoff and jitter**, throttle, degrade gracefully. **X-Ray** traces requests (its SDKs and daemon are in maintenance).",
+        "diagram": "multi-az-web-tier"
+      },
+      {
+        "title": "7. Stateless design",
+        "body": "Keep sessions in **ElastiCache, DynamoDB or MemoryDB** and files in **S3 or EFS**.\n\n- **Stickiness** only pins a client; data is still lost with the instance. ALB uses cookies (1 second to 7 days), NLB uses source IP (shared NAT means one target).\n- ALB stickiness does not work with cross-zone off; NLB TLS listeners have none.\n- A no-code stopgap: duration-based stickiness."
+      },
+      {
+        "title": "8. Elastic Beanstalk releases",
+        "body": "- **All at once**: fastest, downtime\n- **Rolling**: batches, less capacity\n- **Rolling with additional batch**: full capacity, small extra cost\n- **Immutable**: new full set, removed if unhealthy\n- **Traffic splitting**: share of real users; needs ALB\n- **Blue/green**: second environment, test, swap URLs, keep old until DNS expires\n\nStandard mode runs on EC2, Cluster mode on EKS. Custom Packer platforms are retired; use a Docker platform branch."
+      }
     ]
   },
   "story": "Chapter 14: PhotoNest stops being one server.\n\nThe gallery began on a single instance that held the website, the uploaded photos and everyone's login. When it rebooted on a Saturday, members saw nothing at all.\n\nTomas puts an Application Load Balancer in front and runs copies of the server in two zones, inside an Auto Scaling group. The first test is a surprise: members are asked to sign in again and again, and half their photos seem to vanish. Each copy only knows what it stored itself. Maya moves the photos to S3 and the sessions to a shared store, and any server can now serve anyone.\n\nNext comes Monday's rush. A target tracking policy adds servers as requests climb, but each new one spends ten minutes installing software. They bake the software into the image.\n\nThen a release goes wrong on the live servers. From then on they never patch a running one: a new image rolls through the group in stages, pausing so someone can look.\n\nThe last change is small. The health check now asks the application itself, not just the machine, and a frozen server is replaced before anyone calls.",
