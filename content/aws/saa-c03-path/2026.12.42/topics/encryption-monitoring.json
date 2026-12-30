@@ -1,0 +1,2461 @@
+{
+  "schemaVersion": 1,
+  "topicId": "encryption-monitoring",
+  "domainId": "secure",
+  "name": "Encryption, data protection and monitoring",
+  "lesson": {
+    "summary": "Protect data with keys you can control, keep secrets out of code, and filter attacks before they reach your servers. Then watch: GuardDuty, Inspector, Macie and Security Hub CSPM look for risks; CloudWatch shows how things perform; CloudTrail shows who did what; Config shows how resources were set up; X-Ray shows where a request spends its time.",
+    "simpleSummary": "Lock your data with keys, keep passwords in a safe place, and put filters in front of your app. Then keep watch: some services look for danger, some show how things run, who did what, what changed and where it is slow.",
+    "mnemonic": "Speed: CloudWatch. Who: CloudTrail. Settings: Config. Path of a request: X-Ray.",
+    "keyPoints": [
+      "A customer managed KMS key gives you the key policy, rotation and deletion. An AWS managed key cannot be shared with another account; to share data encrypted under one, move it to a customer managed key.",
+      "KMS encrypts at most 4,096 bytes directly; larger data uses a data key (envelope encryption).",
+      "Single-tenant hardware you manage is CloudHSM; a key that must stay outside AWS is an external key store.",
+      "Certificates are Regional: CloudFront reads us-east-1. Imported certificates are not renewed by ACM.",
+      "Secrets Manager rotates and replicates secrets; Parameter Store standard parameters are free.",
+      "WAF filters web requests, Shield covers DDoS, Network Firewall inspects VPC traffic, Firewall Manager applies policies across accounts.",
+      "GuardDuty: threats. Inspector: vulnerabilities. Macie: sensitive data in S3. Detective: root cause. Security Hub CSPM: standards.",
+      "Logs: metric filter for alarms, subscription filter for near real time, export for batch copies, Logs Insights for searching.",
+      "Trails do not record data events by default. Config evaluates and records; it does not block.",
+      "Closed to new customers: CloudTrail Lake and Audit Manager. The X-Ray SDKs and daemon are in maintenance; use OpenTelemetry."
+    ],
+    "docLinks": [
+      "https://docs.aws.amazon.com/kms/latest/APIReference/API_GenerateDataKey.html",
+      "https://docs.aws.amazon.com/kms/latest/developerguide/requests-per-second.html",
+      "https://docs.aws.amazon.com/secretsmanager/latest/userguide/rotating-secrets.html",
+      "https://docs.aws.amazon.com/acm/latest/userguide/acm-overview.html",
+      "https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-rate-based-high-level-settings.html",
+      "https://docs.aws.amazon.com/guardduty/latest/ug/guardduty_data-sources.html",
+      "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/metrics-collected-by-CloudWatch-agent.html",
+      "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/Subscriptions.html",
+      "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-concepts.html",
+      "https://docs.aws.amazon.com/xray/latest/devguide/xray-concepts.html"
+    ],
+    "diagrams": [
+      "kms-envelope-encryption",
+      "clf-defense-layers",
+      "clf-detect-respond",
+      "saa-log-delivery-choice"
+    ],
+    "sections": [
+      {
+        "title": "1. Keys: who controls them and who may use them",
+        "body": "KMS has three kinds of key. **Customer managed keys** are yours: you write the policy, decide rotation and deletion, and pay monthly plus use. **AWS managed keys** are visible to you but the service sets their policy. **AWS owned keys** are not in your account or in CloudTrail and cost nothing. AWS managed keys are now a legacy type: new services default to AWS owned keys.\n\nThe difference decides sharing: **you cannot let another account use an AWS managed key**, so data under one usually cannot be shared (section 4 has one EBS snapshot exception). To share such data, use a customer managed key.\n\n**Who may use a key**\n- Every key has a **key policy**. IAM policies work only if the key policy allows it, which the default policy does for your account.\n- A **grant** gives one principal permissions on one key without editing policies, often temporarily. It only allows, and can be retired or revoked.\n- **Another account** needs both sides: the owner's key policy (or a share through AWS Resource Access Manager) and an IAM policy in the caller's account. Access to the S3 bucket alone is not enough. An S3 Bucket Key only reduces KMS requests; it grants nothing. Nobody copies the key into the other account.\n\n**Large data.** A symmetric key encrypts at most **4,096 bytes** directly (less with an RSA key). For a 5 MB file, ask for a **data key**: you receive it in plaintext and encrypted, encrypt locally, throw the plaintext key away and keep the encrypted key with the data. A higher request quota does not raise the size limit.\n\n**Outsiders who cannot call KMS** (for example partner devices) need an **asymmetric key**: you download its public key and give it to them to encrypt or verify, and the private key never leaves KMS unencrypted. A symmetric key, a grant or a replica all require calling KMS. AWS services integrated with KMS encrypt your data with symmetric keys only.",
+        "areas": [
+          "Keys and key stores"
+        ],
+        "diagram": "kms-envelope-encryption"
+      },
+      {
+        "title": "2. Rotation, deletion, Regions and request limits",
+        "body": "**Rotation** replaces only the key material. The key ID and ARN stay the same and old data still decrypts, so applications do not change.\n- Automatic rotation is **off by default** on customer managed keys. Once on, it runs yearly unless you set 90 to 2560 days. AWS managed keys rotate yearly, outside your control.\n- It covers only symmetric keys with material KMS generated: not asymmetric, HMAC, imported or custom key store keys.\n- **On-demand rotation** rotates at once without moving the schedule. It also works for imported material (import the new material first) and for multi-Region keys (start on the primary). The older course approach for imported keys was a new key plus a moved alias.\n- A key costs about 1 USD a month; the first and second rotations add 1 USD each, later ones nothing.\n\n**Deletion** is scheduled with a 7 to 30 day wait (default 30) and cannot be undone afterwards. **Imported material** can be given an expiry or deleted to make the key unusable at once, but keep your own copy: KMS cannot recover it.\n\n**Other Regions.** A **multi-Region key** and its replicas share key ID and material, so data you encrypted yourself (client-side) in one Region can be decrypted in another without a cross-Region call. An alias with the same name on two separate keys does not do that, and neither does a grant or rotation. A single-Region key cannot be converted; each replica has its own policy and is billed. Most AWS services still treat the replica as unrelated and decrypt and re-encrypt on copy. S3 Replication added an opt-in exception in November 2026.\n\n**Limits.** Cryptographic calls share a quota per account and Region, including calls services make for you. Above it you get **ThrottlingException**: retry with backoff, or request more. Calls from another account count against the caller. S3 Bucket Keys (up to 99% lower SSE-KMS request cost) and, only when performance requires it, data key caching in the Encryption SDK reduce calls. Requests cost about 0.03 USD per 10,000 after 20,000 free a month.",
+        "areas": [
+          "Keys and key stores"
+        ]
+      },
+      {
+        "title": "3. Key stores and CloudHSM",
+        "body": "The **standard key store** is the default: hardware at FIPS 140-3 Level 3, every feature, the most throughput, the least work.\n\n**Custom key stores** exist for requirements, not for extra security:\n- **CloudHSM key store**: KMS keys live in your own CloudHSM cluster. Lower throughput, no SLA, and you own availability and durability. The keys are still in AWS.\n- **External key store (XKS)**: keys stay in a key manager **outside AWS** while services keep using KMS. Highest latency, and losing the external key loses the data. Imported material is different: a copy of it sits inside KMS.\n- Custom stores hold symmetric keys only: no asymmetric or HMAC keys, automatic rotation, multi-Region or imported material. Moving a key there does not relieve throttling.\n\n**AWS CloudHSM used directly** gives **single-tenant** HSMs where you manage the users and keys, separately from IAM; AWS cannot see or use your keys. Applications use standard interfaces such as PKCS#11 and JCE. Typical uses: TLS offload for web servers, Oracle TDE, private CA keys, signing. Spread the HSMs of a cluster across Availability Zones; they stay synchronized. Current HSMs are certified FIPS 140-3 Level 3 (the slides say 140-2).\n\nSecrets Manager stores secrets and Private CA issues certificates; neither is your own key hardware.",
+        "areas": [
+          "Keys and key stores"
+        ]
+      },
+      {
+        "title": "4. Encrypted copies and data in transit",
+        "body": "**Sharing encrypted copies** always means sharing the data **and** a customer managed key that the other account may use.\n- **EBS snapshot** under a customer key: share both. Under the default aws/ebs key it cannot be shared by permission alone, and you cannot edit that key's policy. Either copy it with a customer managed key and share that (the older answer), or, since November 2026, add a customer managed **associated key** to the snapshot; the other account copies it with that key before it can create a volume.\n- **RDS or Aurora snapshot** under the default key: copy it with a customer managed key, then share key and copy. The associated-key option is for EBS only.\n- **AMI**: grant launch permission and share the key; AMIs under the default key cannot be shared. AMIs are Regional.\n\n**Turning encryption on**\n- EBS encryption by default is set per Region and leaves existing volumes and snapshots unchanged.\n- A running RDS instance cannot be encrypted in place. Nor can you switch an encrypted instance to a different key in place. One way: snapshot, copy with encryption, restore, repoint the application. A key can also be applied on restore, on a read replica you promote, or with Blue/Green (check the limits for Multi-AZ DB clusters).\n- An unencrypted Aurora snapshot cannot be encrypted by copying: restore with a key or use Blue/Green. New Aurora clusters are encrypted by default.\n\n**S3**: every new upload is at least SSE-S3, which cannot be turned off. New general purpose buckets block SSE-C until you enable it (two Middle East Regions excepted). With client-side encryption S3 never does the encrypting.\n\n**In transit versus at rest.** An HTTPS listener with a certificate protects the client connection, and requiring TLS on a database protects that connection (RDS for PostgreSQL 15 and later forces it by default). S3 default and RDS storage encryption protect stored data. EBS encryption protects the volume and also what travels from the instance to its volume and back, but not client or database connections.",
+        "areas": [
+          "Encrypted copies and certificates"
+        ]
+      },
+      {
+        "title": "5. Certificates",
+        "body": "**Certificates are Regional and cannot be copied.** A load balancer needs one in its own Region; **CloudFront needs one in us-east-1**. So CloudFront in front of a balancer in Ireland needs two. API Gateway: edge-optimized domains use us-east-1, Regional ones the API's Region.\n\n**Which certificate**\n- **ACM public certificate**: ACM renews it while an AWS service uses it (or after export). With DNS validation this needs no action while the CNAME record stays public. Email validation needs a click and is being retired in 2027. Certificates issued since February 2026 last 198 days and renew 45 days early (the slides say 60).\n- **Exportable public certificate** (since June 2025): for TLS that ends on your own EC2, containers or on premises. You deploy each renewal. The older answer was to get one from a third-party authority and install it.\n- **Imported certificate**: ACM does **not** renew it. Watch expiry with the \"ACM Certificate Approaching Expiration\" event, the DaysToExpiry metric or the Config rule acm-certificate-expiration-check. CloudTrail records calls and will not warn you, and DNS validation does not apply.\n- **AWS Private CA**: private certificates for internal TLS, mutual TLS and code signing. Public browsers are not the audience. It is billed per CA per month plus per certificate.\n\nA KMS key can sign or encrypt but is not a certificate authority.",
+        "areas": [
+          "Encrypted copies and certificates"
+        ]
+      },
+      {
+        "title": "6. Secrets and settings",
+        "body": "Keep values out of code, user data, images and packaged files.\n\n**Secrets Manager** is for secrets that change. It rotates them: **managed rotation** (no Lambda), managed external secrets for some partners, or your own Lambda function. RDS can keep the master password there and rotate it (every seven days by default). It costs about 0.40 USD per secret a month plus calls.\n- **Replicas** in other Regions follow rotation on the primary and can be promoted to standalone secrets. Two separate secrets would rotate independently.\n- **Another account** needs a resource policy on the secret, an identity policy on the caller and a **customer managed key**; the default aws/secretsmanager key cannot be shared. Replication grants no access.\n\n**Parameter Store**\n- **Standard**: free, up to 4 KB, 10,000 per account and Region. **SecureString** values are encrypted with a KMS key (aws/ssm or yours).\n- **Advanced**: charged, 8 KB, 100,000, policies and read-only sharing across accounts. The upgrade is one-way.\n- Parameter policies delete at expiry or send notices. They do **not** rotate anything.\n- Default throughput is low (about 40 Get requests a second). Under heavy load turn on the **higher throughput** setting; changing tier or encryption does not raise it.\n\nWith no rotation need, Parameter Store is cheaper. Code can also read a secret through the Parameter Store API with the /aws/reference/secretsmanager/ prefix.",
+        "areas": [
+          "Secrets and configuration"
+        ]
+      },
+      {
+        "title": "7. Protecting web applications and networks",
+        "body": "**AWS WAF** reads web requests. It attaches to CloudFront, API Gateway REST APIs, ALB, AppSync, Cognito user pools and a few others, not to Network Load Balancers. A resource can have only one web ACL. CloudFront web ACLs are made in us-east-1. The console now calls a web ACL a \"protection pack (web ACL)\".\n- SQL injection: the managed SQL database rule group, or your own SQLi statement.\n- IP set rules list up to 10,000 addresses; you maintain them.\n- **Rate-based rule**: limits requests per key, such as client IP, over 1 to 10 minutes. It suits guessing and floods from changing addresses.\n- **Count** observes without stopping requests, so test new rules with it; Allow, Block, CAPTCHA and Challenge are other actions.\n\n**Shield Standard** is free and automatic against common network and transport attacks; HTTP floods need WAF. **Shield Advanced** (3,000 USD a month, one-year commitment) protects added resources, gives access to the Shield Response Team if you have a Business Support+ or Enterprise Support plan (the older Business Support plan is discontinued from 1 January 2027, except in GovCloud) and credits attack-driven scaling costs if protection existed beforehand.\n\n**Firewall Manager** applies WAF, Shield Advanced, security group, network ACL and firewall policies across an organization, including new resources. It needs Organizations, an administrator account and Config. A Config rule only reports.\n\n**In the VPC**\n- Security groups: stateful, allow only, per interface; they cannot count requests or judge domains.\n- Network ACLs: stateless, per subnet, allow and deny by address and port; they cannot read content.\n- **Network Firewall**: stateful inspection with intrusion prevention (Suricata) and domain filtering.\n- **Route 53 Resolver DNS Firewall**: filters the DNS lookups sent to the Route 53 VPC Resolver (formerly Route 53 Resolver), which Network Firewall does not inspect.\n\n**DDoS design**: absorb at the edge (CloudFront, Global Accelerator, Route 53), filter with WAF, scale behind a load balancer, and keep servers private. One huge server is a single target.",
+        "areas": [
+          "Web and network protection"
+        ],
+        "diagram": "clf-defense-layers"
+      },
+      {
+        "title": "8. Threats, sensitive data and compliance",
+        "body": "Start from the question.\n- **Who is acting badly?** **GuardDuty** analyzes CloudTrail management events, VPC flow logs and DNS logs without you turning those logs on. Optional plans add S3, EKS, runtime, malware and more. Findings go to EventBridge.\n- **What is vulnerable?** **Inspector** scans EC2, container images and Lambda for software flaws and unintended network exposure.\n- **Where is sensitive data?** **Macie** works on S3 only: bucket policy findings and sensitive data findings, such as card or ID numbers. Jobs go deeper than automated sampling. GuardDuty's S3 plan watches activity, not contents; Config checks settings, not contents.\n- **How did it happen?** **Detective** builds a behavior graph from CloudTrail, flow logs and GuardDuty to find the root cause.\n- **Do our settings meet a standard?** **Security Hub CSPM** (formerly Security Hub) checks standards such as CIS and PCI DSS, mostly using Config. The newer **Security Hub** correlates findings from these services.\n- **What has AWS certified?** **Artifact**: AWS's own reports and agreements, free. It says nothing about your settings.\n\n**Audit evidence about your own use** was Audit Manager, which closed to new customers on 30 April 2026. AWS suggests Config conformance packs, which are not equivalent.\n\n**Classification comes first**: define sensitivity and criticality levels and owners, then match access, encryption and retention to each level. Treating everything alike, or detecting threats, does not do this. Tags can record a class (never the sensitive values), and Macie findings help you check that bucket content matches it.",
+        "areas": [
+          "Threats, data and compliance"
+        ],
+        "diagram": "clf-detect-respond"
+      },
+      {
+        "title": "9. Metrics, the agent and alarms",
+        "body": "EC2 sends basic metrics every 5 minutes; paid **detailed monitoring** gives the same default metrics every 1 minute (a few extra CPU and GPU metrics must be switched on separately). **Memory and disk space need the unified CloudWatch agent.** The older awslogs agent is unsupported. Changing resolution cannot create a metric that does not exist.\n\nCustom metrics can be 1-second **high resolution**, allowing 10 or 30 second alarm periods. Older data is kept at coarser steps, up to 455 days.\n\n**Alarms** can notify, call Lambda, stop, terminate, reboot or recover EC2, or scale.\n- **Recover** is for a failed **system** status check (the host): it keeps ID, IPs and EBS volumes, loses memory and instance store. For an **instance** check failure, reboot.\n- **Composite alarms** combine alarms to cut noise, but cannot act on EC2 or Auto Scaling.\n- **Anomaly detection** compares with a learned band when no fixed threshold fits.\n\n**More views**: Container and Lambda Insights; Contributor Insights ranks top contributors (busiest client IPs); **Synthetics canaries** test endpoints with no traffic, RUM measures real users; Internet Monitor and network monitors watch paths; metric streams push metrics out through Firehose; cross-account observability shows several accounts in one place per Region. CloudWatch Evidently ended in October 2025.",
+        "areas": [
+          "Metrics, logs and alarms"
+        ]
+      },
+      {
+        "title": "10. Logs: keep, search, alarm and send",
+        "body": "Logs are **kept forever** until you set retention. Log groups are always encrypted; your own KMS key is optional and applies to new data.\n\n**What should come out?**\n- A number to alarm on: a **metric filter**. Only data arriving after you create it counts.\n- The lines themselves, within moments: a **subscription filter** to Lambda, Kinesis Data Streams, Firehose or OpenSearch. Across accounts, the log group and the subscription destination must be in the same Region.\n- A batch copy to S3: an **export task**. It can take up to 12 hours for data to become exportable, fine for a one-off copy. For regular archiving AWS recommends a subscription instead.\n- An investigation: **Logs Insights**, interactive or scheduled, and billed by data scanned. Scheduled queries can save results to S3, but they do not stream log lines or copy the log data.\n\nContributor Insights answers \"who is the biggest sender\", not \"how often did this line appear\". Log centralization copies new logs from many accounts and Regions into one account.\n\n**Essentials** class (formerly Infrequent Access) is cheaper to ingest but lacks metric filters, subscription filters and Live Tail. **A log group's class cannot be changed**: send new data to a Standard class log group.\n\n**Data protection policies** mask sensitive values in newly ingested events; only principals with logs:Unmask see them. A KMS key or a copy elsewhere does not hide values from readers, and Macie looks at S3, not log groups.",
+        "areas": [
+          "Metrics, logs and alarms"
+        ],
+        "diagram": "saa-log-delivery-choice"
+      },
+      {
+        "title": "11. Who did what, and how was it set up",
+        "body": "**CloudTrail** answers who did what. **Event history**: 90 days of management events per Region, free, no trail. A **trail** delivers to S3 (and optionally CloudWatch Logs, EventBridge), averaging about 5 minutes.\n- **Management events** are control plane calls. **Data events** (reading S3 objects, invoking Lambda) are **off by default** and cost extra.\n- **Insights** flags unusual call or error rates; it does not record object reads.\n- An **organization trail** covers all member accounts, which cannot change or delete it. Separate trails in each account can be changed there.\n- **Integrity validation** shows delivered files were not altered, when you run the check. Trail files can use SSE-KMS.\n- **CloudTrail Lake**, the older answer for querying, is closed to new customers since 31 May 2026; AWS recommends CloudWatch.\n\n**AWS Config** answers how a resource was set up and how it changed. It records configuration, not object access or API identities.\n- Rules (managed or custom) check on change or periodically. Detective rules look at deployed resources, proactive ones at proposed settings; **neither blocks a deployment**. Recording continuously only notices sooner.\n- To **prevent** a change, restrict it with IAM or Service Catalog.\n- **Remediation** runs Systems Manager Automation documents, manually or automatically.\n- A **conformance pack** deploys rules and remediations together; an **aggregator** only views compliance across accounts and Regions.",
+        "areas": [
+          "Audit and configuration"
+        ]
+      },
+      {
+        "title": "12. Tracing requests and reacting to events",
+        "body": "**X-Ray** shows where a request spends time. Each service sends a **segment**; **subsegments** describe downstream calls; together they form a **trace** and a map with latency and errors.\n- **Annotations** are indexed, so you can filter traces by them (for example one customer tier). **Metadata** is not indexed.\n- By default it samples the first request each second and 5% of the rest. Traces are kept 30 days.\n- **Lambda**: turn on active tracing and let the execution role send trace data. **API Gateway** REST APIs: enable tracing per stage. **ECS**: run the daemon as a sidecar using the task role.\n- The **X-Ray SDKs and daemon are in maintenance mode** since February 2026, while the service stays. The older course answer is SDK plus daemon; AWS now recommends **OpenTelemetry** with the CloudWatch agent or a collector. Application Signals collects traces and metrics without custom code.\n- Canaries, metrics and CloudTrail data events do not show time spent inside a request.\n\n**EventBridge** connects findings and activity to action. GuardDuty findings arrive as events that can start a function or notify. Rules on \"AWS API Call via CloudTrail\" **need a trail**; Event history is not enough. They skip read-only calls unless the rule opts in. An archive replays stored events (order not guaranteed); it cannot create missing ones.",
+        "areas": [
+          "Tracing and events"
+        ]
+      }
+    ]
+  },
+  "story": "Chapter 21: PhotoNest locks its doors and turns on the lights.\n\nA print partner asks how members' photos are protected, and Maya wants a real answer. The team creates its own KMS key for the originals, so they decide who may use it. The database password leaves the code and moves to Secrets Manager, where it changes on a schedule, while harmless settings go to Parameter Store.\n\nThen the sign-in page starts receiving thousands of guesses. A web ACL with a rate-based rule slows the guessers, after a week in which new rules only counted matches.\n\nNext, Tomas turns on threat detection. One evening it reports an old access key being used from an unfamiliar place, and the history of calls shows what that key touched.\n\nFinally the team learns to see. The CloudWatch agent reports memory, log filters raise alarms on failed payments, a trail records who changed what, Config shows how a security group looked last Tuesday, and traces reveal that one slow thumbnail call was holding up checkout.",
+  "triggerWords": [
+    "own key hardware, one tenant = AWS CloudHSM",
+    "key must stay outside AWS = external key store",
+    "rotating database password = Secrets Manager",
+    "free plain settings = Parameter Store",
+    "certificates for internal names = AWS Private CA",
+    "same web rules in all accounts = AWS Firewall Manager",
+    "allowed domains for VPC egress = Network Firewall",
+    "threats found in account logs = Amazon GuardDuty",
+    "software flaws in images = Amazon Inspector",
+    "private data in S3 files = Amazon Macie",
+    "how a finding happened = Amazon Detective",
+    "AWS's own audit reports = AWS Artifact",
+    "who called that API = AWS CloudTrail",
+    "how a resource was set up = AWS Config",
+    "memory and disk metrics = unified agent",
+    "slow hop between services = AWS X-Ray"
+  ],
+  "decisionCards": [
+    {
+      "id": "saa12-cmp-keys",
+      "title": "Which kind of key",
+      "chooseWhen": [
+        "You must decide who controls a key and where it lives."
+      ],
+      "purpose": "Pick the least effort that still meets the control, sharing and hardware requirements.",
+      "options": [
+        {
+          "name": "AWS managed or AWS owned key",
+          "what": "Keys the service sets up or holds for you.",
+          "chooseWhen": "Encryption is enough and you need no say over the key.",
+          "dontChooseWhen": "Data under an AWS managed key must be shared with another account, or you need your own policy."
+        },
+        {
+          "name": "Customer managed KMS key",
+          "what": "A key whose policy, rotation and deletion you control.",
+          "chooseWhen": "You need control, cross-account use or your own schedule.",
+          "dontChooseWhen": "Rules demand single-tenant hardware or a key outside AWS."
+        },
+        {
+          "name": "CloudHSM key store or external key store",
+          "what": "KMS keys backed by your own cluster or a manager outside AWS.",
+          "chooseWhen": "A rule requires it and you accept more work and less throughput.",
+          "dontChooseWhen": "You only want stronger security; the standard store is the default."
+        },
+        {
+          "name": "AWS CloudHSM used directly",
+          "what": "Single-tenant HSMs with users you manage.",
+          "chooseWhen": "Applications need standard crypto interfaces, such as TLS offload or Oracle TDE.",
+          "dontChooseWhen": "KMS with AWS service integration already meets the need."
+        }
+      ]
+    },
+    {
+      "id": "saa12-cmp-certificates",
+      "title": "Which certificate",
+      "chooseWhen": [
+        "A connection needs TLS and you must decide where the certificate comes from."
+      ],
+      "purpose": "Match the certificate to who must trust it and where it is installed.",
+      "options": [
+        {
+          "name": "ACM public certificate",
+          "what": "Public certificate that ACM renews while an AWS service uses it.",
+          "chooseWhen": "TLS ends on CloudFront, a load balancer or API Gateway.",
+          "dontChooseWhen": "You expect one certificate to serve every Region."
+        },
+        {
+          "name": "ACM exportable public certificate",
+          "what": "Public certificate you can install on your own servers.",
+          "chooseWhen": "TLS ends on EC2, containers or on premises.",
+          "dontChooseWhen": "You cannot deploy each renewal yourself."
+        },
+        {
+          "name": "Imported certificate",
+          "what": "A certificate from another authority stored in ACM.",
+          "chooseWhen": "You already must use that authority's certificate.",
+          "dontChooseWhen": "You expect ACM to renew it."
+        },
+        {
+          "name": "AWS Private CA",
+          "what": "Your own authority for private certificates.",
+          "chooseWhen": "Internal TLS, mutual TLS or code signing.",
+          "dontChooseWhen": "The public's browsers must trust the certificate."
+        }
+      ]
+    },
+    {
+      "id": "saa12-cmp-secrets",
+      "title": "Where to keep secrets and settings",
+      "chooseWhen": [
+        "An application needs values that should not be in its code."
+      ],
+      "purpose": "Choose by rotation, replication, size and cost.",
+      "options": [
+        {
+          "name": "Parameter Store standard parameter",
+          "what": "Free named values up to 4 KB, optionally encrypted.",
+          "chooseWhen": "Settings and secrets with no rotation need.",
+          "dontChooseWhen": "You need rotation, more than 10,000 values or sharing."
+        },
+        {
+          "name": "Parameter Store advanced parameter",
+          "what": "Charged values up to 8 KB with policies and sharing.",
+          "chooseWhen": "Expiry notices, larger values or read-only sharing.",
+          "dontChooseWhen": "Standard parameters already fit; the upgrade is one-way."
+        },
+        {
+          "name": "AWS Secrets Manager",
+          "what": "Secrets with rotation and replication, billed per secret.",
+          "chooseWhen": "Passwords that must rotate or exist in several Regions.",
+          "dontChooseWhen": "A plain setting never needs rotating."
+        }
+      ]
+    },
+    {
+      "id": "saa12-cmp-web",
+      "title": "Which protection at the edge and network",
+      "chooseWhen": [
+        "Traffic must be filtered or an application defended."
+      ],
+      "purpose": "Match the threat and the layer to the control.",
+      "options": [
+        {
+          "name": "AWS WAF",
+          "what": "Rules on web requests to resources such as CloudFront and ALB.",
+          "chooseWhen": "SQL injection, rate limits, bad bots.",
+          "dontChooseWhen": "The traffic is not web requests to a supported resource."
+        },
+        {
+          "name": "AWS Shield Standard and Advanced",
+          "what": "DDoS protection; Advanced is a paid subscription.",
+          "chooseWhen": "Advanced when you need expert response and cost protection.",
+          "dontChooseWhen": "You need to filter request content; that is WAF."
+        },
+        {
+          "name": "AWS Firewall Manager",
+          "what": "Central policies across an organization.",
+          "chooseWhen": "The same protections in many accounts, including new resources.",
+          "dontChooseWhen": "One account with a few resources."
+        },
+        {
+          "name": "AWS Network Firewall",
+          "what": "Stateful VPC filtering with intrusion prevention and domain rules.",
+          "chooseWhen": "Traffic in and out of a VPC must be inspected.",
+          "dontChooseWhen": "DNS lookups to the Route 53 VPC Resolver (formerly Route 53 Resolver) must be filtered."
+        },
+        {
+          "name": "Route 53 Resolver DNS Firewall",
+          "what": "Filters DNS queries from a VPC.",
+          "chooseWhen": "Blocking bad domains and DNS data leaks.",
+          "dontChooseWhen": "You must inspect other traffic."
+        }
+      ]
+    },
+    {
+      "id": "saa12-cmp-detect",
+      "title": "Which security finding or evidence service",
+      "chooseWhen": [
+        "You need to find a risk, investigate it or prove compliance."
+      ],
+      "purpose": "Start from the question being asked.",
+      "options": [
+        {
+          "name": "Amazon GuardDuty",
+          "what": "Threat detection from account, flow and DNS logs.",
+          "chooseWhen": "Is someone or something acting maliciously?",
+          "dontChooseWhen": "You want a list of unpatched software."
+        },
+        {
+          "name": "Amazon Inspector",
+          "what": "Vulnerability and exposure scanning.",
+          "chooseWhen": "Which instances, images or functions have known flaws?",
+          "dontChooseWhen": "You want to know who is attacking."
+        },
+        {
+          "name": "Amazon Macie",
+          "what": "Sensitive data discovery in S3.",
+          "chooseWhen": "Which objects hold personal data?",
+          "dontChooseWhen": "The data is not in S3."
+        },
+        {
+          "name": "Amazon Detective",
+          "what": "Investigation with a behavior graph.",
+          "chooseWhen": "How did this finding happen?",
+          "dontChooseWhen": "You still need something to detect the threat."
+        },
+        {
+          "name": "AWS Security Hub CSPM",
+          "what": "Checks account settings against standards.",
+          "chooseWhen": "Do our accounts meet CIS or PCI DSS?",
+          "dontChooseWhen": "You need AWS's own reports."
+        },
+        {
+          "name": "AWS Artifact",
+          "what": "AWS compliance reports and agreements.",
+          "chooseWhen": "An auditor asks about AWS's controls.",
+          "dontChooseWhen": "The question is about your own settings."
+        }
+      ]
+    },
+    {
+      "id": "saa12-cmp-monitor",
+      "title": "Which monitoring or record",
+      "chooseWhen": [
+        "You need to know how something behaves, who did it or how it was set up."
+      ],
+      "purpose": "Pick by the question, not by the service you know best.",
+      "options": [
+        {
+          "name": "Amazon CloudWatch",
+          "what": "Metrics, logs and alarms.",
+          "chooseWhen": "How is it performing, and should someone be told?",
+          "dontChooseWhen": "You need the identity behind an API call."
+        },
+        {
+          "name": "AWS CloudTrail",
+          "what": "Record of API activity.",
+          "chooseWhen": "Who did what, and when?",
+          "dontChooseWhen": "You need latency or the settings history."
+        },
+        {
+          "name": "AWS Config",
+          "what": "Configuration history and rules.",
+          "chooseWhen": "What did it look like, and does it comply?",
+          "dontChooseWhen": "You must stop the change from happening."
+        },
+        {
+          "name": "AWS X-Ray",
+          "what": "Traces of requests across components.",
+          "chooseWhen": "Where is a request slow or failing?",
+          "dontChooseWhen": "You need an audit of account activity."
+        }
+      ]
+    },
+    {
+      "id": "saa12-cmp-logs",
+      "title": "Getting value out of logs",
+      "chooseWhen": [
+        "Log data must raise alarms, travel elsewhere or be searched."
+      ],
+      "purpose": "Choose by how fast the result is needed and what should come out.",
+      "options": [
+        {
+          "name": "Metric filter",
+          "what": "Turns matching lines into a metric.",
+          "chooseWhen": "An alarm on how often something is logged.",
+          "dontChooseWhen": "You need the lines themselves, or past data."
+        },
+        {
+          "name": "Subscription filter",
+          "what": "Streams events in near real time to a target.",
+          "chooseWhen": "Lines must arrive elsewhere within moments.",
+          "dontChooseWhen": "An occasional batch copy is enough."
+        },
+        {
+          "name": "Export to S3",
+          "what": "Batch task that copies log data.",
+          "chooseWhen": "A one-off copy where hours of delay are fine.",
+          "dontChooseWhen": "The data is needed right away."
+        },
+        {
+          "name": "Logs Insights",
+          "what": "Interactive queries, billed by data scanned.",
+          "chooseWhen": "Ad hoc investigation of stored logs.",
+          "dontChooseWhen": "You need the log lines fed elsewhere continuously."
+        },
+        {
+          "name": "Querying in CloudWatch or CloudTrail Lake",
+          "what": "Querying API activity over time.",
+          "chooseWhen": "New customers: CloudWatch, which AWS recommends.",
+          "dontChooseWhen": "CloudTrail Lake for a new customer: it is closed to them."
+        }
+      ]
+    }
+  ],
+  "tryIt": {
+    "title": "Look around keys, logs and history",
+    "minutes": 10,
+    "steps": [
+      "Optional, and look only: create, change and delete nothing. Sign in to an account you control with rights to view these services.",
+      "In KMS, open the AWS managed keys page and the customer managed keys page. Note which keys exist and, on one you own, find the key policy and rotation settings.",
+      "In CloudTrail, open Event history and find one of your recent actions. Note who made it and when. It goes back 90 days.",
+      "In CloudWatch, open a log group if one exists and check its retention setting. Run no query.",
+      "In AWS Config, see whether recording is on in this Region. If the console offers to set it up, leave the page.",
+      "In AWS Artifact, look at the list of reports. Accept no agreement and download nothing."
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "saa12-sc-01",
+      "text": "A clinic's application encrypts patient records itself before saving them, and copies the encrypted records to a second Region for disaster recovery. The clinic controls the KMS key."
+    },
+    {
+      "id": "saa12-sc-03",
+      "text": "A software vendor has built an AMI whose snapshots are encrypted with a customer managed KMS key. A client's separate AWS account in the same Region must launch instances from it."
+    },
+    {
+      "id": "saa12-sc-05",
+      "text": "A regulator requires that the key protecting a company's data in AWS stays in the company's own key manager outside AWS. AWS services must still use it through KMS."
+    },
+    {
+      "id": "saa12-sc-07",
+      "text": "A web shop serves global users through CloudFront, with an Application Load Balancer in eu-west-1 as the origin. Both connections must use HTTPS with ACM certificates."
+    },
+    {
+      "id": "saa12-sc-08",
+      "text": "A company imported certificates from another certificate authority into ACM for several load balancers. One expired unnoticed last month and caused an outage."
+    },
+    {
+      "id": "saa12-sc-10",
+      "text": "A public website terminates HTTPS in the web server software on EC2 instances, with no load balancer or CDN in front. The team wants a publicly trusted certificate."
+    },
+    {
+      "id": "saa12-sc-11",
+      "text": "An order system's database credentials are needed in a primary Region and in a standby Region. The security team wants one rotation process, and the standby must be able to take over alone."
+    },
+    {
+      "id": "saa12-sc-13",
+      "text": "During each deployment, hundreds of instances read their settings from Parameter Store at once, and many reads are throttled."
+    },
+    {
+      "id": "saa12-sc-14",
+      "text": "A sign-in page behind an Application Load Balancer is being hammered with password guesses from a changing set of addresses. Each address sends far more requests than a real user would."
+    },
+    {
+      "id": "saa12-sc-15",
+      "text": "A company with 60 accounts in AWS Organizations wants the same web request rules on every Application Load Balancer, including ones that teams create later."
+    },
+    {
+      "id": "saa12-sc-16",
+      "text": "A gaming company expects large DDoS attacks on its public load balancers and CloudFront. It wants help from AWS specialists during an attack and credit for scaling costs that an attack causes."
+    },
+    {
+      "id": "saa12-sc-18",
+      "text": "Amazon GuardDuty reports that an IAM role made unusual API calls from an unfamiliar address."
+    },
+    {
+      "id": "saa12-sc-19",
+      "text": "A company has many AWS accounts in an organization. Its auditors ask for proof that account settings follow the CIS benchmark."
+    },
+    {
+      "id": "saa12-sc-20",
+      "text": "An application writes its logs to CloudWatch Logs. The operations team has two needs: errors must reach their OpenSearch dashboard within moments, and an alarm must fire when \"PaymentFailed\" lines become frequent."
+    }
+  ],
+  "questions": [
+    {
+      "id": "saa12-001",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": true,
+      "difficulty": 3,
+      "tags": [
+        "Keys and key stores"
+      ],
+      "compares": "saa12-cmp-keys",
+      "prompt": "Choose TWO: for a KMS key with imported key material, what the course or exam may still expect as the way to rotate, and what AWS also offers today.",
+      "options": [
+        {
+          "id": "a",
+          "text": "Delete the material so that KMS creates fresh material",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Import new material and rotate the same key on demand",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Enable automatic yearly rotation on that key",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Create a new key and repoint the alias to it",
+          "correct": true
+        }
+      ],
+      "explanation": "The older answer is to create a new key and point the alias at it. Today you can also import new material into the same key and rotate on demand. The slides are older than the AWS page.\n\"Delete the material so that KMS creates fresh material\" is wrong: KMS does not create material for a key whose material you import; deleting it leaves the key unusable until you import material again.\n\"Enable automatic yearly rotation on that key\" is wrong: automatic rotation does not cover keys with imported material.",
+      "simpleExplanation": "Older: new key plus alias. Newer: new material, then rotate on demand. The slides are older than the AWS page.\n\"Delete the material so that KMS creates fresh material\" is wrong: The key would stop working.\n\"Enable automatic yearly rotation on that key\" is wrong: It does not work on imported keys.",
+      "simplePrompt": "For a key whose material you imported, choose the older course way to rotate and the newer option.",
+      "sources": [
+        "https://docs.aws.amazon.com/kms/latest/developerguide/rotate-keys.html",
+        "https://docs.aws.amazon.com/kms/latest/developerguide/importing-keys-delete-key-material.html"
+      ]
+    },
+    {
+      "id": "saa12-008",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Keys and key stores"
+      ],
+      "prompt": "At peak, an application and the AWS services acting for it make so many KMS cryptographic calls that requests fail with ThrottlingException. Which TWO actions address this?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Create a second KMS key and spread the calls across both",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Request a higher request quota for that Region",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Retry the failed calls with exponential backoff",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Move the key into a CloudHSM key store",
+          "correct": false
+        }
+      ],
+      "explanation": "Cryptographic calls share a per-account, per-Region quota, so the client should retry with backoff and, if the load is real, the quota can be raised.\n\"Create a second KMS key and spread the calls across both\" is wrong: the quota is shared by cryptographic calls in an account and Region, so a second key adds no capacity.\n\"Move the key into a CloudHSM key store\" is wrong: a custom key store has lower throughput than the standard one.",
+      "simpleExplanation": "Slow down and retry, or ask for a bigger limit.\n\"Create a second KMS key and spread the calls across both\" is wrong: Both keys share the same limit.\n\"Move the key into a CloudHSM key store\" is wrong: That is slower, not faster.",
+      "simplePrompt": "Too many KMS calls cause throttling errors. Which TWO actions help?",
+      "sources": [
+        "https://docs.aws.amazon.com/kms/latest/developerguide/requests-per-second.html",
+        "https://docs.aws.amazon.com/kms/latest/developerguide/key-store-overview.html"
+      ]
+    },
+    {
+      "id": "data-security-005",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Encrypted copies and certificates"
+      ],
+      "prompt": "Which TWO actions encrypt data sent between clients and services?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Turn on default encryption for the S3 bucket",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Turn on storage encryption for the RDS instance",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Limit the database security group to the application tier",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Use an ACM certificate on an HTTPS listener of a load balancer",
+          "correct": true
+        },
+        {
+          "id": "e",
+          "text": "Require TLS for connections to the RDS database instance",
+          "correct": true
+        }
+      ],
+      "explanation": "A certificate on an HTTPS listener encrypts client connections, and requiring TLS on the database encrypts the connection to it.\n\"Turn on default encryption for the S3 bucket\" is wrong: it protects the stored objects, which is data at rest.\n\"Turn on storage encryption for the RDS instance\" is wrong: it protects the database's storage and backups, not the traffic to it.\n\"Limit the database security group to the application tier\" is wrong: it controls which sources can connect and does not encrypt the connection.",
+      "simpleExplanation": "These two encrypt the connection.\n\"Turn on default encryption for the S3 bucket\" is wrong: That protects stored data.\n\"Turn on storage encryption for the RDS instance\" is wrong: That protects stored data.\n\"Limit the database security group to the application tier\" is wrong: It limits who connects, without encrypting.",
+      "simplePrompt": "Which two actions protect data while it travels between a client and a service?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/PostgreSQL.Concepts.General.SSL.html",
+        "https://docs.aws.amazon.com/acm/latest/userguide/managed-renewal.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/default-encryption-faq.html",
+        "https://docs.aws.amazon.com/vpc/latest/userguide/infrastructure-security.html",
+        "https://docs.aws.amazon.com/acm/latest/userguide/acm-overview.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/UsingWithRDS.SSL.html"
+      ]
+    },
+    {
+      "id": "saa12-034",
+      "type": "matching",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Metrics, logs and alarms"
+      ],
+      "prompt": "Match each need to the CloudWatch alarm feature.",
+      "pairs": [
+        {
+          "left": "Page someone only when several alarms fire together",
+          "right": "Composite alarm"
+        },
+        {
+          "left": "No sensible fixed threshold for daily traffic waves",
+          "right": "Anomaly detection band"
+        },
+        {
+          "left": "React to a custom value within ten seconds",
+          "right": "High-resolution metric and period"
+        },
+        {
+          "left": "Host hardware problem on an instance",
+          "right": "EC2 recover action"
+        }
+      ],
+      "explanation": "A composite alarm combines alarms, anomaly detection learns the normal band, high resolution allows short periods, and recover handles a system status check failure.",
+      "simpleExplanation": "Each feature solves one problem.",
+      "simplePrompt": "Match each need with an alarm feature.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch_Alarms.html",
+        "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch_Anomaly_Detection.html",
+        "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/cloudwatch_concepts.html",
+        "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/UsingAlarmActions.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-recover.html"
+      ]
+    },
+    {
+      "id": "saa12-049",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Tracing and events"
+      ],
+      "compares": "saa12-cmp-monitor",
+      "prompt": "A serverless API built with an API Gateway REST API and Lambda must show in X-Ray where time goes. Which TWO settings matter?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Enable tracing on the REST API stage",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Run the X-Ray daemon as a sidecar beside the function",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Enable active tracing and let the function role send traces",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Turn on Lambda data events in a CloudTrail trail",
+          "correct": false
+        }
+      ],
+      "explanation": "Tracing is switched on per API stage and as active tracing on the function, whose execution role must be allowed to send trace data.\n\"Run the X-Ray daemon as a sidecar beside the function\" is wrong: a sidecar is how ECS tasks run the daemon; a Lambda function only needs active tracing.\n\"Turn on Lambda data events in a CloudTrail trail\" is wrong: data events record who invoked the function and do not show timing across components.",
+      "simpleExplanation": "Turn tracing on for the stage and the function, with permission.\n\"Run the X-Ray daemon as a sidecar beside the function\" is wrong: Sidecars are for containers.\n\"Turn on Lambda data events in a CloudTrail trail\" is wrong: It records calls, not timing.",
+      "simplePrompt": "An API Gateway and Lambda app should be traced. Which TWO settings matter?",
+      "sources": [
+        "https://docs.aws.amazon.com/lambda/latest/dg/services-xray.html",
+        "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-xray.html",
+        "https://docs.aws.amazon.com/xray/latest/devguide/xray-daemon-ecs.html",
+        "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-concepts.html"
+      ]
+    },
+    {
+      "id": "saa12-050",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Tracing and events"
+      ],
+      "compares": "saa12-cmp-monitor",
+      "prompt": "Choose TWO: for tracing requests in a new application, what the course or exam may expect, and what AWS recommends today.",
+      "options": [
+        {
+          "id": "a",
+          "text": "The X-Ray SDK in the code with the X-Ray daemon",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "CloudWatch RUM snippets in the pages of the application",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "OpenTelemetry libraries with the CloudWatch agent",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Synthetics canaries that call each endpoint on a schedule",
+          "correct": false
+        }
+      ],
+      "explanation": "The older answer is the X-Ray SDK with the X-Ray daemon; those are now in maintenance mode, while the X-Ray service stays. AWS recommends OpenTelemetry with the CloudWatch agent or a collector. The slides are older than the AWS page.\n\"CloudWatch RUM snippets in the pages of the application\" is wrong: RUM measures what real users experience and does not follow a request across components.\n\"Synthetics canaries that call each endpoint on a schedule\" is wrong: canaries test from outside with scripts and do not instrument the application.",
+      "simpleExplanation": "Older: X-Ray SDK and daemon. Today: OpenTelemetry. The slides are older than the AWS page.\n\"CloudWatch RUM snippets in the pages of the application\" is wrong: It measures users, not the request path.\n\"Synthetics canaries that call each endpoint on a schedule\" is wrong: They test from outside.",
+      "simplePrompt": "For tracing a new app, choose the older course way and the way AWS recommends now.",
+      "sources": [
+        "https://docs.aws.amazon.com/xray/latest/devguide/xray-sdk-daemon-timeline.html",
+        "https://docs.aws.amazon.com/xray/latest/devguide/xray-sdk-migration.html",
+        "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch_Synthetics_Canaries.html",
+        "https://docs.aws.amazon.com/xray/latest/devguide/xray-concepts.html"
+      ]
+    },
+    {
+      "id": "data-security-006",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Keys and key stores"
+      ],
+      "statement": "When a customer managed KMS key rotates automatically, its key ID and ARN change, so applications must be updated to point at the new key.",
+      "answer": false,
+      "explanation": "False. Rotation changes only the key material: the key ID and ARN stay the same, and data encrypted earlier still decrypts.",
+      "simpleExplanation": "False. Only the secret material changes, so apps stay as they are.",
+      "simplePrompt": "After a KMS key rotates automatically, apps must be changed to use a new key ID.",
+      "sources": [
+        "https://docs.aws.amazon.com/kms/latest/developerguide/rotate-keys.html"
+      ]
+    },
+    {
+      "id": "saa12-002",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Keys and key stores"
+      ],
+      "prompt": "An application must encrypt report files of about 2 MB before storing them, under a symmetric KMS key that the security team controls. How should it encrypt them?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Split each file into parts and encrypt them with a public key",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Let SSE-S3 encrypt each file after it has been uploaded",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Get a data key from KMS and encrypt the file locally",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Send each file to the KMS Encrypt operation",
+          "correct": false
+        }
+      ],
+      "explanation": "KMS encrypts at most 4,096 bytes directly, so the app asks for a data key, encrypts the file locally and stores the encrypted data key with it.\n\"Split each file into parts and encrypt them with a public key\" is wrong: an asymmetric key accepts even less per call, and splitting files is work that envelope encryption avoids.\n\"Let SSE-S3 encrypt each file after it has been uploaded\" is wrong: SSE-S3 is the default encryption of S3 and does not use the KMS key that the security team controls.\n\"Send each file to the KMS Encrypt operation\" is wrong: Encrypt accepts no more than 4,096 bytes; it fits small values only.",
+      "simpleExplanation": "KMS is for small data, so use a data key for big files.\n\"Split each file into parts and encrypt them with a public key\" is wrong: That takes even smaller pieces.\n\"Let SSE-S3 encrypt each file after it has been uploaded\" is wrong: That is not the team's key.\n\"Send each file to the KMS Encrypt operation\" is wrong: The file is too large.",
+      "simplePrompt": "An app must encrypt 2 MB files with a KMS key. How?",
+      "sources": [
+        "https://docs.aws.amazon.com/kms/latest/APIReference/API_Encrypt.html",
+        "https://docs.aws.amazon.com/kms/latest/APIReference/API_GenerateDataKey.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/default-encryption-faq.html"
+      ]
+    },
+    {
+      "id": "saa12-003",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Keys and key stores"
+      ],
+      "prompt": "Field devices run by a partner cannot call AWS APIs, but they must encrypt readings that only your KMS-protected backend can decrypt. What should you use?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A symmetric KMS key, giving the devices a copy of it",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "An asymmetric KMS key, giving the devices its public key",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "A grant on a symmetric key for the partner's devices",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A multi-Region key with a replica near the partner",
+          "correct": false
+        }
+      ],
+      "explanation": "With an asymmetric KMS key, you download the public key and give it to outsiders, who encrypt with it, while the private key stays in KMS.\n\"A symmetric KMS key, giving the devices a copy of it\" is wrong: the symmetric key material is not handed out; it is used through KMS calls, which the devices cannot make.\n\"A grant on a symmetric key for the partner's devices\" is wrong: a grant gives permission to an AWS principal to call KMS, which these devices cannot do.\n\"A multi-Region key with a replica near the partner\" is wrong: a replica is still used through KMS calls; it helps Regions, not clients that cannot call AWS.",
+      "simpleExplanation": "Give them the public half; the private half stays in KMS.\n\"A symmetric KMS key, giving the devices a copy of it\" is wrong: That key is not given away.\n\"A grant on a symmetric key for the partner's devices\" is wrong: A grant does not help if they cannot call.\n\"A multi-Region key with a replica near the partner\" is wrong: Devices still would need to call KMS.",
+      "simplePrompt": "Devices outside AWS cannot call KMS but must encrypt data only you can read. What do you use?",
+      "sources": [
+        "https://docs.aws.amazon.com/kms/latest/developerguide/symmetric-asymmetric.html",
+        "https://docs.aws.amazon.com/kms/latest/developerguide/grants.html",
+        "https://docs.aws.amazon.com/kms/latest/developerguide/multi-region-keys-overview.html"
+      ]
+    },
+    {
+      "id": "secure-access-011",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Secrets and configuration"
+      ],
+      "compares": "saa12-cmp-secrets",
+      "prompt": "A Lambda function needs a database password that must change every 30 days with little operational work. Where should the password live?",
+      "options": [
+        {
+          "id": "a",
+          "text": "In a Parameter Store SecureString with an expiration policy",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "In an S3 object encrypted with a customer managed key",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "In an encrypted environment variable on the function",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "In AWS Secrets Manager with scheduled rotation",
+          "correct": true
+        }
+      ],
+      "explanation": "Secrets Manager stores the secret and rotates it on a schedule, so the function reads the current value when it needs it.\n\"In a Parameter Store SecureString with an expiration policy\" is wrong: parameter policies can delete a value or send a notice, but they do not rotate the password.\n\"In an S3 object encrypted with a customer managed key\" is wrong: encryption protects the file, but changing the password would need your own code.\n\"In an encrypted environment variable on the function\" is wrong: a variable has no rotation, so someone would have to change the password and the function by hand.",
+      "simpleExplanation": "Use the service that changes passwords for you.\n\"In a Parameter Store SecureString with an expiration policy\" is wrong: It warns or deletes, it does not change it.\n\"In an S3 object encrypted with a customer managed key\" is wrong: You would write the rotation yourself.\n\"In an encrypted environment variable on the function\" is wrong: Nothing changes it for you.",
+      "simplePrompt": "A function needs a password that changes every 30 days. Where do you keep it?",
+      "sources": [
+        "https://docs.aws.amazon.com/secretsmanager/latest/userguide/rotating-secrets.html",
+        "https://docs.aws.amazon.com/systems-manager/latest/userguide/parameter-store-policies.html",
+        "https://aws.amazon.com/secrets-manager/pricing/",
+        "https://docs.aws.amazon.com/secretsmanager/latest/userguide/intro.html"
+      ]
+    },
+    {
+      "id": "saa12-017",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Secrets and configuration"
+      ],
+      "compares": "saa12-cmp-secrets",
+      "prompt": "An application reads 40 small settings, such as endpoint names and feature switches. Some are encrypted, none need automatic rotation, and the team wants no storage charge. What should hold them?",
+      "options": [
+        {
+          "id": "a",
+          "text": "One secret per setting in Secrets Manager",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Standard parameters in Parameter Store",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Encrypted objects in a dedicated S3 bucket",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Advanced parameters in Parameter Store",
+          "correct": false
+        }
+      ],
+      "explanation": "Standard parameters are free, hold up to 4 KB each and can be SecureString values; nothing here needs rotation or advanced features.\n\"One secret per setting in Secrets Manager\" is wrong: each secret is billed monthly, which pays for rotation the team does not need.\n\"Encrypted objects in a dedicated S3 bucket\" is wrong: this stores files rather than named settings, so the application would manage objects itself.\n\"Advanced parameters in Parameter Store\" is wrong: they are charged and add larger values, parameter policies and sharing, none of which is needed.",
+      "simpleExplanation": "Plain parameters are free and can be encrypted.\n\"One secret per setting in Secrets Manager\" is wrong: Each secret costs money.\n\"Encrypted objects in a dedicated S3 bucket\" is wrong: S3 is for files.\n\"Advanced parameters in Parameter Store\" is wrong: These cost money.",
+      "simplePrompt": "Where do you keep a few small settings, free, with no rotation needed?",
+      "sources": [
+        "https://docs.aws.amazon.com/systems-manager/latest/userguide/parameter-store-advanced-parameters.html",
+        "https://docs.aws.amazon.com/systems-manager/latest/userguide/secure-string-parameter-kms-encryption.html",
+        "https://aws.amazon.com/secrets-manager/pricing/"
+      ]
+    },
+    {
+      "id": "secure-workloads-003",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Web and network protection"
+      ],
+      "compares": "saa12-cmp-web",
+      "prompt": "A public web application behind an Application Load Balancer is being probed with SQL injection requests. What blocks them with the least operational effort?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Amazon GuardDuty findings sent to the on-call engineer",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "An AWS WAF web ACL with a managed rule group on the load balancer",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "AWS Firewall Manager with a security group policy",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A CloudFront distribution with default settings in front of the balancer",
+          "correct": false
+        }
+      ],
+      "explanation": "AWS WAF reads the web request, and its managed SQL database rule group blocks injection patterns without you writing rules.\n\"Amazon GuardDuty findings sent to the on-call engineer\" is wrong: it detects threats from logs and does not block web requests.\n\"AWS Firewall Manager with a security group policy\" is wrong: it manages security groups across accounts, and security groups filter by port and source, not request content.\n\"A CloudFront distribution with default settings in front of the balancer\" is wrong: it absorbs floods at the edge and does not by itself block injection; request rules come from AWS WAF.",
+      "simpleExplanation": "WAF has ready-made rules for this.\n\"Amazon GuardDuty findings sent to the on-call engineer\" is wrong: It detects, it does not block.\n\"AWS Firewall Manager with a security group policy\" is wrong: It does not read requests.\n\"A CloudFront distribution with default settings in front of the balancer\" is wrong: It does not check requests by itself.",
+      "simplePrompt": "Attackers send SQL injection requests to a web app. What blocks them with little work?",
+      "sources": [
+        "https://docs.aws.amazon.com/waf/latest/developerguide/aws-managed-rule-groups-use-case.html",
+        "https://docs.aws.amazon.com/waf/latest/developerguide/how-aws-waf-works-resources.html",
+        "https://docs.aws.amazon.com/waf/latest/developerguide/working-with-policies.html",
+        "https://docs.aws.amazon.com/vpc/latest/userguide/infrastructure-security.html",
+        "https://docs.aws.amazon.com/whitepapers/latest/aws-best-practices-ddos-resiliency/mitigation-techniques.html",
+        "https://docs.aws.amazon.com/guardduty/latest/ug/guardduty_data-sources.html",
+        "https://docs.aws.amazon.com/waf/latest/developerguide/waf-chapter.html"
+      ]
+    },
+    {
+      "id": "saa12-022",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Web and network protection"
+      ],
+      "compares": "saa12-cmp-web",
+      "prompt": "A team wants to add a new blocking rule to a busy web ACL but first see which real requests it would match, without affecting users. What should they do?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Set the new rule's action to Count and review the logs",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Turn the rule into a rate-based rule with a high limit",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Set the rule's action to CAPTCHA for a trial week",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Put the rule in a second web ACL on the same resource",
+          "correct": false
+        }
+      ],
+      "explanation": "The Count action records matches and lets the requests continue, which is the safe way to test a rule.\n\"Turn the rule into a rate-based rule with a high limit\" is wrong: a rate-based rule limits how many requests arrive per key and does not test this match.\n\"Set the rule's action to CAPTCHA for a trial week\" is wrong: CAPTCHA is applied to the matching requests rather than only observing them; Count is the action that observes.\n\"Put the rule in a second web ACL on the same resource\" is wrong: a resource takes only one web ACL.",
+      "simpleExplanation": "Count only watches.\n\"Turn the rule into a rate-based rule with a high limit\" is wrong: That changes what the rule does.\n\"Set the rule's action to CAPTCHA for a trial week\" is wrong: Only Count just watches.\n\"Put the rule in a second web ACL on the same resource\" is wrong: Only one web ACL per resource.",
+      "simplePrompt": "How can you see what a new WAF rule would catch without blocking anyone?",
+      "sources": [
+        "https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-action.html",
+        "https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-rate-based-high-level-settings.html",
+        "https://docs.aws.amazon.com/waf/latest/developerguide/logging.html",
+        "https://docs.aws.amazon.com/waf/latest/developerguide/how-aws-waf-works-resources.html"
+      ]
+    },
+    {
+      "id": "saa12-026",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Web and network protection"
+      ],
+      "compares": "saa12-cmp-web",
+      "prompt": "Malware on an instance could leak data by encoding it in DNS lookups to a domain the attacker owns. The team wants to block lookups for bad domains from the VPC. What should they use?",
+      "options": [
+        {
+          "id": "a",
+          "text": "AWS Network Firewall rules on the traffic of the VPC",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "AWS WAF rules that match the suspicious domain names",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Route 53 Resolver DNS Firewall rules for the VPC",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "A security group that drops outbound port 53 to other hosts",
+          "correct": false
+        }
+      ],
+      "explanation": "Route 53 Resolver DNS Firewall filters the DNS queries that leave a VPC through the Route 53 VPC Resolver (formerly Route 53 Resolver), which stops this kind of leak.\n\"AWS Network Firewall rules on the traffic of the VPC\" is wrong: it filters traffic passing through it, but it does not see queries to the Route 53 VPC Resolver.\n\"AWS WAF rules that match the suspicious domain names\" is wrong: WAF inspects web requests to protected resources, not DNS lookups made by instances.\n\"A security group that drops outbound port 53 to other hosts\" is wrong: a security group only allows traffic by port and address and cannot judge which domain is asked.",
+      "simpleExplanation": "DNS Firewall checks the DNS questions.\n\"AWS Network Firewall rules on the traffic of the VPC\" is wrong: It does not see those lookups.\n\"AWS WAF rules that match the suspicious domain names\" is wrong: WAF is for web requests.\n\"A security group that drops outbound port 53 to other hosts\" is wrong: It cannot read domain names.",
+      "simplePrompt": "Data could leak through DNS lookups. What blocks bad domain lookups from the VPC?",
+      "sources": [
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-dns-firewall.html",
+        "https://docs.aws.amazon.com/network-firewall/latest/developerguide/what-is-aws-network-firewall.html",
+        "https://docs.aws.amazon.com/vpc/latest/userguide/infrastructure-security.html",
+        "https://docs.aws.amazon.com/waf/latest/developerguide/how-aws-waf-works-resources.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver.html"
+      ]
+    },
+    {
+      "id": "data-security-012",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Threats, data and compliance"
+      ],
+      "compares": "saa12-cmp-detect",
+      "prompt": "A company is moving millions of documents into S3 and must find the files that hold credit card or government ID numbers. What needs the least effort?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A Lambda function that runs patterns over each object",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Amazon GuardDuty with its S3 protection plan",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Sensitive data discovery jobs in Amazon Macie",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Amazon Detective investigations across the buckets",
+          "correct": false
+        }
+      ],
+      "explanation": "Macie runs sensitive data discovery jobs on S3 with managed identifiers, so there is no scanner to write.\n\"A Lambda function that runs patterns over each object\" is wrong: it works, but you would build, run and maintain the scanner yourself.\n\"Amazon GuardDuty with its S3 protection plan\" is wrong: it watches for malicious activity around the data and does not classify what the files contain.\n\"Amazon Detective investigations across the buckets\" is wrong: Detective investigates the root cause of findings and does not read objects for sensitive data.",
+      "simpleExplanation": "Macie looks inside S3 files for private data.\n\"A Lambda function that runs patterns over each object\" is wrong: You would write it yourself.\n\"Amazon GuardDuty with its S3 protection plan\" is wrong: It watches for attacks.\n\"Amazon Detective investigations across the buckets\" is wrong: It investigates, it does not read files.",
+      "simplePrompt": "Which service finds card and ID numbers in S3 files with little work?",
+      "sources": [
+        "https://docs.aws.amazon.com/macie/latest/user/what-is-macie.html",
+        "https://docs.aws.amazon.com/guardduty/latest/ug/what-is-guardduty.html",
+        "https://docs.aws.amazon.com/detective/latest/userguide/what-is-detective.html"
+      ]
+    },
+    {
+      "id": "saa12-031",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Threats, data and compliance"
+      ],
+      "compares": "saa12-cmp-detect",
+      "prompt": "A company keeps public brochures and payroll records under identical protection, and a review found this too weak for the payroll. What should it do first?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Run a threat detection service and protect whatever it reports",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Give every bucket its own customer managed KMS key with its own policy",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Deploy a Config conformance pack to each account that holds such files",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Define data sensitivity levels and owners, then match controls to them",
+          "correct": true
+        }
+      ],
+      "explanation": "Classification starts by defining sensitivity and criticality levels and their owners; handling, access, encryption and retention then follow each level.\n\"Run a threat detection service and protect whatever it reports\" is wrong: threat detection reports suspicious activity and does not say how sensitive the data is.\n\"Give every bucket its own customer managed KMS key with its own policy\" is wrong: separate keys control access to keys, but they do not decide how sensitive each kind of data is.\n\"Deploy a Config conformance pack to each account that holds such files\" is wrong: a pack deploys rules and remediations and does not define which data is sensitive or who owns it.",
+      "simpleExplanation": "First decide the levels and who owns the data.\n\"Run a threat detection service and protect whatever it reports\" is wrong: It finds attacks, not data classes.\n\"Give every bucket its own customer managed KMS key with its own policy\" is wrong: Keys do not sort the data.\n\"Deploy a Config conformance pack to each account that holds such files\" is wrong: It checks settings, not data classes.",
+      "simplePrompt": "Brochures and payroll files are protected the same way. What should you do first?",
+      "sources": [
+        "https://docs.aws.amazon.com/wellarchitected/latest/security-pillar/sec_data_classification_identify_data.html",
+        "https://docs.aws.amazon.com/kms/latest/developerguide/concepts.html",
+        "https://docs.aws.amazon.com/config/latest/developerguide/conformance-packs.html",
+        "https://docs.aws.amazon.com/config/latest/developerguide/aggregate-data.html",
+        "https://docs.aws.amazon.com/guardduty/latest/ug/guardduty_data-sources.html"
+      ]
+    },
+    {
+      "id": "saa12-038",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Metrics, logs and alarms"
+      ],
+      "statement": "An alarm that combines several other alarms cannot itself stop or reboot an EC2 instance.",
+      "answer": true,
+      "explanation": "True. Composite alarms cannot perform EC2 or Auto Scaling actions; a metric alarm can.",
+      "simpleExplanation": "True. Only an ordinary metric alarm can do that.",
+      "simplePrompt": "A combined (composite) alarm cannot reboot an EC2 instance by itself.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch_Alarms.html",
+        "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/alarm-actions.html"
+      ]
+    },
+    {
+      "id": "saa12-039",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Metrics, logs and alarms"
+      ],
+      "compares": "saa12-cmp-logs",
+      "prompt": "A team needs a one-time copy of last month's application logs from CloudWatch Logs in S3 for an analysis. A delay of many hours is fine. What is the simplest way?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Run an export task from the log group to S3",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Create a metric filter that writes matching lines to S3",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Create a subscription filter feeding Data Firehose",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Schedule a Logs Insights query and keep its results",
+          "correct": false
+        }
+      ],
+      "explanation": "An export to S3 is a batch task that suits a one-off copy where delay does not matter; for regular archiving AWS recommends subscriptions.\n\"Create a metric filter that writes matching lines to S3\" is wrong: a metric filter turns matching lines into a metric and does not copy log data.\n\"Create a subscription filter feeding Data Firehose\" is wrong: it delivers a real-time feed of incoming events, a continuous pipeline that a one-time copy of last month's logs does not need.\n\"Schedule a Logs Insights query and keep its results\" is wrong: a scheduled query saves its result rows, not a copy of the log data, and is billed by data scanned.",
+      "simpleExplanation": "Export is the batch copy.\n\"Create a metric filter that writes matching lines to S3\" is wrong: It only counts.\n\"Create a subscription filter feeding Data Firehose\" is wrong: It is for live streaming.\n\"Schedule a Logs Insights query and keep its results\" is wrong: It saves query results, not the logs.",
+      "simplePrompt": "Last month's logs must be copied to S3 one time, and hours of delay are fine. How?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/S3Export.html",
+        "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/Subscriptions.html",
+        "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/MonitoringLogData.html",
+        "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/AnalyzingLogData.html",
+        "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/ScheduledQueries.html"
+      ]
+    },
+    {
+      "id": "saa12-040",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Metrics, logs and alarms"
+      ],
+      "compares": "saa12-cmp-logs",
+      "prompt": "To save on ingestion, a team created a log group in the Essentials class (formerly Infrequent Access). They now need a metric filter on those logs. What should they do?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Add the metric filter and let it read the stored events",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Add a subscription filter that feeds the metric filter",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Switch the class of the existing log group",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Send new logs to a Standard class log group",
+          "correct": true
+        }
+      ],
+      "explanation": "That class lacks metric filters and a group's class cannot be changed, so new events must go to a new Standard class log group.\n\"Add the metric filter and let it read the stored events\" is wrong: the class does not support metric filters, and filters only see data arriving after they exist.\n\"Add a subscription filter that feeds the metric filter\" is wrong: the Essentials class lacks subscription filters as well.\n\"Switch the class of the existing log group\" is wrong: the class of a log group cannot be changed after it is created.",
+      "simpleExplanation": "Make a new Standard class log group.\n\"Add the metric filter and let it read the stored events\" is wrong: That class cannot have one.\n\"Add a subscription filter that feeds the metric filter\" is wrong: That class has no subscription filters either.\n\"Switch the class of the existing log group\" is wrong: The class is fixed.",
+      "simplePrompt": "A log group is in the cheap class and now needs a metric filter. What do you do?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/CloudWatch_Logs_Log_Classes.html",
+        "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/MonitoringLogData.html",
+        "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/Working-with-log-groups-and-streams.html"
+      ]
+    },
+    {
+      "id": "saa12-041",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Metrics, logs and alarms"
+      ],
+      "prompt": "Developers read application logs in CloudWatch, and the logs sometimes contain card numbers. Only the fraud team may see those values in the future. What should you configure?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A subscription filter that sends those lines to the team",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A customer managed KMS key on the log group for that team",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A data protection policy, with unmask permission for that team",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "A Macie discovery job that targets the log group directly",
+          "correct": false
+        }
+      ],
+      "explanation": "A data protection policy masks sensitive values in newly ingested logs, and only principals with logs:Unmask can view them.\n\"A subscription filter that sends those lines to the team\" is wrong: it copies events elsewhere and leaves the values visible in the log group.\n\"A customer managed KMS key on the log group for that team\" is wrong: encryption protects stored data, but everyone allowed to read the logs would still see the numbers.\n\"A Macie discovery job that targets the log group directly\" is wrong: Macie works on data in S3, not on CloudWatch log groups.",
+      "simpleExplanation": "Mask the values and let only one team unmask.\n\"A subscription filter that sends those lines to the team\" is wrong: The numbers stay visible.\n\"A customer managed KMS key on the log group for that team\" is wrong: Readers still see the numbers.\n\"A Macie discovery job that targets the log group directly\" is wrong: Macie is for S3.",
+      "simplePrompt": "Logs sometimes hold card numbers that only one team may see. What do you set up?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/mask-sensitive-log-data.html",
+        "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/encrypt-log-data-kms.html",
+        "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/Subscriptions.html",
+        "https://docs.aws.amazon.com/macie/latest/user/what-is-macie.html"
+      ]
+    },
+    {
+      "id": "saa12-044",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Audit and configuration"
+      ],
+      "compares": "saa12-cmp-monitor",
+      "prompt": "A team added an AWS Config rule requiring encrypted volumes and was surprised when someone still created an unencrypted one. They want such volumes stopped from being created. What should they add?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A conformance pack that holds the same rule for every account",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A proactive rule in Config so that the deployment is blocked",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Continuous recording so that the rule reacts before creation",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "An IAM restriction that denies unencrypted volumes",
+          "correct": true
+        }
+      ],
+      "explanation": "Config rules only evaluate; preventing the change takes a restriction such as an IAM permission condition or a controlled catalog of allowed products.\n\"A conformance pack that holds the same rule for every account\" is wrong: a pack deploys rules and remediations; its rules still evaluate and do not prevent.\n\"A proactive rule in Config so that the deployment is blocked\" is wrong: proactive rules check proposed settings but do not block deployment either.\n\"Continuous recording so that the rule reacts before creation\" is wrong: recording more often changes when changes are noticed, not whether they happen.",
+      "simpleExplanation": "Config reports; permissions prevent.\n\"A conformance pack that holds the same rule for every account\" is wrong: A pack still only checks.\n\"A proactive rule in Config so that the deployment is blocked\" is wrong: Proactive rules do not block.\n\"Continuous recording so that the rule reacts before creation\" is wrong: It only notices sooner.",
+      "simplePrompt": "A Config rule did not stop an unencrypted volume. What would stop it?",
+      "sources": [
+        "https://docs.aws.amazon.com/config/latest/developerguide/evaluate-config.html",
+        "https://aws.amazon.com/config/faqs/",
+        "https://docs.aws.amazon.com/config/latest/developerguide/conformance-packs.html",
+        "https://docs.aws.amazon.com/config/latest/developerguide/aggregate-data.html",
+        "https://docs.aws.amazon.com/config/latest/developerguide/select-resources.html"
+      ]
+    },
+    {
+      "id": "saa12-045",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Audit and configuration"
+      ],
+      "compares": "saa12-cmp-monitor",
+      "prompt": "Security groups that open SSH to the whole internet should be noticed and then closed again with no custom code to run. What should you use?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A CloudWatch alarm on network traffic that edits the group",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Amazon GuardDuty findings that remove the open SSH rule",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A Config aggregator that corrects groups across the accounts",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A Config rule with automatic Systems Manager remediation",
+          "correct": true
+        }
+      ],
+      "explanation": "An AWS Config rule flags the noncompliant group, and its remediation runs a Systems Manager Automation document to fix it.\n\"A CloudWatch alarm on network traffic that edits the group\" is wrong: alarms act on metric thresholds and do not evaluate or rewrite security group rules.\n\"Amazon GuardDuty findings that remove the open SSH rule\" is wrong: GuardDuty reports threats seen in activity logs and does not evaluate or change security group rules.\n\"A Config aggregator that corrects groups across the accounts\" is wrong: an aggregator only views compliance across accounts and Regions.",
+      "simpleExplanation": "Config finds it and Automation fixes it.\n\"A CloudWatch alarm on network traffic that edits the group\" is wrong: Alarms watch numbers.\n\"Amazon GuardDuty findings that remove the open SSH rule\" is wrong: It detects threats; it does not fix rules.\n\"A Config aggregator that corrects groups across the accounts\" is wrong: An aggregator only shows.",
+      "simplePrompt": "Find open SSH rules and close them again, with no code of your own. What do you use?",
+      "sources": [
+        "https://docs.aws.amazon.com/config/latest/developerguide/evaluate-config.html",
+        "https://docs.aws.amazon.com/config/latest/developerguide/remediation.html",
+        "https://docs.aws.amazon.com/config/latest/developerguide/conformance-packs.html",
+        "https://docs.aws.amazon.com/config/latest/developerguide/aggregate-data.html",
+        "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/alarm-actions.html",
+        "https://docs.aws.amazon.com/guardduty/latest/ug/guardduty_data-sources.html"
+      ]
+    },
+    {
+      "id": "saa12-048",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Tracing and events"
+      ],
+      "compares": "saa12-cmp-monitor",
+      "prompt": "A team traces requests with X-Ray and needs to search traces by customer tier, for example only those from premium customers. How should the code record the tier?",
+      "options": [
+        {
+          "id": "a",
+          "text": "As a tag on the Lambda function",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "As an annotation on the segment",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "As metadata on the segment",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "As a custom metric in CloudWatch",
+          "correct": false
+        }
+      ],
+      "explanation": "Annotations are indexed, so traces can be filtered by them; metadata is stored but not indexed.\n\"As a tag on the Lambda function\" is wrong: a tag describes the function rather than each request, so it cannot filter traces.\n\"As metadata on the segment\" is wrong: metadata is kept with the trace but is not indexed, so it cannot be used to filter.\n\"As a custom metric in CloudWatch\" is wrong: a metric aggregates numbers over time and does not mark individual traces.",
+      "simpleExplanation": "Annotations can be searched.\n\"As a tag on the Lambda function\" is wrong: It labels the function, not requests.\n\"As metadata on the segment\" is wrong: Metadata cannot be searched.\n\"As a custom metric in CloudWatch\" is wrong: A metric does not tag traces.",
+      "simplePrompt": "You want to filter traces by customer tier. How do you record it?",
+      "sources": [
+        "https://docs.aws.amazon.com/xray/latest/devguide/xray-concepts.html",
+        "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/cloudwatch_concepts.html"
+      ]
+    },
+    {
+      "id": "saa12-051",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 3,
+      "tags": [
+        "Tracing and events"
+      ],
+      "prompt": "An EventBridge rule should alert when anyone changes a security group, using \"AWS API Call via CloudTrail\". The account only uses CloudTrail Event history, and the rule never fires. What is the fix?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Create a CloudTrail trail for the account",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Opt the rule in to read-only management events",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Turn on data events in the Event history view",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Create an EventBridge archive on the default bus",
+          "correct": false
+        }
+      ],
+      "explanation": "These events reach EventBridge only when a CloudTrail trail exists; Event history alone is not enough.\n\"Opt the rule in to read-only management events\" is wrong: changing a security group is a write call, so the read-only option does not apply.\n\"Turn on data events in the Event history view\" is wrong: Event history holds management events only, and a security group change is already a management event.\n\"Create an EventBridge archive on the default bus\" is wrong: an archive keeps events for replay and does not bring in ones that never arrive.",
+      "simpleExplanation": "Create a trail.\n\"Opt the rule in to read-only management events\" is wrong: This is a write, not a read.\n\"Turn on data events in the Event history view\" is wrong: History has no data events.\n\"Create an EventBridge archive on the default bus\" is wrong: An archive only stores.",
+      "simplePrompt": "A rule should alert on security group changes, but the account has only Event history and it never fires. What is the fix?",
+      "sources": [
+        "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-service-event-cloudtrail.html",
+        "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/how-cloudtrail-works.html",
+        "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-archive.html",
+        "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-concepts.html"
+      ]
+    },
+    {
+      "id": "data-security-009",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Keys and key stores"
+      ],
+      "compares": "saa12-cmp-keys",
+      "scenarioId": "saa12-sc-01",
+      "prompt": "What lets the second Region decrypt them without calling the first?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Automatic rotation enabled on the existing key",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A multi-Region key with a replica in the second Region",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "A grant on the first key for the second Region's role",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A new key in each Region with the same alias name",
+          "correct": false
+        }
+      ],
+      "explanation": "A multi-Region key and its replica share key ID and material, so data the application encrypted in one Region can be decrypted with the replica in the other.\n\"Automatic rotation enabled on the existing key\" is wrong: rotation changes key material over time and places nothing in another Region.\n\"A grant on the first key for the second Region's role\" is wrong: the role could then use the key, but every decrypt would still call the first Region.\n\"A new key in each Region with the same alias name\" is wrong: aliases are only names; two separate keys have different material.",
+      "simpleExplanation": "The replica key can open what the first key locked.\n\"Automatic rotation enabled on the existing key\" is wrong: Rotation does not copy keys.\n\"A grant on the first key for the second Region's role\" is wrong: It still calls the first Region.\n\"A new key in each Region with the same alias name\" is wrong: Same name does not mean same key.",
+      "simplePrompt": "How can the other Region decrypt without contacting the first one?",
+      "sources": [
+        "https://docs.aws.amazon.com/kms/latest/developerguide/multi-region-keys-overview.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingClientSideEncryption.html",
+        "https://docs.aws.amazon.com/kms/latest/developerguide/grants.html",
+        "https://docs.aws.amazon.com/kms/latest/developerguide/rotate-keys.html"
+      ]
+    },
+    {
+      "id": "saa12-010",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Encrypted copies and certificates"
+      ],
+      "compares": "saa12-cmp-keys",
+      "prompt": "A partner's account must use an EBS snapshot encrypted with the default aws/ebs key. Choose TWO: the approach the course or exam may expect, and the newer option AWS offers.",
+      "options": [
+        {
+          "id": "a",
+          "text": "Copy it under a customer managed key, then share both",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Associate a customer managed key with it, then share both",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Add the partner's account to the snapshot permissions only",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Edit the aws/ebs key policy to allow the partner's account",
+          "correct": false
+        }
+      ],
+      "explanation": "The older answer is to copy the snapshot with a customer managed key and share copy and key. Today you can instead associate a customer managed key with the snapshot; the partner then copies it with that key before creating a volume. The slides are older than the AWS page.\n\"Add the partner's account to the snapshot permissions only\" is wrong: a snapshot under the default key cannot be shared by permission alone.\n\"Edit the aws/ebs key policy to allow the partner's account\" is wrong: the policy of an AWS managed key is set by the service, not by you.",
+      "simpleExplanation": "Older: make a copy with your own key. Newer: add your own key to the snapshot. The slides are older than the AWS page.\n\"Add the partner's account to the snapshot permissions only\" is wrong: That is not enough.\n\"Edit the aws/ebs key policy to allow the partner's account\" is wrong: You cannot edit that policy.",
+      "simplePrompt": "Sharing a disk snapshot locked with the default key: choose the older way and the newer option.",
+      "sources": [
+        "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-modifying-snapshot-permissions.html",
+        "https://docs.aws.amazon.com/kms/latest/developerguide/concepts.html",
+        "https://docs.aws.amazon.com/ebs/latest/userguide/associated-kms-keys.html"
+      ]
+    },
+    {
+      "id": "saa12-011",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Encrypted copies and certificates"
+      ],
+      "compares": "saa12-cmp-keys",
+      "scenarioId": "saa12-sc-03",
+      "prompt": "What should the vendor do?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Let the account use the key and change nothing on the image",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Rebuild the image under the default key, then grant launch permission",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Grant launch permission to the account and leave the key as it is",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Grant launch permission to the account and let it use the key",
+          "correct": true
+        }
+      ],
+      "explanation": "Sharing an encrypted AMI takes both a launch permission on the image and use of the customer managed key that encrypts it.\n\"Let the account use the key and change nothing on the image\" is wrong: the account also needs launch permission on the image.\n\"Rebuild the image under the default key, then grant launch permission\" is wrong: an AMI under the default AWS managed key cannot be shared.\n\"Grant launch permission to the account and leave the key as it is\" is wrong: the image is encrypted, so the other account also needs use of the key.",
+      "simpleExplanation": "Share the image and the key.\n\"Let the account use the key and change nothing on the image\" is wrong: The image is still not shared.\n\"Rebuild the image under the default key, then grant launch permission\" is wrong: That key blocks sharing.\n\"Grant launch permission to the account and leave the key as it is\" is wrong: The key is still needed.",
+      "simplePrompt": "How can the vendor let another account use this encrypted machine image?",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/sharingamis-explicit.html",
+        "https://docs.aws.amazon.com/kms/latest/developerguide/concepts.html"
+      ]
+    },
+    {
+      "id": "saa12-005",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Keys and key stores"
+      ],
+      "compares": "saa12-cmp-keys",
+      "prompt": "A bank's Oracle database and web servers must use keys held in hardware that serves no other customer, with key users managed apart from IAM. What should it use?",
+      "options": [
+        {
+          "id": "a",
+          "text": "AWS CloudHSM with a cluster the bank administers",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "AWS KMS customer managed keys in the standard key store",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "AWS Secrets Manager holding the private keys as secrets",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "AWS KMS keys with material imported from the hardware of the bank",
+          "correct": false
+        }
+      ],
+      "explanation": "CloudHSM provides single-tenant HSMs with users you manage yourself, and supports Oracle TDE and TLS offload through standard interfaces.\n\"AWS KMS customer managed keys in the standard key store\" is wrong: you control the key policy, but the standard store is not single-tenant hardware with its own users.\n\"AWS Secrets Manager holding the private keys as secrets\" is wrong: it stores and rotates secrets and is not a hardware security module for crypto operations.\n\"AWS KMS keys with material imported from the hardware of the bank\" is wrong: imported material is used inside KMS, not in dedicated hardware with users that the bank manages.",
+      "simpleExplanation": "CloudHSM is your own hardware.\n\"AWS KMS customer managed keys in the standard key store\" is wrong: That hardware is shared.\n\"AWS Secrets Manager holding the private keys as secrets\" is wrong: It only stores secrets.\n\"AWS KMS keys with material imported from the hardware of the bank\" is wrong: The key would sit inside KMS.",
+      "simplePrompt": "A bank needs its own key hardware with its own key users. What does it use?",
+      "sources": [
+        "https://docs.aws.amazon.com/cloudhsm/latest/userguide/understanding-users.html",
+        "https://docs.aws.amazon.com/cloudhsm/latest/userguide/use-cases.html",
+        "https://docs.aws.amazon.com/kms/latest/developerguide/key-store-overview.html",
+        "https://docs.aws.amazon.com/kms/latest/developerguide/importing-keys-delete-key-material.html",
+        "https://docs.aws.amazon.com/secretsmanager/latest/userguide/rotating-secrets.html"
+      ]
+    },
+    {
+      "id": "saa12-007",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Keys and key stores"
+      ],
+      "compares": "saa12-cmp-keys",
+      "scenarioId": "saa12-sc-05",
+      "prompt": "Which option fits?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A KMS key store backed by a CloudHSM cluster",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A KMS external key store backed by that key manager",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "A KMS key with imported material from that key manager",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A multi-Region key replicated near the data center",
+          "correct": false
+        }
+      ],
+      "explanation": "An external key store connects KMS to a key manager outside AWS, at the price of higher latency and your own risk of losing the key.\n\"A KMS key store backed by a CloudHSM cluster\" is wrong: the keys would be in your own cluster, but that cluster is in AWS.\n\"A KMS key with imported material from that key manager\" is wrong: imported material is stored inside KMS, so a copy of the key is in AWS.\n\"A multi-Region key replicated near the data center\" is wrong: replicas are KMS keys in AWS Regions.",
+      "simpleExplanation": "An external key store keeps the key with you.\n\"A KMS key store backed by a CloudHSM cluster\" is wrong: The keys stay in AWS.\n\"A KMS key with imported material from that key manager\" is wrong: A copy sits in AWS.\n\"A multi-Region key replicated near the data center\" is wrong: It is still inside AWS.",
+      "simplePrompt": "Which setup keeps the key outside AWS while services still use KMS?",
+      "sources": [
+        "https://docs.aws.amazon.com/kms/latest/developerguide/keystore-external.html",
+        "https://docs.aws.amazon.com/kms/latest/developerguide/key-store-overview.html",
+        "https://docs.aws.amazon.com/kms/latest/developerguide/importing-keys-delete-key-material.html",
+        "https://docs.aws.amazon.com/kms/latest/developerguide/multi-region-keys-overview.html"
+      ]
+    },
+    {
+      "id": "saa12-013",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Encrypted copies and certificates"
+      ],
+      "compares": "saa12-cmp-certificates",
+      "scenarioId": "saa12-sc-07",
+      "prompt": "Where must the certificates be?",
+      "options": [
+        {
+          "id": "a",
+          "text": "One in us-east-1, copied from there to eu-west-1",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "One in us-east-1 for CloudFront, one in eu-west-1 for the balancer",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "One in us-east-1, used by both CloudFront and the balancer",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "One in eu-west-1, used by both CloudFront and the balancer",
+          "correct": false
+        }
+      ],
+      "explanation": "Certificates are Regional: CloudFront reads its certificate from us-east-1, and the load balancer needs one in its own Region.\n\"One in us-east-1, copied from there to eu-west-1\" is wrong: ACM certificates cannot be copied between Regions; you request another one.\n\"One in us-east-1, used by both CloudFront and the balancer\" is wrong: a load balancer in eu-west-1 cannot use a certificate from another Region.\n\"One in eu-west-1, used by both CloudFront and the balancer\" is wrong: CloudFront needs its certificate in us-east-1.",
+      "simpleExplanation": "One in us-east-1 for CloudFront, one in eu-west-1 for the load balancer.\n\"One in us-east-1, copied from there to eu-west-1\" is wrong: Certificates cannot be copied.\n\"One in us-east-1, used by both CloudFront and the balancer\" is wrong: The balancer cannot reach it.\n\"One in eu-west-1, used by both CloudFront and the balancer\" is wrong: CloudFront looks in us-east-1.",
+      "simplePrompt": "In which Regions do you need the certificates?",
+      "sources": [
+        "https://docs.aws.amazon.com/acm/latest/userguide/acm-overview.html"
+      ]
+    },
+    {
+      "id": "saa12-014",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Encrypted copies and certificates"
+      ],
+      "compares": "saa12-cmp-certificates",
+      "scenarioId": "saa12-sc-08",
+      "prompt": "What should they set up so this does not happen again?",
+      "options": [
+        {
+          "id": "a",
+          "text": "DNS validation records that stay in the public hosted zone",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "An EventBridge rule on the expiry event that alerts the team",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "A CloudTrail trail that records each use of the certificates",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Managed renewal in ACM, turned on for each imported certificate",
+          "correct": false
+        }
+      ],
+      "explanation": "ACM does not renew imported certificates, so watch expiry, for example with ACM's approaching-expiration event sent to a notification.\n\"DNS validation records that stay in the public hosted zone\" is wrong: validation records keep ACM-issued public certificates renewing and do nothing for imported ones.\n\"A CloudTrail trail that records each use of the certificates\" is wrong: it records API activity and does not warn about an approaching expiry date.\n\"Managed renewal in ACM, turned on for each imported certificate\" is wrong: ACM does not renew imported certificates.",
+      "simpleExplanation": "Imported ones are not renewed, so set up a warning.\n\"DNS validation records that stay in the public hosted zone\" is wrong: That is for ACM's own certificates.\n\"A CloudTrail trail that records each use of the certificates\" is wrong: It does not watch dates.\n\"Managed renewal in ACM, turned on for each imported certificate\" is wrong: ACM cannot renew them.",
+      "simplePrompt": "What should they set up so an imported certificate does not catch them out again?",
+      "sources": [
+        "https://docs.aws.amazon.com/acm/latest/userguide/managed-renewal.html",
+        "https://docs.aws.amazon.com/acm/latest/userguide/dns-renewal-validation.html",
+        "https://docs.aws.amazon.com/acm/latest/userguide/supported-events.html",
+        "https://docs.aws.amazon.com/acm/latest/userguide/cloudwatch-metrics.html",
+        "https://docs.aws.amazon.com/config/latest/developerguide/acm-certificate-expiration-check.html",
+        "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/how-cloudtrail-works.html"
+      ]
+    },
+    {
+      "id": "saa12-015",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Encrypted copies and certificates"
+      ],
+      "compares": "saa12-cmp-certificates",
+      "prompt": "Internal services call each other over mutual TLS, under internal names that only the company's own systems must trust. What should issue the certificates?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A KMS asymmetric key shared by the services",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "AWS Private CA run by the company",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Imported certificates that each team signs itself",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "ACM public certificates with DNS validation",
+          "correct": false
+        }
+      ],
+      "explanation": "AWS Private CA issues private certificates for internal TLS and mutual TLS.\n\"A KMS asymmetric key shared by the services\" is wrong: a key can sign or encrypt but does not issue certificates.\n\"Imported certificates that each team signs itself\" is wrong: it can work, but every team would issue, distribute and renew certificates by hand.\n\"ACM public certificates with DNS validation\" is wrong: public certificates are meant for public trust, while internal TLS is the job of a private authority.",
+      "simpleExplanation": "A private authority is for internal names.\n\"A KMS asymmetric key shared by the services\" is wrong: A key is not an authority.\n\"Imported certificates that each team signs itself\" is wrong: It is all manual.\n\"ACM public certificates with DNS validation\" is wrong: These are for public names.",
+      "simplePrompt": "Who should issue certificates that only internal services need to trust?",
+      "sources": [
+        "https://docs.aws.amazon.com/privateca/latest/userguide/PcaWelcome.html",
+        "https://docs.aws.amazon.com/acm/latest/userguide/dns-renewal-validation.html",
+        "https://docs.aws.amazon.com/acm/latest/userguide/managed-renewal.html",
+        "https://docs.aws.amazon.com/kms/latest/developerguide/symmetric-asymmetric.html",
+        "https://docs.aws.amazon.com/privateca/latest/userguide/PcaKubernetes.html"
+      ]
+    },
+    {
+      "id": "saa12-016",
+      "type": "scenario",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Encrypted copies and certificates"
+      ],
+      "compares": "saa12-cmp-certificates",
+      "scenarioId": "saa12-sc-10",
+      "prompt": "Choose TWO: the answer the course or exam may expect, and the newer option from AWS.",
+      "options": [
+        {
+          "id": "a",
+          "text": "Request an exportable public certificate in ACM",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Request a certificate in us-east-1 and attach it to the instances",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Get one from a third-party authority and install it",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Issue one from AWS Private CA and install it",
+          "correct": false
+        }
+      ],
+      "explanation": "The older answer is to get a certificate from a third-party authority and install it. Today ACM also offers exportable public certificates for your own servers; you deploy each renewal yourself. The slides are older than the AWS page.\n\"Request a certificate in us-east-1 and attach it to the instances\" is wrong: us-east-1 is the requirement for CloudFront; software on your own servers needs a certificate you can install, such as an exportable one.\n\"Issue one from AWS Private CA and install it\" is wrong: a private authority's certificates are for internal trust, not for the public's browsers.",
+      "simpleExplanation": "Older: buy one elsewhere. Newer: export one from ACM. The slides are older than the AWS page.\n\"Request a certificate in us-east-1 and attach it to the instances\" is wrong: That rule is for CloudFront.\n\"Issue one from AWS Private CA and install it\" is wrong: Browsers would not trust it.",
+      "simplePrompt": "For a publicly trusted certificate on your own web server, choose the older way and the newer AWS option.",
+      "sources": [
+        "https://docs.aws.amazon.com/acm/latest/userguide/acm-exportable-certificates.html",
+        "https://docs.aws.amazon.com/privateca/latest/userguide/PcaWelcome.html",
+        "https://docs.aws.amazon.com/acm/latest/userguide/acm-overview.html",
+        "https://docs.aws.amazon.com/acm/latest/userguide/managed-renewal.html"
+      ]
+    },
+    {
+      "id": "saa12-018",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Secrets and configuration"
+      ],
+      "compares": "saa12-cmp-secrets",
+      "scenarioId": "saa12-sc-11",
+      "prompt": "How should the credentials be managed?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Keep a SecureString parameter in the primary Region only",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Create a separate secret in each Region with its own rotation",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Replicate the secret to the standby Region and rotate the primary",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Rely on a multi-Region KMS key to copy the secret across Regions",
+          "correct": false
+        }
+      ],
+      "explanation": "Secrets Manager replicates the secret to other Regions, rotation on the primary reaches the replicas, and a replica can be promoted.\n\"Keep a SecureString parameter in the primary Region only\" is wrong: it has no rotation of its own and the standby would depend on the primary.\n\"Create a separate secret in each Region with its own rotation\" is wrong: two rotations would run independently and the values could differ.\n\"Rely on a multi-Region KMS key to copy the secret across Regions\" is wrong: a multi-Region key shares key material for decryption; it does not copy or rotate secrets.",
+      "simpleExplanation": "Replicate the secret; rotate it once.\n\"Keep a SecureString parameter in the primary Region only\" is wrong: The standby still depends on it.\n\"Create a separate secret in each Region with its own rotation\" is wrong: They could drift apart.\n\"Rely on a multi-Region KMS key to copy the secret across Regions\" is wrong: Keys do not copy secrets.",
+      "simplePrompt": "How do you keep one password in two Regions with one rotation?",
+      "sources": [
+        "https://docs.aws.amazon.com/secretsmanager/latest/userguide/replicate-secrets.html",
+        "https://docs.aws.amazon.com/systems-manager/latest/userguide/parameter-store-policies.html",
+        "https://docs.aws.amazon.com/kms/latest/developerguide/multi-region-keys-overview.html",
+        "https://docs.aws.amazon.com/secretsmanager/latest/userguide/standalone-secret.html"
+      ]
+    },
+    {
+      "id": "saa12-019",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Secrets and configuration"
+      ],
+      "compares": "saa12-cmp-secrets",
+      "prompt": "An application's role already allows reading a secret owned by another account, encrypted with the default aws/secretsmanager key. Which TWO changes are needed?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A resource policy on the secret that allows the role",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Encryption with a customer managed key that the role may use",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "A second identity policy that grants the default key",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Replication of the secret into the application's Region",
+          "correct": false
+        }
+      ],
+      "explanation": "Cross-account access needs a resource policy on the secret, an identity policy in the caller and use of a customer managed KMS key; the default key cannot be shared.\n\"A second identity policy that grants the default key\" is wrong: a secret encrypted with the AWS managed key cannot be shared with another account.\n\"Replication of the secret into the application's Region\" is wrong: replication copies a secret across Regions for recovery and grants no access to another account.",
+      "simpleExplanation": "Allow it on the secret and use your own key.\n\"A second identity policy that grants the default key\" is wrong: That key cannot be shared.\n\"Replication of the secret into the application's Region\" is wrong: Replication is about Regions.",
+      "simplePrompt": "A role's own policy already allows reading a secret that another account locked with the default key. Which two changes are still needed?",
+      "sources": [
+        "https://docs.aws.amazon.com/secretsmanager/latest/userguide/auth-and-access_examples_cross.html",
+        "https://docs.aws.amazon.com/kms/latest/developerguide/concepts.html",
+        "https://docs.aws.amazon.com/secretsmanager/latest/userguide/replicate-secrets.html"
+      ]
+    },
+    {
+      "id": "saa12-020",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Secrets and configuration"
+      ],
+      "compares": "saa12-cmp-secrets",
+      "scenarioId": "saa12-sc-13",
+      "prompt": "What change addresses the throttling directly?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Upgrade each of the parameters to the advanced tier",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Turn on the higher throughput setting for Parameter Store",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Add an interface VPC endpoint for Systems Manager",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Request a higher KMS request quota for the Region",
+          "correct": false
+        }
+      ],
+      "explanation": "Parameter Store's default throughput is low; a paid higher-throughput setting raises it, up to 10,000 GetParameter calls a second.\n\"Upgrade each of the parameters to the advanced tier\" is wrong: the tier changes size, count and policies, not the account's request throughput.\n\"Add an interface VPC endpoint for Systems Manager\" is wrong: an endpoint changes the network path and does not raise the Parameter Store request rate.\n\"Request a higher KMS request quota for the Region\" is wrong: the throttled reads hit the low default throughput of Parameter Store, which a KMS quota does not change.",
+      "simpleExplanation": "Turn on higher throughput.\n\"Upgrade each of the parameters to the advanced tier\" is wrong: The tier is about size and features.\n\"Add an interface VPC endpoint for Systems Manager\" is wrong: The limit stays the same.\n\"Request a higher KMS request quota for the Region\" is wrong: The limit is in Parameter Store.",
+      "simplePrompt": "Many Parameter Store reads are throttled. What fixes it directly?",
+      "sources": [
+        "https://docs.aws.amazon.com/systems-manager/latest/userguide/parameter-store-throughput.html",
+        "https://docs.aws.amazon.com/systems-manager/latest/userguide/parameter-store-advanced-parameters.html",
+        "https://docs.aws.amazon.com/kms/latest/developerguide/requests-per-second.html",
+        "https://docs.aws.amazon.com/general/latest/gr/ssm.html"
+      ]
+    },
+    {
+      "id": "saa12-021",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Web and network protection"
+      ],
+      "compares": "saa12-cmp-web",
+      "scenarioId": "saa12-sc-14",
+      "prompt": "What limits this with little maintenance?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Network ACL deny rules for each attacking address",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Shield Standard, which is already active on it",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A WAF rate-based rule on the web ACL of the balancer",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "A WAF IP set rule listing the addresses seen so far",
+          "correct": false
+        }
+      ],
+      "explanation": "A rate-based rule counts requests per key, such as the client address, over a short window and blocks those over the limit.\n\"Network ACL deny rules for each attacking address\" is wrong: rules would need constant editing and cannot count requests.\n\"Shield Standard, which is already active on it\" is wrong: it handles common network and transport layer attacks, not a flood of web requests to one page.\n\"A WAF IP set rule listing the addresses seen so far\" is wrong: the list must be updated by hand as the addresses change.",
+      "simpleExplanation": "Limit requests per address.\n\"Network ACL deny rules for each attacking address\" is wrong: Constant manual work.\n\"Shield Standard, which is already active on it\" is wrong: It does not count web requests.\n\"A WAF IP set rule listing the addresses seen so far\" is wrong: The list goes stale.",
+      "simplePrompt": "Each attacking address sends too many requests. What limits them with little upkeep?",
+      "sources": [
+        "https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-rate-based-high-level-settings.html",
+        "https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-ipset-match.html",
+        "https://docs.aws.amazon.com/vpc/latest/userguide/infrastructure-security.html",
+        "https://aws.amazon.com/shield/faqs/"
+      ]
+    },
+    {
+      "id": "saa12-023",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Web and network protection"
+      ],
+      "compares": "saa12-cmp-web",
+      "scenarioId": "saa12-sc-15",
+      "prompt": "Which service should apply the rules?",
+      "options": [
+        {
+          "id": "a",
+          "text": "AWS WAF web ACLs built by hand per account",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "AWS Firewall Manager with a WAF policy",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "AWS Config rules that require a web ACL",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "AWS Network Firewall in each account's VPC",
+          "correct": false
+        }
+      ],
+      "explanation": "Firewall Manager applies policies across the organization and covers new resources automatically.\n\"AWS WAF web ACLs built by hand per account\" is wrong: someone must create and attach them in each account and remember new load balancers.\n\"AWS Config rules that require a web ACL\" is wrong: a rule reports missing protection but does not apply the WAF rules.\n\"AWS Network Firewall in each account's VPC\" is wrong: it filters VPC network traffic and is not how web request rules are attached to load balancers.",
+      "simpleExplanation": "Firewall Manager rolls rules out everywhere.\n\"AWS WAF web ACLs built by hand per account\" is wrong: It is manual.\n\"AWS Config rules that require a web ACL\" is wrong: It only reports.\n\"AWS Network Firewall in each account's VPC\" is wrong: Different layer.",
+      "simplePrompt": "Which service puts the same web request rules on load balancers in all accounts, even new ones?",
+      "sources": [
+        "https://docs.aws.amazon.com/waf/latest/developerguide/working-with-policies.html",
+        "https://docs.aws.amazon.com/waf/latest/developerguide/fms-prereq.html",
+        "https://docs.aws.amazon.com/waf/latest/developerguide/how-aws-waf-works-resources.html",
+        "https://docs.aws.amazon.com/config/latest/developerguide/evaluate-config.html",
+        "https://docs.aws.amazon.com/network-firewall/latest/developerguide/what-is-aws-network-firewall.html"
+      ]
+    },
+    {
+      "id": "saa12-024",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Web and network protection"
+      ],
+      "compares": "saa12-cmp-web",
+      "scenarioId": "saa12-sc-16",
+      "prompt": "What should it subscribe to?",
+      "options": [
+        {
+          "id": "a",
+          "text": "AWS Shield Standard on those resources",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "AWS Firewall Manager for the organization",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "AWS WAF managed rule groups for DDoS",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "AWS Shield Advanced on those resources",
+          "correct": true
+        }
+      ],
+      "explanation": "Shield Advanced adds the Shield Response Team (with a suitable support plan) and cost protection for attack-driven scaling, if protections existed beforehand.\n\"AWS Shield Standard on those resources\" is wrong: it is automatic and free but has no response team or cost protection.\n\"AWS Firewall Manager for the organization\" is wrong: it applies policies centrally and is not by itself DDoS response or cost protection.\n\"AWS WAF managed rule groups for DDoS\" is wrong: they filter requests and give no specialist team or cost credit.",
+      "simpleExplanation": "Shield Advanced is the paid DDoS service.\n\"AWS Shield Standard on those resources\" is wrong: The free level lacks both.\n\"AWS Firewall Manager for the organization\" is wrong: It only manages policies.\n\"AWS WAF managed rule groups for DDoS\" is wrong: Rules only.",
+      "simplePrompt": "Which subscription gives expert help and cost credit for attacks?",
+      "sources": [
+        "https://aws.amazon.com/shield/faqs/",
+        "https://aws.amazon.com/shield/pricing/",
+        "https://docs.aws.amazon.com/whitepapers/latest/aws-best-practices-ddos-resiliency/mitigation-techniques.html",
+        "https://docs.aws.amazon.com/waf/latest/developerguide/ddos-request-service-credit.html",
+        "https://docs.aws.amazon.com/waf/latest/developerguide/aws-managed-rule-groups-list.html",
+        "https://docs.aws.amazon.com/waf/latest/developerguide/working-with-policies.html"
+      ]
+    },
+    {
+      "id": "saa12-027",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Threats, data and compliance"
+      ],
+      "compares": "saa12-cmp-detect",
+      "scenarioId": "saa12-sc-18",
+      "prompt": "Which service helps trace how this happened over the past weeks?",
+      "options": [
+        {
+          "id": "a",
+          "text": "AWS Security Hub CSPM",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Amazon Macie",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Amazon Detective",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Amazon Inspector",
+          "correct": false
+        }
+      ],
+      "explanation": "Detective builds a behavior graph from CloudTrail, flow logs and GuardDuty so you can investigate the root cause.\n\"AWS Security Hub CSPM\" is wrong: it checks account settings against standards and does not reconstruct activity.\n\"Amazon Macie\" is wrong: it examines S3 buckets and objects for sensitive data.\n\"Amazon Inspector\" is wrong: it looks for software vulnerabilities and exposure, not the history of a role's actions.",
+      "simpleExplanation": "Detective investigates.\n\"AWS Security Hub CSPM\" is wrong: It checks settings.\n\"Amazon Macie\" is wrong: It is about S3 data.\n\"Amazon Inspector\" is wrong: It scans for flaws.",
+      "simplePrompt": "Which service helps find the root cause of the finding?",
+      "sources": [
+        "https://docs.aws.amazon.com/detective/latest/userguide/what-is-detective.html",
+        "https://docs.aws.amazon.com/inspector/latest/user/what-is-inspector.html",
+        "https://docs.aws.amazon.com/macie/latest/user/what-is-macie.html",
+        "https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-setup-prereqs.html"
+      ]
+    },
+    {
+      "id": "saa12-028",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Tracing and events"
+      ],
+      "compares": "saa12-cmp-detect",
+      "scenarioId": "saa12-sc-18",
+      "prompt": "What should make new high-severity findings start an isolation function automatically?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A CloudWatch metric filter on the VPC flow logs",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A CloudWatch alarm with an instance action",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "An EventBridge rule that matches the findings",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "An S3 event notification on the trail bucket",
+          "correct": false
+        }
+      ],
+      "explanation": "GuardDuty publishes findings to EventBridge, where a rule can start a Lambda function or notify people.\n\"A CloudWatch metric filter on the VPC flow logs\" is wrong: it would count log lines you send yourself and does not receive GuardDuty findings.\n\"A CloudWatch alarm with an instance action\" is wrong: an alarm watches a metric and does not receive GuardDuty findings.\n\"An S3 event notification on the trail bucket\" is wrong: it reacts to new log files arriving, not to a finding.",
+      "simpleExplanation": "An EventBridge rule reacts to findings.\n\"A CloudWatch metric filter on the VPC flow logs\" is wrong: It does not see findings.\n\"A CloudWatch alarm with an instance action\" is wrong: Alarms watch numbers.\n\"An S3 event notification on the trail bucket\" is wrong: Log files are not findings.",
+      "simplePrompt": "New serious findings should start a function on their own. What connects them?",
+      "sources": [
+        "https://docs.aws.amazon.com/guardduty/latest/ug/guardduty_findings_eventbridge.html",
+        "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/MonitoringLogData.html",
+        "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/alarm-actions.html"
+      ]
+    },
+    {
+      "id": "saa12-029",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Threats, data and compliance"
+      ],
+      "compares": "saa12-cmp-detect",
+      "scenarioId": "saa12-sc-19",
+      "prompt": "Which service checks the accounts against the benchmark?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Amazon Inspector",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "AWS Artifact",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Amazon Detective",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "AWS Security Hub CSPM",
+          "correct": true
+        }
+      ],
+      "explanation": "Security Hub CSPM, formerly called Security Hub, checks account posture against standards such as CIS, using AWS Config for most controls.\n\"Amazon Inspector\" is wrong: it scans workloads for software vulnerabilities and exposure, but it does not check your AWS account settings.\n\"AWS Artifact\" is wrong: it provides AWS's own compliance reports and does not check your accounts.\n\"Amazon Detective\" is wrong: it investigates the cause of findings and runs no benchmark.",
+      "simpleExplanation": "Security Hub CSPM runs the standards.\n\"Amazon Inspector\" is wrong: It checks servers and software, not account settings.\n\"AWS Artifact\" is wrong: It is AWS's paperwork.\n\"Amazon Detective\" is wrong: It investigates.",
+      "simplePrompt": "Which service checks AWS account settings against the CIS benchmark?",
+      "sources": [
+        "https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-setup-prereqs.html",
+        "https://docs.aws.amazon.com/artifact/latest/ug/what-is-aws-artifact.html",
+        "https://docs.aws.amazon.com/inspector/latest/user/what-is-inspector.html",
+        "https://docs.aws.amazon.com/detective/latest/userguide/what-is-detective.html"
+      ]
+    },
+    {
+      "id": "saa12-030",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Threats, data and compliance"
+      ],
+      "compares": "saa12-cmp-detect",
+      "prompt": "Choose TWO: what the course or exam may expect for collecting compliance evidence about your own usage, and what AWS suggests to a new customer today.",
+      "options": [
+        {
+          "id": "a",
+          "text": "CloudTrail Insights events",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "AWS Config conformance packs",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "AWS Artifact reports",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "AWS Audit Manager",
+          "correct": true
+        }
+      ],
+      "explanation": "The older answer is Audit Manager, which closed to new customers on 30 April 2026. AWS suggests Config conformance packs, which are not an equivalent replacement. The slides are older than the AWS page.\n\"CloudTrail Insights events\" is wrong: they flag unusual API call and error rates and are not an evidence collection.\n\"AWS Artifact reports\" is wrong: these are reports about AWS's own controls, not evidence of how you use it.",
+      "simpleExplanation": "Older: Audit Manager. Today: conformance packs, though not the same. The slides are older than the AWS page.\n\"CloudTrail Insights events\" is wrong: They flag spikes.\n\"AWS Artifact reports\" is wrong: These are about AWS.",
+      "simplePrompt": "For proof of how you use AWS, choose the older course answer and today's suggestion.",
+      "sources": [
+        "https://docs.aws.amazon.com/audit-manager/latest/userguide/audit-manager-availability-change.html",
+        "https://docs.aws.amazon.com/artifact/latest/ug/what-is-aws-artifact.html",
+        "https://docs.aws.amazon.com/config/latest/developerguide/conformance-packs.html",
+        "https://docs.aws.amazon.com/config/latest/developerguide/aggregate-data.html",
+        "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/logging-insights-events-with-cloudtrail.html"
+      ]
+    },
+    {
+      "id": "saa12-036",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Metrics, logs and alarms"
+      ],
+      "compares": "saa12-cmp-logs",
+      "scenarioId": "saa12-sc-20",
+      "prompt": "What should deliver the errors to OpenSearch?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A metric stream from CloudWatch",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A subscription filter on the log group",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "A scheduled export task to Amazon S3",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A Logs Insights query run on demand",
+          "correct": false
+        }
+      ],
+      "explanation": "A subscription filter delivers matching events in near real time to targets such as OpenSearch.\n\"A metric stream from CloudWatch\" is wrong: metric streams push metrics, not log lines.\n\"A scheduled export task to Amazon S3\" is wrong: export is a batch task and data can take hours to become exportable.\n\"A Logs Insights query run on demand\" is wrong: it searches stored logs interactively and delivers nothing by itself.",
+      "simpleExplanation": "Subscription filters stream logs.\n\"A metric stream from CloudWatch\" is wrong: It sends numbers, not lines.\n\"A scheduled export task to Amazon S3\" is wrong: Too slow.\n\"A Logs Insights query run on demand\" is wrong: It is manual searching.",
+      "simplePrompt": "What sends log lines to OpenSearch almost at once?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/Subscriptions.html",
+        "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/S3Export.html",
+        "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Metric-Streams.html",
+        "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/AnalyzingLogData.html"
+      ]
+    },
+    {
+      "id": "saa12-037",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Metrics, logs and alarms"
+      ],
+      "compares": "saa12-cmp-logs",
+      "scenarioId": "saa12-sc-20",
+      "prompt": "What should the alarm be built on?",
+      "options": [
+        {
+          "id": "a",
+          "text": "The log group's incoming bytes metric",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A metric produced by a filter on the matching lines",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "A Contributor Insights ranking of client addresses",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A metric stream that forwards the metrics of the log group",
+          "correct": false
+        }
+      ],
+      "explanation": "A metric filter turns matching log lines into a metric that an alarm can watch, for lines arriving after it is created.\n\"The log group's incoming bytes metric\" is wrong: it shows the volume of all logging, not how often this message appears.\n\"A Contributor Insights ranking of client addresses\" is wrong: it ranks the top contributors in log data and is not a count of this message.\n\"A metric stream that forwards the metrics of the log group\" is wrong: a stream pushes existing metrics elsewhere and does not count matching lines.",
+      "simpleExplanation": "Turn the lines into a metric.\n\"The log group's incoming bytes metric\" is wrong: It counts all data.\n\"A Contributor Insights ranking of client addresses\" is wrong: It ranks who, not how often.\n\"A metric stream that forwards the metrics of the log group\" is wrong: It moves numbers, it does not count lines.",
+      "simplePrompt": "What should the alarm watch for those lines?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/MonitoringLogData.html",
+        "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Metric-Streams.html",
+        "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/ContributorInsights.html",
+        "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/alarm-actions.html"
+      ]
+    },
+    {
+      "id": "saa12-043",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Audit and configuration"
+      ],
+      "compares": "saa12-cmp-monitor",
+      "prompt": "A company wants API activity from all its member accounts collected in one place, and those accounts must be unable to switch it off. What should it create?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Event history in each account",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "An organization trail",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "A Config aggregator in one account",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A multi-Region trail in each account",
+          "correct": false
+        }
+      ],
+      "explanation": "An organization trail covers all member accounts, and they cannot change or delete it.\n\"Event history in each account\" is wrong: it holds 90 days of management events per Region and collects nothing centrally.\n\"A Config aggregator in one account\" is wrong: it shows configuration and compliance across accounts, not API activity.\n\"A multi-Region trail in each account\" is wrong: each account's own administrators could change or delete it.",
+      "simpleExplanation": "One organization trail covers all.\n\"Event history in each account\" is wrong: Not central.\n\"A Config aggregator in one account\" is wrong: It is about settings.\n\"A multi-Region trail in each account\" is wrong: Members could remove it.",
+      "simplePrompt": "What collects API activity from all accounts so that members cannot turn it off?",
+      "sources": [
+        "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/how-cloudtrail-works.html",
+        "https://docs.aws.amazon.com/config/latest/developerguide/conformance-packs.html",
+        "https://docs.aws.amazon.com/config/latest/developerguide/aggregate-data.html"
+      ]
+    },
+    {
+      "id": "saa12-046",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Audit and configuration"
+      ],
+      "compares": "saa12-cmp-logs",
+      "prompt": "A company wants to query two years of its API activity. Choose TWO: what the course or exam may expect, and what AWS recommends to a new customer today.",
+      "options": [
+        {
+          "id": "a",
+          "text": "Amazon CloudWatch",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "CloudTrail Lake",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "CloudTrail Insights",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "CloudTrail Event history",
+          "correct": false
+        }
+      ],
+      "explanation": "The older answer is CloudTrail Lake, which closed to new customers on 31 May 2026; AWS recommends CloudWatch instead. The slides are older than the AWS page.\n\"CloudTrail Insights\" is wrong: it flags unusual call and error rates and is not a query store.\n\"CloudTrail Event history\" is wrong: it keeps only 90 days of management events.",
+      "simpleExplanation": "Older: CloudTrail Lake. Today: CloudWatch. The slides are older than the AWS page.\n\"CloudTrail Insights\" is wrong: It flags spikes.\n\"CloudTrail Event history\" is wrong: Only 90 days.",
+      "simplePrompt": "For querying years of API activity, choose the older course answer and today's recommendation.",
+      "sources": [
+        "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-lake-service-availability-change.html",
+        "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/how-cloudtrail-works.html",
+        "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/logging-insights-events-with-cloudtrail.html"
+      ]
+    }
+  ]
+}

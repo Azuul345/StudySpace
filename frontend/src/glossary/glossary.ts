@@ -38,6 +38,7 @@ export const HIDDEN_UNTIL_ANSWERED = new Set([
   'saa9-018', 'saa9-024', 'saa9-029', 'saa9-036', 'saa9-037', 'saa9-svc-02',
   'perf-ingestion-012', 'scalable-decoupled-013',
   'saa11-006', 'saa11-023', 'saa11-034', 'saa11-047',
+  'data-security-005', 'secure-workloads-003', 'saa12-005', 'saa12-015', 'saa12-016', 'saa12-021', 'saa12-023', 'saa12-029',
 ])
 
 /// A string is the full words (plural: add s). A pair gives [singular, plural].
@@ -51,6 +52,18 @@ export const GLOSSARY: Record<string, string | [string, string]> = {
   AL2023: 'Amazon Linux 2023',
   ALB: 'Application Load Balancer',
   CSI: 'Container Storage Interface',
+  ADOT: 'AWS Distro for OpenTelemetry',
+  CIS: 'Center for Internet Security',
+  FIPS: 'Federal Information Processing Standards',
+  FSBP: 'Foundational Security Best Practices',
+  RUM: 'Real User Monitoring',
+  SLO: ['Service Level Objective', 'Service Level Objectives'],
+  TDE: 'Transparent Data Encryption',
+  XKS: 'External Key Store',
+  IaC: 'Infrastructure as Code',
+  HMAC: 'Hash-based Message Authentication Code',
+  SLA: ['Service Level Agreement', 'Service Level Agreements'],
+  RSA: 'Rivest-Shamir-Adleman',
   A2I: 'Amazon Augmented AI',
   LF: 'Lake Formation',
   PII: 'Personally Identifiable Information',
@@ -263,6 +276,8 @@ export const NOT_ACRONYMS = new Set([
   'MySQL', 'Db2', 'JOIN', 'JOINs', 'OpenID', 'OpenVPN', 'CloudHSM', 'AWSEC2', 'FSx', 'NetApp', 'ONTAP', 'OpenZFS', 'ZFS', 'MGN', 'NET', 'MQ',
   // Parts of the exam code and name of the SAA path pack.
   'PATH', 'C03', 'OpenLDAP',
+  // A currency code, and SQL injection's short form, which the text spells out beside it.
+  'USD', 'SQLi',
   // SQL commands and Redshift node type names.
   'COPY', 'UNLOAD', 'SELECT', 'RA3', 'DC2', 'RG',
   // IPv6 translation features: AWS gives no expansion for these names.

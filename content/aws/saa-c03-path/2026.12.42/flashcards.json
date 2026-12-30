@@ -1942,6 +1942,198 @@
         "https://docs.aws.amazon.com/textract/latest/dg/what-is.html",
         "https://docs.aws.amazon.com/transcribe/latest/dg/call-analytics.html"
       ]
+    },
+    {
+      "id": "saa12-fc-01",
+      "term": "Envelope encryption",
+      "definition": "A fresh key encrypts the data, and that key is stored beside it in encrypted form.",
+      "distractors": [
+        "A key pair is used: the private half signs data and the public half checks it.",
+        "The storage service encrypts each object on arrival with keys that it manages itself."
+      ],
+      "topicId": "encryption-monitoring",
+      "sources": [
+        "https://docs.aws.amazon.com/kms/latest/APIReference/API_GenerateDataKey.html",
+        "https://docs.aws.amazon.com/kms/latest/developerguide/symmetric-asymmetric.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/default-encryption-faq.html"
+      ]
+    },
+    {
+      "id": "saa12-fc-02",
+      "term": "Key policy",
+      "definition": "The document attached to each KMS key that decides who may use it.",
+      "distractors": [
+        "A revocable permission given to one principal on one key, often for a while.",
+        "A policy on an IAM identity that only takes effect if the key itself permits that."
+      ],
+      "topicId": "encryption-monitoring",
+      "sources": [
+        "https://docs.aws.amazon.com/kms/latest/developerguide/key-policy-default.html",
+        "https://docs.aws.amazon.com/kms/latest/developerguide/grants.html"
+      ]
+    },
+    {
+      "id": "saa12-fc-03",
+      "term": "KMS grant",
+      "definition": "Allows one principal to use a key without editing any policy.",
+      "distractors": [
+        "The resource policy on every key that must permit access before IAM counts.",
+        "A replica of the key in a second Region that shares its key material."
+      ],
+      "topicId": "encryption-monitoring",
+      "sources": [
+        "https://docs.aws.amazon.com/kms/latest/developerguide/grants.html",
+        "https://docs.aws.amazon.com/kms/latest/developerguide/key-policy-default.html",
+        "https://docs.aws.amazon.com/kms/latest/developerguide/multi-region-keys-overview.html"
+      ]
+    },
+    {
+      "id": "saa12-fc-04",
+      "term": "Multi-Region key",
+      "definition": "A KMS key and its replicas elsewhere in AWS that share the same key material.",
+      "distractors": [
+        "A key whose material is replaced on a schedule that you set.",
+        "A key whose material stays in a manager outside AWS and is reached through a proxy."
+      ],
+      "topicId": "encryption-monitoring",
+      "sources": [
+        "https://docs.aws.amazon.com/kms/latest/developerguide/multi-region-keys-overview.html",
+        "https://docs.aws.amazon.com/kms/latest/developerguide/rotate-keys.html",
+        "https://docs.aws.amazon.com/kms/latest/developerguide/keystore-external.html"
+      ]
+    },
+    {
+      "id": "saa12-fc-05",
+      "term": "Rate-based rule",
+      "definition": "A WAF rule limiting the requests one source can send in a time window.",
+      "distractors": [
+        "A WAF rule that compares each source with a stored list of IP addresses.",
+        "A WAF action that records matching requests and lets them continue."
+      ],
+      "topicId": "encryption-monitoring",
+      "sources": [
+        "https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-rate-based-high-level-settings.html",
+        "https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-ipset-match.html",
+        "https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-action.html"
+      ]
+    },
+    {
+      "id": "saa12-fc-06",
+      "term": "Subscription filter",
+      "definition": "Streams matching log events to a destination in near real time.",
+      "distractors": [
+        "Turns matching log lines into numbers for alarms.",
+        "Copies stored log data to a bucket in a batch task that can take hours."
+      ],
+      "topicId": "encryption-monitoring",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/Subscriptions.html",
+        "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/MonitoringLogData.html",
+        "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/S3Export.html"
+      ]
+    },
+    {
+      "id": "saa12-fc-07",
+      "term": "Metric filter",
+      "definition": "Counts matching log lines into a number that alarms can watch.",
+      "distractors": [
+        "Sends matching log events to a function or stream.",
+        "Masks sensitive values in newly ingested log events unless the reader may unmask them."
+      ],
+      "topicId": "encryption-monitoring",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/MonitoringLogData.html",
+        "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/Subscriptions.html",
+        "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/mask-sensitive-log-data.html"
+      ]
+    },
+    {
+      "id": "saa12-fc-08",
+      "term": "Composite alarm",
+      "definition": "Combines the states of several others into one signal to cut down noise.",
+      "distractors": [
+        "Compares one metric with a learned band of its expected values.",
+        "Watches one metric and can recover an instance after a system status check failure."
+      ],
+      "topicId": "encryption-monitoring",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch_Alarms.html",
+        "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch_Anomaly_Detection.html",
+        "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/UsingAlarmActions.html"
+      ]
+    },
+    {
+      "id": "saa12-fc-09",
+      "term": "Trace segment",
+      "definition": "The data one service sends about its work on a single request.",
+      "distractors": [
+        "Detail about one downstream call, such as a database query.",
+        "All the pieces collected for one request from every service that handled it along the way."
+      ],
+      "topicId": "encryption-monitoring",
+      "sources": [
+        "https://docs.aws.amazon.com/xray/latest/devguide/xray-concepts.html"
+      ]
+    },
+    {
+      "id": "saa12-fc-10",
+      "term": "Trace annotation",
+      "definition": "An indexed key and value added to a trace so it can be searched.",
+      "distractors": [
+        "Extra trace data that is stored but cannot be filtered.",
+        "A filter expression that gets its own service map and metrics for the traces it matches."
+      ],
+      "topicId": "encryption-monitoring",
+      "sources": [
+        "https://docs.aws.amazon.com/xray/latest/devguide/xray-concepts.html"
+      ]
+    },
+    {
+      "id": "saa12-fc-11",
+      "term": "Data classification",
+      "definition": "Sorting data by sensitivity and criticality to decide its handling.",
+      "distractors": [
+        "Finding personal data in S3 objects and reporting it.",
+        "Replacing sensitive values in newly ingested log events so that most readers cannot see them."
+      ],
+      "topicId": "encryption-monitoring",
+      "sources": [
+        "https://docs.aws.amazon.com/wellarchitected/latest/security-pillar/sec_data_classification_identify_data.html",
+        "https://docs.aws.amazon.com/macie/latest/user/what-is-macie.html",
+        "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/mask-sensitive-log-data.html"
+      ]
+    },
+    {
+      "id": "saa12-svc-dnsfirewall",
+      "term": "Route 53 Resolver DNS Firewall",
+      "definition": "Checks the lookups that leave a VPC and blocks those for bad domains.",
+      "distractors": [
+        "Inspects VPC traffic with intrusion prevention and domain rules.",
+        "Checks web requests to load balancers and distributions against rules that you choose."
+      ],
+      "topicId": "encryption-monitoring",
+      "deck": "services",
+      "sources": [
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-dns-firewall.html",
+        "https://docs.aws.amazon.com/network-firewall/latest/developerguide/what-is-aws-network-firewall.html",
+        "https://docs.aws.amazon.com/waf/latest/developerguide/how-aws-waf-works-resources.html"
+      ]
+    },
+    {
+      "id": "saa12-svc-auditmanager",
+      "term": "AWS Audit Manager",
+      "definition": "Gathers evidence about your own AWS usage to show that you meet requirements.",
+      "distractors": [
+        "Offers AWS's own compliance reports for download.",
+        "Checks account settings against security standards such as the CIS or PCI DSS benchmarks."
+      ],
+      "topicId": "encryption-monitoring",
+      "deck": "services",
+      "sources": [
+        "https://docs.aws.amazon.com/audit-manager/latest/userguide/audit-manager-availability-change.html",
+        "https://docs.aws.amazon.com/artifact/latest/ug/what-is-aws-artifact.html",
+        "https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-setup-prereqs.html"
+      ]
     }
   ]
 }
