@@ -149,9 +149,9 @@ public class PackValidatorTests
     }
 
     [Theory]
-    [InlineData(1000, true)]
-    [InlineData(1001, false)]
-    public void Validate_ManifestSources_AllowsUpToOneThousand(int count, bool valid)
+    [InlineData(2000, true)]
+    [InlineData(2001, false)]
+    public void Validate_ManifestSources_AllowsUpToTwoThousand(int count, bool valid)
     {
         var sources = string.Join(",", Enumerable.Range(1, count)
             .Select(i => $$"""{ "url": "https://docs.aws.amazon.com/page-{{i}}", "accessedOn": "2026-12-23" }"""));
