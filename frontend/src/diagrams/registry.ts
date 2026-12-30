@@ -53,6 +53,7 @@ import { ClfAccountGovernanceBody } from './clfAccountGovernance'
 import { ClfCostToolsBody } from './clfCostTools'
 import { ClfSupportHelpBody } from './clfSupportHelp'
 import { SaaServerlessWebAppBody } from './saaServerlessWebApp'
+import { SaaLogDeliveryChoiceBody } from './saaLogDeliveryChoice'
 import type { DiagramDef } from './types'
 
 /// Diagram ids that lessons may list. Unknown ids are ignored, so an older app never breaks on a newer pack.
@@ -434,6 +435,13 @@ export const diagramRegistry: Record<string, DiagramDef> = {
       'Four jobs are matched to services: copying or re-syncing data over the network to AWS DataSync; partners sending files by SFTP or FTPS to AWS Transfer Family; on-site applications keeping NFS, SMB or iSCSI access to AWS Storage Gateway; and static data on a line that is too slow to AWS Data Transfer Terminal, which needs Enterprise Support or approval from AWS Support.',
     viewBox: '0 0 640 250',
     Body: SaaDataTransferChoiceBody,
+  },
+  'saa-log-delivery-choice': {
+    title: 'Getting value out of CloudWatch Logs',
+    description:
+      'Four needs are matched to features: a number to alarm on to a metric filter, which counts only newly arriving data; lines delivered elsewhere within moments to a subscription filter; a batch copy where delay is fine to an export to S3; and searching stored logs on demand to Logs Insights.',
+    viewBox: '0 0 640 210',
+    Body: SaaLogDeliveryChoiceBody,
   },
   'saa-serverless-web-app': {
     title: 'A serverless web application',
