@@ -54,6 +54,8 @@ import { ClfCostToolsBody } from './clfCostTools'
 import { ClfSupportHelpBody } from './clfSupportHelp'
 import { SaaServerlessWebAppBody } from './saaServerlessWebApp'
 import { SaaLogDeliveryChoiceBody } from './saaLogDeliveryChoice'
+import { SaaDrStrategiesBody } from './saaDrStrategies'
+import { SaaServerMoveChoiceBody } from './saaServerMoveChoice'
 import type { DiagramDef } from './types'
 
 /// Diagram ids that lessons may list. Unknown ids are ignored, so an older app never breaks on a newer pack.
@@ -449,5 +451,19 @@ export const diagramRegistry: Record<string, DiagramDef> = {
       'The browser loads static pages from Amazon S3 through CloudFront, signs in with a Cognito user pool that issues tokens, and calls API Gateway. API Gateway invokes a Lambda function, which reads and writes a DynamoDB table. Large uploads go straight to S3 with a presigned URL.',
     viewBox: '0 0 640 275',
     Body: SaaServerlessWebAppBody,
+  },
+  'saa-dr-strategies': {
+    title: 'Four recovery strategies',
+    description:
+      'Four strategies from cheapest to dearest: backup and restore keeps only backups in the second Region, with recovery points of hours and recovery within 24 hours; pilot light keeps live data with servers off, with minutes of loss and tens of minutes to recover; warm standby runs a small working copy, with seconds of loss and minutes to recover; multi-site active/active serves from every Region with near zero loss and downtime.',
+    viewBox: '0 0 640 230',
+    Body: SaaDrStrategiesBody,
+  },
+  'saa-server-move-choice': {
+    title: 'Moving or protecting servers',
+    description:
+      'Four needs are matched to services: moving servers for good to AWS Transform MGN; staying put but recovering in AWS to Elastic Disaster Recovery; turning one image file into an AMI to VM Import/Export; and keeping VMware tools to Elastic VMware Service.',
+    viewBox: '0 0 640 210',
+    Body: SaaServerMoveChoiceBody,
   },
 }
