@@ -1,0 +1,859 @@
+{
+  "schemaVersion": 1,
+  "topicId": "final-mix",
+  "domainId": "resilient",
+  "name": "Final mixed review",
+  "lesson": {
+    "summary": "The last step of the path. Its check mixes scenario questions from all 13 earlier steps with questions on four topics taught here: distributed design patterns, auto scaling, throttling and database migration.",
+    "simpleSummary": "A final mix: questions from all 13 steps, plus four topics on this page.",
+    "mnemonic": "Name the problem, then the limit, then the tool.",
+    "keyPoints": [
+      "A dependency that stays down needs a circuit breaker; brief errors need retries with backoff and jitter.",
+      "Predictive scaling adds capacity early but does not remove it.",
+      "API Gateway rejects excess requests with 429; it does not queue them.",
+      "Schema Conversion changes structure; data is moved separately."
+    ],
+    "docLinks": [
+      "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/circuit-breaker.html",
+      "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/saga-orchestration.html",
+      "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/strangler-fig.html",
+      "https://docs.aws.amazon.com/autoscaling/ec2/userguide/predictive-scaling-policy-overview.html",
+      "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-request-throttling.html",
+      "https://docs.aws.amazon.com/dms/latest/userguide/data-migrations.html"
+    ],
+    "sections": [
+      {
+        "title": "1. Patterns for services that depend on each other",
+        "areas": [
+          "distributed-design"
+        ],
+        "body": "Match the problem to the pattern.\n\n- **Circuit breaker:** a dependency stays down. After a failure threshold, calls fail at once; it probes and closes on success. Retry with backoff and jitter suits brief faults only; adding workers just adds waiting calls.\n- **Saga:** several databases, with compensating transactions to undo. **Orchestration** has a central coordinator (Step Functions); **choreography** has services react to EventBridge events with no controller, best for few participants. Sagas lack isolation. Retrying a failed step undoes nothing.\n- **Transactional outbox:** save the business row and an outbox row in one transaction; a separate processor publishes. Consumers must handle duplicates. It undoes nothing.\n- **Publish-subscribe:** one-way delivery to subscribers. Calling a topic after saving is still two writes.\n- **Scatter-gather:** send to many, then combine replies; when every reply is needed, the slowest sets the latency. One shared queue does not give each request to every service.\n- **Strangler fig:** replace a monolith one feature at a time behind a proxy such as API Gateway, with no single switchover and one entry point for users. Containerising the whole application leaves it a monolith."
+      },
+      {
+        "title": "2. Scaling: what each policy and service can do",
+        "areas": [
+          "auto-scaling"
+        ],
+        "body": "- **Target tracking** holds a metric near a target; **step** reacts to an alarm; **scheduled** changes capacity at set times.\n- **Predictive** forecasts from history (at least 24 hours). It adds capacity ahead of load but does not scale in, so pair it with target tracking to come down. Forecast-only mode changes nothing. In EC2 Auto Scaling, cooldowns are meant for simple scaling, which AWS advises against.\n- **ECS:** predictive scaling arrived in Application Auto Scaling in November 2024, for ECS only. Older material uses scheduled actions. Scaling plans predict only for Auto Scaling groups.\n- **DynamoDB:** target tracking and scheduled. No step, predictive or simple scaling.\n- **Aurora Auto Scaling:** changes the number of readers only. It never adds a writer or resizes instances."
+      },
+      {
+        "title": "3. Throttling: who is limited and what happens",
+        "areas": [
+          "throttling"
+        ],
+        "body": "- **Token bucket** (API Gateway): rate = tokens added per second, burst = bucket size. Only the burst can pass at one instant. Excess is rejected, not queued, with **429 Too Many Requests**. Limits are targets, not guarantees.\n- **One method:** throttle it in the stage settings. The account limit per Region is shared by all APIs. **Usage plans** (REST and WebSocket) limit keyed clients, not anonymous ones.\n- **WAF rate-based rules** count by source address by default; many small callers can stay under them. A block returns 403 by default. A web ACL (\"protection pack\" in the new console) attaches to a REST API, not an HTTP API.\n- **HTTP APIs** have account, stage and route throttling, which caps all callers together, and no usage plans.\n- **Lambda:** a synchronous caller gets 429. An asynchronous event goes back to Lambda's queue and is retried for up to 6 hours, waiting 1 second to 5 minutes. By default, a failing Kinesis batch blocks its shard."
+      },
+      {
+        "title": "4. Moving databases: pick the DMS feature",
+        "areas": [
+          "database-migration"
+        ],
+        "body": "- **Same engine:** DMS **homogeneous data migrations** are serverless, use native tools and carry stored procedures and functions. No built-in validation.\n- **DMS replication** (full load, CDC or both) keeps the source working. **DMS Serverless** removes instance sizing but has fewer endpoint types. DMS does not automatically create secondary indexes, foreign keys or user accounts.\n- **DMS Schema Conversion** converts schemas and gives assessment reports; it moves no data.\n- **Babelfish** lets Aurora PostgreSQL accept SQL Server's protocol; data still has to be migrated.\n- **Data validation** compares source and target rows and needs a primary key or unique index.\n- **Planning a fleet:** **DMS Fleet Advisor** closed to new customers in May 2025 and ended on 20 May 2026. AWS recommends **Migration Evaluator**."
+      }
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "saa14-sc-01",
+      "text": "A shop's checkout asks an outside tax service for every order. Now and then that service is down for several minutes. Each checkout then waits for the full timeout, workers pile up, and the struggling service keeps receiving calls."
+    },
+    {
+      "id": "saa14-sc-02",
+      "text": "A travel site books a flight, a hotel, a car and a payment, each handled by a service with its own database. A failed step must undo the earlier ones. For any booking, operators must be able to see how far it has got without piecing that together from four services."
+    },
+    {
+      "id": "saa14-sc-03",
+      "text": "An order service saves each order in its own relational database and then announces it to other systems. When the service crashes between the two actions, an order is saved but never announced."
+    },
+    {
+      "id": "saa14-sc-04",
+      "text": "An insurance comparison site sends each customer's request to many quoting services. It must show the cheapest price once the replies are in, and new insurers join often."
+    },
+    {
+      "id": "saa14-sc-05",
+      "text": "A company runs one large web application that it wants to turn into microservices. The business cannot risk moving everything in one night, and customers must notice no change in how they reach the site during a year of work."
+    },
+    {
+      "id": "saa14-sc-06",
+      "text": "A service on Amazon ECS has a busy period that begins at about the same hour on most weekdays. New tasks take several minutes to become ready. Weeks of load history are available."
+    },
+    {
+      "id": "saa14-sc-07",
+      "text": "An Auto Scaling group uses only a predictive scaling policy in forecast and scale mode. Since it was switched on, the instance count has gone up but has not come back down overnight."
+    },
+    {
+      "id": "saa14-sc-08",
+      "text": "An Aurora cluster's writer instance is at its limit because of a heavy flow of inserts. A manager suggests turning on Aurora Auto Scaling to solve it."
+    },
+    {
+      "id": "saa14-sc-09",
+      "text": "An engineer wants a DynamoDB table's provisioned capacity to follow how busy it is, at no fixed times. A first attempt with a step scaling policy was rejected."
+    },
+    {
+      "id": "saa14-sc-10",
+      "text": "A public REST API has one costly report call that overloads its backend when many anonymous users send it together. The other calls must keep their higher request rates."
+    },
+    {
+      "id": "saa14-sc-11",
+      "text": "A REST API in API Gateway is set to a rate of 100 requests per second with a burst of 200. After a quiet spell, one client sends 500 requests at the same instant."
+    },
+    {
+      "id": "saa14-sc-12",
+      "text": "An HTTP API in API Gateway receives floods from a few IP addresses. The team wants AWS WAF to block each heavy sender, without putting another service in front of the API."
+    },
+    {
+      "id": "saa14-sc-13",
+      "text": "A Lambda function with a low reserved concurrency is invoked asynchronously by S3 event notifications. A bulk upload makes Lambda throttle many of those invocations."
+    },
+    {
+      "id": "saa14-sc-14",
+      "text": "A company has many database servers in its own data centre. Before choosing targets, it wants data about the servers themselves, to assess the move to AWS."
+    },
+    {
+      "id": "saa14-sc-15",
+      "text": "A team is moving a self-managed PostgreSQL database to Aurora PostgreSQL. Stored procedures and functions must come across with the data, using the engine's own tools and with no servers to manage."
+    }
+  ],
+  "questions": [
+    {
+      "id": "saa14-001",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "distributed-design"
+      ],
+      "compares": "saa14-cmp-patterns",
+      "scenarioId": "saa14-sc-01",
+      "prompt": "Which addition would fix this?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Retry with exponential backoff and jitter",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Circuit breaker",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Transactional outbox",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Auto scaling of the checkout workers",
+          "correct": false
+        }
+      ],
+      "explanation": "After failures pass a threshold, a circuit breaker makes calls fail at once, then probes and closes again when the service recovers.\n\"Retry with exponential backoff and jitter\" is wrong: retries spread out repeat calls and help with brief faults, but during a long outage every checkout still calls and waits. It fits short, passing errors.\n\"Transactional outbox\" is wrong: it keeps a database change and the message about it together. It fits when a service must save and publish reliably.\n\"Auto scaling of the checkout workers\" is wrong: more workers would each still wait for the timeout and send the struggling service even more calls. It fits when your own capacity is the limit.",
+      "simpleExplanation": "It stops calling for a while and checks later.\n\"Retry with exponential backoff and jitter\" is wrong: It still keeps calling a service that is down.\n\"Transactional outbox\" is wrong: It is for saving data and sending a message together.\n\"Auto scaling of the checkout workers\" is wrong: More workers would just wait too.",
+      "simplePrompt": "What should the team add so checkout stops waiting on a dead service?",
+      "sources": [
+        "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/circuit-breaker.html",
+        "https://docs.aws.amazon.com/sdkref/latest/guide/feature-retry-behavior.html",
+        "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/transactional-outbox.html",
+        "https://docs.aws.amazon.com/autoscaling/application/userguide/what-is-application-auto-scaling.html"
+      ]
+    },
+    {
+      "id": "saa14-002",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "distributed-design"
+      ],
+      "compares": "saa14-cmp-patterns",
+      "scenarioId": "saa14-sc-02",
+      "prompt": "Which design suits the travel site?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Saga orchestrated by Step Functions",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Saga choreographed with EventBridge events",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Transactional outbox in every service",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Step Functions workflow with retries on each step",
+          "correct": false
+        }
+      ],
+      "explanation": "An orchestrated saga uses a central coordinator, such as Step Functions, that runs each local transaction and calls compensating ones when a step fails.\n\"Saga choreographed with EventBridge events\" is wrong: services react to each other's events with no controller, so no single place holds the order of steps. It suits a few participants.\n\"Transactional outbox in every service\" is wrong: it makes each service's save-and-publish reliable but does not decide what to undo. It can support a saga.\n\"Step Functions workflow with retries on each step\" is wrong: a retry runs the same step again and undoes nothing, so earlier bookings still stand when retries run out. It fits passing errors.",
+      "simpleExplanation": "One coordinator runs the steps and undoes them after a failure.\n\"Saga choreographed with EventBridge events\" is wrong: Nobody is in charge of the order.\n\"Transactional outbox in every service\" is wrong: It does not undo earlier steps.\n\"Step Functions workflow with retries on each step\" is wrong: Trying again does not undo anything.",
+      "simplePrompt": "Which design can undo bookings and let operators follow each one?",
+      "sources": [
+        "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/saga-orchestration.html",
+        "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/saga-choreography.html",
+        "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/transactional-outbox.html",
+        "https://docs.aws.amazon.com/step-functions/latest/dg/concepts-error-handling.html"
+      ]
+    },
+    {
+      "id": "saa14-003",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "distributed-design"
+      ],
+      "compares": "saa14-cmp-patterns",
+      "scenarioId": "saa14-sc-03",
+      "prompt": "What closes this gap?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A saga with compensating transactions",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A transactional outbox read by a separate publisher",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "A publish-subscribe topic that the service calls after saving",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A circuit breaker wrapped around the publishing call",
+          "correct": false
+        }
+      ],
+      "explanation": "With a transactional outbox the order row and the outbox row are written in one transaction, and a separate processor publishes later, so consumers must handle duplicates.\n\"A saga with compensating transactions\" is wrong: a saga keeps several services' databases consistent by undoing steps. Here one service must not lose its own message.\n\"A publish-subscribe topic that the service calls after saving\" is wrong: it decouples sender from receivers, but saving and publishing remain two separate writes. It fits fanning one event out.\n\"A circuit breaker wrapped around the publishing call\" is wrong: it makes calls fail fast when the target keeps failing, and does not keep the unsent message. It fits an unhealthy dependency.",
+      "simpleExplanation": "Save the order and the message together, then send it.\n\"A saga with compensating transactions\" is wrong: It is for undoing steps across services.\n\"A publish-subscribe topic that the service calls after saving\" is wrong: The crash can still happen before sending.\n\"A circuit breaker wrapped around the publishing call\" is wrong: It does not remember the unsent message.",
+      "simplePrompt": "How can the service avoid saving an order without announcing it?",
+      "sources": [
+        "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/transactional-outbox.html",
+        "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/saga-orchestration.html",
+        "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/publish-subscribe.html",
+        "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/circuit-breaker.html"
+      ]
+    },
+    {
+      "id": "saa14-004",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "distributed-design"
+      ],
+      "compares": "saa14-cmp-patterns",
+      "scenarioId": "saa14-sc-04",
+      "prompt": "Which pattern fits this flow?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Publish-subscribe",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "One SQS queue shared by the quoting services",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Scatter-gather",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Circuit breaker",
+          "correct": false
+        }
+      ],
+      "explanation": "Scatter-gather sends related requests to many recipients and aggregates the replies, for example through a topic for sending and a queue for answers; when every reply is needed, the slowest one sets the latency.\n\"Publish-subscribe\" is wrong: it delivers one message to interested receivers and by itself collects nothing back. It fits one-way notifications.\n\"One SQS queue shared by the quoting services\" is wrong: a queue keeps each message until a consumer processes it; it does not hand every request to every quoting service. It fits sharing work among identical workers.\n\"Circuit breaker\" is wrong: it makes calls to an unhealthy dependency fail fast and combines no replies. It fits a service that stays down.",
+      "simpleExplanation": "Ask everyone, then combine the answers.\n\"Publish-subscribe\" is wrong: It sends but does not collect replies.\n\"One SQS queue shared by the quoting services\" is wrong: A shared queue does not give everyone each request.\n\"Circuit breaker\" is wrong: It stops calls; it does not collect answers.",
+      "simplePrompt": "Which pattern asks many services and combines the answers?",
+      "sources": [
+        "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/scatter-gather.html",
+        "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/publish-subscribe.html",
+        "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/sns-or-sqs-or-eventbridge.html",
+        "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/circuit-breaker.html"
+      ]
+    },
+    {
+      "id": "saa14-005",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "distributed-design"
+      ],
+      "compares": "saa14-cmp-patterns",
+      "scenarioId": "saa14-sc-05",
+      "prompt": "How should the team carry out the change?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Route through a proxy and move functions out gradually",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Move one feature at a time, each to a new web address",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Run the whole application in containers behind a load balancer",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Send each request to both the old and a new full copy",
+          "correct": false
+        }
+      ],
+      "explanation": "This is the strangler fig pattern: a proxy such as API Gateway routes each replaced feature to its new service while the rest still goes to the old application.\n\"Move one feature at a time, each to a new web address\" is wrong: customers would have to change how they reach the site. A proxy keeps one entry point while features move.\n\"Run the whole application in containers behind a load balancer\" is wrong: it stays one application, so nothing becomes a microservice. It fits moving an application without redesigning it.\n\"Send each request to both the old and a new full copy\" is wrong: it needs a complete new application first and collects two replies, so nothing is replaced step by step.",
+      "simpleExplanation": "Move features one by one; the proxy picks old or new.\n\"Move one feature at a time, each to a new web address\" is wrong: Customers would see new addresses.\n\"Run the whole application in containers behind a load balancer\" is wrong: It is still one big application.\n\"Send each request to both the old and a new full copy\" is wrong: A full new copy would be needed first.",
+      "simplePrompt": "How can the team replace a big application bit by bit?",
+      "sources": [
+        "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/strangler-fig.html"
+      ]
+    },
+    {
+      "id": "saa14-006",
+      "type": "scenario",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 3,
+      "tags": [
+        "auto-scaling"
+      ],
+      "compares": "saa4-cmp-scaling-policy",
+      "scenarioId": "saa14-sc-06",
+      "prompt": "Choose TWO: the older course or exam answer, and the newer AWS feature for this.",
+      "options": [
+        {
+          "id": "a",
+          "text": "Scheduled scaling actions at the usual busy times",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "A step scaling policy on a CPU utilization alarm",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A predictive scaling policy on the ECS service",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "An AWS Auto Scaling scaling plan with predictive mode",
+          "correct": false
+        }
+      ],
+      "explanation": "Older material answers with scheduled actions, which follow fixed times; since November 2024 Application Auto Scaling also offers predictive scaling for ECS, which forecasts from history, needs at least 24 hours of data and does not scale in by itself. The slides are older than the AWS page.\n\"A step scaling policy on a CPU utilization alarm\" is wrong: it reacts after the alarm is breached, so slow tasks arrive late. It fits sudden, unplanned load.\n\"An AWS Auto Scaling scaling plan with predictive mode\" is wrong: scaling plans offer predictive scaling only for Auto Scaling groups, not ECS tasks.",
+      "simpleExplanation": "Old: set times. New: forecast from history. The slides are older.\n\"A step scaling policy on a CPU utilization alarm\" is wrong: It starts only after load has risen.\n\"An AWS Auto Scaling scaling plan with predictive mode\" is wrong: Plans predict only for groups of servers.",
+      "simplePrompt": "Pick the old course way and the newer way to add tasks before the rush.",
+      "sources": [
+        "https://docs.aws.amazon.com/autoscaling/application/APIReference/API_PutScalingPolicy.html",
+        "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/predictive-auto-scaling.html",
+        "https://docs.aws.amazon.com/autoscaling/plans/userguide/what-is-a-scaling-plan.html",
+        "https://docs.aws.amazon.com/autoscaling/application/userguide/what-is-application-auto-scaling.html"
+      ]
+    },
+    {
+      "id": "saa14-007",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "auto-scaling"
+      ],
+      "compares": "saa4-cmp-scaling-policy",
+      "scenarioId": "saa14-sc-07",
+      "prompt": "Which change would let capacity come down?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A shorter default cooldown for the group",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A dynamic policy that follows the current load",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Forecast-only mode on the existing predictive policy",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A longer history window for the daily forecast",
+          "correct": false
+        }
+      ],
+      "explanation": "Predictive scaling does not scale in to remove capacity, so pair it with a dynamic policy such as target tracking.\n\"A shorter default cooldown for the group\" is wrong: cooldowns pace simple scaling and remove nothing by themselves. AWS advises against relying on them.\n\"Forecast-only mode on the existing predictive policy\" is wrong: it only produces forecasts and changes no capacity. It fits checking a forecast before trusting it.\n\"A longer history window for the daily forecast\" is wrong: predictive scaling does not scale in, however much history it has.",
+      "simpleExplanation": "Forecasting only adds; another policy must remove.\n\"A shorter default cooldown for the group\" is wrong: A waiting time does not remove servers.\n\"Forecast-only mode on the existing predictive policy\" is wrong: It would stop all scaling by the forecast.\n\"A longer history window for the daily forecast\" is wrong: Forecasting never removes servers.",
+      "simplePrompt": "What change would make extra servers go away?",
+      "sources": [
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/predictive-scaling-policy-overview.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-scale-based-on-demand.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-scaling-cooldowns.html"
+      ]
+    },
+    {
+      "id": "saa14-008",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "auto-scaling"
+      ],
+      "compares": "saa4-cmp-scaling-service",
+      "scenarioId": "saa14-sc-08",
+      "prompt": "What can that setting change?",
+      "options": [
+        {
+          "id": "a",
+          "text": "The instance class of the writer",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "The number of writer instances",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "The number of reader instances",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "The instance class of the readers",
+          "correct": false
+        }
+      ],
+      "explanation": "Aurora Auto Scaling changes the number of reader instances only, so a writer limited by inserts gets no relief.\n\"The instance class of the writer\" is wrong: Aurora Auto Scaling does not resize the writer, so the inserts stay on an instance of the same size.\n\"The number of writer instances\" is wrong: it adds no writers; what it adds or removes are replicas that serve reads.\n\"The instance class of the readers\" is wrong: it changes how many readers there are, not their size.",
+      "simpleExplanation": "It only changes how many readers there are.\n\"The instance class of the writer\" is wrong: It does not make the writer bigger.\n\"The number of writer instances\" is wrong: It adds no writers.\n\"The instance class of the readers\" is wrong: It does not change reader size.",
+      "simplePrompt": "What is Aurora Auto Scaling able to change?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Integrating.AutoScaling.html"
+      ]
+    },
+    {
+      "id": "saa14-009",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "auto-scaling"
+      ],
+      "compares": "saa4-cmp-scaling-policy",
+      "scenarioId": "saa14-sc-09",
+      "prompt": "Which policy type should replace it?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Scheduled scaling",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Target tracking",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Predictive scaling",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Simple scaling",
+          "correct": false
+        }
+      ],
+      "explanation": "DynamoDB auto scaling uses Application Auto Scaling, which offers target tracking and scheduled scaling for tables but not step scaling.\n\"Scheduled scaling\" is wrong: it changes capacity at set times, and this load has none. It fits a known daily or weekly pattern.\n\"Predictive scaling\" is wrong: Application Auto Scaling supports predictive scaling only for Amazon ECS.\n\"Simple scaling\" is wrong: it is an EC2 Auto Scaling policy type, not one for DynamoDB, and AWS advises against it.",
+      "simpleExplanation": "Keep use near a target number.\n\"Scheduled scaling\" is wrong: It needs known times.\n\"Predictive scaling\" is wrong: Here it works only for ECS.\n\"Simple scaling\" is wrong: It is for groups of servers.",
+      "simplePrompt": "Which scaling type works for this table?",
+      "sources": [
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/AutoScaling.html",
+        "https://docs.aws.amazon.com/autoscaling/application/userguide/services-that-can-integrate-dynamodb.html",
+        "https://docs.aws.amazon.com/autoscaling/application/APIReference/API_PutScalingPolicy.html",
+        "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-scaling-cooldowns.html"
+      ]
+    },
+    {
+      "id": "saa14-010",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "throttling"
+      ],
+      "compares": "saa14-cmp-limits",
+      "scenarioId": "saa14-sc-10",
+      "prompt": "What should limit the report requests?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A lower throttling limit for the whole account",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A usage plan with an API key for each caller",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A method-level throttle in the stage settings",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "A WAF rate-based rule counting each source address",
+          "correct": false
+        }
+      ],
+      "explanation": "A stage can set a throttle for a single method, which caps that method for all callers together; the limit is a target, not a guaranteed ceiling.\n\"A lower throttling limit for the whole account\" is wrong: the account limit per Region is shared by all the APIs in it, so the other methods would suffer too.\n\"A usage plan with an API key for each caller\" is wrong: plans limit identified clients, and these callers are anonymous. They fit known partners.\n\"A WAF rate-based rule counting each source address\" is wrong: many callers can each stay under a per-address limit while the total overloads the backend. It fits one noisy source.",
+      "simpleExplanation": "Limit just that method.\n\"A lower throttling limit for the whole account\" is wrong: It slows every API.\n\"A usage plan with an API key for each caller\" is wrong: The callers have no keys.\n\"A WAF rate-based rule counting each source address\" is wrong: Many small callers slip through.",
+      "simplePrompt": "How can only the report requests be slowed down?",
+      "sources": [
+        "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-request-throttling.html",
+        "https://docs.aws.amazon.com/apigateway/latest/developerguide/limits.html",
+        "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-api-usage-plans.html",
+        "https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-rate-based-aggregation-options.html"
+      ]
+    },
+    {
+      "id": "saa14-011",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 3,
+      "tags": [
+        "throttling"
+      ],
+      "compares": "saa14-cmp-limits",
+      "scenarioId": "saa14-sc-11",
+      "prompt": "What should the team expect?",
+      "options": [
+        {
+          "id": "a",
+          "text": "About 100 pass and the others get error 429",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "All 500 wait in line and pass at 100 a second",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "About 300 pass and the others get error 429",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "About 200 pass and the others get error 429",
+          "correct": true
+        }
+      ],
+      "explanation": "In the token bucket, burst is the bucket size and rate is the tokens added each second, so roughly 200 requests pass and the excess gets 429 Too Many Requests.\n\"About 100 pass and the others get error 429\" is wrong: 100 is how fast tokens are refilled each second; the bucket holds 200.\n\"All 500 wait in line and pass at 100 a second\" is wrong: excess requests are rejected, not queued. A queue in front of the work would be needed.\n\"About 300 pass and the others get error 429\" is wrong: that adds the rate to the burst, but only the 200 in the bucket are there at that instant; the 100 is what refills each second.",
+      "simpleExplanation": "The bucket holds 200; the rest are refused.\n\"About 100 pass and the others get error 429\" is wrong: The bucket holds more than 100.\n\"All 500 wait in line and pass at 100 a second\" is wrong: There is no waiting line.\n\"About 300 pass and the others get error 429\" is wrong: The rate is not added to the burst.",
+      "simplePrompt": "What happens to 500 requests sent at once?",
+      "sources": [
+        "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-request-throttling.html"
+      ]
+    },
+    {
+      "id": "saa14-012",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "throttling"
+      ],
+      "compares": "saa10-cmp-api-type",
+      "scenarioId": "saa14-sc-12",
+      "prompt": "Which change makes that possible?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Rebuild it as a REST API and attach a web ACL",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Attach a web ACL to the HTTP API stage",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Add a usage plan with limits to the HTTP API",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Lower the route throttling on the HTTP API",
+          "correct": false
+        }
+      ],
+      "explanation": "A web ACL, shown as a protection pack in the new console, can attach to an API Gateway REST API, and a rate-based rule then counts requests by source address.\n\"Attach a web ACL to the HTTP API stage\" is wrong: HTTP APIs are not among the resources a web ACL can attach to.\n\"Add a usage plan with limits to the HTTP API\" is wrong: usage plans work with REST and WebSocket APIs, not HTTP APIs, and they limit keyed clients, not addresses.\n\"Lower the route throttling on the HTTP API\" is wrong: route throttling caps all callers together, so honest users are refused along with the flood.",
+      "simpleExplanation": "WAF works with a REST API.\n\"Attach a web ACL to the HTTP API stage\" is wrong: WAF cannot attach to this API type.\n\"Add a usage plan with limits to the HTTP API\" is wrong: This API type has no usage plans.\n\"Lower the route throttling on the HTTP API\" is wrong: It slows everyone.",
+      "simplePrompt": "What change lets WAF block heavy senders?",
+      "sources": [
+        "https://docs.aws.amazon.com/waf/latest/developerguide/how-aws-waf-works-resources.html",
+        "https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-rate-based-aggregation-options.html",
+        "https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-vs-rest.html",
+        "https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-throttling.html",
+        "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-api-usage-plans.html"
+      ]
+    },
+    {
+      "id": "saa14-013",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "throttling"
+      ],
+      "compares": "saa14-cmp-limits",
+      "scenarioId": "saa14-sc-13",
+      "prompt": "What happens to a throttled event?",
+      "options": [
+        {
+          "id": "a",
+          "text": "The sender gets a throttling error and must resend it",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "It blocks every later event until it succeeds",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Lambda queues it again and retries for up to six hours",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "It is deleted after the third failed attempt",
+          "correct": false
+        }
+      ],
+      "explanation": "For asynchronous invocation Lambda returns a throttled event to its queue and retries for up to 6 hours with backoff.\n\"The sender gets a throttling error and must resend it\" is wrong: that is what a synchronous caller sees.\n\"It blocks every later event until it succeeds\" is wrong: by default, a failing batch blocks its shard with a Kinesis stream source, not with asynchronous events.\n\"It is deleted after the third failed attempt\" is wrong: throttled asynchronous events are retried with a backoff that grows from 1 second to 5 minutes.",
+      "simpleExplanation": "Lambda keeps it and tries again.\n\"The sender gets a throttling error and must resend it\" is wrong: That happens only when the caller waits.\n\"It blocks every later event until it succeeds\" is wrong: That happens with streams.\n\"It is deleted after the third failed attempt\" is wrong: Lambda waits and keeps trying.",
+      "simplePrompt": "What happens to an event that Lambda throttles?",
+      "sources": [
+        "https://docs.aws.amazon.com/lambda/latest/dg/invocation-async-error-handling.html",
+        "https://docs.aws.amazon.com/lambda/latest/dg/invocation-sync.html",
+        "https://docs.aws.amazon.com/lambda/latest/dg/kinesis-on-failure-destination.html",
+        "https://docs.aws.amazon.com/lambda/latest/dg/lambda-concurrency.html"
+      ]
+    },
+    {
+      "id": "saa14-014",
+      "type": "scenario",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "database-migration"
+      ],
+      "compares": "saa13-cmp-database",
+      "scenarioId": "saa14-sc-14",
+      "prompt": "Choose TWO: what the course or exam may still expect, and what AWS recommends today.",
+      "options": [
+        {
+          "id": "a",
+          "text": "DMS Schema Conversion",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "AWS DMS Fleet Advisor",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "AWS DMS data validation",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Migration Evaluator",
+          "correct": true
+        }
+      ],
+      "explanation": "Older material names DMS Fleet Advisor, whose support ended on 20 May 2026; AWS recommends Migration Evaluator instead. The slides are older than the AWS page.\n\"DMS Schema Conversion\" is wrong: it assesses and converts database schemas for a chosen target; it does not collect data about the servers they run on.\n\"AWS DMS data validation\" is wrong: it compares source and target rows during a migration.",
+      "simpleExplanation": "Old: Fleet Advisor, now ended. New: Migration Evaluator. The slides are older.\n\"DMS Schema Conversion\" is wrong: It converts table designs.\n\"AWS DMS data validation\" is wrong: It checks copied rows.",
+      "simplePrompt": "Pick the old course tool and today's recommended tool.",
+      "sources": [
+        "https://docs.aws.amazon.com/dms/latest/userguide/dms_fleet.advisor-end-of-support.html",
+        "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_SchemaConversion.html",
+        "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Validating.html"
+      ]
+    },
+    {
+      "id": "saa14-015",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "database-migration"
+      ],
+      "compares": "saa13-cmp-database",
+      "scenarioId": "saa14-sc-15",
+      "prompt": "Which approach fits best?",
+      "options": [
+        {
+          "id": "a",
+          "text": "DMS Serverless replication",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Homogeneous data migrations",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "DMS Schema Conversion",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Babelfish for Aurora PostgreSQL",
+          "correct": false
+        }
+      ],
+      "explanation": "Homogeneous data migrations in DMS are serverless, use native database tools and carry stored procedures and functions; they have no built-in validation.\n\"DMS Serverless replication\" is wrong: it needs no replication instance, but it is not the copy made with the database's own tools, and DMS replication does not automatically create objects such as secondary indexes and foreign keys.\n\"DMS Schema Conversion\" is wrong: it converts schemas and does not move data. It fits a change of engine.\n\"Babelfish for Aurora PostgreSQL\" is wrong: it lets Aurora PostgreSQL accept SQL Server's protocol and T-SQL; the data still has to be migrated.",
+      "simpleExplanation": "Same engine on both sides: use native tools.\n\"DMS Serverless replication\" is wrong: It mainly moves table data.\n\"DMS Schema Conversion\" is wrong: It does not copy the data.\n\"Babelfish for Aurora PostgreSQL\" is wrong: It is for SQL Server applications.",
+      "simplePrompt": "Which way copies data and code with the database's own tools?",
+      "sources": [
+        "https://docs.aws.amazon.com/dms/latest/userguide/data-migrations.html",
+        "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Serverless.Components.html",
+        "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Serverless.Limitations.html",
+        "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_BestPractices.html",
+        "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_SchemaConversion.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/babelfish.html"
+      ]
+    }
+  ],
+  "decisionCards": [
+    {
+      "id": "saa14-cmp-patterns",
+      "title": "Which distributed design pattern",
+      "chooseWhen": [
+        "Name the problem first: a dead dependency, several databases, a lost message, many replies or a monolith."
+      ],
+      "purpose": "Keeping services working and consistent when they depend on each other.",
+      "options": [
+        {
+          "name": "Circuit breaker",
+          "what": "Fails calls fast after repeated failures, then probes.",
+          "chooseWhen": "A dependency stays down and callers pile up.",
+          "dontChooseWhen": "Errors are brief and a retry fixes them."
+        },
+        {
+          "name": "Orchestrated saga",
+          "what": "A coordinator runs local transactions and compensations.",
+          "chooseWhen": "Several databases, and the flow is managed in one place.",
+          "dontChooseWhen": "Only one database is written."
+        },
+        {
+          "name": "Choreographed saga",
+          "what": "Services react to each other's events.",
+          "chooseWhen": "A few participants and no central controller.",
+          "dontChooseWhen": "Many steps must be followed in one place."
+        },
+        {
+          "name": "Transactional outbox",
+          "what": "Data and message are written in one transaction.",
+          "chooseWhen": "A save and its event must not drift apart.",
+          "dontChooseWhen": "Changes must be undone across services."
+        },
+        {
+          "name": "Scatter-gather",
+          "what": "Sends requests to many and combines replies.",
+          "chooseWhen": "One answer is built from many services.",
+          "dontChooseWhen": "Nothing has to come back."
+        },
+        {
+          "name": "Strangler fig",
+          "what": "Replaces a monolith feature by feature behind a proxy.",
+          "chooseWhen": "A gradual move with no single switchover.",
+          "dontChooseWhen": "There is no existing system to replace."
+        }
+      ]
+    },
+    {
+      "id": "saa14-cmp-limits",
+      "title": "Where to limit request rates",
+      "chooseWhen": [
+        "Ask what is limited: one method, one client, one address or one function."
+      ],
+      "purpose": "Protecting an application from more requests than it can serve.",
+      "options": [
+        {
+          "name": "Stage or method throttle",
+          "what": "A rate and burst for a stage or one method.",
+          "chooseWhen": "One method needs a cap for all callers together.",
+          "dontChooseWhen": "Each client needs a different limit."
+        },
+        {
+          "name": "Usage plan",
+          "what": "Rate and quota per API key on a REST or WebSocket API.",
+          "chooseWhen": "Known clients get their own limits.",
+          "dontChooseWhen": "It must act as a hard block or as sign-in."
+        },
+        {
+          "name": "Account limit per Region",
+          "what": "Shared by all API Gateway APIs in the Region.",
+          "chooseWhen": "One ceiling for all the APIs is enough; ask for a higher rate quota if it is too low.",
+          "dontChooseWhen": "Only one method must be slowed."
+        },
+        {
+          "name": "WAF rate-based rule",
+          "what": "Counts requests, by source address by default.",
+          "chooseWhen": "Single heavy senders must be blocked.",
+          "dontChooseWhen": "An exact count is required."
+        },
+        {
+          "name": "Lambda reserved concurrency",
+          "what": "Caps and guarantees one function's concurrency. Throttled asynchronous events are retried; synchronous callers get 429.",
+          "chooseWhen": "A function or what it calls needs a ceiling.",
+          "dontChooseWhen": "The limit is per client."
+        }
+      ]
+    }
+  ]
+}

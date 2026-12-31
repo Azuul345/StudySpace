@@ -4,8 +4,8 @@
   "verifiedOn": "2026-12-25",
   "status": "verified",
   "summary": {
-    "checked": 989,
-    "passed": 989,
+    "checked": 1007,
+    "passed": 1007,
     "failed": 0,
     "withCaveats": 6
   },
@@ -4213,7 +4213,7 @@
       "kind": "lesson",
       "id": "block-file-transfer",
       "result": "pass",
-      "reason": "Re-checked after fix round 1: matches the cited pages. Snowball date is the product page figure for commercial Regions and reads correctly after 2026-12-31. Chapters added 2026-12-29: written from this topic's verified question explanations; not independently checked.",
+      "reason": "Re-checked after fix round 1: matches the cited pages. Snowball date is the product page figure for commercial Regions and reads correctly after 2026-12-31. Chapters added 2026-12-29: written from this topic's verified question explanations; not independently checked. Snowball Edge sentence reworded and re-checked 2026-12-31 (an AWS shutdown table gives 12 November 2025 instead; the unchanged Snowcone clause was not re-confirmed).",
       "urlChecked": "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volume-types.html"
     },
     {
@@ -6663,7 +6663,7 @@
       "kind": "question",
       "id": "saa13-045",
       "result": "pass",
-      "reason": "Rechecked: GovCloud keeps all three plans; Unified Operations gives all checks.",
+      "reason": "Rechecked: GovCloud keeps all three plans; Unified Operations gives all checks. Support-plan end date reworded and re-checked 2026-12-31.",
       "urlChecked": "https://docs.aws.amazon.com/awssupport/latest/user/support-plans-eos.html"
     },
     {
@@ -6908,7 +6908,7 @@
       "kind": "lesson",
       "id": "dr-migration-cost",
       "result": "pass",
-      "reason": "Rechecked chapters 1, 2, 3, 4, 7 and doc links; the earlier problems are fixed.",
+      "reason": "Rechecked chapters 1, 2, 3, 4, 7 and doc links; the earlier problems are fixed. Support-plan end date reworded and re-checked 2026-12-31.",
       "urlChecked": "https://docs.aws.amazon.com/awssupport/latest/user/support-plans-eos.html"
     },
     {
@@ -6938,6 +6938,132 @@
       "result": "pass",
       "reason": "Tool roles match current AWS pages.",
       "urlChecked": "https://docs.aws.amazon.com/cost-management/latest/userguide/ce-what-is.html"
+    },
+    {
+      "kind": "question",
+      "id": "saa14-001",
+      "result": "pass",
+      "reason": "Circuit breaker fails calls while open and probes to close; retry with backoff suits transient faults. Re-checked after edits.",
+      "urlChecked": "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/circuit-breaker.html"
+    },
+    {
+      "kind": "question",
+      "id": "saa14-002",
+      "result": "pass",
+      "reason": "Orchestrated saga uses a central coordinator, with Step Functions as the example, and compensating transactions. Re-checked after edits.",
+      "urlChecked": "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/saga-orchestration.html"
+    },
+    {
+      "kind": "question",
+      "id": "saa14-003",
+      "result": "pass",
+      "reason": "Outbox row is written in the same transaction, published separately, duplicates possible.",
+      "urlChecked": "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/transactional-outbox.html"
+    },
+    {
+      "kind": "question",
+      "id": "saa14-004",
+      "result": "pass",
+      "reason": "Scatter-gather sends to many and aggregates; SNS plus SQS is one variant. Re-checked after edits.",
+      "urlChecked": "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/scatter-gather.html"
+    },
+    {
+      "kind": "question",
+      "id": "saa14-005",
+      "result": "pass",
+      "reason": "Strangler fig replaces incrementally behind a proxy, API Gateway being the example. Re-checked after edits.",
+      "urlChecked": "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/strangler-fig.html"
+    },
+    {
+      "kind": "question",
+      "id": "saa14-006",
+      "result": "pass",
+      "reason": "ECS predictive scaling (announced 21 November 2024) is current, needs 24 hours of data and does not scale in. Scheduled scaling still exists. Re-checked after edits.",
+      "urlChecked": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/predictive-auto-scaling.html"
+    },
+    {
+      "kind": "question",
+      "id": "saa14-007",
+      "result": "pass",
+      "reason": "Predictive scaling does not scale in; a dynamic policy such as target tracking is needed. Re-checked after edits.",
+      "urlChecked": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/predictive-scaling-policy-overview.html"
+    },
+    {
+      "kind": "question",
+      "id": "saa14-008",
+      "result": "pass",
+      "reason": "Aurora Auto Scaling adds and removes replicas only and does not apply to writer load. Re-checked after edits.",
+      "urlChecked": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Integrating.AutoScaling.html"
+    },
+    {
+      "kind": "question",
+      "id": "saa14-009",
+      "result": "pass",
+      "reason": "DynamoDB supports target tracking and scheduled; step is listed as not supported; predictive is ECS only.",
+      "urlChecked": "https://docs.aws.amazon.com/autoscaling/application/APIReference/API_PutScalingPolicy.html"
+    },
+    {
+      "kind": "question",
+      "id": "saa14-010",
+      "result": "pass",
+      "reason": "Method-level throttling exists, limits are targets, account limit is shared, usage plans need API keys.",
+      "urlChecked": "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-request-throttling.html"
+    },
+    {
+      "kind": "question",
+      "id": "saa14-011",
+      "result": "pass",
+      "reason": "Burst is bucket capacity, rate is the refill, excess gets 429; WAF block default is 403. Re-checked after edits.",
+      "urlChecked": "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-request-throttling.html"
+    },
+    {
+      "kind": "question",
+      "id": "saa14-012",
+      "result": "pass",
+      "reason": "Web ACLs attach to API Gateway REST APIs and not HTTP APIs; HTTP APIs have no usage plans. Caveat wording applied.",
+      "urlChecked": "https://docs.aws.amazon.com/waf/latest/developerguide/how-aws-waf-works-resources.html"
+    },
+    {
+      "kind": "question",
+      "id": "saa14-013",
+      "result": "pass",
+      "reason": "Throttled asynchronous events return to the queue and are retried for up to 6 hours. Caveat wording applied and re-checked.",
+      "urlChecked": "https://docs.aws.amazon.com/lambda/latest/dg/invocation-async-error-handling.html"
+    },
+    {
+      "kind": "question",
+      "id": "saa14-014",
+      "result": "pass",
+      "reason": "Fleet Advisor support ended 20 May 2026 and that page recommends Migration Evaluator. Caveat wording applied and re-checked.",
+      "urlChecked": "https://docs.aws.amazon.com/dms/latest/userguide/dms_fleet.advisor-end-of-support.html"
+    },
+    {
+      "kind": "question",
+      "id": "saa14-015",
+      "result": "pass",
+      "reason": "Homogeneous data migrations are serverless, use native tools, carry functions and procedures and have no built-in validation. Re-checked after edits.",
+      "urlChecked": "https://docs.aws.amazon.com/dms/latest/userguide/data-migrations.html"
+    },
+    {
+      "kind": "lesson",
+      "id": "final-mix",
+      "result": "pass",
+      "reason": "Chapters, key points and doc links agree with current AWS pages. Caveat wording applied and re-checked.",
+      "urlChecked": "https://docs.aws.amazon.com/autoscaling/application/APIReference/API_PutScalingPolicy.html"
+    },
+    {
+      "kind": "decisionCard",
+      "id": "saa14-cmp-patterns",
+      "result": "pass",
+      "reason": "Options match the current prescriptive guidance pages.",
+      "urlChecked": "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/saga-choreography.html"
+    },
+    {
+      "kind": "decisionCard",
+      "id": "saa14-cmp-limits",
+      "result": "pass",
+      "reason": "Options match current pages: usage plans are best effort and not for authentication, WAF counts are approximate, reserved concurrency caps and guarantees. Re-checked after edits.",
+      "urlChecked": "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-api-usage-plans.html"
     }
   ]
 }
