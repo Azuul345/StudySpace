@@ -1,0 +1,2276 @@
+{
+  "schemaVersion": 1,
+  "topicId": "dr-migration-cost",
+  "domainId": "resilient",
+  "name": "Disaster recovery, migration and cost",
+  "lesson": {
+    "summary": "Decide how long you may be down (RTO) and how much data you may lose (RPO), then pay for just enough standby to meet both. Copy data for Region loss and keep history for bad writes. Migrate servers with AWS Transform MGN, protect them with AWS Elastic Disaster Recovery, replace servers instead of editing them, and watch the bill with the right cost tool.",
+    "simpleSummary": "First say how fast you must be back and how much work you can lose. That picks how much to keep ready elsewhere. Copies follow mistakes, so also keep older versions. Then learn which tool moves servers, which moves databases and which watches money.",
+    "mnemonic": "Restore, Pilot, Warm, Active: each step keeps more running, so it costs more and recovers sooner.",
+    "keyPoints": [
+      "RTO is time you may be down; RPO is data you may lose. They pick the strategy and its cost.",
+      "Pilot light cannot serve until you start something. Warm standby can serve at once, at reduced capacity.",
+      "Fail over with data plane actions such as health checks, not by editing settings during an outage.",
+      "Prepare the recovery Region: copy AMIs, raise quotas, replicate secrets, request certificates, plan keys.",
+      "Replication copies mistakes. Keep point-in-time recovery or backups, and test restores.",
+      "AWS Transform MGN moves servers for good; Elastic Disaster Recovery protects them and fails back.",
+      "Low-downtime database moves keep the target following the source until a short cutover.",
+      "Immutable infrastructure replaces servers from new images instead of changing them.",
+      "Budgets acts on limits, Cost Anomaly Detection spots odd spend, Data Exports delivers line items.",
+      "Closed to new customers: Application Discovery Service, Migration Hub, App2Container, ARC readiness check."
+    ],
+    "docLinks": [
+      "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel13-bp02.html",
+      "https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options-in-the-cloud.html",
+      "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel01-bp02.html",
+      "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database.html",
+      "https://docs.aws.amazon.com/aws-backup/latest/devguide/restore-testing.html",
+      "https://docs.aws.amazon.com/drs/latest/userguide/what-is-drs.html",
+      "https://aws.amazon.com/application-migration-service/when-to-choose-aws-mgn/",
+      "https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-managing-costs.html",
+      "https://docs.aws.amazon.com/cost-management/latest/userguide/manage-ad.html",
+      "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel08-bp04.html"
+    ],
+    "diagrams": [
+      "saa-dr-strategies",
+      "saa-server-move-choice",
+      "clf-cost-tools"
+    ],
+    "sections": [
+      {
+        "title": "1. How much downtime and data loss: the four strategies",
+        "areas": [
+          "Recovery strategies"
+        ],
+        "diagram": "saa-dr-strategies",
+        "body": "**RTO** is the longest you may be down. **RPO** is the longest gap back to your last recovery point, so it measures lost data. \"Down 6 hours at most, lose 30 minutes at most\" means RTO 6 hours, RPO 30 minutes.\n\nFrom cheapest and slowest to dearest and fastest:\n- **Backup and restore**: only backups wait in the recovery Region. Infrastructure and code are deployed when disaster strikes. RPO hours, RTO up to 24 hours.\n- **Pilot light**: data stores stay live and replicating, but compute is off or not deployed. RPO minutes, RTO tens of minutes. It cannot answer a single request until something is started.\n- **Warm standby**: a small but complete copy is running. It can take traffic at once at reduced capacity, then scales up. RPO seconds, RTO minutes.\n- **Multi-site active/active**: every Region serves users all the time. RPO near zero and RTO potentially zero, at the highest cost and complexity.\n\n**Hot standby** is a warm standby scaled all the way up: full capacity, yet users go to one Region only. Choose it when the second Region must take the full load without launching anything.\n\nTo decide, ask in this order: must it serve immediately (then neither backup and restore nor pilot light)? May application servers run before the disaster (if not, then not warm standby)? Must both Regions serve users (only then active/active)? Then take the cheapest one that still meets RTO and RPO."
+      },
+      {
+        "title": "2. Failover, readiness and rehearsal",
+        "areas": [
+          "Failover and readiness"
+        ],
+        "body": "A **control plane** creates and changes resources; a **data plane** serves running traffic. In a large outage the control plane is more likely to be impaired, so shift traffic with data plane actions. Route 53 health-check failover is one: the records already exist. Editing records or weights is a control plane change (the Route 53 control plane is in us-east-1). Turning **Global Accelerator** traffic dials is too. Global Accelerator keeps the same static IP addresses and moves **new** connections to healthy Regions; open ones stay until they idle out, and no DNS cache has to expire.\n\n**Application Recovery Controller (ARC)**, called Route 53 Application Recovery Controller in older material:\n- routing control: manual on/off switches for Regions, served by a data plane in five Regions\n- Region switch: ordered, multi-account, multi-Region failover plans, started by hand or by alarm\n- zonal shift and autoshift: move traffic away from one Availability Zone only\n- readiness check: closed to new customers since 30 April 2026\n\n**Aurora Global Database** (up to 10 secondary Regions; older material says 5; lag typically under a second): use **switchover** for planned moves with no data loss, **managed failover** for an outage (RPO seconds, minutes to finish, old primary re-added). Manual detach and promote is the fallback: unreplicated writes can be lost, both sides may take writes, and you repoint the app. A promoted cross-Region **RDS read replica** becomes standalone; you redirect traffic yourself and recent data can be lost. A Multi-AZ failover stays inside one Region.\n\n**Prepare the recovery Region early:**\n- AMIs are Regional: copy them\n- quotas are generally per Region: raise them before, since increases may take time. Service Quotas can alarm on supported ones\n- capacity is reserved by On-Demand Capacity Reservations (or zonal Reserved Instances), not by Savings Plans\n- request or import ACM certificates there; replicate secrets; create multi-Region KMS keys (a single-Region key cannot be converted)\n\nExample: a shop fails over and its new servers will not start. The image was never copied, or the quota there was still the small one. Both had to be done in advance; asking during the event is too slow.\n\n**Prove it.** Game days repeat regularly with real teams and procedures. **Fault Injection Service** (formerly Fault Injection Simulator) runs experiments on real resources with stop conditions. **Resilience Hub** assesses a workload against your RTO and RPO and recommends fixes. The Well-Architected Tool is a self-review; Trusted Advisor checks best practices and only some quotas. **AWS Backup restore testing** tries restores on a schedule and then deletes what it restored; a finished backup job is not proof that a backup can be restored."
+      },
+      {
+        "title": "3. Copying data and keeping history",
+        "areas": [
+          "Backups and data copies"
+        ],
+        "body": "**Replication is not backup.** It carries bad writes, and usually deletions, to the other Region, even with active/active and even with strong consistency. To return to an earlier moment you need **point-in-time recovery** or backups. Example: a price import writes wrong values; the copy in the other Region is soon just as wrong, so you restore from a point before the import.\n\n**S3 replication** needs versioning on both buckets.\n- Live rules skip objects that already existed: use **S3 Batch Replication** for those.\n- **Replication Time Control** targets 99.9% of objects within 15 minutes, with an SLA.\n- Deleting a specific object version is **not** replicated.\n\n**AWS Backup** schedules copies, including to other Regions and accounts.\n- **Restore testing** restores recovery points on a schedule, then deletes what it made. A finished backup job or a locked vault does not prove a restore works.\n- **Vault Lock governance mode** can be removed by privileged IAM users.\n- A **logically air-gapped vault** is always compliance-locked, keeps data at least 7 days and can be shared with a recovery account.\n\n**Databases:** DynamoDB global tables replicate asynchronously by default; an added strong consistency option gives RPO zero across three Regions. RDS can replicate automated backups to another Region without running a replica there. DynamoDB point-in-time recovery reaches back at most 35 days and restores into a **new table**, never over the old one, so you must move the application or the data across."
+      },
+      {
+        "title": "4. Moving and protecting servers and applications",
+        "areas": [
+          "Moving servers and applications"
+        ],
+        "diagram": "saa-server-move-choice",
+        "body": "Pick by purpose:\n- **AWS Transform MGN** (formerly Application Migration Service): moves running servers for good. Block replication, test instances, then cutover. No failback.\n- **AWS Elastic Disaster Recovery**: same block replication, but for staying protected. Data waits in a low-cost staging area; full instances launch only for drills or recovery, even from an earlier point in time. **Drills do not disturb the source.** Failback is supported; redirecting users is your job.\n- **VM Import/Export**: turns a virtual machine image into an AMI once. No ongoing replication.\n- **AWS Backup**: point-in-time copies to restore from.\n\nNew MGN migrations install an agent on each server: agentless vCenter replication is closed to new deployments. The Application Discovery collector only gathers configuration and usage data; it copies no disks.\n\nExample: a payroll server must move to AWS over a weekend. MGN fits: replicate, launch a test copy, cut over. Elastic Disaster Recovery uses the same replication but is meant for staying protected, and an image import would miss everything written after the image was taken.\n\n**Older names on the exam:** CloudEndure Disaster Recovery was replaced by Elastic Disaster Recovery, and CloudEndure Migration by MGN; Server Migration Service ended in 2023.\n\n**Keeping VMware:** older material says VMware Cloud on AWS. AWS no longer resells it (it continues through Broadcom). AWS's own service is **Amazon Elastic VMware Service**, running VMware Cloud Foundation in your VPC. Outposts puts hardware on your site, so it does not empty a data centre.\n\n**Planning:** Application Discovery Service and Migration Hub are closed to new customers; new customers use **AWS Transform**, which discovers, plans waves and containerizes to ECS or EKS. App2Container is closed to new customers too. For bulk data, do not pick Snowball Edge: it closed to new customers in November 2025, with support in commercial Regions ending on 31 December 2026. Use DataSync, or Data Transfer Terminal if you have Enterprise Support.\n\nAn application that must stay exactly as it is points to rehost or relocate; refactoring changes it."
+      },
+      {
+        "title": "5. Moving databases with little downtime",
+        "areas": [
+          "Moving databases"
+        ],
+        "body": "The idea behind every low-downtime move: the target **keeps following** the source, and writes stop only for the final catch-up.\n\n- **RDS for MySQL or PostgreSQL to Aurora**: create an Aurora read replica, stop writes, wait for zero lag, promote, repoint. A snapshot restore is simpler but writes must stay stopped for snapshot and restore.\n- **MySQL outside RDS to Aurora MySQL**: restore a Percona XtraBackup from S3 into a new cluster, then use binlog replication to catch up before cutover. It is not an RDS snapshot, and without the binlog step newer changes are missing.\n- **AWS DMS**: one task copies the existing rows and goes on applying newer ones (full load plus CDC), so the outage is only the final stop, catch-up and reconnect. A full load alone misses whatever changes afterwards.\n\n**DMS Schema Conversion** converts schema and code when the engine changes. It moves no data.\n\nExample: a library moves its loans database on a busy week. Copying a snapshot would mean refusing loans while it copies and restores. A target that follows the source lets staff keep working and pause only at the switch."
+      },
+      {
+        "title": "6. Change by replacing, and operate at scale",
+        "areas": [
+          "Changes and operations"
+        ],
+        "body": "**Immutable infrastructure** never modifies running resources: build a new image or stack and switch over with canary or blue/green. Patching live servers, or logging in with Session Manager to edit files, is mutable.\n\n- **EC2 Image Builder**: pipelines that build, test, patch and distribute AMIs. Patch Manager patches running nodes; Run Command runs one-off commands.\n- **Change set**: preview of what an update would change or replace.\n- **Drift detection**: finds manual changes to supported resources and explicitly set properties.\n- **StackSets**: one stack created and updated across many accounts and Regions.\n- **Service role**: CloudFormation acts with that role's permissions.\n\nExample: a web server needs a security fix. The immutable way is to build a fixed image, start new servers from it and move traffic over; if it misbehaves, the old ones are still unchanged. Patching in place leaves no such untouched copy.\n\n**API Gateway** throttles requests and returns 429. Usage plans give per-key throttles and quotas on a best-effort basis; **API keys are not authentication**."
+      },
+      {
+        "title": "7. Cost tools and cost design",
+        "areas": [
+          "Cost control"
+        ],
+        "diagram": "clf-cost-tools",
+        "body": "- **AWS Budgets**: thresholds you choose on cost or usage. A budget **action** can apply a policy or stop targeted EC2 or RDS instances. An action stops instances only in the budget's own account, so set it up in each account.\n- **Cost Anomaly Detection**: machine learning finds odd spend with a root cause; up to 24 hours behind; no threshold per service needed.\n- **Cost Explorer**: analyses past spend and forecasts. **Pricing Calculator**: prices a design before you build it.\n- **Data Exports with CUR 2.0**: detailed line items to S3. Older material says Cost and Usage Report; the legacy report still exists.\n- **Compute Optimizer**: rightsizing advice.\n- **Instance Scheduler on AWS**: a solution that stops and starts EC2 and RDS on tag-based schedules, good for non-production.\n\nExample: \"tell us if spend goes strange\" is anomaly detection, because nobody has to guess a spending limit for each service; \"stop the sandbox at 200 dollars\" is a budget action, because an alert alone stops nothing.\n\n**Cost allocation tags** must be activated in the management (or standalone) account before reports show them; the reports can then take up to a day to do so. Backfill applies activation status to up to 12 earlier months; it does not add tags to past usage.\n\n**Transfer charges:** data in from the internet is free; traffic between Availability Zones is charged both ways (some services exempt); between Regions it is charged at the source. S3 and DynamoDB gateway endpoints cost nothing extra.\n\n**Trusted Advisor:** Basic support gets service limit checks and a few security and fault tolerance checks. All checks need Business Support+, Enterprise or Unified Operations (older material says Business or Enterprise). Developer, Business and Enterprise On-Ramp end on 1 January 2027; AWS GovCloud (US) keeps all three."
+      }
+    ]
+  },
+  "story": "Chapter 22: PhotoNest plans for a bad day, moves house and reads the bill.\n\nMaya asks what happens if the whole Region goes. The team writes down two numbers for each part of PhotoNest: how long it may be down and how much it may lose. The gallery gets a small running copy in a second Region. The internal reports get backups only. Tomas copies the server images there, raises the limits and runs a rehearsal that turns up a missing certificate.\n\nThen an old office system must leave a cupboard before the lease ends. Its server is copied block by block, tested in AWS and switched over one evening. Nobody rewrites it.\n\nA month later the bill jumps. An anomaly alert names the service: test machines left running all weekend. The team tags them, activates the tag for billing, and puts them on a timetable.",
+  "triggerWords": [
+    "move servers for good, block replication = AWS Transform MGN",
+    "drills and failback for servers = Elastic Disaster Recovery",
+    "planned Aurora Region move, no loss = switchover",
+    "Aurora during a Region outage = managed failover",
+    "fixed IPs in front of two Regions = Global Accelerator",
+    "stop instances when money runs over = budget action",
+    "tested AMIs from a pipeline = EC2 Image Builder",
+    "billing line items into S3 = Data Exports",
+    "manual edits to stack resources = drift detection",
+    "same stack, many accounts = StackSets",
+    "old objects in a replicated bucket = Batch Replication",
+    "unchangeable vault, shared for recovery = air-gapped vault",
+    "ordered multi-account failover = Region switch"
+  ],
+  "decisionCards": [
+    {
+      "id": "saa13-cmp-strategy",
+      "title": "Which recovery strategy",
+      "chooseWhen": [
+        "You have a downtime limit, a data loss limit and a budget."
+      ],
+      "purpose": "Pick the cheapest design that still meets RTO and RPO.",
+      "options": [
+        {
+          "name": "Backup and restore",
+          "what": "Only backups wait in the other Region.",
+          "chooseWhen": "Hours of loss and up to a day of downtime are acceptable.",
+          "dontChooseWhen": "You need recovery in minutes."
+        },
+        {
+          "name": "Pilot light",
+          "what": "Data is live; compute is off.",
+          "chooseWhen": "Tens of minutes are fine and servers must not run beforehand.",
+          "dontChooseWhen": "The other Region must answer at once."
+        },
+        {
+          "name": "Warm standby",
+          "what": "A small working copy runs.",
+          "chooseWhen": "It must serve straight away, at reduced capacity at first.",
+          "dontChooseWhen": "Full load must be ready without scaling."
+        },
+        {
+          "name": "Hot standby or active/active",
+          "what": "Full capacity in both places.",
+          "chooseWhen": "Nothing may need launching, or both Regions serve users.",
+          "dontChooseWhen": "The budget is tight."
+        }
+      ]
+    },
+    {
+      "id": "saa13-cmp-failover",
+      "title": "How to move traffic in a failure",
+      "chooseWhen": [
+        "A Region or zone is unhealthy and users or data must move."
+      ],
+      "purpose": "Choose a switch that still works when things are broken.",
+      "options": [
+        {
+          "name": "Route 53 health-check failover",
+          "what": "DNS answers change automatically.",
+          "chooseWhen": "Failover should happen by itself.",
+          "dontChooseWhen": "Clients must not depend on DNS caches."
+        },
+        {
+          "name": "Global Accelerator",
+          "what": "Static IPs with health-checked Regions.",
+          "chooseWhen": "Clients need fixed addresses.",
+          "dontChooseWhen": "Open connections must move at once."
+        },
+        {
+          "name": "ARC routing control",
+          "what": "Manual on/off switches.",
+          "chooseWhen": "A person decides when to fail over.",
+          "dontChooseWhen": "Only one Availability Zone is affected."
+        },
+        {
+          "name": "ARC Region switch",
+          "what": "Orchestrated failover plans.",
+          "chooseWhen": "Many ordered steps across accounts.",
+          "dontChooseWhen": "A single DNS switch is enough."
+        }
+      ]
+    },
+    {
+      "id": "saa13-cmp-copies",
+      "title": "Replication or backup",
+      "chooseWhen": [
+        "Data must survive loss, mistakes or attack."
+      ],
+      "purpose": "Match the protection to the threat.",
+      "options": [
+        {
+          "name": "Cross-Region replication",
+          "what": "A near-current second copy.",
+          "chooseWhen": "You must survive losing a Region.",
+          "dontChooseWhen": "You need to undo a bad write."
+        },
+        {
+          "name": "Point-in-time recovery or backups",
+          "what": "History you can return to.",
+          "chooseWhen": "Data was deleted or corrupted.",
+          "dontChooseWhen": "You need the other Region serving at once."
+        },
+        {
+          "name": "Locked backup vault",
+          "what": "In compliance mode, backups cannot be removed early.",
+          "chooseWhen": "An attacker may control an account.",
+          "dontChooseWhen": "You only need a quick copy."
+        }
+      ]
+    },
+    {
+      "id": "saa13-cmp-servers",
+      "title": "Moving or protecting servers",
+      "chooseWhen": [
+        "Servers or images must get into AWS."
+      ],
+      "purpose": "Separate one-time moves from standing protection.",
+      "options": [
+        {
+          "name": "AWS Transform MGN",
+          "what": "Replicates, tests, cuts over.",
+          "chooseWhen": "Servers move to AWS for good.",
+          "dontChooseWhen": "You need to fail back."
+        },
+        {
+          "name": "AWS Elastic Disaster Recovery",
+          "what": "Ongoing replication, drills, failback.",
+          "chooseWhen": "Servers stay where they are but need a recovery site.",
+          "dontChooseWhen": "You are migrating once."
+        },
+        {
+          "name": "VM Import/Export",
+          "what": "Converts images to AMIs.",
+          "chooseWhen": "You hold an image file.",
+          "dontChooseWhen": "The server keeps changing until cutover."
+        },
+        {
+          "name": "Elastic VMware Service",
+          "what": "VMware Cloud Foundation in your VPC.",
+          "chooseWhen": "Operators keep VMware tools.",
+          "dontChooseWhen": "You want plain EC2 instances."
+        }
+      ]
+    },
+    {
+      "id": "saa13-cmp-database",
+      "title": "How to move a database with little downtime",
+      "chooseWhen": [
+        "The application may pause writes only briefly."
+      ],
+      "purpose": "Keep the target following the source until cutover.",
+      "options": [
+        {
+          "name": "Aurora read replica",
+          "what": "Follows an RDS MySQL or PostgreSQL source.",
+          "chooseWhen": "The source is on RDS and Aurora is the target.",
+          "dontChooseWhen": "The source is outside RDS."
+        },
+        {
+          "name": "XtraBackup plus binlog",
+          "what": "Restore from S3, then catch up.",
+          "chooseWhen": "Your own MySQL moves to Aurora MySQL.",
+          "dontChooseWhen": "The source is not MySQL."
+        },
+        {
+          "name": "AWS DMS full load plus CDC",
+          "what": "Copies, then applies changes.",
+          "chooseWhen": "Source and target differ or live outside AWS on one side.",
+          "dontChooseWhen": "A native route, such as an Aurora read replica, already fits."
+        },
+        {
+          "name": "Snapshot restore",
+          "what": "Copy at one moment.",
+          "chooseWhen": "Writes can stop for the whole copy.",
+          "dontChooseWhen": "Downtime must be tiny."
+        }
+      ]
+    },
+    {
+      "id": "saa13-cmp-cost",
+      "title": "Which cost tool",
+      "chooseWhen": [
+        "You want to limit, explain, detail or reduce spending."
+      ],
+      "purpose": "Match the question about money to the tool.",
+      "options": [
+        {
+          "name": "AWS Budgets",
+          "what": "Thresholds, alerts and actions.",
+          "chooseWhen": "You know the limit you want.",
+          "dontChooseWhen": "You cannot say what normal is."
+        },
+        {
+          "name": "Cost Anomaly Detection",
+          "what": "Learned alerts on odd spend.",
+          "chooseWhen": "Spikes should be caught without setting a limit per service.",
+          "dontChooseWhen": "Spend must be stopped at a limit."
+        },
+        {
+          "name": "Data Exports",
+          "what": "Detailed billing data in S3.",
+          "chooseWhen": "You analyse line items yourself.",
+          "dontChooseWhen": "You only need a chart."
+        },
+        {
+          "name": "Instance Scheduler",
+          "what": "Timetabled stop and start.",
+          "chooseWhen": "Non-production idles on a known schedule.",
+          "dontChooseWhen": "Load is constant day and night."
+        }
+      ]
+    }
+  ],
+  "tryIt": {
+    "title": "Look around recovery and cost tools",
+    "minutes": 10,
+    "steps": [
+      "Optional, and look only: create, change and delete nothing. Use an account you control with rights to view these pages.",
+      "In the AWS Backup console, look at any backup plans and vaults. Note whether a plan copies to another Region.",
+      "In Service Quotas, open Amazon EC2 and compare one quota in two Regions.",
+      "In Route 53, open health checks if any exist and note what each one watches.",
+      "In Billing, open Cost Explorer only if it is already enabled, and group last month by service. Then look at the Budgets and cost allocation tags pages."
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "saa13-sc-01",
+      "text": "An online bookshop runs in one Region. After a Region loss it must be trading again within about 30 minutes, having lost no more than a few minutes of orders. Management will pay to keep data current in a second Region, but no application servers may run there in normal times."
+    },
+    {
+      "id": "saa13-sc-02",
+      "text": "A ticketing company's booking API must answer requests from a second Region as soon as traffic is sent there, although slower service is acceptable for the first few minutes. The company will not pay for a second full-size copy."
+    },
+    {
+      "id": "saa13-sc-03",
+      "text": "A game publisher serves players from two Regions at the same moment, and both accept writes to the same player records. Losing either Region must cause almost no interruption."
+    },
+    {
+      "id": "saa13-sc-04",
+      "text": "A museum's catalogue system can be down for most of a day and can lose several hours of edits. The museum wants the lowest possible standing cost for protection against losing its Region."
+    },
+    {
+      "id": "saa13-sc-05",
+      "text": "After a ransomware incident at a rival, an insurer wants backups that stay unchangeable even if its production account is taken over. A separate recovery account must be able to restore straight from the vault once given access to it."
+    },
+    {
+      "id": "saa13-sc-06",
+      "text": "A manufacturer will keep running its physical and virtual servers in its own plant. It wants AWS as the place to start them if the plant is lost, with little standing cost, and to move back once the plant is repaired."
+    },
+    {
+      "id": "saa13-sc-07",
+      "text": "A retailer must empty a data centre full of virtual machines. Its operators want to keep their current virtualization platform and its tools, and the applications must not change."
+    },
+    {
+      "id": "saa13-sc-08",
+      "text": "A booking company runs Amazon RDS for MySQL and is moving it to Amazon Aurora MySQL. The application may stop writing for only a very short moment."
+    },
+    {
+      "id": "saa13-sc-09",
+      "text": "A school group runs its own MySQL server outside AWS. It already takes Percona XtraBackup files and wants Amazon Aurora MySQL, with only a brief pause at the switch."
+    },
+    {
+      "id": "saa13-sc-10",
+      "text": "A company gives each development team its own account. Finance has set a monthly ceiling per team, and going past it must stop that team's test instances without anyone having to act."
+    },
+    {
+      "id": "saa13-sc-11",
+      "text": "A design agency's development and test servers and databases are used only on weekdays in office hours, across several accounts and Regions. Each machine is already tagged with its environment."
+    }
+  ],
+  "questions": [
+    {
+      "id": "saa13-001",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Recovery strategies"
+      ],
+      "compares": "saa13-cmp-strategy",
+      "scenarioId": "saa13-sc-01",
+      "prompt": "Which recovery strategy fits these limits?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Pilot light",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Backup and restore",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Multi-site active/active",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Warm standby",
+          "correct": false
+        }
+      ],
+      "explanation": "Pilot light keeps the data stores live and replicating while compute stays off or undeployed, which gives recovery points of minutes and recovery times of tens of minutes.\n\"Backup and restore\" is wrong: only backups wait in the second Region, so recovery points are hours and rebuilding can take up to a day.\n\"Multi-site active/active\" is wrong: users would be served from both Regions all the time, at the highest cost.\n\"Warm standby\" is wrong: it keeps a working, scaled-down copy running, which breaks the rule about servers; it fits when the second Region must answer at once.",
+      "simpleExplanation": "Data stays ready, servers stay off until needed.\n\"Backup and restore\" is wrong: Too slow and loses too much.\n\"Multi-site active/active\" is wrong: It runs everything twice.\n\"Warm standby\" is wrong: It keeps servers running.",
+      "simplePrompt": "Which recovery plan fits these limits?",
+      "sources": [
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel13-bp02.html",
+        "https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options-in-the-cloud.html"
+      ]
+    },
+    {
+      "id": "saa13-002",
+      "type": "scenario",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Failover and readiness"
+      ],
+      "compares": "saa13-cmp-strategy",
+      "scenarioId": "saa13-sc-01",
+      "prompt": "Choose TWO preparations in the second Region that keep servers from failing to launch on the day.",
+      "options": [
+        {
+          "id": "a",
+          "text": "Buy a Savings Plan sized for the recovery fleet",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Copy the server AMIs across beforehand",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Point launch templates there at the source AMI IDs",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Raise the account's limits in that Region",
+          "correct": true
+        }
+      ],
+      "explanation": "AMIs are Regional, so they must be copied ahead of time, and service quotas are generally per Region, so increases must be requested there before they are needed.\n\"Buy a Savings Plan sized for the recovery fleet\" is wrong: a Savings Plan is a discount and reserves no capacity; an On-Demand Capacity Reservation is one way to reserve it.\n\"Point launch templates there at the source AMI IDs\" is wrong: AMIs are Regional, so an image in the first Region cannot launch instances in the second until it is copied there.",
+      "simpleExplanation": "The server images and the limits must already be there.\n\"Buy a Savings Plan sized for the recovery fleet\" is wrong: A discount holds no servers.\n\"Point launch templates there at the source AMI IDs\" is wrong: Images do not cross Regions by themselves.",
+      "simplePrompt": "Choose TWO things to set up in the second Region so servers can start there.",
+      "sources": [
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel01-bp02.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-capacity-reservations.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/CopyingAMIs.html"
+      ]
+    },
+    {
+      "id": "saa13-003",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Recovery strategies"
+      ],
+      "compares": "saa13-cmp-strategy",
+      "scenarioId": "saa13-sc-02",
+      "prompt": "Which strategy should the company choose?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Hot standby",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Warm standby",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Backup and restore",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Pilot light",
+          "correct": false
+        }
+      ],
+      "explanation": "Warm standby runs a small but complete copy, so it can take requests at reduced capacity right away and then only has to scale up.\n\"Hot standby\" is wrong: it runs full capacity in the second Region, which the company will not pay for.\n\"Backup and restore\" is wrong: nothing runs until infrastructure is rebuilt from backups.\n\"Pilot light\" is wrong: its compute is off or not deployed, so it cannot serve a request until something is started; it fits when a delay of tens of minutes is fine.",
+      "simpleExplanation": "A small working copy can answer now and grow.\n\"Hot standby\" is wrong: It is a full-size copy.\n\"Backup and restore\" is wrong: Nothing is running to answer.\n\"Pilot light\" is wrong: It must start servers first.",
+      "simplePrompt": "Which recovery plan should they use?",
+      "sources": [
+        "https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options-in-the-cloud.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel13-bp02.html"
+      ]
+    },
+    {
+      "id": "saa13-004",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 3,
+      "tags": [
+        "Failover and readiness"
+      ],
+      "compares": "saa13-cmp-failover",
+      "scenarioId": "saa13-sc-02",
+      "prompt": "Which way of moving users relies least on parts of AWS that are likelier to be impaired during a large outage?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A script that shifts record weights when an alarm fires",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A stack update that points DNS at the second Region",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Failover records driven by Route 53 endpoint health checks",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Turning up the second Region's traffic dial in Global Accelerator",
+          "correct": false
+        }
+      ],
+      "explanation": "Route 53 failover driven by health checks is a data plane action: the records already exist and DNS changes its answer by itself.\n\"A script that shifts record weights when an alarm fires\" is wrong: changing weights is also a control plane change, even when a script does it.\n\"A stack update that points DNS at the second Region\" is wrong: updating a stack changes resources, which is control plane work and more likely to be impaired.\n\"Turning up the second Region's traffic dial in Global Accelerator\" is wrong: turning dials to fail over is a control plane operation.",
+      "simpleExplanation": "The switch is already set up and happens by itself.\n\"A script that shifts record weights when an alarm fires\" is wrong: A script still edits the records.\n\"A stack update that points DNS at the second Region\" is wrong: It has to change settings during the outage.\n\"Turning up the second Region's traffic dial in Global Accelerator\" is wrong: That changes settings during the outage.",
+      "simplePrompt": "Which way of switching users depends least on parts that may be down?",
+      "sources": [
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel11-bp04.html",
+        "https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options-in-the-cloud.html",
+        "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/route-53-concepts.html",
+        "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-updating-stacks-changesets.html"
+      ]
+    },
+    {
+      "id": "saa13-005",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 3,
+      "tags": [
+        "Backups and data copies"
+      ],
+      "compares": "saa13-cmp-copies",
+      "scenarioId": "saa13-sc-03",
+      "prompt": "What should the design have included to get back records that a faulty release wiped in both Regions?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Health checks that move players away from the bad Region",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Point-in-time recovery or backups of the data",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Strongly consistent replication between the Regions",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A third Region that also accepts writes to the records",
+          "correct": false
+        }
+      ],
+      "explanation": "Replication faithfully copies deletions, so only point-in-time recovery or backups let you return to a moment before the damage.\n\"Health checks that move players away from the bad Region\" is wrong: both Regions hold the same damaged data, so there is no clean one to move to.\n\"Strongly consistent replication between the Regions\" is wrong: it makes every Region agree sooner, including about the deletion.\n\"A third Region that also accepts writes to the records\" is wrong: it would receive the same deletions; more Regions help with availability, not with bad writes.",
+      "simpleExplanation": "Copies follow mistakes; you need a way back in time.\n\"Health checks that move players away from the bad Region\" is wrong: Both sides are damaged.\n\"Strongly consistent replication between the Regions\" is wrong: It copies the deletion faster.\n\"A third Region that also accepts writes to the records\" is wrong: It would copy the mistake too.",
+      "simplePrompt": "Bad code erased records in both Regions. What was needed to get them back?",
+      "sources": [
+        "https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options-in-the-cloud.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Point-in-time-recovery.html",
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/global-tables-mrsc.html"
+      ]
+    },
+    {
+      "id": "saa13-006",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Recovery strategies"
+      ],
+      "compares": "saa13-cmp-strategy",
+      "scenarioId": "saa13-sc-04",
+      "prompt": "What should the second Region hold in normal times?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A full-size idle copy that users are not sent to",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Live replicating databases with the servers switched off",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A small working copy of the whole catalogue system",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Copies of the backups, with nothing else deployed there",
+          "correct": true
+        }
+      ],
+      "explanation": "With backup and restore only the backups wait there, and infrastructure and code are deployed when needed, which fits recovery points of hours and recovery within 24 hours.\n\"A full-size idle copy that users are not sent to\" is wrong: that is hot standby, one of the most expensive choices.\n\"Live replicating databases with the servers switched off\" is wrong: that is pilot light, which costs more and aims for minutes that the museum does not need.\n\"A small working copy of the whole catalogue system\" is wrong: that is warm standby, which pays for running servers all year.",
+      "simpleExplanation": "Only the saved copies wait there; the rest is built later.\n\"A full-size idle copy that users are not sent to\" is wrong: Far too expensive.\n\"Live replicating databases with the servers switched off\" is wrong: It costs more than needed.\n\"A small working copy of the whole catalogue system\" is wrong: It runs servers all the time.",
+      "simplePrompt": "What should wait in the second Region?",
+      "sources": [
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel13-bp02.html",
+        "https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options-in-the-cloud.html"
+      ]
+    },
+    {
+      "id": "saa13-007",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Backups and data copies"
+      ],
+      "compares": "saa13-cmp-copies",
+      "scenarioId": "saa13-sc-04",
+      "prompt": "What is the least manual way to show an auditor regularly that any backups it keeps can really be turned back into working resources?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Lock the vault so that the backups cannot be changed",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Review the job list to see that each backup finished",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Schedule restore testing in AWS Backup",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Copy every backup to a second account each night",
+          "correct": false
+        }
+      ],
+      "explanation": "AWS Backup restore testing restores recovery points on a schedule to prove they work and then deletes what it created.\n\"Lock the vault so that the backups cannot be changed\" is wrong: a lock protects backups from removal; it does not show that they restore.\n\"Review the job list to see that each backup finished\" is wrong: a finished job shows the backup was taken, not that it can be restored.\n\"Copy every backup to a second account each night\" is wrong: another copy adds safety but proves nothing about restoring.",
+      "simpleExplanation": "It tries the restore for you and cleans up.\n\"Lock the vault so that the backups cannot be changed\" is wrong: A lock does not test anything.\n\"Review the job list to see that each backup finished\" is wrong: Finished is not the same as usable.\n\"Copy every backup to a second account each night\" is wrong: A copy is not a test.",
+      "simplePrompt": "How can they keep proving the backups really work, with little effort?",
+      "sources": [
+        "https://docs.aws.amazon.com/aws-backup/latest/devguide/restore-testing.html",
+        "https://docs.aws.amazon.com/aws-backup/latest/devguide/vault-lock.html",
+        "https://docs.aws.amazon.com/aws-backup/latest/devguide/create-cross-account-backup.html"
+      ]
+    },
+    {
+      "id": "saa13-008",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 3,
+      "tags": [
+        "Backups and data copies"
+      ],
+      "compares": "saa13-cmp-copies",
+      "scenarioId": "saa13-sc-05",
+      "prompt": "Which vault should the insurer use?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A vault with Vault Lock in governance mode",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A vault that copies every backup to a second Region",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A logically air-gapped vault",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "The default vault with a longer retention period",
+          "correct": false
+        }
+      ],
+      "explanation": "A logically air-gapped vault is always locked in compliance mode and can be shared with other accounts for recovery.\n\"A vault with Vault Lock in governance mode\" is wrong: users with enough IAM privilege can remove a governance lock, so a taken-over account is a risk.\n\"A vault that copies every backup to a second Region\" is wrong: a copy elsewhere helps if a Region is lost, but copying by itself locks nothing.\n\"The default vault with a longer retention period\" is wrong: longer retention keeps backups longer but adds no lock and no separate recovery access.",
+      "simpleExplanation": "It cannot be changed and can be lent to the recovery account.\n\"A vault with Vault Lock in governance mode\" is wrong: Powerful users can remove that lock.\n\"A vault that copies every backup to a second Region\" is wrong: A copy does not stop deletion.\n\"The default vault with a longer retention period\" is wrong: Keeping longer does not protect.",
+      "simplePrompt": "Which backup vault should they use?",
+      "sources": [
+        "https://docs.aws.amazon.com/aws-backup/latest/devguide/cross-region-backup.html",
+        "https://docs.aws.amazon.com/aws-backup/latest/devguide/vault-lock.html",
+        "https://docs.aws.amazon.com/aws-backup/latest/devguide/logicallyairgappedvault.html"
+      ]
+    },
+    {
+      "id": "saa13-009",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Moving servers and applications"
+      ],
+      "compares": "saa13-cmp-servers",
+      "scenarioId": "saa13-sc-06",
+      "prompt": "Which service should protect these servers?",
+      "options": [
+        {
+          "id": "a",
+          "text": "AWS Elastic Disaster Recovery",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "AWS Backup",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "AWS Transform MGN",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "VM Import/Export",
+          "correct": false
+        }
+      ],
+      "explanation": "AWS Elastic Disaster Recovery replicates the disks into a low-cost staging area, launches full instances only for drills or recovery and supports failback.\n\"AWS Backup\" is wrong: it keeps point-in-time copies to restore from, not a continuously replicated set of servers ready to launch.\n\"AWS Transform MGN\" is wrong: it uses the same block replication but is for moving servers for good and cannot fail back.\n\"VM Import/Export\" is wrong: it converts images at one moment in time and does not keep replicating running servers.",
+      "simpleExplanation": "It keeps cheap copies, starts servers when needed and lets you go back.\n\"AWS Backup\" is wrong: It keeps saved copies only.\n\"AWS Transform MGN\" is wrong: It is for one-way moves.\n\"VM Import/Export\" is wrong: It is a one-time image copy.",
+      "simplePrompt": "Which service should protect the servers?",
+      "sources": [
+        "https://docs.aws.amazon.com/drs/latest/userguide/what-is-drs.html",
+        "https://docs.aws.amazon.com/drs/latest/userguide/failback.html",
+        "https://docs.aws.amazon.com/mgn/latest/ug/General-Questions-FAQ.html",
+        "https://docs.aws.amazon.com/vm-import/latest/userguide/what-is-vmimport.html",
+        "https://docs.aws.amazon.com/aws-backup/latest/devguide/assigning-resources.html"
+      ]
+    },
+    {
+      "id": "saa13-011",
+      "type": "scenario",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Moving servers and applications"
+      ],
+      "compares": "saa13-cmp-servers",
+      "scenarioId": "saa13-sc-07",
+      "prompt": "Choose TWO: what the course or exam may still expect, and what AWS itself offers for this today.",
+      "options": [
+        {
+          "id": "a",
+          "text": "VMware Cloud on AWS",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "AWS Outposts",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Amazon Elastic VMware Service",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "AWS Transform MGN",
+          "correct": false
+        }
+      ],
+      "explanation": "Older course material names VMware Cloud on AWS. AWS stopped reselling it on 30 April 2024 and it continues through Broadcom; the AWS service today is Amazon Elastic VMware Service, which runs VMware Cloud Foundation inside your VPC. The slides are older than the AWS page.\n\"AWS Outposts\" is wrong: it puts AWS hardware in your own premises, so it does not empty the data centre into a Region.\n\"AWS Transform MGN\" is wrong: it rehosts servers onto EC2, so the operators would leave their VMware tools behind.",
+      "simpleExplanation": "Older answer: VMware Cloud on AWS. AWS's own service now: Elastic VMware Service. The slides are older than the AWS page.\n\"AWS Outposts\" is wrong: It stays on your site.\n\"AWS Transform MGN\" is wrong: It moves them off VMware.",
+      "simplePrompt": "Choose TWO: the older course answer and the current AWS service.",
+      "sources": [
+        "https://docs.aws.amazon.com/evs/latest/userguide/what-is-evs.html",
+        "https://docs.aws.amazon.com/prescriptive-guidance/latest/transitioning-from-vmware-to-the-aws-cloud/introduction.html",
+        "https://docs.aws.amazon.com/outposts/latest/userguide/what-is-outposts.html",
+        "https://aws.amazon.com/application-migration-service/when-to-choose-aws-mgn/"
+      ]
+    },
+    {
+      "id": "saa13-013",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Moving databases"
+      ],
+      "compares": "saa13-cmp-database",
+      "scenarioId": "saa13-sc-08",
+      "prompt": "How should the team carry out the move?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Restore a snapshot of the instance into Aurora",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Run one full-load AWS DMS task during a freeze",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Convert the schema with DMS Schema Conversion",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Create an Aurora read replica, then promote it",
+          "correct": true
+        }
+      ],
+      "explanation": "An Aurora read replica of the RDS instance follows it continuously, so writes stop only long enough for the lag to reach zero before promotion.\n\"Restore a snapshot of the instance into Aurora\" is wrong: writes must stop first, so the outage lasts for the whole snapshot and restore.\n\"Run one full-load AWS DMS task during a freeze\" is wrong: a full load alone picks up no later changes, so writes stay stopped while everything copies.\n\"Convert the schema with DMS Schema Conversion\" is wrong: both sides are MySQL-compatible, and conversion moves no data.",
+      "simpleExplanation": "The copy stays up to date, so the stop is short.\n\"Restore a snapshot of the instance into Aurora\" is wrong: The stop is long.\n\"Run one full-load AWS DMS task during a freeze\" is wrong: Writes stop for the whole copy.\n\"Convert the schema with DMS Schema Conversion\" is wrong: It does not move data.",
+      "simplePrompt": "How should they move the database?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/AuroraMySQL.Migrating.RDSMySQL.Snapshot.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/AuroraMySQL.Migrating.RDSMySQL.Replica.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/AuroraPostgreSQL.Migrating.html",
+        "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Introduction.HighLevelView.html",
+        "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_SchemaConversion.html"
+      ]
+    },
+    {
+      "id": "saa13-014",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": true,
+      "difficulty": 3,
+      "tags": [
+        "Moving databases"
+      ],
+      "compares": "saa13-cmp-database",
+      "scenarioId": "saa13-sc-09",
+      "prompt": "What should the team do?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Restore from S3 and switch the application at once",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Restore the files from S3, then catch up with binlog replication",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Create an Aurora read replica of the school's server",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Upload the file to S3 and import it as an RDS snapshot",
+          "correct": false
+        }
+      ],
+      "explanation": "A new Aurora MySQL cluster can be restored from an XtraBackup file in S3, and binlog replication then catches it up before cutover.\n\"Restore from S3 and switch the application at once\" is wrong: changes made after the backup was taken would be missing.\n\"Create an Aurora read replica of the school's server\" is wrong: that method starts from an RDS for MySQL or PostgreSQL instance, not from a server you run yourself.\n\"Upload the file to S3 and import it as an RDS snapshot\" is wrong: an XtraBackup file is not an RDS snapshot; it is restored into a new Aurora cluster.",
+      "simpleExplanation": "Restore from the file, then copy the newer changes.\n\"Restore from S3 and switch the application at once\" is wrong: Newer changes would be lost.\n\"Create an Aurora read replica of the school's server\" is wrong: It needs an RDS source.\n\"Upload the file to S3 and import it as an RDS snapshot\" is wrong: It is not a snapshot.",
+      "simplePrompt": "What should they do?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/AuroraMySQL.Migrating.RDSMySQL.Replica.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/AuroraPostgreSQL.Migrating.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/AuroraMySQL.Migrating.ExtMySQL.S3.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/AuroraMySQL.Migrating.Replicate.html"
+      ]
+    },
+    {
+      "id": "saa13-015",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Cost control"
+      ],
+      "compares": "saa13-cmp-cost",
+      "scenarioId": "saa13-sc-10",
+      "prompt": "What should finance set up?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A saved Cost Explorer forecast checked each week",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "AWS Compute Optimizer rightsizing recommendations",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "AWS Budgets with a configured budget action",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "A Cost Anomaly Detection monitor with SNS alerts",
+          "correct": false
+        }
+      ],
+      "explanation": "AWS Budgets tracks the spend against the ceiling, and a budget action can stop targeted EC2 or RDS instances automatically. Create the budget and its stop action in each team's account: an action cannot stop instances in another account.\n\"A saved Cost Explorer forecast checked each week\" is wrong: a forecast informs people but stops nothing.\n\"AWS Compute Optimizer rightsizing recommendations\" is wrong: they suggest better sizes and stop nothing at a spending limit.\n\"A Cost Anomaly Detection monitor with SNS alerts\" is wrong: it reports unusual spending patterns and does not enforce a ceiling.",
+      "simpleExplanation": "It watches the limit and can stop the servers. Set it up inside each team's account.\n\"A saved Cost Explorer forecast checked each week\" is wrong: Someone would still have to act.\n\"AWS Compute Optimizer rightsizing recommendations\" is wrong: They only give sizing advice.\n\"A Cost Anomaly Detection monitor with SNS alerts\" is wrong: It only reports odd spending.",
+      "simplePrompt": "What should they set up?",
+      "sources": [
+        "https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-managing-costs.html",
+        "https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-controls.html",
+        "https://docs.aws.amazon.com/cost-management/latest/userguide/manage-ad.html",
+        "https://docs.aws.amazon.com/cost-management/latest/userguide/ce-what-is.html",
+        "https://docs.aws.amazon.com/compute-optimizer/latest/ug/what-is-compute-optimizer.html",
+        "https://docs.aws.amazon.com/aws-cost-management/latest/APIReference/API_budgets_SsmActionDefinition.html"
+      ]
+    },
+    {
+      "id": "saa13-016",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Cost control"
+      ],
+      "compares": "saa13-cmp-cost",
+      "scenarioId": "saa13-sc-10",
+      "prompt": "What would warn finance of a sudden odd jump in any service, well before the ceiling, with no per-service amount to choose?",
+      "options": [
+        {
+          "id": "a",
+          "text": "AWS Data Exports to Amazon S3",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "AWS Compute Optimizer",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "AWS Cost Anomaly Detection",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Fixed-threshold alerts in AWS Budgets",
+          "correct": false
+        }
+      ],
+      "explanation": "Cost Anomaly Detection learns normal spending with machine learning and alerts by email or SNS with a root cause, although detection can lag by up to 24 hours.\n\"AWS Data Exports to Amazon S3\" is wrong: it delivers detailed data for your own analysis and raises no alert by itself.\n\"AWS Compute Optimizer\" is wrong: it recommends better resource sizes and does not watch the bill.\n\"Fixed-threshold alerts in AWS Budgets\" is wrong: a fixed threshold is a figure that someone has to choose for every service watched.",
+      "simpleExplanation": "It learns what is normal and reports what is not.\n\"AWS Data Exports to Amazon S3\" is wrong: It only delivers data.\n\"AWS Compute Optimizer\" is wrong: It is about sizing.\n\"Fixed-threshold alerts in AWS Budgets\" is wrong: You must pick the amounts.",
+      "simplePrompt": "They want warnings about strange spending jumps without picking limits per service. What fits?",
+      "sources": [
+        "https://docs.aws.amazon.com/cost-management/latest/userguide/manage-ad.html",
+        "https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-managing-costs.html",
+        "https://docs.aws.amazon.com/cur/latest/userguide/what-is-data-exports.html",
+        "https://docs.aws.amazon.com/compute-optimizer/latest/ug/what-is-compute-optimizer.html",
+        "https://docs.aws.amazon.com/cost-management/latest/userguide/getting-started-ad.html"
+      ]
+    },
+    {
+      "id": "saa13-017",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Cost control"
+      ],
+      "compares": "saa13-cmp-cost",
+      "scenarioId": "saa13-sc-11",
+      "prompt": "What cuts the idle cost with the least custom work?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Apply Compute Optimizer's rightsizing advice",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Deploy Instance Scheduler on AWS",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Send the owners an alert when monthly spend is high",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Buy a three-year Savings Plan for these instances",
+          "correct": false
+        }
+      ],
+      "explanation": "Instance Scheduler on AWS is a ready solution that stops and starts EC2 and RDS instances on tag-based schedules across accounts and Regions.\n\"Apply Compute Optimizer's rightsizing advice\" is wrong: smaller sizes help, but the machines would still run through nights and weekends.\n\"Send the owners an alert when monthly spend is high\" is wrong: a message stops nothing by itself, so the machines keep running until somebody acts.\n\"Buy a three-year Savings Plan for these instances\" is wrong: it is a commitment that discounts usage and leaves the machines running while unused.",
+      "simpleExplanation": "A ready-made timetable turns tagged machines off and on.\n\"Apply Compute Optimizer's rightsizing advice\" is wrong: They would still run when unused.\n\"Send the owners an alert when monthly spend is high\" is wrong: A message switches nothing off.\n\"Buy a three-year Savings Plan for these instances\" is wrong: They still run at night.",
+      "simplePrompt": "Test machines sit unused at night and on weekends. What cuts that cost with the least custom work?",
+      "sources": [
+        "https://docs.aws.amazon.com/solutions/latest/instance-scheduler-on-aws/solution-overview.html",
+        "https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-managing-costs.html",
+        "https://docs.aws.amazon.com/compute-optimizer/latest/ug/what-is-compute-optimizer.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-capacity-reservations.html"
+      ]
+    },
+    {
+      "id": "saa13-018",
+      "type": "mcq",
+      "part": "scenario",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Cost control"
+      ],
+      "compares": "saa13-cmp-cost",
+      "scenarioId": "saa13-sc-11",
+      "prompt": "What is missing before cost reports can split spending by that environment tag?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Activate the tag in the management account",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Run a backfill to add the tag to earlier usage",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Create a billing data export to Amazon S3",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Turn on the tag key in each member account's reports",
+          "correct": false
+        }
+      ],
+      "explanation": "User-defined tags appear in cost reports only after they are activated as cost allocation tags in the management account; the reports can then take up to a day to show them.\n\"Run a backfill to add the tag to earlier usage\" is wrong: a backfill covers activation status for past months and adds no tags to past usage; the key still has to be activated.\n\"Create a billing data export to Amazon S3\" is wrong: an export delivers billing data, but a user-defined tag appears in cost reports only after it is activated.\n\"Turn on the tag key in each member account's reports\" is wrong: activation is done in the management or a standalone account.",
+      "simpleExplanation": "The tag must be switched on for billing.\n\"Run a backfill to add the tag to earlier usage\" is wrong: The tag is not switched on yet.\n\"Create a billing data export to Amazon S3\" is wrong: Exporting does not switch the tag on.\n\"Turn on the tag key in each member account's reports\" is wrong: It is done centrally.",
+      "simplePrompt": "The tag does not show in cost reports. What is missing?",
+      "sources": [
+        "https://docs.aws.amazon.com/cur/latest/userguide/what-is-data-exports.html",
+        "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/activating-tags.html",
+        "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/cost-allocation-backfill.html"
+      ]
+    },
+    {
+      "id": "saa13-019",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Recovery strategies"
+      ],
+      "compares": "saa13-cmp-strategy",
+      "prompt": "A clinic can be without its system for 4 hours, but may lose at most 10 minutes of records. How should the targets be written?",
+      "options": [
+        {
+          "id": "a",
+          "text": "RTO of 4 hours and RPO of 10 minutes",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "RTO of 4 hours and RPO of 4 hours",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "RTO of 10 minutes and RPO of 4 hours",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "RTO of 10 minutes and RPO of 10 minutes",
+          "correct": false
+        }
+      ],
+      "explanation": "RTO is how long you may be down, so 4 hours, and RPO is how much data you may lose, measured back in time, so 10 minutes.\n\"RTO of 4 hours and RPO of 4 hours\" is wrong: it would allow four hours of records to be lost.\n\"RTO of 10 minutes and RPO of 4 hours\" is wrong: it swaps the two: RTO measures downtime and RPO measures data.\n\"RTO of 10 minutes and RPO of 10 minutes\" is wrong: it demands a far faster and costlier recovery than the clinic needs.",
+      "simpleExplanation": "Down time is RTO; lost data is RPO.\n\"RTO of 4 hours and RPO of 4 hours\" is wrong: Too much data could be lost.\n\"RTO of 10 minutes and RPO of 4 hours\" is wrong: The two are swapped.\n\"RTO of 10 minutes and RPO of 10 minutes\" is wrong: Faster than needed.",
+      "simplePrompt": "A clinic can be down 4 hours and lose 10 minutes of data. What are the targets?",
+      "sources": [
+        "https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/business-continuity-plan-bcp.html"
+      ]
+    },
+    {
+      "id": "saa13-020",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 3,
+      "tags": [
+        "Recovery strategies"
+      ],
+      "compares": "saa13-cmp-strategy",
+      "prompt": "A bank's second Region must take the full load the moment users are sent there, without launching anything, while only one Region serves users at a time. What should it run?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A warm standby with auto scaling set up",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A pilot light with AMIs ready in the second Region",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "A hot standby in the second Region",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "A multi-site active/active deployment",
+          "correct": false
+        }
+      ],
+      "explanation": "Hot standby runs full capacity in the second Region while users go to one Region only, so recovery does not depend on launching anything.\n\"A warm standby with auto scaling set up\" is wrong: it must launch instances to reach full load.\n\"A pilot light with AMIs ready in the second Region\" is wrong: its compute is off, so it serves nothing until started.\n\"A multi-site active/active deployment\" is wrong: it serves users from every Region, which the bank does not want.",
+      "simpleExplanation": "A full-size copy is already running and waiting.\n\"A warm standby with auto scaling set up\" is wrong: It has to start more servers.\n\"A pilot light with AMIs ready in the second Region\" is wrong: Nothing is running.\n\"A multi-site active/active deployment\" is wrong: Both Regions would serve users.",
+      "simplePrompt": "The second Region must handle everything at once without starting servers, and only one Region serves users. What is this?",
+      "sources": [
+        "https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options-in-the-cloud.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel13-bp02.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel11-bp04.html"
+      ]
+    },
+    {
+      "id": "saa13-021",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Failover and readiness"
+      ],
+      "compares": "saa13-cmp-failover",
+      "prompt": "During a Region outage, an Aurora Global Database must move writes to a secondary Region and take the old Region back once it recovers. What should the team run?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A switchover",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A managed failover",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "A Multi-AZ failover",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Detach and promote the secondary",
+          "correct": false
+        }
+      ],
+      "explanation": "Managed failover is meant for an outage: it completes in minutes, usually loses seconds of data and re-adds the old primary when it recovers.\n\"A switchover\" is wrong: it is for planned moves while everything is healthy.\n\"A Multi-AZ failover\" is wrong: it moves the writer within one Region and cannot leave it.\n\"Detach and promote the secondary\" is wrong: it is the manual fallback: it risks split-brain and does not rebuild the global database for you.",
+      "simpleExplanation": "This is the built-in action for a Region outage.\n\"A switchover\" is wrong: It is for planned moves.\n\"A Multi-AZ failover\" is wrong: It stays in one Region.\n\"Detach and promote the secondary\" is wrong: It is the risky manual way.",
+      "simplePrompt": "A Region is down. Which Aurora action moves writes and later takes the old Region back?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-disaster-recovery.html",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZSingleStandby.html"
+      ]
+    },
+    {
+      "id": "saa13-022",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": true,
+      "difficulty": 3,
+      "tags": [
+        "Failover and readiness"
+      ],
+      "compares": "saa13-cmp-failover",
+      "prompt": "An operations lead wants to decide personally when traffic leaves a Region, using on/off switches that keep working through a large outage. What fits?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Editing failover records in Route 53",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "ARC zonal shift",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "ARC routing control",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "ARC readiness checks",
+          "correct": false
+        }
+      ],
+      "explanation": "ARC routing control gives manual on/off switches tied to Route 53 health checks, served by a data plane in five Regions.\n\"Editing failover records in Route 53\" is wrong: editing records is a control plane action that may be unavailable.\n\"ARC zonal shift\" is wrong: it moves traffic away from one Availability Zone for a while, not from a Region.\n\"ARC readiness checks\" is wrong: they are not a traffic switch, and they have been closed to new customers since 30 April 2026.",
+      "simpleExplanation": "These are manual switches built to keep working.\n\"Editing failover records in Route 53\" is wrong: Editing may not work then.\n\"ARC zonal shift\" is wrong: It works on one zone.\n\"ARC readiness checks\" is wrong: They switch nothing and are closed to new users.",
+      "simplePrompt": "Someone wants manual switches to move traffic between Regions that still work in an outage. What fits?",
+      "sources": [
+        "https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options-in-the-cloud.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel11-bp04.html",
+        "https://docs.aws.amazon.com/r53recovery/latest/dg/routing-control.html",
+        "https://docs.aws.amazon.com/r53recovery/latest/dg/arc-zonal-autoshift.html",
+        "https://docs.aws.amazon.com/r53recovery/latest/dg/arc-readiness-availability-change.html",
+        "https://docs.aws.amazon.com/r53recovery/latest/dg/doc-history.html"
+      ]
+    },
+    {
+      "id": "saa13-023",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Failover and readiness"
+      ],
+      "compares": "saa13-cmp-failover",
+      "prompt": "A recovery needs many steps in a set order across several accounts and two Regions, started by a person or by an alarm. What should run it?",
+      "options": [
+        {
+          "id": "a",
+          "text": "ARC Region switch",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Route 53 health checks",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "ARC zonal autoshift",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "CloudFormation StackSets",
+          "correct": false
+        }
+      ],
+      "explanation": "ARC Region switch runs orchestrated multi-Region, multi-account failover plans, started manually or by an alarm.\n\"Route 53 health checks\" is wrong: they change which endpoint DNS returns and coordinate no other steps.\n\"ARC zonal autoshift\" is wrong: it lets AWS move traffic away from one Availability Zone.\n\"CloudFormation StackSets\" is wrong: they deploy the same stack to many accounts and Regions and do not run a failover.",
+      "simpleExplanation": "It runs the whole failover plan in order.\n\"Route 53 health checks\" is wrong: They only steer DNS.\n\"ARC zonal autoshift\" is wrong: It is about zones.\n\"CloudFormation StackSets\" is wrong: They deploy, not fail over.",
+      "simplePrompt": "What runs a multi-step recovery across accounts and Regions?",
+      "sources": [
+        "https://docs.aws.amazon.com/r53recovery/latest/dg/region-switch.html",
+        "https://docs.aws.amazon.com/r53recovery/latest/dg/arc-zonal-autoshift.html",
+        "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/what-is-cfnstacksets.html",
+        "https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options-in-the-cloud.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel11-bp04.html"
+      ]
+    },
+    {
+      "id": "saa13-024",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Failover and readiness"
+      ],
+      "compares": "saa13-cmp-failover",
+      "prompt": "An account keeps adding instances in one Region. The team wants to be warned before an account limit blocks more launches. What should they set up?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A CloudWatch alarm on the fleet's CPU use",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Usage alarms created from Service Quotas",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "A budget alert on the Region's spend",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "An On-Demand Capacity Reservation",
+          "correct": false
+        }
+      ],
+      "explanation": "Service Quotas can create CloudWatch alarms on usage for the quotas that support it.\n\"A CloudWatch alarm on the fleet's CPU use\" is wrong: it watches how busy servers are, not how much of an account quota is used.\n\"A budget alert on the Region's spend\" is wrong: money spent does not show how close a resource limit is.\n\"An On-Demand Capacity Reservation\" is wrong: it reserves EC2 capacity in one Availability Zone and raises no quota alarm.",
+      "simpleExplanation": "The quota service can raise an alarm.\n\"A CloudWatch alarm on the fleet's CPU use\" is wrong: Busy servers are not a limit.\n\"A budget alert on the Region's spend\" is wrong: Money is not a limit.\n\"An On-Demand Capacity Reservation\" is wrong: It holds servers, not warnings.",
+      "simplePrompt": "They want a warning before an account limit is reached. What do they use?",
+      "sources": [
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel01-bp02.html",
+        "https://docs.aws.amazon.com/servicequotas/latest/userguide/configure-cloudwatch.html",
+        "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-capacity-reservations.html"
+      ]
+    },
+    {
+      "id": "saa13-025",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Failover and readiness"
+      ],
+      "compares": "saa13-cmp-strategy",
+      "prompt": "A team has written recovery time and data loss targets and wants AWS to assess the workload against them and recommend fixes. Which service does this?",
+      "options": [
+        {
+          "id": "a",
+          "text": "AWS Resilience Hub",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "AWS Trusted Advisor",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "AWS Well-Architected Tool",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "AWS Fault Injection Service",
+          "correct": false
+        }
+      ],
+      "explanation": "Resilience Hub lets you set RTO and RPO targets, assesses the workload and recommends improvements.\n\"AWS Trusted Advisor\" is wrong: it checks against best practice lists, not against your recovery targets.\n\"AWS Well-Architected Tool\" is wrong: it is a guided self-review that you answer yourself.\n\"AWS Fault Injection Service\" is wrong: it runs fault experiments on real resources and does not assess targets or recommend a design.",
+      "simpleExplanation": "You give it targets and it tells you what to fix.\n\"AWS Trusted Advisor\" is wrong: It runs general checks.\n\"AWS Well-Architected Tool\" is wrong: You fill in the answers.\n\"AWS Fault Injection Service\" is wrong: It breaks things on purpose.",
+      "simplePrompt": "Which service checks a workload against recovery targets and suggests fixes?",
+      "sources": [
+        "https://docs.aws.amazon.com/fis/latest/userguide/what-is.html",
+        "https://docs.aws.amazon.com/resilience-hub/latest/userguide/arh-mgmt.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/workloads.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/userguide/well-architected.html",
+        "https://docs.aws.amazon.com/awssupport/latest/user/service-limits.html"
+      ]
+    },
+    {
+      "id": "saa13-026",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Backups and data copies"
+      ],
+      "compares": "saa13-cmp-copies",
+      "prompt": "Replication is now turned on for a bucket that already holds millions of objects. What copies those existing objects to the other bucket?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Wait for the live rule to work through them",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Run S3 Batch Replication",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Turn on S3 Replication Time Control",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Turn on replication of delete markers",
+          "correct": false
+        }
+      ],
+      "explanation": "Live replication skips objects that already existed, and S3 Batch Replication copies them on demand.\n\"Wait for the live rule to work through them\" is wrong: live rules act only on new objects, so the older ones never move.\n\"Turn on S3 Replication Time Control\" is wrong: it sets a time target for replication and does not reach back to older objects.\n\"Turn on replication of delete markers\" is wrong: that setting carries delete markers across and does not copy objects that already existed.",
+      "simpleExplanation": "Old objects need a separate one-time job.\n\"Wait for the live rule to work through them\" is wrong: The rule ignores old objects.\n\"Turn on S3 Replication Time Control\" is wrong: It is about speed.\n\"Turn on replication of delete markers\" is wrong: It is about deletions.",
+      "simplePrompt": "A full bucket just got replication. What copies the old objects?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-time-control.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-what-is-isnot-replicated.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication.html"
+      ]
+    },
+    {
+      "id": "saa13-027",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Backups and data copies"
+      ],
+      "compares": "saa13-cmp-copies",
+      "prompt": "A contract requires nearly all new S3 objects to reach the second Region within 15 minutes, backed by an SLA. What should you enable?",
+      "options": [
+        {
+          "id": "a",
+          "text": "S3 Replication Time Control",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "S3 Batch Replication",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "S3 versioning on both of the buckets",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "S3 Cross-Region Replication with default settings",
+          "correct": false
+        }
+      ],
+      "explanation": "S3 Replication Time Control targets 99.9% of objects within 15 minutes and is backed by an SLA.\n\"S3 Batch Replication\" is wrong: it copies existing objects on demand, and the time target does not apply to it.\n\"S3 versioning on both of the buckets\" is wrong: replication requires it, but it moves nothing and sets no time target.\n\"S3 Cross-Region Replication with default settings\" is wrong: it replicates, but gives no 15-minute target or SLA.",
+      "simpleExplanation": "It adds a time promise to replication.\n\"S3 Batch Replication\" is wrong: It is for old objects.\n\"S3 versioning on both of the buckets\" is wrong: It is only a requirement.\n\"S3 Cross-Region Replication with default settings\" is wrong: No time promise.",
+      "simplePrompt": "New objects must arrive elsewhere within 15 minutes with a guarantee. What do you turn on?",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-requirements.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-time-control.html",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication.html"
+      ]
+    },
+    {
+      "id": "saa13-028",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Backups and data copies"
+      ],
+      "compares": "saa13-cmp-copies",
+      "statement": "When a specific object version is permanently deleted from the source bucket, S3 replication also deletes that version from the destination.",
+      "answer": false,
+      "explanation": "False. S3 does not replicate the deletion of a specific version ID, so the version stays in the destination.",
+      "simpleExplanation": "False. That kind of delete is not copied.",
+      "simplePrompt": "Permanently deleting one version in the source also deletes it in the copy bucket.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-what-is-isnot-replicated.html"
+      ]
+    },
+    {
+      "id": "saa13-029",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Failover and readiness"
+      ],
+      "compares": "saa13-cmp-failover",
+      "statement": "After promoting a cross-Region RDS read replica, you have to redirect the application's traffic yourself.",
+      "answer": true,
+      "explanation": "True. Promotion reboots the replica into a standalone instance and nothing redirects traffic for you; recent changes can also be lost because replication is asynchronous.",
+      "simpleExplanation": "True. You have to change where the app connects.",
+      "simplePrompt": "After you promote an RDS replica in another Region, you must point the app at it.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.Promote.html"
+      ]
+    },
+    {
+      "id": "saa13-030",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Changes and operations"
+      ],
+      "prompt": "New servers must start from a tested, patched AMI that an automated pipeline produces. What should produce it?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Systems Manager Patch Manager",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "EC2 Image Builder",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "AWS CloudFormation",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Systems Manager Run Command",
+          "correct": false
+        }
+      ],
+      "explanation": "EC2 Image Builder automates building, testing, patching and distributing images through pipelines.\n\"Systems Manager Patch Manager\" is wrong: it patches nodes that are already running rather than producing AMIs.\n\"AWS CloudFormation\" is wrong: it creates and updates stacks of resources and is not a pipeline that builds and tests AMIs.\n\"Systems Manager Run Command\" is wrong: it runs one-off commands on managed nodes and is no build pipeline.",
+      "simpleExplanation": "It is a factory for server images.\n\"Systems Manager Patch Manager\" is wrong: It patches live servers.\n\"AWS CloudFormation\" is wrong: It manages stacks.\n\"Systems Manager Run Command\" is wrong: It runs commands.",
+      "simplePrompt": "What produces tested, patched AMIs by itself?",
+      "sources": [
+        "https://docs.aws.amazon.com/imagebuilder/latest/userguide/what-is-image-builder.html",
+        "https://docs.aws.amazon.com/systems-manager/latest/userguide/patch-manager.html",
+        "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-updating-stacks-changesets.html",
+        "https://docs.aws.amazon.com/systems-manager/latest/userguide/run-command.html"
+      ]
+    },
+    {
+      "id": "saa13-031",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Changes and operations"
+      ],
+      "prompt": "Someone may have changed resources by hand in the console after CloudFormation created them. How can the team find out?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Run the Trusted Advisor checks on the account",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Run drift detection against the whole stack",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Update the stack with the same template",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Run a Systems Manager Patch Manager scan",
+          "correct": false
+        }
+      ],
+      "explanation": "Drift detection compares supported resources with the explicitly set template properties and reports changes made outside CloudFormation.\n\"Run the Trusted Advisor checks on the account\" is wrong: they are AWS's own set of checks and do not compare a stack with its template.\n\"Update the stack with the same template\" is wrong: that is an attempt to deploy, not a report of what differs.\n\"Run a Systems Manager Patch Manager scan\" is wrong: it checks managed nodes against patch baselines and does not compare a stack with its template.",
+      "simpleExplanation": "It compares what exists with what the template said.\n\"Run the Trusted Advisor checks on the account\" is wrong: They check other things.\n\"Update the stack with the same template\" is wrong: That is not a check.\n\"Run a Systems Manager Patch Manager scan\" is wrong: It is about patches.",
+      "simplePrompt": "How do you find hand-made changes to a stack's resources?",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-stack-drift.html",
+        "https://docs.aws.amazon.com/systems-manager/latest/userguide/patch-manager.html",
+        "https://docs.aws.amazon.com/awssupport/latest/user/trusted-advisor-check-reference.html"
+      ]
+    },
+    {
+      "id": "saa13-032",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Changes and operations"
+      ],
+      "prompt": "Before updating a production stack, a team must see which resources would be replaced. What should they create?",
+      "options": [
+        {
+          "id": "a",
+          "text": "A service role",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "A change set",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "A drift detection report",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "A stack set",
+          "correct": false
+        }
+      ],
+      "explanation": "A change set previews what an update would change or replace before anything runs.\n\"A service role\" is wrong: it changes whose permissions CloudFormation acts with and previews nothing.\n\"A drift detection report\" is wrong: it shows what was altered outside CloudFormation, not what an update would do.\n\"A stack set\" is wrong: it deploys one stack to many accounts and Regions.",
+      "simpleExplanation": "It is a preview of the update.\n\"A service role\" is wrong: It is about permissions.\n\"A drift detection report\" is wrong: It looks at past changes.\n\"A stack set\" is wrong: It is for many accounts.",
+      "simplePrompt": "How can a team see what an update would replace before running it?",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-stack-drift.html",
+        "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/what-is-cfnstacksets.html",
+        "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-iam-servicerole.html",
+        "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-updating-stacks-changesets.html"
+      ]
+    },
+    {
+      "id": "saa13-033",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Changes and operations"
+      ],
+      "prompt": "A central team must create and later update the same recovery baseline in dozens of accounts and several Regions. What should it use?",
+      "options": [
+        {
+          "id": "a",
+          "text": "CloudFormation StackSets",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "CloudFormation change sets",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Systems Manager Run Command",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "CloudFormation drift detection",
+          "correct": false
+        }
+      ],
+      "explanation": "CloudFormation StackSets create, update and delete the same stack across many accounts and Regions from an administrator account.\n\"CloudFormation change sets\" is wrong: they preview one stack's update.\n\"Systems Manager Run Command\" is wrong: it runs commands on managed nodes rather than managing stacks.\n\"CloudFormation drift detection\" is wrong: it reports manual changes and creates no resources.",
+      "simpleExplanation": "One place manages the stack everywhere.\n\"CloudFormation change sets\" is wrong: They only preview.\n\"Systems Manager Run Command\" is wrong: It runs commands on servers.\n\"CloudFormation drift detection\" is wrong: It only reports.",
+      "simplePrompt": "How do you put the same setup into many accounts and Regions?",
+      "sources": [
+        "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/what-is-cfnstacksets.html",
+        "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-stack-drift.html",
+        "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-updating-stacks-changesets.html",
+        "https://docs.aws.amazon.com/systems-manager/latest/userguide/run-command.html"
+      ]
+    },
+    {
+      "id": "saa13-035",
+      "type": "truefalse",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 1,
+      "tags": [
+        "Changes and operations"
+      ],
+      "statement": "An API key on an API Gateway usage plan is a sound way to authenticate the callers of a REST API.",
+      "answer": false,
+      "explanation": "False. API keys identify callers for throttles and quotas, which apply on a best-effort basis; they are not authentication.",
+      "simpleExplanation": "False. Keys count usage; they do not prove identity.",
+      "simplePrompt": "An API Gateway API key is a good way to prove who a caller is.",
+      "sources": [
+        "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-api-usage-plans.html"
+      ]
+    },
+    {
+      "id": "saa13-048",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Moving servers and applications"
+      ],
+      "compares": "saa13-cmp-servers",
+      "prompt": "A software supplier hands over a finished virtual machine as an image file. It must become an AMI, once. What should the team use?",
+      "options": [
+        {
+          "id": "a",
+          "text": "AWS Transform MGN",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "AWS Elastic Disaster Recovery",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "AWS DataSync",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "VM Import/Export",
+          "correct": true
+        }
+      ],
+      "explanation": "VM Import/Export is image-based and turns a virtual machine image into an AMI, which suits a one-off import.\n\"AWS Transform MGN\" is wrong: it replicates running servers continuously for a migration, and there is only a file here.\n\"AWS Elastic Disaster Recovery\" is wrong: it keeps running servers replicated so that they can be recovered.\n\"AWS DataSync\" is wrong: it moves files and objects to and from AWS storage and does not turn a virtual machine image into an AMI.",
+      "simpleExplanation": "It converts an image one time.\n\"AWS Transform MGN\" is wrong: It needs a running server.\n\"AWS Elastic Disaster Recovery\" is wrong: It protects running servers.\n\"AWS DataSync\" is wrong: It only moves files.",
+      "simplePrompt": "You get a virtual machine as a file and need an AMI once. What do you use?",
+      "sources": [
+        "https://docs.aws.amazon.com/vm-import/latest/userguide/what-is-vmimport.html",
+        "https://docs.aws.amazon.com/mgn/latest/ug/General-Questions-FAQ.html",
+        "https://docs.aws.amazon.com/datasync/latest/userguide/what-is-datasync.html",
+        "https://docs.aws.amazon.com/drs/latest/userguide/what-is-drs.html"
+      ]
+    },
+    {
+      "id": "saa13-049",
+      "type": "mcq",
+      "part": "single",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Moving servers and applications"
+      ],
+      "compares": "saa13-cmp-servers",
+      "prompt": "A new migration of VMware virtual machines will use MGN. How should replication be set up?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Launch test instances first to start the copying",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Install an agent on every source server",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Install the failback client on every server",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Use agentless replication through vCenter",
+          "correct": false
+        }
+      ],
+      "explanation": "Agentless vCenter replication is closed to new deployments, so new migrations install the replication agent on the servers.\n\"Launch test instances first to start the copying\" is wrong: test instances are a check before cutover and are not how disks begin to replicate.\n\"Install the failback client on every server\" is wrong: that client belongs to Elastic Disaster Recovery and returns workloads to the original site.\n\"Use agentless replication through vCenter\" is wrong: agentless vCenter replication is closed to new deployments.",
+      "simpleExplanation": "New projects install the agent on each server.\n\"Launch test instances first to start the copying\" is wrong: Testing comes after copying.\n\"Install the failback client on every server\" is wrong: It is for going back.\n\"Use agentless replication through vCenter\" is wrong: New projects cannot use it.",
+      "simplePrompt": "A new move of VMware servers uses MGN. How is copying set up?",
+      "sources": [
+        "https://docs.aws.amazon.com/mgn/latest/ug/mgn-agentless-replication-end-of-support.html",
+        "https://aws.amazon.com/application-migration-service/when-to-choose-aws-mgn/",
+        "https://docs.aws.amazon.com/mgn/latest/ug/migration-dashboard.html",
+        "https://docs.aws.amazon.com/drs/latest/userguide/failback.html"
+      ]
+    },
+    {
+      "id": "highly-available-012",
+      "type": "ordering",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Recovery strategies"
+      ],
+      "compares": "saa13-cmp-strategy",
+      "prompt": "Order the disaster recovery strategies from the longest recovery and lowest cost to the shortest recovery and highest cost.",
+      "steps": [
+        "Warm standby",
+        "Backup and restore",
+        "Multi-site active/active",
+        "Pilot light"
+      ],
+      "correctOrder": [
+        1,
+        3,
+        0,
+        2
+      ],
+      "explanation": "Backup and restore rebuilds from backups; pilot light already has live data; warm standby already runs a small working copy; multi-site active/active already serves users everywhere.",
+      "simpleExplanation": "Each step has more ready in the second Region, so it recovers faster and costs more.",
+      "simplePrompt": "Put the recovery plans in order, from slowest and cheapest to fastest and most expensive.",
+      "sources": [
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel13-bp02.html",
+        "https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options-in-the-cloud.html"
+      ]
+    },
+    {
+      "id": "saa13-036",
+      "type": "ordering",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Moving databases"
+      ],
+      "compares": "saa13-cmp-database",
+      "prompt": "Put the cutover of an AWS DMS migration in order, keeping downtime short.",
+      "steps": [
+        "Stop the application",
+        "Start a full load plus CDC task",
+        "Point the application at the target",
+        "Let the remaining changes apply",
+        "Wait while ongoing changes keep the target current"
+      ],
+      "correctOrder": [
+        1,
+        4,
+        0,
+        3,
+        2
+      ],
+      "explanation": "The task loads the data and keeps replicating while the source is in use; only then is the application stopped, the last changes applied and the application repointed.",
+      "simpleExplanation": "Copy while working, stop briefly, finish, switch.",
+      "simplePrompt": "Put the DMS switch-over steps in order so the outage is short.",
+      "sources": [
+        "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Introduction.HighLevelView.html"
+      ]
+    },
+    {
+      "id": "saa13-037",
+      "type": "matching",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Failover and readiness"
+      ],
+      "compares": "saa13-cmp-failover",
+      "prompt": "Match each thing a recovery Region needs to the way it gets there.",
+      "pairs": [
+        {
+          "left": "Recovery point in AWS Backup",
+          "right": "Run a copy into the other Region"
+        },
+        {
+          "left": "Public TLS certificate from ACM",
+          "right": "Request or import one again there"
+        },
+        {
+          "left": "Database password in Secrets Manager",
+          "right": "Add a replica of the stored value"
+        },
+        {
+          "left": "Key that must decrypt in both places",
+          "right": "Create it as multi-Region from the start"
+        }
+      ],
+      "explanation": "AWS Backup can copy recovery points to another Region, ACM certificates are requested or imported again in each Region, secrets have built-in replication, and a shared encryption key needs a multi-Region key, which a single-Region key cannot become.",
+      "simpleExplanation": "Backups are copied, certificates are made again, secrets replicate, and keys must be created as multi-Region.",
+      "simplePrompt": "Match each item with how you get it into the second Region.",
+      "sources": [
+        "https://docs.aws.amazon.com/aws-backup/latest/devguide/cross-region-backup.html",
+        "https://docs.aws.amazon.com/kms/latest/developerguide/multi-region-keys-overview.html",
+        "https://docs.aws.amazon.com/secretsmanager/latest/userguide/replicate-secrets.html",
+        "https://docs.aws.amazon.com/acm/latest/userguide/acm-overview.html"
+      ]
+    },
+    {
+      "id": "saa13-038",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Failover and readiness"
+      ],
+      "compares": "saa13-cmp-strategy",
+      "prompt": "Choose TWO true statements about testing that recovery will work.",
+      "options": [
+        {
+          "id": "a",
+          "text": "Game days repeat regularly, with the real teams and procedures",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "A Well-Architected Tool review runs live failure experiments",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "ARC readiness checks are open to new teams for testing failover",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "AWS Fault Injection Service can halt an experiment on set conditions",
+          "correct": true
+        }
+      ],
+      "explanation": "Game days are regular rehearsals with the real teams and procedures, and Fault Injection Service runs experiments on real resources with conditions that stop them.\n\"A Well-Architected Tool review runs live failure experiments\" is wrong: the tool is a guided self-review of a workload that you answer.\n\"ARC readiness checks are open to new teams for testing failover\" is wrong: readiness check has been closed to new customers since 30 April 2026.",
+      "simpleExplanation": "Practise often, with real people, and break things safely.\n\"A Well-Architected Tool review runs live failure experiments\" is wrong: It is a questionnaire.\n\"ARC readiness checks are open to new teams for testing failover\" is wrong: New users cannot use it.",
+      "simplePrompt": "Choose TWO true things about testing recovery.",
+      "sources": [
+        "https://docs.aws.amazon.com/fis/latest/userguide/what-is.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel12-bp05.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/userguide/well-architected.html",
+        "https://docs.aws.amazon.com/r53recovery/latest/dg/arc-readiness-availability-change.html",
+        "https://docs.aws.amazon.com/r53recovery/latest/dg/doc-history.html"
+      ]
+    },
+    {
+      "id": "saa13-039",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": true,
+      "difficulty": 3,
+      "tags": [
+        "Failover and readiness"
+      ],
+      "compares": "saa13-cmp-failover",
+      "prompt": "A team fails over between Regions behind AWS Global Accelerator. Choose TWO statements that are true.",
+      "options": [
+        {
+          "id": "a",
+          "text": "Open connections stay where they are until they idle out",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "The static IPs do not change, so no DNS cache must expire",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "A shorter DNS TTL is what makes clients move over sooner",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Open connections are moved across to the healthy Region",
+          "correct": false
+        }
+      ],
+      "explanation": "Health checks move new connections to healthy endpoints behind the same static IP addresses, while connections already open stay where they are until they idle out.\n\"A shorter DNS TTL is what makes clients move over sooner\" is wrong: clients connect to the same static addresses, so the switch does not wait for DNS caches.\n\"Open connections are moved across to the healthy Region\" is wrong: only new connections go to the new endpoint.",
+      "simpleExplanation": "New connections move; open ones stay for a while.\n\"A shorter DNS TTL is what makes clients move over sooner\" is wrong: DNS caching does not set the pace.\n\"Open connections are moved across to the healthy Region\" is wrong: Only new ones move.",
+      "simplePrompt": "Choose TWO true statements about failing over with Global Accelerator.",
+      "sources": [
+        "https://docs.aws.amazon.com/global-accelerator/latest/dg/introduction-how-it-works.html",
+        "https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options-in-the-cloud.html"
+      ]
+    },
+    {
+      "id": "saa13-040",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 3,
+      "tags": [
+        "Failover and readiness"
+      ],
+      "compares": "saa13-cmp-failover",
+      "prompt": "A team detaches and promotes an Aurora Global Database secondary by hand. Choose TWO true statements.",
+      "options": [
+        {
+          "id": "a",
+          "text": "The secondary must first be rebuilt from a snapshot",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "The old primary is stopped for you, ruling out split-brain",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "The application has to be pointed at the new cluster",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Writes that had not yet replicated can be lost",
+          "correct": true
+        }
+      ],
+      "explanation": "The manual fallback can lose writes that had not replicated, risks two clusters both taking writes, and leaves you to point the application at the new cluster.\n\"The secondary must first be rebuilt from a snapshot\" is wrong: it is a running cluster that already holds the replicated data.\n\"The old primary is stopped for you, ruling out split-brain\" is wrong: a manual detach does not do that, so two clusters can end up both taking writes.",
+      "simpleExplanation": "You may lose recent data and you must move the app yourself.\n\"The secondary must first be rebuilt from a snapshot\" is wrong: It already has the data.\n\"The old primary is stopped for you, ruling out split-brain\" is wrong: Both could still take writes.",
+      "simplePrompt": "You promote an Aurora secondary by hand. Choose TWO true statements.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-disaster-recovery.html"
+      ]
+    },
+    {
+      "id": "saa13-041",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Backups and data copies"
+      ],
+      "compares": "saa13-cmp-copies",
+      "prompt": "A team relies on DynamoDB point-in-time recovery. Choose TWO facts its recovery plan must allow for.",
+      "options": [
+        {
+          "id": "a",
+          "text": "Damage noticed after 35 days is out of its reach",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "The damaged table is rewound in place under its name",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "The restored data arrives in a separate, new table",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "The history can be extended to a full year if needed",
+          "correct": false
+        }
+      ],
+      "explanation": "A point-in-time restore builds a new table, so the application or data has to be moved across, and the history reaches back no more than 35 days.\n\"The damaged table is rewound in place under its name\" is wrong: a restore does not overwrite the existing table.\n\"The history can be extended to a full year if needed\" is wrong: the recovery period can be set from 1 to 35 days.",
+      "simpleExplanation": "You get a new table, and only recent weeks are covered.\n\"The damaged table is rewound in place under its name\" is wrong: The old table stays as it is.\n\"The history can be extended to a full year if needed\" is wrong: 35 days is the most.",
+      "simplePrompt": "Choose TWO things to plan for when using DynamoDB point-in-time recovery.",
+      "sources": [
+        "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Point-in-time-recovery.html"
+      ]
+    },
+    {
+      "id": "saa13-042",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Changes and operations"
+      ],
+      "prompt": "Choose TWO practices that follow the immutable infrastructure approach.",
+      "options": [
+        {
+          "id": "a",
+          "text": "Release a new stack beside the old one and shift traffic",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Bake each patch into a new image and replace the servers",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Log in with Session Manager and update the files",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Roll back by restoring snapshots onto the same server",
+          "correct": false
+        }
+      ],
+      "explanation": "Immutable infrastructure never modifies what is running: a new image or stack is built and then takes over through a canary or blue/green release.\n\"Log in with Session Manager and update the files\" is wrong: it is safer access but still changes the running server.\n\"Roll back by restoring snapshots onto the same server\" is wrong: it still changes the existing server instead of replacing it with a new one.",
+      "simpleExplanation": "Build new ones and swap; do not edit the old ones.\n\"Log in with Session Manager and update the files\" is wrong: It still edits the server.\n\"Roll back by restoring snapshots onto the same server\" is wrong: It reworks the old server.",
+      "simplePrompt": "Choose TWO practices that fit immutable infrastructure.",
+      "sources": [
+        "https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager.html",
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel08-bp04.html"
+      ]
+    },
+    {
+      "id": "saa13-043",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": true,
+      "difficulty": 2,
+      "tags": [
+        "Cost control"
+      ],
+      "compares": "saa13-cmp-cost",
+      "prompt": "Which TWO of these add no data transfer or endpoint charge?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Traffic between your instances in two Availability Zones",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Objects replicated from one Region to another",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Data arriving in AWS from the internet",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "A gateway endpoint used to reach Amazon S3",
+          "correct": true
+        }
+      ],
+      "explanation": "Data coming in from the internet is free, and gateway endpoints for S3 and DynamoDB have no extra charge.\n\"Traffic between your instances in two Availability Zones\" is wrong: it is charged in both directions, apart from some exempt services.\n\"Objects replicated from one Region to another\" is wrong: traffic between Regions is charged at the source.",
+      "simpleExplanation": "Inbound traffic and gateway endpoints are free.\n\"Traffic between your instances in two Availability Zones\" is wrong: Crossing zones costs money.\n\"Objects replicated from one Region to another\" is wrong: Crossing Regions costs money.",
+      "simplePrompt": "Choose TWO things that cost nothing extra.",
+      "sources": [
+        "https://docs.aws.amazon.com/cur/latest/userguide/cur-data-transfers-charges.html",
+        "https://docs.aws.amazon.com/vpc/latest/privatelink/gateway-endpoints.html"
+      ]
+    },
+    {
+      "id": "saa13-044",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Cost control"
+      ],
+      "compares": "saa13-cmp-cost",
+      "prompt": "Choose TWO: the report name the course or exam may still use, and what AWS recommends for detailed billing data today.",
+      "options": [
+        {
+          "id": "a",
+          "text": "The AWS Budgets usage report",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "The Cost and Usage Report",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "CUR 2.0 through AWS Data Exports",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "The Cost Explorer usage report",
+          "correct": false
+        }
+      ],
+      "explanation": "Older material and the exam guide say Cost and Usage Report. AWS now recommends CUR 2.0 delivered through Data Exports, and the legacy report still exists. The slides are older than the AWS page.\n\"The AWS Budgets usage report\" is wrong: Budgets tracks cost and usage against limits and alerts, and is not a line-item billing export.\n\"The Cost Explorer usage report\" is wrong: Cost Explorer analyses past spending and forecasts it, and is not the detailed billing export.",
+      "simpleExplanation": "Older name: Cost and Usage Report. Recommended now: CUR 2.0 through Data Exports. The slides are older than the AWS page.\n\"The AWS Budgets usage report\" is wrong: It is for limits and alerts.\n\"The Cost Explorer usage report\" is wrong: It is for looking at trends.",
+      "simplePrompt": "Choose TWO: the older name for AWS's detailed billing data, and what AWS recommends for it now.",
+      "sources": [
+        "https://docs.aws.amazon.com/cost-management/latest/userguide/ce-what-is.html",
+        "https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-managing-costs.html",
+        "https://docs.aws.amazon.com/cur/latest/userguide/what-is-data-exports.html",
+        "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/saa-03-in-scope-services.html"
+      ]
+    },
+    {
+      "id": "saa13-045",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Cost control"
+      ],
+      "compares": "saa13-cmp-cost",
+      "prompt": "Choose TWO: the Support plan the course or exam may name for all Trusted Advisor checks, and one that provides them under today's lineup.",
+      "options": [
+        {
+          "id": "a",
+          "text": "Developer Support",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Unified Operations",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Business Support",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Basic Support",
+          "correct": false
+        }
+      ],
+      "explanation": "Older material says Business or Enterprise. Today full checks need Business Support+, Enterprise Support or Unified Operations; Developer, Business and Enterprise On-Ramp end on 1 January 2027, although all three remain available in AWS GovCloud (US). The slides are older than the AWS page.\n\"Developer Support\" is wrong: it does not include the full set of checks and it ends with the older plans.\n\"Basic Support\" is wrong: it gives only the service limit checks and a few security and fault tolerance checks.",
+      "simpleExplanation": "Older answer: Business. Current answer: Business Support+, Enterprise or Unified Operations. The slides are older than the AWS page.\n\"Developer Support\" is wrong: It does not give all checks.\n\"Basic Support\" is wrong: It gives just a few checks.",
+      "simplePrompt": "Choose TWO: the older plan that gave all Trusted Advisor checks, and a plan that gives them all today.",
+      "sources": [
+        "https://docs.aws.amazon.com/awssupport/latest/user/trusted-advisor-check-reference.html",
+        "https://docs.aws.amazon.com/awssupport/latest/user/support-plans-eos.html"
+      ]
+    },
+    {
+      "id": "saa13-046",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Failover and readiness"
+      ],
+      "compares": "saa13-cmp-failover",
+      "prompt": "Choose TWO: the number of secondary Regions for an Aurora Global Database that the exam may still expect, and the number AWS documents today.",
+      "options": [
+        {
+          "id": "a",
+          "text": "Up to 15",
+          "correct": false
+        },
+        {
+          "id": "b",
+          "text": "Only 1",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "Up to 10",
+          "correct": true
+        },
+        {
+          "id": "d",
+          "text": "Up to 5",
+          "correct": true
+        }
+      ],
+      "explanation": "The figure of 5 is the older limit; the current AWS page gives 10.\n\"Up to 15\" is wrong: the documented limit today is 10.\n\"Only 1\" is wrong: several secondary Regions have been possible under both figures.",
+      "simpleExplanation": "Older: 5. Today: 10.\n\"Up to 15\" is wrong: That is too many.\n\"Only 1\" is wrong: More than one is allowed.",
+      "simplePrompt": "Choose TWO: the older and the current limit of extra Regions for Aurora Global Database.",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database.html",
+        "https://aws.amazon.com/about-aws/whats-new/2025/05/amazon-aurora-global-database-support-10-secondary-region-clusters/"
+      ]
+    },
+    {
+      "id": "saa13-047",
+      "type": "multi",
+      "part": "multi",
+      "checkPool": false,
+      "difficulty": 2,
+      "tags": [
+        "Moving servers and applications"
+      ],
+      "compares": "saa13-cmp-servers",
+      "prompt": "Choose TWO: the product older course slides may show for protecting servers, and the AWS service that does that job today.",
+      "options": [
+        {
+          "id": "a",
+          "text": "CloudEndure Disaster Recovery",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "AWS Transform MGN",
+          "correct": false
+        },
+        {
+          "id": "c",
+          "text": "CloudEndure Migration",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "AWS Elastic Disaster Recovery",
+          "correct": true
+        }
+      ],
+      "explanation": "Older slides show CloudEndure Disaster Recovery, discontinued on 29 September 2025 except in China; its successor is AWS Elastic Disaster Recovery. The slides are older than the AWS page.\n\"AWS Transform MGN\" is wrong: it moves servers to AWS for good rather than keeping them protected.\n\"CloudEndure Migration\" is wrong: it was the product for moving servers, not for standing protection, and it has reached end of life.",
+      "simpleExplanation": "Older: CloudEndure Disaster Recovery. Now: Elastic Disaster Recovery. The slides are older than the AWS page.\n\"AWS Transform MGN\" is wrong: It is for moving servers.\n\"CloudEndure Migration\" is wrong: It was for moving servers.",
+      "simplePrompt": "Choose TWO: the older server protection product and today's service.",
+      "sources": [
+        "https://docs.aws.amazon.com/drs/latest/userguide/what-is-drs.html",
+        "https://docs.aws.amazon.com/drs/latest/userguide/failback.html",
+        "https://docs.aws.amazon.com/drs/latest/userguide/FAQ.html",
+        "https://docs.aws.amazon.com/general/latest/gr/full_shutdown_services.html",
+        "https://docs.aws.amazon.com/managedservices/latest/onboardingguide/cloud-endure.html"
+      ]
+    }
+  ]
+}

@@ -39,6 +39,7 @@ export const HIDDEN_UNTIL_ANSWERED = new Set([
   'perf-ingestion-012', 'scalable-decoupled-013',
   'saa11-006', 'saa11-023', 'saa11-034', 'saa11-047',
   'data-security-005', 'secure-workloads-003', 'saa12-005', 'saa12-015', 'saa12-016', 'saa12-021', 'saa12-023', 'saa12-029',
+  'saa13-009', 'saa13-019', 'saa13-022', 'saa13-023', 'saa13-030', 'saa13-044', 'saa13-047', 'saa13-048', 'saa13-049', 'saa13-svc-vmimport',
 ])
 
 /// A string is the full words (plural: add s). A pair gives [singular, plural].
@@ -60,6 +61,7 @@ export const GLOSSARY: Record<string, string | [string, string]> = {
   SLO: ['Service Level Objective', 'Service Level Objectives'],
   TDE: 'Transparent Data Encryption',
   XKS: 'External Key Store',
+  CUR: 'Cost and Usage Report',
   IaC: 'Infrastructure as Code',
   HMAC: 'Hash-based Message Authentication Code',
   SLA: ['Service Level Agreement', 'Service Level Agreements'],
